@@ -37,15 +37,6 @@ const ARTIFACT_TYPES = [
 	"report",
 	"storyboard"
 ];
-// ../shared/src/validate.ts
-const BOARD_NUMBERS = [
-	"x",
-	"y",
-	"w",
-	"h"
-];
-[...BOARD_NUMBERS];
-[...BOARD_NUMBERS];
 // src/core/server/cloud/credentials.ts
 function credentialsFile(env, platform, home) {
 	if (platform === "win32" && env.APPDATA) return node_path.default.join(env.APPDATA, "ryugi", "credentials.json");
