@@ -117,8 +117,8 @@ const getBootstrapContent = (toolMapping) => {
   // Return cached result on subsequent calls
   if (_bootstrapCache.has(toolMapping)) return _bootstrapCache.get(toolMapping);
 
-  // Try to load using-adeck skill
-  const skillPath = path.join(ryugiSkillsDir, 'using-adeck', 'SKILL.md');
+  // Try to load route skill
+  const skillPath = path.join(ryugiSkillsDir, 'route', 'SKILL.md');
   if (!fs.existsSync(skillPath)) {
     _bootstrapCache.set(toolMapping, null);
     return null;
@@ -132,7 +132,7 @@ const getBootstrapContent = (toolMapping) => {
     `<EXTREMELY_IMPORTANT>
 You have Artideck.
 
-**IMPORTANT: The using-adeck skill content is included below. It is ALREADY LOADED - you are currently following it. Do NOT use the skill tool to load "using-adeck" again - that would be redundant.**
+**IMPORTANT: The route skill content is included below. It is ALREADY LOADED - you are currently following it. Do NOT use the skill tool to load "route" again - that would be redundant.**
 
 ${content}
 

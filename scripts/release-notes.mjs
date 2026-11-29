@@ -73,7 +73,7 @@ const SCOPE_AREA = {
   'brainstorming': 'Skills',
   'executing-specs': 'Skills',
   'using-git-worktrees': 'Skills',
-  'using-adeck': 'Skills',
+  'route': 'Skills',
   'verifying-ui': 'Skills',
   'interface-craft': 'Skills',
   'skill-evals': 'Skills',

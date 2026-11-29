@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.abspath(
     os.path.join(os.path.dirname(__file__), "../../.hermes-plugin")
 ))
 
-BOOTSTRAP_MARKER = "adeck:using-adeck bootstrap for hermes"
+BOOTSTRAP_MARKER = "adeck:route bootstrap for hermes"
 
 # Hermes spills injected context over 10,000 chars to a file, which breaks
 # inline injection semantics. The bootstrap must stay under it with margin.
@@ -50,7 +50,7 @@ class TestSkillsDirResolution:
         m = _load()
         skills = m._skills_dir()
         assert os.path.isfile(
-            os.path.join(skills, "using-adeck", "SKILL.md")
+            os.path.join(skills, "route", "SKILL.md")
         )
 
 
@@ -61,7 +61,7 @@ class TestBootstrapContent:
         assert content.startswith("<EXTREMELY_IMPORTANT>")
         assert content.rstrip().endswith("</EXTREMELY_IMPORTANT>")
 
-    def test_contains_using_adeck_body(self):
+    def test_contains_route_body(self):
         content = _bootstrap()
         # A distinctive line from the skill body proves the real SKILL.md was
         # embedded, not a stub.
@@ -76,7 +76,7 @@ class TestBootstrapContent:
         m = _load()
         content = _bootstrap()
         ref = os.path.join(
-            m._skills_dir(), "using-adeck", "references", "hermes-tools.md"
+            m._skills_dir(), "route", "references", "hermes-tools.md"
         )
         with open(ref, encoding="utf-8") as f:
             ref_text = f.read().strip()

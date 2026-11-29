@@ -16,18 +16,18 @@ export function nodeBin(execPath = process.execPath): string {
 
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const EXTREMELY_IMPORTANT_MARKER = '<EXTREMELY_IMPORTANT>';
-const BOOTSTRAP_MARKER = 'adeck:using-adeck bootstrap for omp';
+const BOOTSTRAP_MARKER = 'adeck:route bootstrap for omp';
+const BOOTSTRAP_CUSTOM_TYPE = 'adeck-bootstrap';
 const HOOK_WAIT_MS = 60_000;
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(extensionDir, '../..');
 const skillsDir = resolve(packageRoot, 'skills');
-const bootstrapSkillPath = resolve(skillsDir, 'using-adeck', 'SKILL.md');
+const bootstrapSkillPath = resolve(skillsDir, 'route', 'SKILL.md');
 
 let cachedBootstrap: string | null | undefined;
 
 export default function ryugiOmpExtension(omp: ExtensionAPI) {
-  let injectBootstrap = true;
   let channel: { close: () => void } | undefined;
   let ownedSessionEnv: string | undefined;
   let session: string | undefined;
@@ -50,7 +50,6 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
     const key = sessionUuid ? `${ctx.cwd}\n${sessionUuid}` : undefined;
     if (key !== undefined && key === session) return;
     session = key;
-    injectBootstrap = true;
     stopCommentWatch();
     if (!sessionUuid) return;
 
@@ -77,34 +76,25 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
     stopCommentWatch();
   });
 
-  omp.on('session_compact', async () => {
-    injectBootstrap = true;
-  });
-
-  omp.on('agent_end', async () => {
-    injectBootstrap = false;
-  });
-
-  omp.on('context', async (event) => {
-    if (!injectBootstrap) return;
-    if (event.messages.some(messageContainsBootstrap)) return;
+  // Claude Code's SessionStart semantics: the bootstrap is persisted once, right after the first user
+  // message, and replayed unchanged by every later request, so the prompt-cache prefix never moves.
+  // Whether it is still in model context is read from the session itself, so a resumed session does
+  // not get a second copy, and compaction, `/clear` and `/new`/`/resume`/`/fork` (which leave a context
+  // without it) get a fresh one with the next prompt.
+  omp.on('before_agent_start', async (event, ctx) => {
+    if (event.reason === 'revive') return;
+    if (ctx.sessionManager.buildSessionContext().messages.some(messageContainsBootstrap)) return;
 
     const bootstrap = getBootstrapContent();
     if (!bootstrap) return;
 
-    const bootstrapMessage = {
-      role: 'user' as const,
-      content: [{ type: 'text' as const, text: bootstrap }],
-      timestamp: Date.now(),
-    };
-
-    const insertAt = firstNonCompactionSummaryIndex(event.messages);
     return {
-      messages: [
-        ...event.messages.slice(0, insertAt),
-        bootstrapMessage,
-        ...event.messages.slice(insertAt),
-      ],
+      message: {
+        customType: BOOTSTRAP_CUSTOM_TYPE,
+        content: bootstrap,
+        display: false,
+        attribution: 'agent' as const,
+      },
     };
   });
 }
@@ -256,7 +246,7 @@ ${BOOTSTRAP_MARKER}
 
 You have Artideck.
 
-The using-adeck skill content is included below and is already loaded for this OMP session. Follow it now. Do not try to load using-adeck again.
+The route skill (\`adeck:route\`) content is included below and is already loaded for this OMP session. Follow it now. Do not try to load route again.
 
 ${body}
 
@@ -290,28 +280,17 @@ OMP's built-in coding tools are lowercase:
 - Dispatch a subagent (\`Subagent (general-purpose):\` template): \`task\` (with \`wait\` when awaiting async subagents)`;
 }
 
+// Only this extension's own marker counts: another `<EXTREMELY_IMPORTANT>` block in the history must
+// not keep the bootstrap out of a session.
 function messageContainsBootstrap(message: unknown): boolean {
-  const content = (message as { content?: unknown })?.content;
-  if (typeof content === 'string') {
-    return content.includes(BOOTSTRAP_MARKER) || content.includes(EXTREMELY_IMPORTANT_MARKER);
-  }
-  if (!Array.isArray(content)) return false;
-  return content.some((part) => {
-    const text =
-      part && typeof part === 'object' && (part as { type?: unknown }).type === 'text'
-        ? (part as { text?: unknown }).text
-        : null;
-    return (
-      typeof text === 'string' &&
-      (text.includes(BOOTSTRAP_MARKER) || text.includes(EXTREMELY_IMPORTANT_MARKER))
-    );
-  });
-}
-
-function firstNonCompactionSummaryIndex(messages: unknown[]): number {
-  let index = 0;
-  while ((messages[index] as { role?: unknown } | undefined)?.role === 'compactionSummary') {
-    index += 1;
-  }
-  return index;
+  if (!message || typeof message !== 'object' || !('content' in message)) return false;
+  const { content } = message;
+  if (typeof content === 'string') return content.includes(BOOTSTRAP_MARKER);
+  return (
+    Array.isArray(content) &&
+    content.some(
+      (part) =>
+        part?.type === 'text' && typeof part.text === 'string' && part.text.includes(BOOTSTRAP_MARKER),
+    )
+  );
 }

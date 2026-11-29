@@ -38,15 +38,15 @@ if { [ -n "${ANTIGRAVITY_AGENT:-}" ] || [ -n "$env_plugin_root" ] || [ -n "$env_
   is_antigravity=1
 fi
 
-# Read using-adeck content via bash's builtin $(< file) instead of
+# Read route content via bash's builtin $(< file) instead of
 # cat, for the same PATH-independence reason.
-skill_md="${PLUGIN_ROOT}/skills/using-adeck/SKILL.md"
-has_using_adeck=0
+skill_md="${PLUGIN_ROOT}/skills/route/SKILL.md"
+has_route=0
 if [ -r "$skill_md" ]; then
-  has_using_adeck=1
-  using_adeck_content="$(< "$skill_md")"
+  has_route=1
+  route_content="$(< "$skill_md")"
 else
-  using_adeck_content="Error reading using-adeck skill"
+  route_content="Error reading route skill"
 fi
 
 # Escape string for JSON embedding using bash parameter substitution.
@@ -62,11 +62,11 @@ escape_for_json() {
   printf '%s' "$s"
 }
 
-using_adeck_escaped=$(escape_for_json "$using_adeck_content")
+route_escaped=$(escape_for_json "$route_content")
 if [ "$is_antigravity" -eq 1 ]; then
-  session_context="<EXTREMELY_IMPORTANT>\nYou have Artideck.\n\n**Below is the full content of your 'adeck:using-adeck' skill - your introduction to using skills. To load another skill on Antigravity, read its SKILL.md with \`read_file\`:**\n\n${using_adeck_escaped}\n</EXTREMELY_IMPORTANT>"
+  session_context="<EXTREMELY_IMPORTANT>\nYou have Artideck.\n\n**Below is the full content of your 'adeck:route' skill - your introduction to using skills. To load another skill on Antigravity, read its SKILL.md with \`read_file\`:**\n\n${route_escaped}\n</EXTREMELY_IMPORTANT>"
 else
-  session_context="<EXTREMELY_IMPORTANT>\nYou have Artideck.\n\n**Below is the full content of your 'adeck:using-adeck' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**\n\n${using_adeck_escaped}\n</EXTREMELY_IMPORTANT>"
+  session_context="<EXTREMELY_IMPORTANT>\nYou have Artideck.\n\n**Below is the full content of your 'adeck:route' skill - your introduction to using skills. For all other skills, use the 'Skill' tool:**\n\n${route_escaped}\n</EXTREMELY_IMPORTANT>"
 fi
 
 emit_json() {
@@ -163,7 +163,7 @@ elif [ -n "${MUSE_PLUGIN_ROOT:-}" ]; then
   # Muse sets MUSE_PLUGIN_ROOT — try Claude-style nested output for Muse Spark
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
 elif [ "$is_antigravity" -eq 1 ]; then
-  if [ "$has_using_adeck" -eq 0 ]; then
+  if [ "$has_route" -eq 0 ]; then
     emit_json '{}\n'
   else
     emit_json '{\n  "injectSteps": [\n    {\n      "systemMessage": {\n        "systemMessage": "%s"\n      }\n    }\n  ]\n}\n' "$session_context"

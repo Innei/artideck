@@ -1,2 +1,2 @@
-@./skills/using-adeck/SKILL.md
-@./skills/using-adeck/references/gemini-tools.md
+@./skills/route/SKILL.md
+@./skills/route/references/gemini-tools.md

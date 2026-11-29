@@ -25,7 +25,7 @@ assert_equal(manifest.get("name"), "adeck", "plugin name")
 assert_equal(manifest.get("skills"), "./skills/", "skills path")
 assert_equal(
     manifest.get("sessionStart", {}).get("skill"),
-    "using-adeck",
+    "route",
     "sessionStart.skill",
 )
 

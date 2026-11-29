@@ -20,14 +20,14 @@ export const name = 'adeck';
 export const inject = [];
 
 const EXTREMELY_IMPORTANT_MARKER = '<EXTREMELY_IMPORTANT>';
-const BOOTSTRAP_MARKER = 'adeck:using-adeck bootstrap for dsh';
+const BOOTSTRAP_MARKER = 'adeck:route bootstrap for dsh';
 const SOURCE_KIND = `plugin:${name}`;
 const BUNDLED_SKILL_RANK = 600;
 
 const pluginDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(pluginDir, '..');
 const skillsRoot = path.resolve(repoRoot, 'skills');
-const bootstrapSkillPath = path.resolve(skillsRoot, 'using-adeck', 'SKILL.md');
+const bootstrapSkillPath = path.resolve(skillsRoot, 'route', 'SKILL.md');
 
 function executable(file) {
   try {
@@ -204,7 +204,7 @@ ${BOOTSTRAP_MARKER}
 
 You have Artideck.
 
-The using-adeck skill content is included below and is already loaded for this DeepSeek Harness session. Follow it now. Do not try to load using-adeck again. For all other skills, use DSH's native \`skill\` tool.
+The route skill content is included below and is already loaded for this DeepSeek Harness session. Follow it now. Do not try to load route again. For all other skills, use DSH's native \`skill\` tool.
 
 ${cachedBootstrap}
 
@@ -412,7 +412,7 @@ export function apply(ctx, config = {}) {
     });
   };
 
-  // 2. Inject `using-adeck` bootstrap as a user-role message (deduped & compaction-aware).
+  // 2. Inject `route` bootstrap as a user-role message (deduped & compaction-aware).
   ctx.on?.(
     'agent/pre-step',
     async ({ agent, signal }, next) => {

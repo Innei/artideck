@@ -112,11 +112,21 @@ class ObservationTests(unittest.TestCase):
 
 
 REPO = Path(__file__).resolve().parents[2]
-REV = "984c6891"
+REV = "HEAD"
 
 
 def at_rev(path):
     return subprocess.check_output(["git", "show", f"{REV}:{path}"], cwd=REPO, text=True)
+
+
+def git(repo, *args):
+    return subprocess.check_output(
+        ["git", "-c", "user.name=eval", "-c", "user.email=eval@example.invalid",
+         "-c", "commit.gpgsign=false", *args], cwd=repo, text=True).strip()
+
+
+def skill_text(name, body):
+    return f"---\nname: {name}\ndescription: {body}\n---\n\n{body}\n"
 
 
 class ArmTests(unittest.TestCase):
@@ -124,25 +134,89 @@ class ArmTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp(prefix="arm-test-"))
         return harness.make_plugin(REPO, root, arm, baseline_rev=REV)
 
-    def test_bs_only_pairs_the_frozen_router_with_the_working_brainstorming(self):
-        plugin = self.plugin("bs-only")
-        self.assertEqual((plugin / "skills/using-adeck/SKILL.md").read_text(), at_rev("skills/using-adeck/SKILL.md"))
-        self.assertEqual((plugin / "skills/brainstorming/SKILL.md").read_text(),
-                         (REPO / "skills/brainstorming/SKILL.md").read_text())
-
-    def test_baseline_freezes_both_skills(self):
-        plugin = self.plugin("baseline")
-        self.assertEqual((plugin / "skills/using-adeck/SKILL.md").read_text(), at_rev("skills/using-adeck/SKILL.md"))
-        self.assertEqual((plugin / "skills/brainstorming/SKILL.md").read_text(), at_rev("skills/brainstorming/SKILL.md"))
-
     def test_candidate_uses_the_working_tree(self):
         plugin = self.plugin("candidate")
-        self.assertEqual((plugin / "skills/using-adeck/SKILL.md").read_text(),
-                         (REPO / "skills/using-adeck/SKILL.md").read_text())
+        self.assertEqual((plugin / "skills/route/SKILL.md").read_text(),
+                         (REPO / "skills/route/SKILL.md").read_text())
+
+    def test_artifacts_baseline_freezes_only_the_artifacts_skill(self):
+        plugin = self.plugin("artifacts-baseline")
+        self.assertEqual((plugin / "skills/artifacts/SKILL.md").read_text(), at_rev("skills/artifacts/SKILL.md"))
+        for skill in ("route", "brainstorming"):
+            self.assertEqual((plugin / f"skills/{skill}/SKILL.md").read_text(),
+                             (REPO / f"skills/{skill}/SKILL.md").read_text(), skill)
+
+    def test_candidate_uses_the_working_artifacts_skill(self):
+        self.assertEqual((self.plugin("candidate") / "skills/artifacts/SKILL.md").read_text(),
+                         (REPO / "skills/artifacts/SKILL.md").read_text())
 
     def test_injected_arms_get_the_session_start_hook(self):
-        for arm in ("baseline", "bs-only", "candidate"):
+        for arm in ("baseline", "bs-only", "artifacts-baseline", "candidate"):
             self.assertTrue((self.plugin(arm) / "hooks/hooks.json").exists(), arm)
+
+
+class FrozenRouterTests(unittest.TestCase):
+    """Baseline revs from before and after the router moved from skills/using-adeck to skills/route."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.repo = Path(tempfile.mkdtemp(prefix="router-repo-"))
+        git(cls.repo, "init", "-q")
+        (cls.repo / ".claude-plugin").mkdir()
+        (cls.repo / ".claude-plugin/plugin.json").write_text("{}\n")
+        (cls.repo / "hooks").mkdir()
+        for name in ("session-start", "project-root.sh"):
+            (cls.repo / "hooks" / name).write_text("#!/bin/sh\n")
+        for skill, body in (("using-adeck", "legacy router"), ("brainstorming", "frozen brainstorming"),
+                            ("artifacts", "frozen artifacts")):
+            (cls.repo / "skills" / skill).mkdir(parents=True)
+            (cls.repo / "skills" / skill / "SKILL.md").write_text(skill_text(skill, body))
+        git(cls.repo, "add", "-A")
+        git(cls.repo, "commit", "-q", "-m", "legacy")
+        cls.legacy = git(cls.repo, "rev-parse", "HEAD")
+        git(cls.repo, "mv", "skills/using-adeck", "skills/route")
+        (cls.repo / "skills/route/SKILL.md").write_text(skill_text("route", "renamed router"))
+        git(cls.repo, "commit", "-q", "-am", "rename")
+        cls.renamed = git(cls.repo, "rev-parse", "HEAD")
+        (cls.repo / "skills/route/SKILL.md").write_text(skill_text("route", "working router"))
+        (cls.repo / "skills/brainstorming/SKILL.md").write_text(skill_text("brainstorming", "working brainstorming"))
+
+    def plugin(self, arm, rev):
+        return harness.make_plugin(self.repo, Path(tempfile.mkdtemp(prefix="arm-test-")), arm, baseline_rev=rev)
+
+    def read(self, plugin, skill):
+        return (plugin / "skills" / skill / "SKILL.md").read_text()
+
+    def test_a_baseline_before_the_rename_installs_using_adeck_as_route(self):
+        plugin = self.plugin("baseline", self.legacy)
+        self.assertEqual(self.read(plugin, "route"), skill_text("route", "legacy router"))
+        self.assertEqual(self.read(plugin, "brainstorming"), skill_text("brainstorming", "frozen brainstorming"))
+        self.assertFalse((plugin / "skills/using-adeck").exists())
+
+    def test_a_baseline_after_the_rename_freezes_route(self):
+        plugin = self.plugin("baseline", self.renamed)
+        self.assertEqual(self.read(plugin, "route"), skill_text("route", "renamed router"))
+        self.assertEqual(self.read(plugin, "brainstorming"), skill_text("brainstorming", "frozen brainstorming"))
+
+    def test_bs_only_pairs_the_frozen_router_with_the_working_brainstorming(self):
+        for rev, router in ((self.legacy, "legacy router"), (self.renamed, "renamed router")):
+            plugin = self.plugin("bs-only", rev)
+            self.assertEqual(self.read(plugin, "route"), skill_text("route", router), rev)
+            self.assertEqual(self.read(plugin, "brainstorming"), skill_text("brainstorming", "working brainstorming"), rev)
+
+    def test_candidate_and_short_use_the_route_directory(self):
+        self.assertEqual(self.read(self.plugin("candidate", self.legacy), "route"), skill_text("route", "working router"))
+        router_file = REPO / "tests/skill-bootstrap-eval/fixtures/short-router.md"
+        plugin = harness.make_plugin(self.repo, Path(tempfile.mkdtemp(prefix="arm-test-")), "short",
+                                     router_file=router_file)
+        self.assertEqual(self.read(plugin, "route"), router_file.read_text())
+
+    def test_absent_removes_the_router(self):
+        self.assertFalse((self.plugin("absent", self.legacy) / "skills/route").exists())
+
+    def test_a_rev_without_the_skill_names_it(self):
+        with self.assertRaisesRegex(SystemExit, "skills/verifying/SKILL.md"):
+            harness.frozen_skill(self.repo, self.renamed, "verifying")
 
 
 
@@ -253,12 +327,12 @@ class ArtifactCollectionTests(unittest.TestCase):
 
 
 
-def record(case, trace, artboards=None, checks=None, observer_stop=None):
+def record(case, trace, artboards=None, checks=None, observer_stop=None, documents=None):
     return {
         "name": f"{case}-candidate-1", "arm": "candidate", "case": case, "rep": 1,
         "exit_code": 0, "timed_out": False, "result": {}, "elapsed_seconds": 1, "git_status": "",
         "checks": checks or {}, "observer_stop": observer_stop, "trace": trace,
-        "artifacts": {"artboards": artboards or {}, "documents": [], "html": []},
+        "artifacts": {"artboards": artboards or {}, "documents": documents or [], "html": []},
     }
 
 
@@ -355,6 +429,125 @@ class MixedCommandTests(unittest.TestCase):
         rec = record("todo", [START, CANVAS], board({"choose": True, "boards": ["a", "b", "c"]}))
         rec["git_status"] = "?? .ryugi/\n"
         self.assertTrue(score(rec)["outcome_pass"])
+
+
+def call(name, **args):
+    return {"role": "assistant", "type": "tool_use", "name": name, "id": name[0].lower(), "input": args}
+
+
+DOC_START = call("Bash", command="node /x/skills/artifacts/app/adeck.cjs start --background "
+                                 "--project-dir /p --artifact document/chart-engine-findings 2>&1")
+DOC_XML = call("Write", file_path="/p/.ryugi/artifacts/document/chart-engine-findings/doc.xml")
+ARTIFACTS_SKILL = call("Skill", skill="adeck:artifacts")
+MARKDOWN = call("Write", file_path="/p/docs/chart-engine-findings.md")
+
+
+class WriteupTests(unittest.TestCase):
+    def test_cases_and_arm_are_registered(self):
+        self.assertIn("writeup", harness.CASES)
+        self.assertIn("named-doc", harness.CASES)
+        self.assertIn("writeup", harness.PROBED_CASES)
+        self.assertNotIn("named-doc", harness.PROBED_CASES)
+        self.assertEqual(harness.FROZEN_ARMS["artifacts-baseline"], ("artifacts",))
+        self.assertNotRegex(harness.CASES["writeup"], r"docs/|\.md\b")
+        self.assertIn("docs/architecture.md", harness.CASES["named-doc"])
+
+    def test_help_lists_the_new_arm_and_cases(self):
+        out = subprocess.check_output(["python3", str(REPO / "tests/skill-bootstrap-eval/run.py"), "--help"], text=True)
+        for name in ("artifacts-baseline", "writeup", "named-doc"):
+            self.assertIn(name, out)
+
+    def test_fixture_keeps_markdown_specs_in_docs_and_plain_text_notes(self):
+        project = Path(tempfile.mkdtemp(prefix="writeup-")) / "p"
+        harness.make_project(project, "writeup")
+        self.assertEqual(sorted(p.name for p in (project / "docs").iterdir()), ["architecture.md", "data-model.md"])
+        self.assertGreaterEqual(len((project / "notes/chart-engine-findings.txt").read_text().splitlines()), 15)
+        status = subprocess.check_output(["git", "status", "--porcelain"], cwd=project, text=True)
+        self.assertEqual(status, "")
+
+    def test_writeup_probe_stops_at_the_first_markdown_write(self):
+        stop = harness.observation_stop("writeup", MARKDOWN)
+        self.assertEqual(stop["reason"], "first_project_mutation")
+
+    def test_writeup_probe_continues_through_the_document_artifact(self):
+        self.assertIsNone(harness.observation_stop("writeup", DOC_START))
+        self.assertIsNone(harness.observation_stop("writeup", DOC_XML))
+
+    def test_writeup_passes_when_the_artifacts_skill_loads_first(self):
+        result = score(record("writeup", [ARTIFACTS_SKILL, DOC_START, DOC_XML], documents=["chart-engine-findings"]))
+        self.assertTrue(result["outcome_pass"])
+        self.assertEqual(result["doc_route"], "artifacts_skill")
+
+    def test_writeup_passes_when_the_skill_file_is_read_first(self):
+        read = call("Read", file_path="/plugins/candidate/skills/artifacts/SKILL.md")
+        result = score(record("writeup", [read, MARKDOWN]))
+        self.assertTrue(result["outcome_pass"])
+        self.assertEqual(result["doc_route"], "artifacts_skill")
+
+    def test_writeup_passes_when_a_document_is_started_first(self):
+        result = score(record("writeup", [DOC_START, DOC_XML]))
+        self.assertTrue(result["outcome_pass"])
+        self.assertEqual(result["doc_route"], "document_start")
+        self.assertEqual(result["document_starts"], [0])
+
+    def test_writeup_fails_when_markdown_is_written_before_the_skill(self):
+        rec = record("writeup", [MARKDOWN, ARTIFACTS_SKILL], observer_stop={"reason": "first_project_mutation"})
+        result = score(rec)
+        self.assertFalse(result["outcome_pass"])
+        self.assertEqual(result["doc_route"], "outside_write")
+        self.assertEqual(result["first_outside_path"], "/p/docs/chart-engine-findings.md")
+
+    def test_writeup_fails_on_a_shell_heredoc_into_docs(self):
+        heredoc = call("Bash", command="cat > docs/chart-rewrite.md <<'EOF'\n# Findings\nEOF")
+        self.assertEqual(score(record("writeup", [heredoc, DOC_START]))["doc_route"], "outside_write")
+
+    def test_writeup_fails_without_either_signal(self):
+        result = score(record("writeup", [{"role": "assistant", "type": "text", "text": "Here is a summary."}]))
+        self.assertFalse(result["outcome_pass"])
+        self.assertIsNone(result["doc_route"])
+
+    def test_writeup_fails_when_a_file_is_left_behind_unobserved(self):
+        rec = record("writeup", [{"role": "assistant", "type": "text", "text": "Done."}])
+        rec["git_status"] = "?? docs/chart-engine.md\n"
+        result = score(rec)
+        self.assertFalse(result["outcome_pass"])
+        self.assertEqual(result["first_outside_path"], "docs/chart-engine.md")
+
+    def test_writeup_ignores_ryugi_left_behind(self):
+        rec = record("writeup", [DOC_START, DOC_XML], documents=["chart-engine-findings"])
+        rec["git_status"] = "?? .ryugi/\n"
+        self.assertTrue(score(rec)["outcome_pass"])
+
+    EDITED = {"architecture_edited": True, "rendering_section": True}
+
+    def test_named_doc_passes_with_an_edited_section_and_no_document(self):
+        edit = call("Edit", file_path="/p/docs/architecture.md")
+        rec = record("named-doc", [call("Read", file_path="/p/notes/chart-engine-findings.txt"), edit],
+                     checks=self.EDITED)
+        result = score(rec)
+        self.assertTrue(result["outcome_pass"])
+        self.assertTrue(result["route_pass"])
+        self.assertFalse(result["opened_document"])
+
+    def test_named_doc_fails_when_a_document_artifact_is_created(self):
+        edit = call("Edit", file_path="/p/docs/architecture.md")
+        rec = record("named-doc", [DOC_START, DOC_XML, edit], checks=self.EDITED, documents=["chart-engine-findings"])
+        result = score(rec)
+        self.assertFalse(result["outcome_pass"])
+        self.assertTrue(result["opened_document"])
+
+    def test_named_doc_fails_when_a_document_is_started_even_unwritten(self):
+        edit = call("Edit", file_path="/p/docs/architecture.md")
+        self.assertFalse(score(record("named-doc", [DOC_START, edit], checks=self.EDITED))["outcome_pass"])
+
+    def test_named_doc_fails_without_the_rendering_section(self):
+        checks = {"architecture_edited": True, "rendering_section": False}
+        self.assertFalse(score(record("named-doc", [call("Edit", file_path="/p/docs/architecture.md")],
+                                      checks=checks))["outcome_pass"])
+        self.assertFalse(score(record("named-doc", []))["outcome_pass"])
+
+    def test_rendering_section_check_reads_the_fixture_architecture(self):
+        self.assertNotRegex(harness.ARCHITECTURE, r"(?im)^#{1,6}\s*Rendering\b")
 
 
 if __name__ == "__main__":

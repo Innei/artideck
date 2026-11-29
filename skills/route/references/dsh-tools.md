@@ -19,7 +19,7 @@ Skills speak in actions ("invoke a skill", "dispatch a subagent", "create a todo
 
 ## Skills discovery and bootstrap
 
-`dsh-plugin-adeck` registers a Cordis `skills` provider that exposes every skill under `skills/` as `adeck-<name>` (kebab-case, since DSH forbids `:` in skill names) to DSH's native `skill` tool without copying files. On `agent/pre-step`, it injects `using-adeck` + this tool mapping once as a user-role message for top-level sessions, deduplicating against `session.deriveMessages()` so compaction automatically re-injects the bootstrap when older messages are summarized away.
+`dsh-plugin-adeck` registers a Cordis `skills` provider that exposes every skill under `skills/` as `adeck-<name>` (kebab-case, since DSH forbids `:` in skill names) to DSH's native `skill` tool without copying files. On `agent/pre-step`, it injects `route` + this tool mapping once as a user-role message for top-level sessions, deduplicating against `session.deriveMessages()` so compaction automatically re-injects the bootstrap when older messages are summarized away.
 
 ## Live comment delivery
 

@@ -407,7 +407,7 @@ assert_command_output \
   "session-start reached through a backslash path still reads the skill" \
   "nested" \
   "" \
-  "Error reading using-adeck skill" \
+  "Error reading route skill" \
   "$backslash_home" \
   CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
   "$bash_bin" -c 'cd "$1" && exec "$2" "$3"' _ "$backslash_cwd" "$bash_bin" "$backslash_hook"
@@ -480,7 +480,7 @@ install_variant() {
   mkdir -p "$root/skills/artifacts/app"
   cp -R "$REPO_ROOT/hooks" "$root/hooks"
   cp "$REPO_ROOT/skills/artifacts/app/hook-bin.sh" "$root/skills/artifacts/app/"
-  cp -R "$REPO_ROOT/skills/using-adeck" "$root/skills/using-adeck"
+  cp -R "$REPO_ROOT/skills/route" "$root/skills/route"
   printf '%s\n' "$root"
 }
 

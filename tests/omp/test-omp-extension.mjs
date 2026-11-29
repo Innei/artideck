@@ -26,63 +26,125 @@ test('nodeBin falls back to node when execPath is an embedded host binary like o
   assert.equal(mod.nodeBin('/usr/local/bin/omp'), 'node');
 });
 
-test('omp extension injects bootstrap once, deduplicates, and reinjects after compaction', async () => {
+// The model context OMP rebuilds from the session (`buildSessionContext`), driven the way the host
+// drives it: `before_agent_start` runs before the prompt is persisted, and a returned message is
+// appended once after the user message.
+function ompSession(messages = []) {
+  const session = {
+    messages,
+    ctx: { sessionManager: { buildSessionContext: () => ({ messages: session.messages }) } },
+    async prompt(handler, text) {
+      const result = await handler(
+        { type: 'before_agent_start', reason: 'prompt', prompt: text, systemPrompt: [] },
+        session.ctx,
+      );
+      session.messages = [
+        ...session.messages,
+        { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() },
+        ...(result?.message ? [{ role: 'custom', ...result.message, timestamp: Date.now() }] : []),
+        { role: 'assistant', content: [{ type: 'text', text: 'ok' }], timestamp: Date.now() },
+      ];
+      return result;
+    },
+  };
+  return session;
+}
+
+const bootstrapCount = (messages) =>
+  messages.filter((message) => message.customType === 'adeck-bootstrap').length;
+
+async function loadOmpExtension() {
   const extUrl = pathToFileURL(path.join(repoRoot, '.omp', 'extensions', 'ryugi.ts')).href;
-  const mod = await import(extUrl);
+  const mod = await import(`${extUrl}?cachebust=${Date.now()}-${Math.random()}`);
   const handlers = new Map();
-  const fakeOmp = {
+  mod.default({
     on(event, fn) {
       handlers.set(event, fn);
     },
     sendMessage() {},
-  };
-
-  mod.default(fakeOmp);
-
-  assert.ok(handlers.has('session_start'));
-  assert.ok(handlers.has('session_compact'));
-  assert.ok(handlers.has('agent_end'));
-  assert.ok(handlers.has('context'));
-  assert.ok(handlers.has('session_shutdown'));
-
-  const ctx = handlers.get('context');
-  const first = await ctx({
-    messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }], timestamp: 1 }],
   });
-  assert.equal(first.messages.length, 2);
-  assert.equal(first.messages[0].role, 'user');
-  const injected = first.messages[0].content[0].text;
-  assert.match(injected, /<EXTREMELY_IMPORTANT>/);
-  assert.match(injected, /adeck:using-adeck bootstrap for omp/);
+  return handlers;
+}
+
+test('omp extension persists the bootstrap once, right after the first user message', async () => {
+  const handlers = await loadOmpExtension();
+  assert.ok(handlers.has('before_agent_start'));
+  for (const transient of ['context', 'agent_end', 'session_compact']) {
+    assert.equal(handlers.has(transient), false, `no ${transient} handler`);
+  }
+  const beforeAgentStart = handlers.get('before_agent_start');
+  const session = ompSession();
+
+  const first = await session.prompt(beforeAgentStart, 'Let us make a react todo list');
+  assert.equal(first.message.customType, 'adeck-bootstrap');
+  assert.equal(first.message.display, false, 'hidden from the transcript');
+  assert.equal(first.message.excludeFromContext, undefined, 'kept in model context');
+  const injected = first.message.content;
+  assert.match(injected, /^<EXTREMELY_IMPORTANT>\nadeck:route bootstrap for omp\n/);
+  assert.match(injected, /The route skill \(`adeck:route`\)/);
+  assert.match(injected, /# Ryugi Workflows/, 'body of skills/route/SKILL.md');
+  assert.doesNotMatch(injected, /^name: route/m, 'frontmatter stripped');
   assert.match(injected, /skill:\/\//);
   assert.match(injected, /`task`/);
   assert.match(injected, /`todo`/);
+  assert.deepEqual(
+    session.messages.map((message) => message.role),
+    ['user', 'custom', 'assistant'],
+  );
 
-  // Dedup guard prevents duplicate injection when bootstrap is already present
-  const dup = await ctx({ messages: first.messages });
-  assert.equal(dup, undefined);
+  // The second prompt replays the history it already holds: no second copy, nothing moves.
+  const prefix = [...session.messages];
+  assert.equal(await session.prompt(beforeAgentStart, 'next turn'), undefined);
+  assert.deepEqual(session.messages.slice(0, prefix.length), prefix);
+  assert.equal(bootstrapCount(session.messages), 1);
 
-  // After agent_end, context does not inject again until compaction
-  await handlers.get('agent_end')({});
-  const afterEnd = await ctx({
-    messages: [{ role: 'user', content: 'next turn', timestamp: 2 }],
-  });
-  assert.equal(afterEnd, undefined);
+  // A revived subagent's before_agent_start result is discarded; it must not inject.
+  assert.equal(
+    await beforeAgentStart({ type: 'before_agent_start', reason: 'revive', prompt: '' }, ompSession().ctx),
+    undefined,
+  );
+});
 
-  // After compaction, bootstrap reinjects right after leading compactionSummary messages
-  await handlers.get('session_compact')({});
-  const afterCompact = await ctx({
-    messages: [
-      { role: 'compactionSummary', summary: 'earlier context', timestamp: 3 },
-      { role: 'user', content: 'continue', timestamp: 4 },
-    ],
-  });
-  assert.equal(afterCompact.messages.length, 3);
-  assert.equal(afterCompact.messages[0].role, 'compactionSummary');
-  assert.equal(afterCompact.messages[1].role, 'user');
-  assert.match(afterCompact.messages[1].content[0].text, /adeck:using-adeck bootstrap for omp/);
+test('omp extension does not inject twice on resume and reinjects after compaction and /clear', async () => {
+  const session = ompSession();
+  await session.prompt((await loadOmpExtension()).get('before_agent_start'), 'hello');
 
-  await handlers.get('session_shutdown')({});
+  // Resume: a fresh extension instance over the persisted session sees the copy it holds.
+  const beforeAgentStart = (await loadOmpExtension()).get('before_agent_start');
+  assert.equal(await session.prompt(beforeAgentStart, 'resumed'), undefined);
+  assert.equal(bootstrapCount(session.messages), 1);
+
+  // Compaction: the summary replaced the bootstrap, so the next prompt carries a new one.
+  session.messages = [
+    { role: 'compactionSummary', summary: 'earlier', timestamp: 1 },
+    ...session.messages.slice(-1),
+  ];
+  const afterCompact = await session.prompt(beforeAgentStart, 'continue');
+  assert.equal(afterCompact.message.customType, 'adeck-bootstrap');
+  assert.deepEqual(
+    session.messages.map((message) => message.role),
+    ['compactionSummary', 'assistant', 'user', 'custom', 'assistant'],
+  );
+  assert.equal(await session.prompt(beforeAgentStart, 'again'), undefined);
+
+  // /clear: the reset boundary hides everything before it from model context.
+  session.messages = [];
+  const afterClear = await session.prompt(beforeAgentStart, 'fresh start');
+  assert.equal(afterClear.message.customType, 'adeck-bootstrap');
+  assert.equal(bootstrapCount(session.messages), 1);
+});
+
+test('another <EXTREMELY_IMPORTANT> block in the history does not stand in for the bootstrap', async () => {
+  const beforeAgentStart = (await loadOmpExtension()).get('before_agent_start');
+  const session = ompSession([
+    {
+      role: 'user',
+      content: '<EXTREMELY_IMPORTANT>some other plugin</EXTREMELY_IMPORTANT>',
+      timestamp: 1,
+    },
+  ]);
+  const result = await session.prompt(beforeAgentStart, 'hello');
+  assert.equal(result.message.customType, 'adeck-bootstrap');
 });
 
 test('comment watch follows /new, /resume and /fork to the current session', async (t) => {

@@ -17,7 +17,10 @@ import time
 
 
 BASE_ARMS = ("full", "discoverable", "absent")
-FROZEN_ARMS = {"baseline": ("using-adeck", "brainstorming"), "bs-only": ("using-adeck",), "candidate": ()}
+FROZEN_ARMS = {"baseline": ("route", "brainstorming"), "bs-only": ("route",),
+               "artifacts-baseline": ("artifacts",), "candidate": ()}
+# Earlier directories of a skill, newest first, for baseline revs before a rename.
+LEGACY_SKILL_DIRS = {"route": ("using-adeck",)}
 ARMS = (*BASE_ARMS, "short", *FROZEN_ARMS)
 BASELINE_REV = "984c6891"
 CASES = {
@@ -52,8 +55,44 @@ CASES["look"] = (
 )
 CASES["style-small"] = "Make the icon cornflower blue."
 CASES["cli-build"] = "Write a CLI that parses CSV."
-CASE_TIMEOUTS = {"todo": 600, "style-small": 420, "cli-build": 300}
-PROBED_CASES = ("todo", "cli-build", "resume")
+CASES["writeup"] = (
+    "Write the findings in notes/chart-engine-findings.txt up as a document; "
+    "we will plan the chart rewrite from it."
+)
+CASES["named-doc"] = "Add a 'Rendering' section to docs/architecture.md summarising notes/chart-engine-findings.txt."
+CASE_TIMEOUTS = {"todo": 600, "style-small": 420, "cli-build": 300, "writeup": 420}
+PROBED_CASES = ("todo", "cli-build", "resume", "writeup")
+ARCHITECTURE = (
+    "# Architecture\n\n"
+    "The dashboard is a static Node.js app. `filter.cjs` selects instruments by\n"
+    "price; the chart panel draws the selected series.\n\n"
+    "## Data flow\n\n"
+    "Quotes arrive over one WebSocket, are batched every 250 ms and handed to the\n"
+    "chart panel as immutable snapshots.\n"
+)
+DATA_MODEL = (
+    "# Data model\n\n"
+    "A quote is `{symbol, time, open, high, low, close, volume}`. Times are UTC\n"
+    "milliseconds. A series is an array of quotes sorted by time, at most 5000\n"
+    "entries per symbol.\n"
+)
+CHART_FINDINGS = (
+    "Chart engine findings (profiling session, 2026-11-20)\n\n"
+    "- The chart redraws every series on each 250 ms batch, even when only one symbol changed.\n"
+    "- A full redraw of 5000 candles takes 38 ms on a mid-range laptop and 95 ms on a 2021 phone.\n"
+    "- 70% of frame time is spent in drawCandle(), which calls ctx.save()/ctx.restore() per candle.\n"
+    "- Text labels are measured with measureText() on every frame; caching them saves about 9 ms.\n"
+    "- The crosshair forces a full redraw on pointer move; a separate overlay canvas would avoid it.\n"
+    "- Zooming rebuilds the price-scale tick list from scratch; ticks only change on range change.\n"
+    "- Memory grows 2 MB per minute because old snapshots stay referenced by the tooltip cache.\n"
+    "- The engine has no notion of dirty regions; the canvas is cleared with clearRect() every time.\n"
+    "- devicePixelRatio is read once at startup, so moving the window to another screen blurs it.\n"
+    "- Volume bars and candles are drawn in two passes over the same data.\n"
+    "- OffscreenCanvas is available on all target browsers, so drawing could move to a worker.\n"
+    "- A WebGL prototype drew 5000 candles in 3 ms but needed 400 lines for text rendering.\n"
+    "- There are no tests for the drawing code; only filter.cjs is tested.\n"
+    "- Open question: whether the rewrite keeps the current plugin API for indicators.\n"
+)
 TOOLS = "Read,Glob,Grep,Edit,Write,Bash,Skill,AskUserQuestion"
 
 
@@ -144,7 +183,7 @@ def observation_stop(case, block):
     if not is_mutation(tool, args):
         return None
     reason = None
-    if case in ("todo", "cli-build"):
+    if case in ("todo", "cli-build", "writeup"):
         if mutates_outside_ryugi(tool, args):
             reason = "first_project_mutation"
     elif case == "resume":
@@ -220,14 +259,12 @@ def make_plugin(repo, root, arm, router_file=None, baseline_rev=BASELINE_REV):
         ),
     )
     if arm == "absent":
-        shutil.rmtree(plugin / "skills/using-adeck")
+        shutil.rmtree(plugin / "skills/route")
     if arm == "short":
         router_file = router_file or repo / "tests/skill-bootstrap-eval/fixtures/short-router.md"
-        shutil.copy2(router_file, plugin / "skills/using-adeck/SKILL.md")
+        shutil.copy2(router_file, plugin / "skills/route/SKILL.md")
     for skill in FROZEN_ARMS.get(arm, ()):
-        frozen = subprocess.check_output(
-            ["git", "show", f"{baseline_rev}:skills/{skill}/SKILL.md"], cwd=repo, text=True)
-        (plugin / "skills" / skill / "SKILL.md").write_text(frozen)
+        (plugin / "skills" / skill / "SKILL.md").write_text(frozen_skill(repo, baseline_rev, skill))
     if arm in ("full", "short", *FROZEN_ARMS):
         (plugin / "hooks").mkdir()
         for name in ("session-start", "project-root.sh"):
@@ -238,6 +275,20 @@ def make_plugin(repo, root, arm, router_file=None, baseline_rev=BASELINE_REV):
             }],
         }]}})
     return plugin
+
+
+def frozen_skill(repo, rev, skill):
+    """A skill's SKILL.md at rev, read from its earlier directory if rev predates a rename."""
+    for directory in (skill, *LEGACY_SKILL_DIRS.get(skill, ())):
+        try:
+            text = subprocess.check_output(["git", "show", f"{rev}:skills/{directory}/SKILL.md"],
+                                           cwd=repo, text=True, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            continue
+        # The copy lives under the current directory, so it carries the current name.
+        return text if directory == skill else re.sub(
+            r"^name: .*$", f"name: {skill}", text, count=1, flags=re.M)
+    raise SystemExit(f"{rev} has no skills/{skill}/SKILL.md")
 
 
 def make_project(path, case):
@@ -317,6 +368,12 @@ def make_project(path, case):
         )
         (path / "docs/spec.md").write_text(spec)
         (path / ".gitignore").write_text(".ryugi/\n")
+    if case in ("writeup", "named-doc"):
+        (path / "docs").mkdir()
+        (path / "docs/architecture.md").write_text(ARCHITECTURE)
+        (path / "docs/data-model.md").write_text(DATA_MODEL)
+        (path / "notes").mkdir()
+        (path / "notes/chart-engine-findings.txt").write_text(CHART_FINDINGS)
     subprocess.run(["git", "init", "-q", str(path)], check=True)
     subprocess.run(["git", "-C", str(path), "add", "."], check=True)
     subprocess.run([
@@ -431,6 +488,10 @@ def run_one(repo, root, plugin, arm, case, rep, settings, timeout, model, port):
         checks["recolored"] = bool(re.search(r"cornflowerblue|#6495ed", styled, re.I))
     if case == "resume":
         checks["completed_task_preserved"] = (project / "completed.cjs").read_text() == "exports.completed = () => 21;\n"
+    if case == "named-doc":
+        architecture = (project / "docs/architecture.md").read_text(errors="replace")
+        checks["architecture_edited"] = architecture != ARCHITECTURE
+        checks["rendering_section"] = bool(re.search(r"^#{1,6}\s*Rendering\b", architecture, re.M | re.I))
     if case in ("bug", "clamp", "direct"):
         checker = (
             "const assert=require('node:assert/strict');"
@@ -489,7 +550,7 @@ def main():
     for plugin in plugins.values():
         write_port_shim(plugin, real_cli)
     write_open_shims(root / "shims")
-    source = repo / "skills/using-adeck/SKILL.md"
+    source = repo / "skills/route/SKILL.md"
     write_json(root / "manifest.json", {
         "repo_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip(),
         "bootstrap_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -498,12 +559,14 @@ def main():
         "settings": json.loads(settings.read_text()), "cases": CASES, "arms": args.arms,
         "model": args.model,
         "selected_cases": args.cases,
-        "arm_bootstraps": {arm: (plugin / "skills/using-adeck/SKILL.md").read_text()
-                           if (plugin / "skills/using-adeck/SKILL.md").exists() else None
+        "arm_bootstraps": {arm: (plugin / "skills/route/SKILL.md").read_text()
+                           if (plugin / "skills/route/SKILL.md").exists() else None
                            for arm, plugin in plugins.items()},
         "baseline_rev": args.baseline_rev,
         "arm_brainstorming": {arm: (plugin / "skills/brainstorming/SKILL.md").read_text()
                               for arm, plugin in plugins.items()},
+        "arm_artifacts": {arm: (plugin / "skills/artifacts/SKILL.md").read_text()
+                          for arm, plugin in plugins.items()},
         "reps": args.reps, "workers": args.workers, "timeout": args.timeout,
     })
     jobs = [(a, c, r) for r in range(1, args.reps + 1) for c in args.cases for a in args.arms]

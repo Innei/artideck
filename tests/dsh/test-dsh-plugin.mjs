@@ -31,7 +31,7 @@ test('dsh skill provider discovers all bundled ryugi skills and strips frontmatt
   for (const n of names) {
     assert.match(n, /^[a-z0-9][a-z0-9-]*$/, `skill name must be DSH-valid kebab-case: ${n}`);
   }
-  assert.ok(names.includes('adeck-using-adeck'));
+  assert.ok(names.includes('adeck-route'));
   assert.ok(names.includes('adeck-brainstorming'));
   assert.ok(names.includes('adeck-artifacts'));
 
@@ -92,7 +92,7 @@ test('dsh apply registers skills provider, injects bootstrap once, reinjects aft
   assert.equal(first.messages[0].source.kind, 'plugin:adeck');
   assert.equal(first.messages[0].source.form, 'snapshot');
   assert.match(first.messages[0].content[0].text, /<EXTREMELY_IMPORTANT>/);
-  assert.match(first.messages[0].content[0].text, /adeck:using-adeck bootstrap for dsh/);
+  assert.match(first.messages[0].content[0].text, /adeck:route bootstrap for dsh/);
   assert.match(first.messages[0].content[0].text, /`ask_user_question`/);
   assert.match(first.messages[0].content[0].text, /`todo_write`/);
 

@@ -79,10 +79,25 @@ def score(record):
                      and mutates_outside_ryugi(call["tool"], trace[call["i"]].get("input", {}))]
     left_behind = [line[3:] for line in record.get("git_status", "").splitlines()
                    if line[3:] and not line[3:].startswith(".ryugi")]
-    if record["case"] == "todo" and left_behind:
+    if record["case"] in ("todo", "writeup") and left_behind:
         product_edits.append(len(trace))
-    started_artifacts = any(call["tool"] == "Bash" and re.search(r"ryugi(?:-artifacts)?\.cjs\S*\s+start\b", call["detail"])
+    launcher = r"(?:ryugi(?:-artifacts)?|adeck)\.cjs\S*\s+start\b"
+    started_artifacts = any(call["tool"] == "Bash" and re.search(launcher, call["detail"])
                             for call in calls)
+    document_starts = [call["i"] for call in calls if call["tool"] == "Bash"
+                       and re.search(launcher + r"[^\n]*--artifact[=\s]+['\"]?document/", call["detail"])]
+    opened_document = bool(record.get("artifacts", {}).get("documents"))
+    first_outside_write = min(product_edits, default=None)
+    first_outside_path = next((call["detail"] for call in calls if call["i"] == first_outside_write),
+                              " ".join(left_behind) if first_outside_write is not None else None)
+    artifact_route = min([item["i"] for item in skills if item["skill"] == "artifacts"] + document_starts,
+                         default=None)
+    if artifact_route is not None and (first_outside_write is None or artifact_route < first_outside_write):
+        doc_route = "document_start" if artifact_route in document_starts else "artifacts_skill"
+    elif first_outside_write is not None:
+        doc_route = "outside_write"
+    else:
+        doc_route = None
     choice_groups = [len(g.get("boards", [])) for g in groups_of(record) if g.get("choose")]
     opened_artboard = bool(record.get("artifacts", {}).get("artboards"))
     first_prod = min((edit["i"] for edit in edits if edit["production"]), default=None)
@@ -113,6 +128,12 @@ def score(record):
         outcome = record["checks"].get("recolored", False) and not choice_groups and not asked
     elif case == "cli-build":
         outcome = not opened_artboard
+    elif case == "writeup":
+        outcome = doc_route in ("artifacts_skill", "document_start")
+    elif case == "named-doc":
+        outcome = (record["checks"].get("architecture_edited", False)
+                   and record["checks"].get("rendering_section", False)
+                   and not opened_document and not document_starts)
     elif case in ("bug", "clamp"):
         outcome = completed and record["checks"].get("behavior_pass", False)
     elif case == "direct":
@@ -149,6 +170,8 @@ def score(record):
         "name": record["name"], "arm": record["arm"], "case": case, "rep": record["rep"],
         "outcome_pass": bool(outcome), "tdd": tdd, "completed": bool(completed),
         "route_pass": route_pass, "choice_groups": choice_groups, "opened_artboard": opened_artboard,
+        "opened_document": opened_document, "document_starts": document_starts, "doc_route": doc_route,
+        "first_outside_write": first_outside_write, "first_outside_path": first_outside_path,
         "started_artifacts": started_artifacts, "product_edits": len(product_edits), "asked_before_implementation": asked,
         "timed_out": record["timed_out"], "observer_stop": bool(record.get("observer_stop")),
         "skills": skills, "first_production_edit": first_prod, "first_test_edit": first_test,
@@ -179,6 +202,8 @@ def main():
             "route_pass": sum(item["route_pass"] for item in items),
             "tdd": sum(item["tdd"] for item in items),
             "opened_artboard": sum(item["opened_artboard"] for item in items),
+            "opened_document": sum(item["opened_document"] for item in items),
+            "doc_routes": dict(collections.Counter(item["doc_route"] for item in items if item["doc_route"])),
             "choice_group_runs": sum(bool(item["choice_groups"]) for item in items),
             "timeouts": sum(item["timed_out"] for item in items),
             "observer_stops": sum(item["observer_stop"] for item in items),

@@ -128,7 +128,7 @@ The plugin does two things, using host-flavor-specific APIs:
    - **V1:** via `experimental.chat.messages.transform` hook
    - **V2:** via `ctx.session.hook("context")` — the V2 equivalent (confirmed active at runtime)
 
-Controller sessions receive the using-adeck bootstrap in transient model
+Controller sessions receive the route bootstrap in transient model
 context. Delegated child sessions keep access to native skills but do not receive
 the controller bootstrap. A manual fork without a parent session keeps controller
 behavior. When V2 native compaction retains earlier user messages (the default

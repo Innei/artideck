@@ -43,7 +43,7 @@ Then the written design plus [landing.md](landing.md), approved, goes to adeck:e
   - `Waiting on you: a reply. Next: the written design.` (when the whole-product pages are drawn)
   - `Waiting on you: approval of the written design. Next: adeck:executing-specs.` (when you hand over the written design)
 
-  Then the link and what this round decides. This line is the "state, first line" of adeck:using-adeck's final message; never drop it for the list that follows.
+  Then the link and what this round decides. This line is the "state, first line" of adeck:route's final message; never drop it for the list that follows.
 
 - The written design is a round of its own: write it, hand it over, stop. Code starts only after their reply to the written design, through adeck:executing-specs.
 - No token code, token files or design docs in the product before the whole-product pages are accepted. Boards share `pages/tokens.css` and a CSS file under `pages/`.

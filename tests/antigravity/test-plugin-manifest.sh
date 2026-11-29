@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validate the native Antigravity plugin: the Marketplace manifest, the skill
-# description agy relies on to bootstrap using-adeck, the Antigravity hooks
+# description agy relies on to bootstrap route, the Antigravity hooks
 # configuration, and the repo layout agy depends on. CI-safe; when `agy` is on
 # PATH, also runs `agy plugin validate` against the repo and `agy plugin
 # validate --strict` against a staged native Antigravity plugin.
@@ -77,13 +77,13 @@ if not any(entry.get("path") == ".antigravity-plugin/plugin.json"
            for entry in version_config.get("files", [])):
     fail(".version-bump.json does not register .antigravity-plugin/plugin.json")
 
-# --- Bootstrap: agy lists each skill's description, and using-adeck's
+# --- Bootstrap: agy lists each skill's description, and route's
 # description + SessionStart hook get the model to load it at session start.
-skill_md = (root / "skills" / "using-adeck" / "SKILL.md").read_text(encoding="utf-8")
+skill_md = (root / "skills" / "route" / "SKILL.md").read_text(encoding="utf-8")
 frontmatter = re.match(r"---\n(.*?)\n---\n", skill_md, re.DOTALL)
 description = frontmatter and re.search(r"^description:(.*)$", frontmatter.group(1), re.MULTILINE)
 if not description or "Use when starting any conversation" not in description.group(1):
-    fail("using-adeck description no longer says 'Use when starting any "
+    fail("route description no longer says 'Use when starting any "
          "conversation'; Antigravity relies on it to bootstrap")
 
 # --- Antigravity hooks template --------------------------------------------

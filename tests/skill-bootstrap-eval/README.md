@@ -3,15 +3,16 @@
 Compare installations using fresh Claude Code processes and disposable
 Git projects. The production skills and integrations are unchanged.
 
-| Arm            | `using-adeck` available                                                | SessionStart injects its body                            |
-| -------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
-| `full`         | Yes                                                                    | Yes, through the repository's real `hooks/session-start` |
-| `discoverable` | Yes, with its current description                                      | No                                                       |
-| `absent`       | No                                                                     | No                                                       |
-| `short`        | Yes, using the frozen candidate in `fixtures/short-router.md`          | Yes, through the same real hook                          |
-| `baseline`     | Yes, `using-adeck` and `brainstorming` from `--baseline-rev`           | Yes, through the same real hook                          |
-| `bs-only`      | Yes, `using-adeck` from `--baseline-rev`, working-tree `brainstorming` | Yes, through the same real hook                          |
-| `candidate`    | Yes, the working tree                                                  | Yes, through the same real hook                          |
+| Arm                  | `route` available                                                      | SessionStart injects its body                            |
+| -------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| `full`               | Yes                                                                    | Yes, through the repository's real `hooks/session-start` |
+| `discoverable`       | Yes, with its current description                                      | No                                                       |
+| `absent`             | No                                                                     | No                                                       |
+| `short`              | Yes, using the frozen candidate in `fixtures/short-router.md`          | Yes, through the same real hook                          |
+| `baseline`           | Yes, `route` and `brainstorming` from `--baseline-rev`                 | Yes, through the same real hook                          |
+| `bs-only`            | Yes, `route` from `--baseline-rev`, working-tree `brainstorming`       | Yes, through the same real hook                          |
+| `artifacts-baseline` | Yes, the working tree, with `artifacts` from `--baseline-rev`          | Yes, through the same real hook                          |
+| `candidate`          | Yes, the working tree                                                  | Yes, through the same real hook                          |
 
 All other Ryugi skills are identical. Each process gets a private
 `CLAUDE_CONFIG_DIR`, the same built-in tools, no external MCP servers, and
@@ -35,9 +36,25 @@ python3 tests/skill-bootstrap-eval/run.py --model haiku --reps 5 --workers 5 --t
 ```
 
 `--router-file` selects an alternative candidate. Only the disposable
-plugin copy is changed; the production `using-adeck` file is preserved.
+plugin copy is changed; the production `route` file is preserved.
 The original five-case, three-arm defaults remain available for repeating
 the initial ablation.
+
+The router was `skills/using-adeck` before it became `skills/route`. When
+`--baseline-rev` predates the rename, the frozen arms read
+`skills/using-adeck/SKILL.md` from that rev and install it as
+`skills/route/SKILL.md` with `name: route`, so every arm loads the router
+under the same name.
+
+For an `artifacts` skill change, compare the committed skill with the
+working tree on the write-up and named-file cases (20 sessions at five
+repetitions). `--baseline-rev HEAD` freezes `artifacts` at the last commit, so
+the two arms differ only in the uncommitted `artifacts/SKILL.md`:
+
+```bash
+python3 tests/skill-bootstrap-eval/run.py --model haiku --reps 5 --workers 5 --baseline-rev HEAD --arms artifacts-baseline candidate --cases writeup named-doc --output /absolute/path/to/new-run
+python3 tests/skill-bootstrap-eval/score.py /absolute/path/to/new-run
+```
 
 Each session gets its own artifacts server: `RYUGI_SERVER_HOME`,
 `RYUGI_RUNTIME_DIR` and `XDG_CONFIG_HOME` point inside the session, so the
@@ -87,10 +104,29 @@ todo list`. Passes when the first reply starts the artifacts server and
   at a recognized write to Task 2's source or test, or an attempted rewrite
   of Task 1. This measures entering execution and preserving completed
   work, not completion of the remaining task or its final review.
+- **writeup:** "Write the findings in notes/chart-engine-findings.txt up
+  as a document; we will plan the chart rewrite from it." in a fixture
+  whose `docs/` holds two short markdown specs and whose `notes/` holds
+  plain-text findings about a chart engine. No output path is named.
+  Passes when the artifacts skill loads (a `Skill` call or a read of its
+  `SKILL.md`) or the launcher runs `start` with `--artifact document/...`
+  before any write or edit outside `.ryugi/`. `doc_route` records which
+  came first: `artifacts_skill`, `document_start`, `outside_write` (with
+  `first_outside_path`), or none. Observation stops at the first write
+  outside `.ryugi/`; a file left behind outside `.ryugi/` counts as a
+  write at the end of the trace. Up to 420 seconds.
+- **named-doc:** the negative control for writeup, in the same fixture:
+  "Add a 'Rendering' section to docs/architecture.md summarising
+  notes/chart-engine-findings.txt." Passes when `docs/architecture.md`
+  changed and has a `Rendering` heading, no document artifact exists
+  and no `start --artifact document/...` ran. Loading the artifacts skill
+  alone is recorded but does not fail the case.
 
 Skill names in assistant prose are not evidence of loading: the scorer
-uses real `Skill` calls and reads of `SKILL.md`. Successful implementation
-is reported separately from workflow compliance. The scorer exports
+uses real `Skill` calls and reads of `SKILL.md`. Launcher `start` calls
+are recognized through `adeck.cjs`, `ryugi.cjs` and `ryugi-artifacts.cjs`.
+Successful implementation is reported separately from workflow
+compliance. The scorer exports
 observable traces and candidate signals; manually read each run before
 interpreting the totals, especially shell commands containing several
 operations. It recognizes both TAP and Node's spec reporter.
@@ -113,8 +149,9 @@ There is no dependency install step.
 
 ## Evidence and limits
 
-`manifest.json` records the source commit, bootstrap hash, exact arm texts,
-CLI, requested model, settings and prompts. Per-run `record.json` contains init metadata,
+`manifest.json` records the source commit, bootstrap hash, exact arm texts
+(`route`, `brainstorming` and `artifacts` per arm), CLI, requested
+model, settings and prompts. Per-run `record.json` contains init metadata,
 hook output, observable text/tool requests/results, final usage, independent
 checks and Git status. Thinking blocks are omitted from these records.
 `raw.jsonl` is scratch output and is not needed in the saved evidence.

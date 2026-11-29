@@ -17,7 +17,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../..');
 const packageJsonPath = resolve(repoRoot, 'package.json');
 const extensionPath = resolve(repoRoot, '.pi/extensions/ryugi.ts');
-const piToolsPath = resolve(repoRoot, 'skills/using-adeck/references/pi-tools.md');
+const piToolsPath = resolve(repoRoot, 'skills/route/references/pi-tools.md');
 
 async function readPackageJson() {
   return JSON.parse(await readFile(packageJsonPath, 'utf8'));
@@ -74,73 +74,93 @@ test('extension leaves package skill discovery to Pi and registers lifecycle hoo
     0,
     'extension must not bypass package skill filters',
   );
-  for (const event of ['session_start', 'session_compact', 'context', 'agent_end']) {
+  for (const event of ['session_start', 'session_shutdown', 'before_agent_start']) {
     assert.equal((handlers.get(event) ?? []).length, 1, `missing ${event} handler`);
   }
-  assert.equal((handlers.get('session_before_compact') ?? []).length, 0);
+  for (const transient of ['context', 'agent_end', 'session_compact', 'session_before_compact']) {
+    assert.equal((handlers.get(transient) ?? []).length, 0, `no ${transient} handler`);
+  }
 });
 
-test('startup context injects the bootstrap as one user message until agent_end', async (t) => {
-  const { handlers } = await loadExtension();
-  const sessionStart = firstHandler(handlers, 'session_start');
-  const context = firstHandler(handlers, 'context');
-  const agentEnd = firstHandler(handlers, 'agent_end');
-
-  const ctx = { cwd: tmpdir(), sessionManager: { getSessionId: () => session } };
-  await sessionStart({ type: 'session_start', reason: 'startup' }, ctx);
-  t.after(() => firstHandler(handlers, 'session_shutdown')({ type: 'session_shutdown' }, ctx));
-
-  const originalMessages = [
-    {
-      role: 'user',
-      content: [{ type: 'text', text: 'Let us make a react todo list' }],
-      timestamp: 1,
+// The compaction-aware entries Pi rebuilds model context from (`buildContextEntries`), driven the
+// way the host drives them: `before_agent_start` runs before the prompt is persisted, and a returned
+// message is stored as a `custom_message` entry right after the user message.
+function piSession(entries = []) {
+  const session = {
+    entries,
+    ctx: { sessionManager: { buildContextEntries: () => session.entries } },
+    async prompt(handler, text) {
+      const result = await handler(
+        { type: 'before_agent_start', prompt: text, systemPrompt: '' },
+        session.ctx,
+      );
+      const user = { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() };
+      const reply = { role: 'assistant', content: [{ type: 'text', text: 'ok' }], timestamp: Date.now() };
+      session.entries = [
+        ...session.entries,
+        { type: 'message', message: user },
+        ...(result?.message ? [{ type: 'custom_message', ...result.message }] : []),
+        { type: 'message', message: reply },
+      ];
+      return result;
     },
-  ];
-  const result = await context({ type: 'context', messages: originalMessages }, {});
+  };
+  return session;
+}
 
-  assert.equal(result.messages.length, 2);
-  assert.equal(result.messages[0].role, 'user');
-  assert.match(textOf(result.messages[0]), /You have Artideck/);
-  assert.match(textOf(result.messages[0]), /Pi tool mapping/);
-  assert.equal(result.messages[1], originalMessages[0]);
+const bootstrapCount = (entries) =>
+  entries.filter((entry) => entry.customType === 'adeck-bootstrap').length;
 
-  const repeatedProviderRequest = await context(
-    { type: 'context', messages: originalMessages },
-    {},
+test('the bootstrap is persisted once, right after the first user message', async () => {
+  const { handlers } = await loadExtension();
+  const beforeAgentStart = firstHandler(handlers, 'before_agent_start');
+  const session = piSession();
+
+  const first = await session.prompt(beforeAgentStart, 'Let us make a react todo list');
+  assert.equal(first.message.customType, 'adeck-bootstrap');
+  assert.equal(first.message.display, false, 'hidden from the transcript');
+  assert.match(textOf(first.message), /^<EXTREMELY_IMPORTANT>\nadeck:route bootstrap for pi\n/);
+  assert.match(textOf(first.message), /The route skill \(`adeck:route`\)/);
+  assert.match(textOf(first.message), /# Ryugi Workflows/, 'body of skills/route/SKILL.md');
+  assert.match(textOf(first.message), /Pi tool mapping/);
+  assert.deepEqual(
+    session.entries.map((entry) => entry.message?.role ?? entry.type),
+    ['user', 'custom_message', 'assistant'],
   );
-  assert.equal(repeatedProviderRequest.messages.length, 2);
-  assert.match(textOf(repeatedProviderRequest.messages[0]), /You have Artideck/);
 
-  const alreadyInjected = await context({ type: 'context', messages: result.messages }, {});
-  assert.equal(alreadyInjected, undefined, 'bootstrap should not duplicate when already present');
-
-  await agentEnd({ type: 'agent_end', messages: [] }, {});
-  const afterEnd = await context({ type: 'context', messages: originalMessages }, {});
-  assert.equal(afterEnd, undefined, 'startup bootstrap should clear after agent_end');
+  // The second prompt replays the history it already holds: no second copy, nothing moves.
+  const prefix = [...session.entries];
+  assert.equal(await session.prompt(beforeAgentStart, 'next turn'), undefined);
+  assert.deepEqual(session.entries.slice(0, prefix.length), prefix);
+  assert.equal(bootstrapCount(session.entries), 1);
 });
 
-test('session_compact injects bootstrap after compaction summaries, not before compaction', async () => {
-  const { handlers } = await loadExtension();
-  const sessionCompact = firstHandler(handlers, 'session_compact');
-  const context = firstHandler(handlers, 'context');
+test('the bootstrap is not injected twice on resume and comes back after compaction', async () => {
+  const session = piSession();
+  await session.prompt(firstHandler((await loadExtension()).handlers, 'before_agent_start'), 'hello');
 
-  await sessionCompact({ type: 'session_compact', compactionEntry: {}, fromExtension: false }, {});
+  // Resume: a fresh extension instance over the persisted session sees the copy it holds.
+  const beforeAgentStart = firstHandler((await loadExtension()).handlers, 'before_agent_start');
+  assert.equal(await session.prompt(beforeAgentStart, 'resumed'), undefined);
+  assert.equal(bootstrapCount(session.entries), 1);
 
-  const summary = {
-    role: 'compactionSummary',
-    summary: 'Prior work summary',
-    tokensBefore: 123,
-    timestamp: 1,
-  };
-  const user = { role: 'user', content: [{ type: 'text', text: 'Continue' }], timestamp: 2 };
-  const result = await context({ type: 'context', messages: [summary, user] }, {});
+  // Compaction: the summary replaced the bootstrap, so the next prompt carries a new one.
+  session.entries = [
+    { type: 'compaction', summary: 'Prior work summary', tokensBefore: 123 },
+    ...session.entries.slice(-1),
+  ];
+  const afterCompact = await session.prompt(beforeAgentStart, 'Continue');
+  assert.equal(afterCompact.message.customType, 'adeck-bootstrap');
+  assert.deepEqual(
+    session.entries.map((entry) => entry.message?.role ?? entry.type),
+    ['compaction', 'assistant', 'user', 'custom_message', 'assistant'],
+  );
+  assert.equal(await session.prompt(beforeAgentStart, 'again'), undefined);
+  assert.equal(bootstrapCount(session.entries), 1);
 
-  assert.equal(result.messages.length, 3);
-  assert.equal(result.messages[0], summary);
-  assert.equal(result.messages[1].role, 'user');
-  assert.match(textOf(result.messages[1]), /You have Artideck/);
-  assert.equal(result.messages[2], user);
+  // `/new`: an empty session gets its own copy.
+  const fresh = piSession();
+  assert.equal((await fresh.prompt(beforeAgentStart, 'new')).message.customType, 'adeck-bootstrap');
 });
 
 test('pi tools reference documents pi-specific mappings', async () => {

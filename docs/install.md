@@ -43,7 +43,7 @@ harnesses read comments on request. Installation success does not certify live
 comment delivery. Start a new harness session after installation or a mode switch.
 Other integrations below remain available through their manual installation paths.
 
-In Full workflow mode, the bootstrap (`using-adeck`) makes the skills fire on their
+In Full workflow mode, the bootstrap (`route`) makes the skills fire on their
 own. Open a clean session and send:
 
 > Let's make a react todo list
@@ -137,7 +137,7 @@ Or install directly from the repository with `agy`:
 agy plugin install https://github.com/Innei/artideck
 ```
 
-When installed through the unified installer (`--harness agy` or `--harness antigravity`), Artideck stages its native `hooks.json` at the plugin root so `SessionStart` injects the `using-adeck` bootstrap automatically (in `full` mode), `PreInvocation` attaches open Artboard/document selections and unread comment reminders, `Stop` flushes changes, and the background watcher delivers browser comments and submitted choices through the local Antigravity Language Server. When installed directly from the git repository URL without the unified installer, Antigravity lists each installed skill's description and the `using-adeck` description prompts the model to load it at the start of a conversation.
+When installed through the unified installer (`--harness agy` or `--harness antigravity`), Artideck stages its native `hooks.json` at the plugin root so `SessionStart` injects the `route` bootstrap automatically (in `full` mode), `PreInvocation` attaches open Artboard/document selections and unread comment reminders, `Stop` flushes changes, and the background watcher delivers browser comments and submitted choices through the local Antigravity Language Server. When installed directly from the git repository URL without the unified installer, Antigravity lists each installed skill's description and the `route` description prompts the model to load it at the start of a conversation.
 
 The plugin also ships an optional UI sidecar (`adeck/artifacts`) that opens the local Artideck Artifacts workbench directly inside Antigravity's right-hand Auxiliary Pane (`sidecar://adeck/artifacts/`). Enable `adeck/artifacts` in Antigravity Customizations or by adding `"adeck/artifacts": { "enabled": true }` under `sidecars` in `~/.gemini/config/config.json`. When opened from a conversation with an active artifact subscription, the pane lands on that artifact automatically, follows newly opened artifacts in the conversation, and proxies live WebSocket updates from the local Artideck server.
 
@@ -263,7 +263,7 @@ pi -e /path/to/ryugi
 ```
 
 The Pi package loads the Artideck skills and a small extension that injects the
-`using-adeck` bootstrap at session startup and again after compaction. Pi has
+`route` bootstrap at session startup and again after compaction. Pi has
 native skills, so no compatibility `Skill` tool is required. Subagent and
 task-list tools remain optional Pi companion packages.
 
@@ -337,7 +337,7 @@ immediately, hooks require approval on first install. Version is tracked in
 dsh plugin --profile <profile> add link:/path/to/artideck/.dsh
 ```
 
-Add `"dsh-plugin-adeck"` to `dsh.profile.bundles` in `~/.dsh/profiles/<profile>/package.json`, then restart or reload DeepSeek Harness. The bundled Cordis plugin (`.dsh/`) registers all Artideck skills with DSH's native `skill` service (`adeck-<name>` kebab-case), injects `using-adeck` + `references/dsh-tools.md` as a deduplicated, compaction-aware user message on `agent/pre-step`, and delivers browser comments and choice submissions back to active sessions via `agent.followup` / `agent.inject`. Full guide: [README.dsh.md](README.dsh.md).
+Add `"dsh-plugin-adeck"` to `dsh.profile.bundles` in `~/.dsh/profiles/<profile>/package.json`, then restart or reload DeepSeek Harness. The bundled Cordis plugin (`.dsh/`) registers all Artideck skills with DSH's native `skill` service (`adeck-<name>` kebab-case), injects `route` + `references/dsh-tools.md` as a deduplicated, compaction-aware user message on `agent/pre-step`, and delivers browser comments and choice submissions back to active sessions via `agent.followup` / `agent.inject`. Full guide: [README.dsh.md](README.dsh.md).
 
 ## OMP (Oh My Pi)
 
@@ -351,7 +351,7 @@ For a local checkout:
 omp plugin link /path/to/ryugi
 ```
 
-Start a fresh OMP session after installing or updating. The package declares `"omp"` in `package.json`, exposing `skills/` and `.omp/extensions/ryugi.ts`, which injects `using-adeck` + OMP tool mapping on `context` (with deduplication and post-compaction re-injection) and runs `adeck-hook watch pi` to deliver browser comments and choice submissions directly to the active session. Full guide: [README.omp.md](README.omp.md).
+Start a fresh OMP session after installing or updating. The package declares `"omp"` in `package.json`, exposing `skills/` and `.omp/extensions/ryugi.ts`, which adds the `route` bootstrap + OMP tool mapping the way Claude Code's SessionStart hook does (persisted once after the first user message, added again after compaction or `/clear`) and runs `adeck-hook watch pi` to deliver browser comments and choice submissions directly to the active session. Full guide: [README.omp.md](README.omp.md).
 
 ## Writing a new integration
 

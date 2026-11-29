@@ -2,7 +2,7 @@ import os
 import re
 from pathlib import Path
 
-BOOTSTRAP_MARKER = "adeck:using-adeck bootstrap for hermes"
+BOOTSTRAP_MARKER = "adeck:route bootstrap for hermes"
 
 
 def _skills_dir() -> str:
@@ -23,7 +23,7 @@ def _skills_dir() -> str:
         os.path.realpath(os.path.join(here, "skills")),
     )
     for cand in candidates:
-        if os.path.isfile(os.path.join(cand, "using-adeck", "SKILL.md")):
+        if os.path.isfile(os.path.join(cand, "route", "SKILL.md")):
             return cand
     raise RuntimeError(
         "ryugi plugin: cannot find the skills/ tree "
@@ -58,13 +58,13 @@ def _frontmatter_value(content: str, key: str) -> str:
 
 def _build_bootstrap(skills_dir: str) -> str:
     with open(
-        os.path.join(skills_dir, "using-adeck", "SKILL.md"),
+        os.path.join(skills_dir, "route", "SKILL.md"),
         encoding="utf-8",
     ) as f:
         body = _strip_frontmatter(f.read())
 
     tools_path = os.path.join(
-        skills_dir, "using-adeck", "references", "hermes-tools.md"
+        skills_dir, "route", "references", "hermes-tools.md"
     )
     with open(tools_path, encoding="utf-8") as f:
         tool_mapping = f.read().strip()
@@ -73,9 +73,9 @@ def _build_bootstrap(skills_dir: str) -> str:
         f"<EXTREMELY_IMPORTANT>\n"
         f"{BOOTSTRAP_MARKER}\n\n"
         f"You have Artideck.\n\n"
-        f"The using-adeck skill content is included below and is already "
+        f"The route skill content is included below and is already "
         f"loaded for this Hermes session. Follow it now. "
-        f"Do not try to load using-adeck again.\n\n"
+        f"Do not try to load route again.\n\n"
         f"{body}\n\n"
         f"## Loading Ryugi Skills on Hermes\n\n"
         f"Ryugi skills are registered with Hermes' native skill loader: "

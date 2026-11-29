@@ -1,6 +1,6 @@
 ---
-name: using-adeck
-description: Use when starting any conversation - routes each task to the Ryugi workflow for its stage
+name: route
+description: Use when starting any conversation, and again whenever your human partner brings a new task mid-conversation — before reading project files, writing code, debugging, or producing a design, document, mockup or report for it
 ---
 
 <SUBAGENT-STOP>
@@ -16,7 +16,7 @@ Before you read project files or write code for a task, load the skill for its s
 - A bug, failing test or unexpected behavior: `adeck:systematic-debugging`
 - Writing implementation code: `adeck:test-driven-development`, also when your human partner says to skip discussion
 - Work built or a bug fixed in a project, and a visible bug before you fix it: `adeck:verifying`, before calling it done. A task done for your human partner in an app or website (filling a form, posting, saving a draft) is checked in that app, without the skill
-- Something to show (mockups, a design doc, a share link): `adeck:artifacts`
+- Something to show or write up (mockups, a design doc, findings or a plan written up as a document, a share link): `adeck:artifacts`
 
 Plain questions and read-only checks need no skill. Your human partner's instructions override skills. A project's own skill for a step (its design system, checking the running app, shipping) does that step.
 

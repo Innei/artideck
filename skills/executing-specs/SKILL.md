@@ -15,7 +15,7 @@ branch at the end.
 - **Don't check in between tasks.** Your human partner approved the spec and
   chose inline execution so they would not have to answer "should I
   continue?". When they speak mid-run, do what they ask, answer as
-  adeck:using-adeck says, and take the next task.
+  adeck:route says, and take the next task.
 - **Rule, don't stall.** Conflicts, ambiguities and gaps the spec is silent
   on are yours to decide. Ledger each decision, in your human partner's
   language, as `Ruling: <what you decided> — <why> — <what it costs if
@@ -169,7 +169,7 @@ after landing for a branch, or once the last claim waiting on your human
 partner has passed for work committed in place. Exploratory work finishes as
 `exploring.md` says.
 
-Your final message follows adeck:using-adeck, with the verify link and which
+Your final message follows adeck:route, with the verify link and which
 groups wait on a verdict. Offer the ways to land below in that same message.
 Landing waits until every waiting group has passed; your human partner
 picking a way is that verdict.

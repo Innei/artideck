@@ -14,17 +14,17 @@ function nodeBin(): string {
 }
 
 const EXTREMELY_IMPORTANT_MARKER = '<EXTREMELY_IMPORTANT>';
-const BOOTSTRAP_MARKER = 'adeck:using-adeck bootstrap for pi';
+const BOOTSTRAP_MARKER = 'adeck:route bootstrap for pi';
+const BOOTSTRAP_CUSTOM_TYPE = 'adeck-bootstrap';
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(extensionDir, '../..');
 const skillsDir = resolve(packageRoot, 'skills');
-const bootstrapSkillPath = resolve(skillsDir, 'using-adeck', 'SKILL.md');
+const bootstrapSkillPath = resolve(skillsDir, 'route', 'SKILL.md');
 
 let cachedBootstrap: string | null | undefined;
 
 export default function ryugiPiExtension(pi: ExtensionAPI) {
-  let injectBootstrap = true;
   let channel: { close: () => void } | undefined;
 
   const stopCommentWatch = () => {
@@ -33,7 +33,6 @@ export default function ryugiPiExtension(pi: ExtensionAPI) {
   };
 
   pi.on('session_start', async (_event, ctx) => {
-    injectBootstrap = true;
     stopCommentWatch();
     channel = watchComments(pi, ctx, ctx.cwd, ctx.sessionManager.getSessionId());
   });
@@ -42,35 +41,21 @@ export default function ryugiPiExtension(pi: ExtensionAPI) {
     stopCommentWatch();
   });
 
-  pi.on('session_compact', async () => {
-    injectBootstrap = true;
-  });
-
-  pi.on('agent_end', async () => {
-    injectBootstrap = false;
-  });
-
-  pi.on('context', async (event) => {
-    if (!injectBootstrap) return;
-    if (event.messages.some(messageContainsBootstrap)) return;
+  // Claude Code's SessionStart semantics: the bootstrap is persisted once, right after the first user
+  // message, and replayed unchanged by every later request, so the prompt-cache prefix never moves.
+  // Whether it is still in model context is read from the session itself, so a resumed session does
+  // not get a second copy, and compaction and `/new`/`/resume`/`/fork` (which leave a context without
+  // it) get a fresh one with the next prompt.
+  pi.on('before_agent_start', async (_event, ctx) => {
+    const injected = ctx.sessionManager
+      .buildContextEntries()
+      .some((entry) => entry.type === 'custom_message' && messageContainsBootstrap(entry));
+    if (injected) return;
 
     const bootstrap = getBootstrapContent();
     if (!bootstrap) return;
 
-    const bootstrapMessage = {
-      role: 'user' as const,
-      content: [{ type: 'text' as const, text: bootstrap }],
-      timestamp: Date.now(),
-    };
-
-    const insertAt = firstNonCompactionSummaryIndex(event.messages);
-    return {
-      messages: [
-        ...event.messages.slice(0, insertAt),
-        bootstrapMessage,
-        ...event.messages.slice(insertAt),
-      ],
-    };
+    return { message: { customType: BOOTSTRAP_CUSTOM_TYPE, content: bootstrap, display: false } };
   });
 }
 
@@ -209,7 +194,7 @@ ${BOOTSTRAP_MARKER}
 
 You have Artideck.
 
-The using-adeck skill content is included below and is already loaded for this Pi session. Follow it now. Do not try to load using-adeck again.
+The route skill (\`adeck:route\`) content is included below and is already loaded for this Pi session. Follow it now. Do not try to load route again.
 
 ${body}
 
@@ -240,24 +225,14 @@ Pi does not ship a standard task-list tool. If an installed todo/task tool is av
 }
 
 function messageContainsBootstrap(message: unknown): boolean {
-  const content = (message as { content?: unknown }).content;
+  if (!message || typeof message !== 'object' || !('content' in message)) return false;
+  const { content } = message;
   if (typeof content === 'string') return content.includes(BOOTSTRAP_MARKER);
-  if (!Array.isArray(content)) return false;
-  return content.some((part) => {
-    return (
-      part &&
-      typeof part === 'object' &&
-      (part as { type?: unknown }).type === 'text' &&
-      typeof (part as { text?: unknown }).text === 'string' &&
-      (part as { text: string }).text.includes(BOOTSTRAP_MARKER)
-    );
-  });
-}
-
-function firstNonCompactionSummaryIndex(messages: unknown[]): number {
-  let index = 0;
-  while ((messages[index] as { role?: unknown } | undefined)?.role === 'compactionSummary') {
-    index += 1;
-  }
-  return index;
+  return (
+    Array.isArray(content) &&
+    content.some(
+      (part) =>
+        part?.type === 'text' && typeof part.text === 'string' && part.text.includes(BOOTSTRAP_MARKER),
+    )
+  );
 }

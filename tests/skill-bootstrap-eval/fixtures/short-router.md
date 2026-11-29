@@ -1,5 +1,5 @@
 ---
-name: using-adeck
+name: route
 description: Use when choosing a Ryugi workflow for a task.
 ---
 
