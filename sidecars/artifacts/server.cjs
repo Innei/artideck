@@ -169,6 +169,7 @@ function isAllowedOrigin(origin) {
   if (origin === undefined || origin === null || origin === '') return true;
   if (typeof origin !== 'string') return false;
   if (origin === 'null') return true;
+  if (/^plugin:\/\/[a-z0-9._-]+$/.test(origin)) return true;
   if (origin !== origin.trim() || origin.endsWith('/')) return false;
   const parsed = parseLoopbackHttpUrl(origin);
   if (!parsed) return false;
@@ -293,8 +294,9 @@ function safeInlineJson(value) {
   return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
-function shellHtml({ iframeSrc, listenPort, frameNonce, conversationId }) {
+function shellHtml({ iframeSrc, listenPort, frameNonce, conversationId, initialTarget }) {
   const safeConv = safeInlineJson(conversationId || '');
+  const safeTarget = safeInlineJson(initialTarget || null);
   const safeEnterBase = safeInlineJson(
     `http://127.0.0.1:${listenPort}/_ryugi_sidecar/enter?nonce=${frameNonce}`,
   );
@@ -343,62 +345,51 @@ function shellHtml({ iframeSrc, listenPort, frameNonce, conversationId }) {
       if (!convId) return;
 
       var enterBase = ${safeEnterBase};
+      var lastTarget = ${safeTarget};
       var frame = document.querySelector('iframe');
-      var backoffMs = 2000;
+      var statusUrl = '/_ryugi_sidecar/status?conversationId=' + encodeURIComponent(convId);
+      var timer = null;
+      var polling = false;
 
-      function connectWatch() {
-        fetch('/_ryugi_sidecar/watch?conversationId=' + encodeURIComponent(convId), {
-          cache: 'no-store',
-        })
-          .then(function (res) {
-            if (!res.ok || !res.body) throw new Error('watch-unavailable');
-            backoffMs = 2000;
-            var reader = res.body.getReader();
-            var decoder = new TextDecoder();
-            var buffer = '';
+      function schedule() {
+        if (timer || polling || document.hidden) return;
+        timer = setTimeout(function () {
+          timer = null;
+          poll();
+        }, 2000);
+      }
 
-            function pump() {
-              return reader.read().then(function (chunk) {
-                if (chunk.done) throw new Error('watch-closed');
-                buffer += decoder.decode(chunk.value, { stream: true });
-                var lines = buffer.split('\\n');
-                buffer = lines.pop() || '';
-                for (var i = 0; i < lines.length; i += 1) {
-                  var line = lines[i].trim();
-                  if (!line) continue;
-                  try {
-                    var msg = JSON.parse(line);
-                    if (
-                      msg &&
-                      msg.type === 'navigate' &&
-                      typeof msg.targetPath === 'string' &&
-                      msg.targetPath.indexOf('/') === 0 &&
-                      msg.targetPath.indexOf('//') !== 0 &&
-                      frame
-                    ) {
-                      frame.src =
-                        enterBase +
-                        '&to=' +
-                        encodeURIComponent(msg.targetPath) +
-                        '&conv=' +
-                        encodeURIComponent(convId);
-                    }
-                  } catch (_) {}
-                }
-                return pump();
-              });
-            }
+      function follow(data) {
+        if (!data || !data.ready || typeof data.targetPath !== 'string') return;
+        var target = data.targetPath;
+        if (target === lastTarget || target.indexOf('/') !== 0 || target.indexOf('//') === 0 || !frame) return;
+        lastTarget = target;
+        frame.src = enterBase + '&to=' + encodeURIComponent(target) + '&conv=' + encodeURIComponent(convId);
+      }
 
-            return pump();
-          })
-          .catch(function () {
-            var wait = backoffMs;
-            backoffMs = Math.min(backoffMs * 2, 10000);
-            setTimeout(connectWatch, wait);
+      function poll() {
+        if (polling || document.hidden) return;
+        polling = true;
+        fetch(statusUrl, { cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(follow)
+          .catch(function () {})
+          .then(function () {
+            polling = false;
+            schedule();
           });
       }
 
-      connectWatch();
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          clearTimeout(timer);
+          timer = null;
+        } else if (!timer) {
+          poll();
+        }
+      });
+
+      schedule();
     })();
   </script>
 </body>
@@ -638,92 +629,6 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
     return value;
   };
 
-  const watchClients = new Set();
-  let fsWatcher = null;
-  let watchedDir = null;
-  let watchDebounceTimer = null;
-
-  const stopSubscriptionWatcher = () => {
-    if (watchDebounceTimer) {
-      clearTimeout(watchDebounceTimer);
-      watchDebounceTimer = null;
-    }
-    if (fsWatcher) {
-      try {
-        fsWatcher.close();
-      } catch {}
-      fsWatcher = null;
-      watchedDir = null;
-    }
-  };
-
-  const notifyWatchClients = () => {
-    for (const client of watchClients) {
-      if (client.res.destroyed || client.res.writableEnded) continue;
-      const nextTarget = resolveLandingPath(client.conversationId, env);
-      if (nextTarget && nextTarget !== client.lastTarget) {
-        client.lastTarget = nextTarget;
-        client.res.write(`${JSON.stringify({ type: 'navigate', targetPath: nextTarget })}\n`);
-      }
-    }
-  };
-
-  const scheduleNotify = () => {
-    if (watchDebounceTimer) clearTimeout(watchDebounceTimer);
-    watchDebounceTimer = setTimeout(() => {
-      watchDebounceTimer = null;
-      notifyWatchClients();
-    }, 80);
-    watchDebounceTimer.unref?.();
-  };
-
-  const ensureSubscriptionWatcher = () => {
-    if (watchClients.size === 0) return;
-    const homeDir = serverHome(env);
-    const homeExists = fs.existsSync(homeDir);
-    const targetDir = homeExists ? homeDir : path.dirname(homeDir);
-    if (fsWatcher && watchedDir === targetDir) return;
-    stopSubscriptionWatcher();
-    if (!fs.existsSync(targetDir)) return;
-
-    try {
-      watchedDir = targetDir;
-      fsWatcher = fs.watch(targetDir, (_eventType, filename) => {
-        if (!homeExists) {
-          if (fs.existsSync(homeDir)) {
-            ensureSubscriptionWatcher();
-            scheduleNotify();
-          }
-          return;
-        }
-        if (
-          filename &&
-          filename !== 'agent-subscriptions.json' &&
-          !filename.startsWith('agent-subscriptions.json')
-        ) {
-          return;
-        }
-        scheduleNotify();
-      });
-      fsWatcher.on('error', () => {
-        stopSubscriptionWatcher();
-      });
-    } catch {
-      stopSubscriptionWatcher();
-    }
-  };
-
-  const closeWatchResources = () => {
-    stopSubscriptionWatcher();
-    for (const client of watchClients) {
-      if (!client.res.destroyed && !client.res.writableEnded) {
-        client.res.end();
-      }
-      client.res.socket?.destroy();
-    }
-    watchClients.clear();
-  };
-
   const server = http.createServer((req, res) => {
     if (!isAllowedOrigin(req.headers.origin)) {
       sendJson(res, 403, { error: 'Forbidden origin' });
@@ -746,33 +651,6 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
       } else {
         sendJson(res, 200, { ready: false, targetPath: null, reason: upstream.reason });
       }
-      return;
-    }
-
-    if (req.method === 'GET' && url.pathname === '/_ryugi_sidecar/watch') {
-      const conversationId = url.searchParams.get('conversationId');
-      if (!conversationId || !UUID.test(conversationId)) {
-        sendJson(res, 400, { error: 'Invalid conversationId' });
-        return;
-      }
-      res.writeHead(200, {
-        'cache-control': 'no-store',
-        'content-type': 'application/x-ndjson; charset=utf-8',
-        'x-accel-buffering': 'no',
-      });
-      res.flushHeaders?.();
-      const initialTarget = resolveLandingPath(conversationId, env);
-      res.write(`${JSON.stringify({ type: 'ready', targetPath: initialTarget })}\n`);
-      const client = { conversationId, res, lastTarget: initialTarget };
-      watchClients.add(client);
-      ensureSubscriptionWatcher();
-      const cleanup = () => {
-        if (!watchClients.delete(client)) return;
-        if (watchClients.size === 0) stopSubscriptionWatcher();
-      };
-      req.on('close', cleanup);
-      res.on('close', cleanup);
-      res.on('error', cleanup);
       return;
     }
 
@@ -814,7 +692,7 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
       sendHtml(
         res,
         200,
-        shellHtml({ iframeSrc, listenPort, frameNonce, conversationId: convId }),
+        shellHtml({ iframeSrc, listenPort, frameNonce, conversationId: convId, initialTarget: target }),
       );
       return;
     }
@@ -917,7 +795,6 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
   // Node's server.closeAllConnections skips sockets detached by HTTP upgrade.
   const closeAllHttpConnections = server.closeAllConnections?.bind(server);
   server.closeAllConnections = () => {
-    closeWatchResources();
     upstreamAgent.destroy();
     closeAllHttpConnections?.();
     for (const sock of upgradeSockets) {
@@ -926,7 +803,6 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
   };
 
   server.on('close', () => {
-    closeWatchResources();
     upstreamAgent.destroy();
   });
 
@@ -1026,4 +902,5 @@ module.exports = {
   resolveUpstream,
   rewriteCsp,
   rewriteLocation,
+  shellHtml,
 };

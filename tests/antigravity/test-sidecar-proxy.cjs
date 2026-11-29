@@ -7,6 +7,7 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const {
   createSidecarServer,
@@ -15,6 +16,7 @@ const {
   resolveUpstream,
   rewriteCsp,
   rewriteLocation,
+  shellHtml,
 } = require('../../sidecars/artifacts/server.cjs');
 
 const CONV_ID = '9d0cb0c2-84c0-40f4-996a-251a4fcf713a';
@@ -218,6 +220,8 @@ function testIsAllowedOrigin() {
     'http://localhost:27319',
     'http://[::1]',
     'http://[::1]:27319',
+    'plugin://antigravity',
+    'plugin://adeck.artifacts',
   ]) {
     assert.equal(isAllowedOrigin(allowed), true, `expected origin ${String(allowed)} to be allowed`);
   }
@@ -232,6 +236,13 @@ function testIsAllowedOrigin() {
     'http://127.0.0.1:27319/path',
     'http://127.0.0.1:27319/',
     'http://127.0.0.1@evil.example',
+    'plugin://',
+    'plugin://antigravity/',
+    'plugin://antigravity/path',
+    'plugin://antigravity?x=1',
+    'plugin://antigravity#x',
+    'plugin://Evil Host',
+    'plugins://antigravity',
   ]) {
     assert.equal(isAllowedOrigin(blocked), false, `expected origin ${blocked} to be rejected`);
   }
@@ -572,8 +583,9 @@ async function testLiveHttpAndWebSocketProxy() {
       'gateway shell HTML must handle Antigravity theme-change CSS variables without flashing',
     );
     assert.ok(
-      gatewayShellRes.body.includes('/_ryugi_sidecar/watch?conversationId='),
-      'gateway shell HTML must hook up the zero-polling subscription watch stream',
+      gatewayShellRes.body.includes('/_ryugi_sidecar/status?conversationId=') &&
+        gatewayShellRes.body.includes(JSON.stringify(`/document/${VALID_ARTIFACT_ID}`)),
+      'gateway shell HTML must poll status from the target it was served with',
     );
 
     const offlineEnterRes = await httpRequest({
@@ -955,177 +967,104 @@ async function testKeepAliveAndUpstreamCache() {
   }
 }
 
-function openWatchStream(port, conversationId) {
-  return new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port,
-        method: 'GET',
-        path: `/_ryugi_sidecar/watch?conversationId=${encodeURIComponent(conversationId)}`,
-      },
-      (res) => {
-        const queue = [];
-        const waiters = [];
-        let buffer = '';
-        let closed = false;
-
-        const pushLine = (line) => {
-          const parsed = JSON.parse(line);
-          if (waiters.length > 0) {
-            const waiter = waiters.shift();
-            clearTimeout(waiter.timer);
-            waiter.resolve(parsed);
-          } else {
-            queue.push(parsed);
-          }
-        };
-
-        res.on('data', (chunk) => {
-          buffer += chunk.toString('utf8');
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-          for (const raw of lines) {
-            const trimmed = raw.trim();
-            if (trimmed) pushLine(trimmed);
-          }
-        });
-
-        const markClosed = () => {
-          closed = true;
-          while (waiters.length > 0) {
-            const waiter = waiters.shift();
-            clearTimeout(waiter.timer);
-            waiter.resolve(null);
-          }
-        };
-        res.on('end', markClosed);
-        res.on('close', markClosed);
-
-        const nextEvent = (timeoutMs = 3000) => {
-          if (queue.length > 0) return Promise.resolve(queue.shift());
-          if (closed) return Promise.resolve(null);
-          return new Promise((resNext, rejNext) => {
-            const waiter = {
-              resolve: resNext,
-              timer: setTimeout(() => {
-                const idx = waiters.indexOf(waiter);
-                if (idx >= 0) waiters.splice(idx, 1);
-                rejNext(new Error(`timed out waiting for watch event after ${timeoutMs}ms`));
-              }, timeoutMs),
-            };
-            waiters.push(waiter);
-          });
-        };
-
-        resolve({
-          statusCode: res.statusCode,
-          headers: res.headers,
-          nextEvent,
-          hasQueuedEvents: () => queue.length > 0,
-          close: () => req.destroy(),
-          waitClosed: () =>
-            closed
-              ? Promise.resolve()
-              : new Promise((resClose) => {
-                  res.once('close', resClose);
-                  res.once('end', resClose);
-                }),
-        });
-      },
-    );
-    req.on('error', reject);
-    req.end();
-  });
+function runShellScript(html, { status, hidden = false }) {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const timers = new Map();
+  let nextTimer = 1;
+  const listeners = {};
+  const frame = { src: 'initial' };
+  const fetches = [];
+  const document = {
+    hidden,
+    querySelector: () => frame,
+    addEventListener: (type, fn) => {
+      listeners[type] = fn;
+    },
+    documentElement: { style: { setProperty() {} } },
+  };
+  const context = {
+    document,
+    window: { addEventListener() {} },
+    fetch: (url) => {
+      fetches.push(url);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(status()) });
+    },
+    setTimeout: (fn) => {
+      const id = nextTimer++;
+      timers.set(id, fn);
+      return id;
+    },
+    clearTimeout: (id) => timers.delete(id),
+    encodeURIComponent,
+  };
+  vm.runInNewContext(script, context);
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  return {
+    frame,
+    fetches,
+    pendingTimers: () => timers.size,
+    async tick() {
+      const due = [...timers.entries()];
+      timers.clear();
+      for (const [, fn] of due) fn();
+      await flush();
+      await flush();
+    },
+    async setHidden(value) {
+      document.hidden = value;
+      listeners.visibilitychange?.();
+      await flush();
+      await flush();
+    },
+  };
 }
 
-async function testSubscriptionWatcherStream() {
-  const serverDir = makeTempDir('ryugi-sidecar-watch-');
-  const projectDir = makeTempDir('ryugi-sidecar-watch-proj-');
-  const env = { RYUGI_SERVER_HOME: serverDir };
-  const subsFile = path.join(serverDir, 'agent-subscriptions.json');
-
-  const docDir = path.join(projectDir, '.ryugi', 'artifacts', 'document', 'initial-doc');
-  const boardDir = path.join(projectDir, '.ryugi', 'artifacts', 'artboard', 'new-board');
-  const boardId = 'BoardId1234567890';
-  fs.mkdirSync(docDir, { recursive: true });
-  fs.mkdirSync(boardDir, { recursive: true });
-  fs.writeFileSync(path.join(docDir, '.artifact-id'), `${VALID_ARTIFACT_ID}\n`);
-  fs.writeFileSync(path.join(boardDir, '.artifact-id'), `${boardId}\n`);
-  fs.writeFileSync(
-    subsFile,
-    JSON.stringify({
-      [`antigravity:${CONV_ID}`]: {
-        items: [{ project: projectDir, artifact: 'document/initial-doc' }],
-      },
-    }),
+async function testShellPollsStatusInsteadOfStreaming() {
+  const html = shellHtml({
+    iframeSrc: 'http://127.0.0.1:4000/_ryugi_sidecar/enter?nonce=n',
+    listenPort: 4000,
+    frameNonce: 'n',
+    conversationId: CONV_ID,
+    initialTarget: `/document/${VALID_ARTIFACT_ID}`,
+  });
+  assert.ok(
+    !html.includes('/_ryugi_sidecar/watch'),
+    'the shell must not hold a streaming request open through the plugin:// proxy',
   );
 
-  const sidecar = createSidecarServer({ env });
+  let status = { ready: true, targetPath: `/document/${VALID_ARTIFACT_ID}` };
+  const pane = runShellScript(html, { status: () => status });
+  assert.equal(pane.fetches.length, 0, 'the first poll waits for the interval');
 
-  try {
-    const sidecarPort = await listenServer(sidecar);
+  await pane.tick();
+  assert.deepEqual(pane.fetches, [`/_ryugi_sidecar/status?conversationId=${CONV_ID}`]);
+  assert.equal(pane.frame.src, 'initial', 'an unchanged target must not reload the frame');
+  assert.equal(pane.pendingTimers(), 1, 'each finished poll schedules the next one');
 
-    const invalidWatch = await httpRequest({
-      port: sidecarPort,
-      reqPath: '/_ryugi_sidecar/watch?conversationId=not-a-uuid',
-    });
-    assert.equal(invalidWatch.statusCode, 400, 'watch endpoint must reject non-UUID conversationId with 400');
+  status = { ready: true, targetPath: '/artboard/BoardId1234567890' };
+  await pane.tick();
+  assert.equal(
+    pane.frame.src,
+    `http://127.0.0.1:4000/_ryugi_sidecar/enter?nonce=n&to=${encodeURIComponent('/artboard/BoardId1234567890')}&conv=${CONV_ID}`,
+    'a new subscribed artifact must navigate the frame through the enter handoff',
+  );
 
-    const missingWatch = await httpRequest({
-      port: sidecarPort,
-      reqPath: '/_ryugi_sidecar/watch',
-    });
-    assert.equal(missingWatch.statusCode, 400, 'watch endpoint must reject missing conversationId with 400');
+  pane.frame.src = 'kept';
+  status = { ready: false, targetPath: null, reason: 'no-server-info' };
+  await pane.tick();
+  status = { ready: true, targetPath: '//evil.example/x' };
+  await pane.tick();
+  assert.equal(pane.frame.src, 'kept', 'offline status and unsafe targets must leave the frame alone');
 
-    const stream = await openWatchStream(sidecarPort, CONV_ID);
-    assert.equal(stream.statusCode, 200);
-    assert.match(
-      stream.headers['content-type'],
-      /^application\/x-ndjson/,
-      'watch endpoint must stream newline-delimited JSON',
-    );
+  await pane.setHidden(true);
+  assert.equal(pane.pendingTimers(), 0, 'a hidden pane must stop polling');
+  const before = pane.fetches.length;
+  await pane.setHidden(false);
+  assert.equal(pane.fetches.length, before + 1, 'showing the pane again must poll at once');
+  assert.equal(pane.pendingTimers(), 1);
 
-    const initial = await stream.nextEvent();
-    assert.deepEqual(
-      initial,
-      { type: 'ready', targetPath: `/document/${VALID_ARTIFACT_ID}` },
-      'watch stream must immediately emit initial ready event with current targetPath',
-    );
-
-    const updatedSubs = JSON.stringify({
-      [`antigravity:${CONV_ID}`]: {
-        items: [
-          { project: projectDir, artifact: 'document/initial-doc' },
-          { project: projectDir, artifact: 'artboard/new-board' },
-        ],
-      },
-    });
-    fs.writeFileSync(subsFile, updatedSubs);
-
-    const navEvent = await stream.nextEvent();
-    assert.deepEqual(
-      navEvent,
-      { type: 'navigate', targetPath: `/artboard/${boardId}` },
-      'watch stream must emit navigate event when a new artifact is subscribed',
-    );
-
-    fs.writeFileSync(subsFile, updatedSubs);
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    assert.equal(
-      stream.hasQueuedEvents(),
-      false,
-      'rewriting the same subscription must not emit a duplicate navigate event',
-    );
-
-    const closedPromise = stream.waitClosed();
-    await closeServer(sidecar);
-    await closedPromise;
-  } finally {
-    await closeServer(sidecar);
-    fs.rmSync(serverDir, { recursive: true, force: true });
-    fs.rmSync(projectDir, { recursive: true, force: true });
-  }
+  const hiddenPane = runShellScript(html, { status: () => status, hidden: true });
+  assert.equal(hiddenPane.pendingTimers(), 0, 'a pane opened hidden must not poll until shown');
 }
 
 async function testEmptyPaneNeverLoadsHubHome() {
@@ -1201,7 +1140,7 @@ async function main() {
   testResolveLandingPath();
   await testLiveHttpAndWebSocketProxy();
   await testKeepAliveAndUpstreamCache();
-  await testSubscriptionWatcherStream();
+  await testShellPollsStatusInsteadOfStreaming();
   await testEmptyPaneNeverLoadsHubHome();
   testOfflinePageNeverFallsBackToHubHome();
   console.info('PASS: Antigravity sidecar proxy unit and integration tests');
