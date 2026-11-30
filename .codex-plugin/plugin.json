@@ -43,5 +43,5 @@
   "name": "adeck",
   "repository": "https://github.com/Innei/artideck",
   "skills": "./skills/",
-  "version": "1.120.6"
+  "version": "1.121.0"
 }
