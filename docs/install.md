@@ -19,7 +19,8 @@ npx artideck install --mode artifacts --harness none
 ```
 
 On Unix, `adeck` is linked under `~/.local/bin` and its complete runtime is kept
-under `$XDG_DATA_HOME/ryugi/install` (default `~/.local/share/ryugi/install`). Windows
+under `$XDG_DATA_HOME/ryugi/install` (default `~/.local/share/ryugi/install`; see
+[Names that still say ryugi](#names-that-still-say-ryugi)). Windows
 uses a command shim. PATH instructions match your shell. Global npm/pnpm/Yarn/Bun
 installations retain their original update channel; `--no-cli` keeps your existing
 CLI while installing plugins.
@@ -31,7 +32,7 @@ version check without writes. `adeck doctor` checks files and native registratio
 plugin data and runtime caches. Modified files are preserved and reported.
 
 Git is required for plugin downloads outside Claude's marketplace. Use
-`--plugin-source /path/to/ryugi` with a checkout for offline or development installs.
+`--plugin-source /path/to/artideck` with a checkout for offline or development installs.
 `--install-dir` and `--bin-dir` customize the first install; the managed command
 remembers its root. Re-run `install --mode artifacts|full --harness <targets>` to
 change content. Existing Claude marketplace entries are recognized; other existing
@@ -124,6 +125,22 @@ now `adeck`, and skills are `adeck:<skill>`.
   command in its section below.
 - **DeepSeek Harness**: replace `"dsh-plugin-ryugi"` with `"dsh-plugin-adeck"` in
   `dsh.profile.bundles`.
+
+## Names that still say ryugi
+
+These keep the old name on purpose, so installs, sign-ins and registrations made
+before the rename keep working. Use the Artideck names everywhere else.
+
+| Name | Why it stays |
+| --- | --- |
+| Marketplace `ryugi-dev` (`adeck@ryugi-dev`) | Claude Code keeps a marketplace under the name it was added with, so renaming it would strand every existing install. |
+| `~/.local/share/ryugi/install` and `~/.cache/ryugi` | Codex, Copilot and the other managed harnesses register plugin paths inside the install directory; moving it would break those registrations. |
+| The `ryugi` command beside `adeck` | Launchers and scripts written before the rename call it. Both run the same CLI; use `adeck`. |
+| `RYUGI_*` environment variables and `X-Ryugi-*` headers | Older clients and hooks read them. |
+| `.pi/extensions/ryugi.ts`, `.opencode/plugins/ryugi.js`, `skills/artifacts/app/ryugi.cjs` | Harness registrations point at these paths. |
+
+Project files live in `.artideck/` and user files in `~/.artideck/`; `adeck migrate`
+moves anything still left in `.ryugi`.
 
 ## Antigravity
 
@@ -228,7 +245,7 @@ droid plugin install adeck@artideck
 
 ```bash
 gemini extensions install https://github.com/Innei/artideck
-gemini extensions update ryugi # update later
+gemini extensions update adeck # update later; an install from before the rename is still named ryugi
 ```
 
 ## Kimi Code
@@ -259,7 +276,7 @@ pi install git:github.com/Innei/artideck
 For local development, run Pi with a checkout loaded as a temporary package:
 
 ```bash
-pi -e /path/to/ryugi
+pi -e /path/to/artideck
 ```
 
 The Pi package loads the Artideck skills and a small extension that injects the
@@ -300,12 +317,12 @@ Known limits:
 
 ## Qwen Code
 
-Qwen Code installs plugins from Claude Code marketplaces directly. Pick `ryugi`
+Qwen Code installs plugins from Claude Code marketplaces directly. Pick `adeck`
 when prompted.
 
 ```bash
 qwen extensions install Innei/artideck
-qwen extensions update ryugi # update later
+qwen extensions update adeck # update later; an install from before the rename is still named ryugi
 ```
 
 ## Hermes Agent
@@ -348,7 +365,7 @@ omp plugin install https://github.com/Innei/artideck
 For a local checkout:
 
 ```bash
-omp plugin link /path/to/ryugi
+omp plugin link /path/to/artideck
 ```
 
 Start a fresh OMP session after installing or updating. The package declares `"omp"` in `package.json`, exposing `skills/` and `.omp/extensions/ryugi.ts`, which adds the `route` bootstrap + OMP tool mapping the way Claude Code's SessionStart hook does (persisted once after the first user message, added again after compaction or `/clear`) and runs `adeck-hook watch pi` to deliver browser comments and choice submissions directly to the active session. Full guide: [README.omp.md](README.omp.md).
