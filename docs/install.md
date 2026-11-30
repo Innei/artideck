@@ -118,6 +118,10 @@ now `adeck`, and skills are `adeck:<skill>`.
 
   A project that enables `ryugi@ryugi-dev` in its `.claude/settings.json` needs
   that line renamed to `adeck@ryugi-dev`.
+- **A global `ryugi-artifacts` install** (`npm i -g ryugi-artifacts`, or the same
+  with pnpm, Yarn or Bun) moves to `artideck` the next time `adeck update` finds a
+  newer release: it removes `ryugi-artifacts` and installs `artideck` with the same
+  package manager, and puts the old package back if the new one fails to install.
 - **Installs made with `npx artideck install`** (Codex, Copilot, Cursor, Gemini,
   OpenCode, Pi, Antigravity) are re-registered under `adeck` by the CLI.
 - **Other harnesses installed by hand** keep the old name until you reinstall:
