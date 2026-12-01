@@ -185,6 +185,22 @@ fn unsafe_artifacts_and_relative_projects_are_dropped_unacknowledged() {
 }
 
 #[test]
+fn an_html_page_comment_reaches_the_agent_with_its_list_and_deliver_commands() {
+    let s = setup(true, None);
+    let hub = FakeHub::start(&s.socket, Mode::Welcome);
+    let (channel, rx) = collect(options(&s, Arc::default()), false);
+    until(|| hub.received().iter().any(|m| m["t"] == "hello"));
+    hub.send(json!({"t": "event", "id": 4, "event": comments(&s.project, "html/cost")}));
+    let Signal::Event(event, id) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!("expected an event") };
+    assert_eq!((event["artifact"].as_str(), id), (Some("html/cost"), json!(4)));
+    let argv: Vec<&str> = event["argv"].as_array().unwrap().iter().map(|a| a.as_str().unwrap()).collect();
+    assert_eq!(&argv[argv.len() - 2..], ["--artifact", "html/cost"]);
+    let deliver: Vec<&str> = event["deliver"].as_array().unwrap().iter().map(|a| a.as_str().unwrap()).collect();
+    assert_eq!(&deliver[deliver.len() - 2..], ["--artifact", "html/cost"]);
+    channel.close();
+}
+
+#[test]
 fn a_socket_in_a_directory_others_can_write_is_not_dialled() {
     let s = setup(true, None);
     std::fs::set_permissions(s.socket.parent().unwrap(), std::os::unix::fs::PermissionsExt::from_mode(0o777)).unwrap();

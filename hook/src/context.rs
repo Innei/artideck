@@ -246,13 +246,13 @@ fn open_unread(file: &Value, consumed: &[String]) -> Option<usize> {
 
 fn comment_reminders(root: &Path, key: &str, mine: &Mine) -> String {
     let mut waiting: Vec<(String, usize)> = Vec::new();
-    for kind in ["document", "artboard", "whiteboard", "slides", "storyboard", "report"] {
+    for kind in ["document", "artboard", "whiteboard", "slides", "storyboard", "report", "html"] {
         for id in sorted_dir(&root.join(kind)) {
             if !mine.has(&format!("{kind}/{id}")) {
                 continue;
             }
             let Some(file) = read_json(&root.join(kind).join(&id).join("comments.json")) else { continue };
-            if !truthy(Some(&file)) {
+            if !truthy(Some(&file)) || (kind == "html" && file.get("version") != Some(&json!(1))) {
                 continue;
             }
             let scope = format!("{kind}/{id}");
@@ -709,6 +709,21 @@ mod tests {
             comment_reminders(&root, "Claude Code", &one),
             "Unread comment evidence: artboard/one (1)."
         );
+    }
+
+    #[test]
+    fn an_html_page_with_unread_comments_is_named_but_its_own_data_file_is_not() {
+        let t = crate::testdir::TestDir::new("context-html");
+        t.write(
+            ".ryugi/artifacts/html/cost/comments.json",
+            r#"{"version":1,"threads":[{"id":"t1","anchor":{"route":"/","viewport":{"w":1280,"h":800},"kind":"page"},"status":"open","messages":[{"id":"m1","author":"human","text":"darker","at":"2026-12-01T08:00:00.000Z"}]}]}"#,
+        );
+        t.write(
+            ".ryugi/artifacts/html/guestbook/comments.json",
+            r#"{"threads":[{"id":"1","user":"Ada","body":"Nice","messages":[{"author":"human","text":"hi"}]}]}"#,
+        );
+        let root = t.path().join(".ryugi/artifacts");
+        assert_eq!(reminded(&root, &Mine::of(vec![])), "Unread comment evidence: html/cost (1).");
     }
 
     #[test]
