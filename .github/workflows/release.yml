@@ -252,8 +252,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
-          # DeepSeek by default; the repository variables point it at another
-          # OpenAI-compatible endpoint and model.
+          # TokenHub (Tencent Cloud) hy4-flash over the Anthropic Messages API
+          # by default; the repository variables point it elsewhere.
           RELEASE_NOTES_API_URL: ${{ vars.RELEASE_NOTES_API_URL }}
           RELEASE_NOTES_API_KEY: ${{ secrets.RELEASE_NOTES_API_KEY }}
           RELEASE_NOTES_MODEL: ${{ vars.RELEASE_NOTES_MODEL }}

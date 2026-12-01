@@ -51,22 +51,26 @@ function run(args, env = {}) {
 
 function stub(reply) {
   const requests = [];
+  const headers = [];
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       requests.push(JSON.parse(body));
+      headers.push(req.headers);
       res.setHeader('Content-Type', 'application/json');
       const out = reply(requests.at(-1));
-      const { content, finish_reason = 'stop' } = typeof out === 'string' ? { content: out } : out;
-      res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason }] }));
+      const { content, stop_reason = 'end_turn' } =
+        typeof out === 'string' ? { content: out } : out;
+      res.end(JSON.stringify({ content: [{ type: 'text', text: content }], stop_reason }));
     });
   });
   return new Promise((resolve) =>
     server.listen(0, '127.0.0.1', () =>
       resolve({
-        url: 'http://127.0.0.1:' + server.address().port + '/chat/completions',
+        url: 'http://127.0.0.1:' + server.address().port + '/v1/messages',
         requests,
+        headers,
         close: () => server.close(),
       }),
     ),
@@ -175,8 +179,12 @@ test('the AI sees private commits by subject and body only, never their diff', a
       RELEASE_NOTES_API_KEY: 'test-key',
     });
     const [request] = server.requests;
-    assert.equal(request.model, 'deepseek-flash');
-    const commits = JSON.parse(request.messages[1].content).commits;
+    assert.equal(request.model, 'hy4-flash');
+    assert.equal(server.headers[0]['anthropic-version'], '2023-06-01');
+    assert.equal(server.headers[0]['x-api-key'], 'test-key');
+    assert.deepEqual(request.thinking, { type: 'disabled' });
+    assert.match(request.system, /^You write release notes for Ryugi/);
+    const commits = JSON.parse(request.messages[0].content).commits;
     const hub = commits.find((c) => c.subject.includes('hub restarts'));
     assert.equal(hub.private, true);
     assert.equal(hub.sha, undefined);
@@ -245,7 +253,7 @@ test('the AI gets an id and a suggested section for each commit, and no CI commi
   const server = await stub(() => FULL_NOTE);
   try {
     await run(['--tag', 'v1.1.0', '--cloud', cloud, '--ai-strict'], aiEnv(server));
-    const commits = JSON.parse(server.requests[0].messages[1].content).commits;
+    const commits = JSON.parse(server.requests[0].messages[0].content).commits;
     const hub = commits.find((c) => c.subject.includes('hub restarts'));
     assert.equal(hub.id, 'p1');
     assert.equal(hub.area, 'Hub & CLI');
@@ -320,7 +328,7 @@ test('an AI marker for a commit it was not given falls back', async () => {
 });
 
 test('an AI note cut off at the token limit falls back', async () => {
-  const server = await stub(() => ({ content: FULL_NOTE, finish_reason: 'length' }));
+  const server = await stub(() => ({ content: FULL_NOTE, stop_reason: 'max_tokens' }));
   try {
     const { code, stderr } = await run(
       ['--tag', 'v1.1.0', '--cloud', cloud, '--ai-strict'],
@@ -337,7 +345,7 @@ test('the last commit keeps its diff after large ones earlier in the range', asy
   const server = await stub(() => '');
   try {
     await run(['--tag', 'v1.2.0', '--ai'], aiEnv(server));
-    const commits = JSON.parse(server.requests[0].messages[1].content).commits;
+    const commits = JSON.parse(server.requests[0].messages[0].content).commits;
     const late = commits.find((c) => c.sha === shas.late);
     assert.match(late.diff, /late fix marker/);
     const total = commits.reduce((sum, c) => sum + c.diff.length, 0);

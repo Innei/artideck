@@ -9,16 +9,16 @@
 // --cloud adds the private ryugi-cloud commits between artifacts-v<previous>
 // and artifacts-v<version> that touch what ships; they never get a link, and
 // only their subject, body, a pN id and a suggested section reach the model.
-// With --ai it asks an OpenAI-compatible chat completions endpoint to rewrite
-// the same commits as user-facing notes, validating every link and that every
-// feat, fix and perf commit is covered; if the call or the validation fails it
-// falls back to the deterministic note (or exits 1 with --ai-strict), and in
-// Actions says so in the step summary. Markdown goes to stdout.
+// With --ai it asks TokenHub's Anthropic Messages API to rewrite the same
+// commits as user-facing notes, validating every link and that every feat, fix
+// and perf commit is covered; if the call or the validation fails it falls
+// back to the deterministic note (or exits 1 with --ai-strict), and in Actions
+// says so in the step summary. Markdown goes to stdout.
 //
 // AI configuration:
-//   RELEASE_NOTES_API_URL  default https://api.deepseek.com/chat/completions
+//   RELEASE_NOTES_API_URL  default https://tokenhub.tencentmaas.com/v1/messages
 //   RELEASE_NOTES_API_KEY  required for --ai
-//   RELEASE_NOTES_MODEL    default deepseek-flash
+//   RELEASE_NOTES_MODEL    default hy4-flash
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -40,9 +40,10 @@ const AREA_ORDER = [
   'Other',
 ];
 const LABEL_ORDER = ['New', 'Fix', 'Improved'];
-const AI_URL = process.env.RELEASE_NOTES_API_URL || 'https://api.deepseek.com/chat/completions';
+const AI_URL =
+  process.env.RELEASE_NOTES_API_URL || 'https://tokenhub.tencentmaas.com/v1/messages';
 const AI_KEY = process.env.RELEASE_NOTES_API_KEY;
-const AI_MODEL = process.env.RELEASE_NOTES_MODEL || 'deepseek-flash';
+const AI_MODEL = process.env.RELEASE_NOTES_MODEL || 'hy4-flash';
 
 const SCOPE_AREA = {
   'artifacts': 'Hub & CLI',
@@ -384,27 +385,34 @@ async function callAi(tag, from, commits) {
   );
   const body = {
     model: AI_MODEL,
+    system: AI_SYSTEM_PROMPT,
     messages: [
-      { role: 'system', content: AI_SYSTEM_PROMPT },
       { role: 'user', content: JSON.stringify({ tag, previous: from, commits: payload }) },
     ],
     max_tokens: 4000,
     temperature: 0.2,
-    ...(new globalThis.URL(AI_URL).hostname === 'api.deepseek.com'
-      ? { thinking: { type: 'disabled' } }
-      : {}),
+    // hy4-flash reasons at high effort by default, and that reasoning counts
+    // against the 4000-token completion budget meant for the note.
+    thinking: { type: 'disabled' },
   };
   const response = await fetch(AI_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AI_KEY}` },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': AI_KEY,
+      'anthropic-version': '2023-06-01',
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(240_000),
   });
   if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);
   const data = await response.json();
-  if (data.choices?.[0]?.finish_reason === 'length')
+  if (data.stop_reason === 'max_tokens')
     throw new Error('completion stopped at the token limit');
-  const content = data.choices?.[0]?.message?.content;
+  const content = data.content
+    ?.filter((block) => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n');
   if (!content) throw new Error('empty completion');
   return content;
 }
