@@ -34,6 +34,8 @@ Your human partner reads the end of your turn to decide what to do next. Write i
 2. **What needs them**, numbered so they can answer by number: verdicts, decisions, actions only they can take. This list is complete.
 3. **What could change their decision:** a claim not verified, a risk to landing or shipping. Nothing else.
 
+An artifact you wrote or changed gets its link from a `start` you run after your last edit, just before this message; give its `Open` URL as printed, never one from earlier in the conversation.
+
 Everything else is a link, not prose: test tables, commit lists, review findings, the steps you took, notes about your tools or other agents. Put it in the verify report or the file that already holds it.
 
 Write in the language your human partner writes to you, after compaction too; ids, commands and output stay as they are. When they speak mid-run, answer what they said, add at most one line on where the run is, and carry on.

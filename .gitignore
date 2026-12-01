@@ -3,11 +3,17 @@
 .claude/*
 !.claude/skills/
 .ryugi/*
+.artideck/*
 !.ryugi/artifacts/
+!.artideck/artifacts/
 .ryugi/artifacts/*
+.artideck/artifacts/*
 !.ryugi/artifacts/document/
+!.artideck/artifacts/document/
 .ryugi/artifacts/document/*/.artifact-id
+.artideck/artifacts/document/*/.artifact-id
 */**/.ryugi/
+*/**/.artideck/
 .DS_Store
 node_modules/
 hook/target/
