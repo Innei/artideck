@@ -257,7 +257,7 @@ That is the only flag Artideck needs; leave the rest of your Claude Code setting
 | Kimi Code     | `/plugins install https://github.com/Innei/artideck`                                                     |
 | OpenCode      | [.opencode/INSTALL.md](.opencode/INSTALL.md)                                                          |
 | Pi            | `pi install git:github.com/Innei/artideck`                                                               |
-| OMP           | `omp plugin install https://github.com/Innei/artideck` (or `omp plugin link /path/to/artideck`)             |
+| OMP           | `npx artideck install --mode artifacts --harness omp`, or `omp plugin install https://github.com/Innei/artideck` (full workflow) |
 | Qwen Code     | `qwen extensions install Innei/artideck`                                                                 |
 | Hermes Agent  | `hermes plugins install Innei/artideck --enable`                                                         |
 | Muse          | `muse plugins install ./` then `muse plugins approve adeck`                                           |
@@ -285,7 +285,7 @@ This section is for the agent doing the install.
    mode.
 
 2. **Pick the harness**: the one you are running in, unless they name others. Targets:
-   `claude-code`, `codex`, `cursor`, `gemini`, `opencode`, `pi`, `copilot`, `agy`, comma-separated;
+   `claude-code`, `codex`, `cursor`, `gemini`, `opencode`, `pi`, `omp`, `copilot`, `agy`, comma-separated;
    `none` installs only the `adeck` command.
 3. **Check Node.js 20.12 or newer** with `node --version`.
 4. **Run the installer with explicit choices.** The wizard needs an interactive terminal, so pass
@@ -302,7 +302,7 @@ This section is for the agent doing the install.
    `~/.claude/settings.json` ([why](#claude-code-settings)); change that file only if they agree,
    and keep their other settings.
 
-Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse, DeepSeek Harness and OMP are not installer
+Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse and DeepSeek Harness are not installer
 targets. Their plugin commands in [Other harnesses](#work-with-your-harness) install the full
 workflow, with no Artifacts-only option; say so and let them choose before you run one.
 

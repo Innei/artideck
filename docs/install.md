@@ -8,8 +8,8 @@ npx artideck install
 
 The terminal wizard selects Artifacts or Full workflow, then one or more detected
 harnesses. It installs a persistent CLI and shows the plan before applying it.
-Supported targets: Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Pi, GitHub
-Copilot CLI and Antigravity (`agy`). Leave the target selection empty for CLI only. Scripts use explicit
+Supported targets: Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Pi, OMP
+(`omp`), GitHub Copilot CLI and Antigravity (`agy`). Leave the target selection empty for CLI only. Scripts use explicit
 choices:
 
 ```bash
@@ -38,7 +38,7 @@ remembers its root. Re-run `install --mode artifacts|full --harness <targets>` t
 change content. Existing Claude marketplace entries are recognized; other existing
 Artideck installations must first be removed with their original installer.
 
-Each target keeps its native mechanism. Claude Code and Pi retain their comment
+Each target keeps its native mechanism. Claude Code, Pi and OMP retain their comment
 integrations; Codex retains its hooks, which you must trust in `/hooks`. Other
 harnesses read comments on request. Installation success does not certify live
 comment delivery. Start a new harness session after installation or a mode switch.
@@ -361,6 +361,14 @@ dsh plugin --profile <profile> add link:/path/to/artideck/.dsh
 Add `"dsh-plugin-adeck"` to `dsh.profile.bundles` in `~/.dsh/profiles/<profile>/package.json`, then restart or reload DeepSeek Harness. The bundled Cordis plugin (`.dsh/`) registers all Artideck skills with DSH's native `skill` service (`adeck-<name>` kebab-case), injects `route` + `references/dsh-tools.md` as a deduplicated, compaction-aware user message on `agent/pre-step`, and delivers browser comments and choice submissions back to active sessions via `agent.followup` / `agent.inject`. Full guide: [README.dsh.md](README.dsh.md).
 
 ## OMP (Oh My Pi)
+
+```bash
+npx artideck install --mode artifacts --harness omp
+```
+
+The unified installer links a managed copy with `omp plugin link`, in either
+mode. Artifacts mode leaves out the `route` bootstrap and keeps comment delivery.
+To install the full workflow straight from the repository instead:
 
 ```bash
 omp plugin install https://github.com/Innei/artideck
