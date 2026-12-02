@@ -11,6 +11,7 @@ const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const ARTIFACT = /^(?:document|artboard|whiteboard|slides|storyboard|report)\/[a-z0-9][a-z0-9-]*$/;
 const ARTIFACT_ID = /^[\w-]{8,64}$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+const PLUGIN_ORIGIN = /^plugin:\/\/[a-z0-9._-]+$/;
 const FRAME_ANCESTORS = 'frame-ancestors plugin: http://127.0.0.1:* http://localhost:*';
 const HOP_BY_HOP_HEADERS = [
   'connection',
@@ -169,7 +170,7 @@ function isAllowedOrigin(origin) {
   if (origin === undefined || origin === null || origin === '') return true;
   if (typeof origin !== 'string') return false;
   if (origin === 'null') return true;
-  if (/^plugin:\/\/[a-z0-9._-]+$/.test(origin)) return true;
+  if (PLUGIN_ORIGIN.test(origin)) return true;
   if (origin !== origin.trim() || origin.endsWith('/')) return false;
   const parsed = parseLoopbackHttpUrl(origin);
   if (!parsed) return false;
@@ -247,15 +248,31 @@ function rewriteLocation(locationValue, upstream) {
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
+function parsePluginReferer(value) {
+  if (typeof value !== 'string' || !value) return null;
+  if (!/^plugin:\/\/[a-z0-9._-]+(?:\/|$)/.test(value)) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'plugin:') return null;
+    if (parsed.username || parsed.password) return null;
+    if (!/^[a-z0-9._-]+$/.test(parsed.host)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function rewriteLoopbackOrigin(origin, upstreamOrigin) {
   if (typeof origin !== 'string' || origin === 'null') return origin;
+  if (PLUGIN_ORIGIN.test(origin)) return upstreamOrigin;
   return parseLoopbackHttpUrl(origin) ? upstreamOrigin : origin;
 }
 
 function rewriteLoopbackReferer(referer, upstreamOrigin) {
-  const parsed = parseLoopbackHttpUrl(referer);
+  const parsed = parseLoopbackHttpUrl(referer) || parsePluginReferer(referer);
   if (!parsed) return referer;
-  return `${upstreamOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+  const pathname = parsed.pathname || '/';
+  return `${upstreamOrigin}${pathname}${parsed.search}${parsed.hash}`;
 }
 
 function resolveLanding(req, url, env) {
@@ -902,5 +919,7 @@ module.exports = {
   resolveUpstream,
   rewriteCsp,
   rewriteLocation,
+  rewriteLoopbackOrigin,
+  rewriteLoopbackReferer,
   shellHtml,
 };

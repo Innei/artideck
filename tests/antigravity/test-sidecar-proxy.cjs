@@ -16,6 +16,8 @@ const {
   resolveUpstream,
   rewriteCsp,
   rewriteLocation,
+  rewriteLoopbackOrigin,
+  rewriteLoopbackReferer,
   shellHtml,
 } = require('../../sidecars/artifacts/server.cjs');
 
@@ -310,6 +312,75 @@ function testRewriteLocation() {
     '/document/abc',
     'already-relative location must remain untouched',
   );
+}
+
+function testRewriteLoopbackHeaders() {
+  const upstreamOrigin = 'http://localhost:27319';
+
+  for (const origin of [
+    'http://127.0.0.1:4321',
+    'http://localhost:4321',
+    'plugin://antigravity',
+    'plugin://adeck.artifacts',
+  ]) {
+    assert.equal(
+      rewriteLoopbackOrigin(origin, upstreamOrigin),
+      upstreamOrigin,
+      `expected origin ${origin} to rewrite to upstreamOrigin`,
+    );
+  }
+
+  for (const untouched of [
+    'null',
+    'https://evil.example',
+    'plugin://',
+    'plugin://adeck.artifacts/',
+    'plugin://adeck.artifacts/path',
+    'plugin://Evil Host',
+    'plugins://antigravity',
+  ]) {
+    assert.equal(
+      rewriteLoopbackOrigin(untouched, upstreamOrigin),
+      untouched,
+      `expected origin ${untouched} to remain untouched`,
+    );
+  }
+
+  assert.equal(
+    rewriteLoopbackReferer('http://127.0.0.1:4321/document/abc?tab=1#sec', upstreamOrigin),
+    `${upstreamOrigin}/document/abc?tab=1#sec`,
+    'loopback Referer must rewrite origin while preserving path, query, and hash',
+  );
+  assert.equal(
+    rewriteLoopbackReferer('plugin://adeck.artifacts/slides/abc?page=s01#top', upstreamOrigin),
+    `${upstreamOrigin}/slides/abc?page=s01#top`,
+    'plugin:// Referer must rewrite origin while preserving path, query, and hash',
+  );
+  assert.equal(
+    rewriteLoopbackReferer('plugin://adeck.artifacts/', upstreamOrigin),
+    `${upstreamOrigin}/`,
+    'plugin:// root Referer must rewrite to upstreamOrigin/',
+  );
+  assert.equal(
+    rewriteLoopbackReferer('plugin://adeck.artifacts', upstreamOrigin),
+    `${upstreamOrigin}/`,
+    'bare plugin:// Referer without trailing slash must rewrite to upstreamOrigin/',
+  );
+
+  for (const untouched of [
+    'https://evil.example/path',
+    'plugin://',
+    'plugin://user:pass@adeck.artifacts/path',
+    'plugin://adeck.artifacts:8080/path',
+    'plugin://Evil Host/path',
+    'plugins://adeck.artifacts/path',
+  ]) {
+    assert.equal(
+      rewriteLoopbackReferer(untouched, upstreamOrigin),
+      untouched,
+      `expected referer ${untouched} to remain untouched`,
+    );
+  }
 }
 
 function testResolveLandingPath() {
@@ -799,6 +870,36 @@ async function testLiveHttpAndWebSocketProxy() {
       'POST body and rewritten headers must arrive intact at upstream with x-sidecar-token stripped',
     );
 
+    const pluginPostRes = await httpRequest({
+      port: sidecarPort,
+      method: 'POST',
+      reqPath: '/api/echo',
+      headers: {
+        Connection: 'close',
+        'Content-Type': 'text/plain',
+        Origin: 'plugin://adeck.artifacts',
+        Referer: 'plugin://adeck.artifacts/slides/abc?page=s01',
+        'X-Sidecar-Token': 'agy-sidecar-secret',
+      },
+      body: 'from-plugin-origin',
+    });
+    assert.equal(pluginPostRes.statusCode, 201, 'POST from plugin:// origin must proxy through to upstream');
+    assert.deepEqual(
+      JSON.parse(pluginPostRes.body),
+      {
+        echoed: 'from-plugin-origin',
+        host: `localhost:${upstreamPort}`,
+        origin: `http://localhost:${upstreamPort}`,
+        sidecarToken: null,
+      },
+      'plugin:// Origin must be rewritten to upstreamOrigin so upstream does not return 403',
+    );
+    assert.equal(
+      recordedRequests.at(-1).headers.referer,
+      `http://localhost:${upstreamPort}/slides/abc?page=s01`,
+      'plugin:// Referer must be rewritten to upstreamOrigin while preserving path and query',
+    );
+
     const localRedirectRes = await httpRequest({ port: sidecarPort, reqPath: '/redirect-local' });
     assert.equal(localRedirectRes.statusCode, 302);
     assert.equal(
@@ -878,6 +979,28 @@ async function testLiveHttpAndWebSocketProxy() {
       sock.write('ping-frame');
     });
     assert.ok(echoResult.includes('echo:ping-frame'), 'WebSocket tunnel must echo bidirectional payloads');
+
+    const pluginUpgrade = await rawTcpRequest(
+      sidecarPort,
+      `GET /ws?room=plugin HTTP/1.1\r\nHost: 127.0.0.1:${sidecarPort}\r\nOrigin: plugin://adeck.artifacts\r\nReferer: plugin://adeck.artifacts/slides/abc\r\nX-Sidecar-Token: agy-sidecar-secret\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\nhello`,
+      { readUntil: (text) => text.includes('echo:hello') },
+    );
+    assert.match(
+      pluginUpgrade.text,
+      /^HTTP\/1\.1 101 Switching Protocols\r\n/,
+      'plugin:// WebSocket upgrade must tunnel 101 Switching Protocols',
+    );
+    assert.deepEqual(
+      recordedUpgrades.at(-1),
+      {
+        url: '/ws?room=plugin',
+        host: `localhost:${upstreamPort}`,
+        origin: `http://localhost:${upstreamPort}`,
+        sidecarToken: null,
+      },
+      'WebSocket upgrade from plugin:// must rewrite Origin to upstreamOrigin and strip x-sidecar-token',
+    );
+    pluginUpgrade.socket.end();
   } finally {
     for (const sock of mockUpgradeSockets) sock.destroy();
     await closeServer(sidecar);
@@ -1137,6 +1260,7 @@ async function main() {
   testIsAllowedOrigin();
   testRewriteCsp();
   testRewriteLocation();
+  testRewriteLoopbackHeaders();
   testResolveLandingPath();
   await testLiveHttpAndWebSocketProxy();
   await testKeepAliveAndUpstreamCache();
