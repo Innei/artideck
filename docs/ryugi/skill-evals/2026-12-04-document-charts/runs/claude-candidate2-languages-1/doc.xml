@@ -1,0 +1,52 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>这份文档写给刚加入的同事，帮你先对 ryugi-cloud 的代码有个整体印象。第一部分讲代码用什么语言写、各占多少；后面的模块结构等章节还需要维护者补充，见文末的问题。</p>
+
+  <h2>语言构成</h2>
+  <p>按 <code>git ls-files</code> 列出的文件、以扩展名归类统计，仓库共约 <b>52.1 万行</b>。其中 <b>TypeScript 和 TSX 合计占 85.3%</b>，是主力语言；Rust 约占 9.2%，是第二大语言；CSS、JavaScript 和其他文件加起来只占 5% 左右。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各语言代码行数",
+  "subtitle": "按 git ls-files 的扩展名统计，共 521,035 行",
+  "x": "language",
+  "series": [{ "key": "lines", "label": "行数" }],
+  "data": [
+    { "language": "TypeScript", "lines": 296466 },
+    { "language": "TSX", "lines": 148205 },
+    { "language": "Rust", "lines": 48130 },
+    { "language": "CSS", "lines": 12764 },
+    { "language": "JavaScript", "lines": 12737 },
+    { "language": "其他", "lines": 2733 }
+  ],
+  "format": { "compact": true }
+}]]></chart>
+  <table>
+    <tr><th>语言</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>296,466</td><td>56.9%</td></tr>
+    <tr><td>TSX</td><td>148,205</td><td>28.4%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.2%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.4%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.4%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.5%</td></tr>
+    <tr><td><b>合计</b></td><td><b>521,035</b></td><td><b>100%</b></td></tr>
+  </table>
+  <p>这些数字说明几点：</p>
+  <ul>
+    <li><b>TypeScript 是第一语言。</b>大多数改动都会落在 TS/TSX 上，先把 TypeScript 工具链和类型约定弄熟最有用。</li>
+    <li><b>TSX 将近三成</b>，说明 React 风格的 UI 组件占了相当大的比重。</li>
+    <li><b>Rust 约 4.8 万行</b>，规模不大但也不可忽略，通常承担性能敏感或系统层面的部分。具体负责哪些模块需要再确认。</li>
+    <li>JavaScript 只占 2.4%，多半是配置、脚本或构建相关文件，而不是业务代码；这一点同样有待确认。</li>
+  </ul>
+  <alert type="note"><p>口径说明：统计的是 git 跟踪的文件的物理行数，包含空行、注释，也可能包含提交进仓库的生成代码。占比按四舍五入保留一位小数，各项相加不一定正好是 100%。</p></alert>
+
+  <h2>待补充的内容</h2>
+  <p>目前手头只有语言统计，下面这些章节需要维护者提供信息后再写，避免给新同事错误的印象：</p>
+  <ul>
+    <li>顶层目录 / 包结构，以及每个包负责什么：<ask id="repo-layout" placeholder="例如 apps/web、packages/core、crates/... 各自的职责"/></li>
+    <li>Rust 代码负责哪些部分、和 TypeScript 怎么交互：<ask id="rust-role" placeholder="例如 WASM、Node 原生模块、独立服务"/></li>
+    <li>本地开发怎么跑起来（包管理器、Rust 工具链、常用命令）：<ask id="dev-setup" placeholder="安装与启动步骤"/></li>
+    <li>新同事建议先读哪些代码：<ask id="reading-path" placeholder="推荐的入口文件或模块"/></li>
+  </ul>
+</doc>

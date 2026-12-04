@@ -1,0 +1,48 @@
+<doc>
+  <h1>haklex 各包代码规模概览</h1>
+  <p><b>代码主要集中在 rich-ext-whiteboard 和 rich-editor。</b>两者合计 36,846 行，占前 12 名合计的 54.0%。加上第三名 rich-editor-ui，前三包共 44,237 行，占 64.8%。</p>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "src/ 下 TypeScript 行数前 12 名",
+  "x": "package",
+  "series": [{"key": "lines", "label": "TypeScript 行数"}],
+  "format": {"unit": "行", "decimals": 0},
+  "data": [
+    {"package": "rich-ext-whiteboard", "lines": 18953},
+    {"package": "rich-editor", "lines": 17893},
+    {"package": "rich-editor-ui", "lines": 7391},
+    {"package": "rich-compose", "lines": 3340},
+    {"package": "rich-ext-chart", "lines": 3167},
+    {"package": "rich-renderer-linkcard", "lines": 2948},
+    {"package": "rich-plugin-block-handle", "lines": 2803},
+    {"package": "rich-agent-core", "lines": 2714},
+    {"package": "rich-renderer-image", "lines": 2499},
+    {"package": "rich-ext-ai-agent", "lines": 2350},
+    {"package": "rich-litexml", "lines": 2235},
+    {"package": "rich-plugin-image-editor", "lines": 1969}
+  ]
+}
+  ]]></chart>
+  <p>前两名仅差 1,060 行，第二名的行数约是第三名的 2.4 倍。第 4 至第 12 名各有 1,969 至 3,340 行，合计占 35.2%。</p>
+  <h2>排名明细</h2>
+  <table>
+    <tr><th>排名</th><th>包</th><th>行数</th><th>占前 12 名合计</th></tr>
+    <tr><td>1</td><td><code>rich-ext-whiteboard</code></td><td>18,953</td><td>27.8%</td></tr>
+    <tr><td>2</td><td><code>rich-editor</code></td><td>17,893</td><td>26.2%</td></tr>
+    <tr><td>3</td><td><code>rich-editor-ui</code></td><td>7,391</td><td>10.8%</td></tr>
+    <tr><td>4</td><td><code>rich-compose</code></td><td>3,340</td><td>4.9%</td></tr>
+    <tr><td>5</td><td><code>rich-ext-chart</code></td><td>3,167</td><td>4.6%</td></tr>
+    <tr><td>6</td><td><code>rich-renderer-linkcard</code></td><td>2,948</td><td>4.3%</td></tr>
+    <tr><td>7</td><td><code>rich-plugin-block-handle</code></td><td>2,803</td><td>4.1%</td></tr>
+    <tr><td>8</td><td><code>rich-agent-core</code></td><td>2,714</td><td>4.0%</td></tr>
+    <tr><td>9</td><td><code>rich-renderer-image</code></td><td>2,499</td><td>3.7%</td></tr>
+    <tr><td>10</td><td><code>rich-ext-ai-agent</code></td><td>2,350</td><td>3.4%</td></tr>
+    <tr><td>11</td><td><code>rich-litexml</code></td><td>2,235</td><td>3.3%</td></tr>
+    <tr><td>12</td><td><code>rich-plugin-image-editor</code></td><td>1,969</td><td>2.9%</td></tr>
+    <tr><td></td><td><b>合计</b></td><td><b>68,262</b></td><td><b>100%</b></td></tr>
+  </table>
+  <p>统计依据为提供的各包 <code>src/</code> 下 TypeScript 行数。占比以这 12 个包的合计行数为分母，四舍五入至小数点后一位。</p>
+</doc>

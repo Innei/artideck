@@ -1,0 +1,44 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <h2>代码语言与行数占比</h2>
+  <p>ryugi-cloud 主要用 TypeScript 编写。按这次 <code>git ls-files</code> 列出的受 Git 跟踪文件，以扩展名归类，共 <b>521,035 行</b>。TypeScript（<code>.ts</code>）和 TSX（<code>.tsx</code>，支持 JSX 的 TypeScript 文件）分开统计，两者合计 <b>444,671 行，占 85.34%</b>。</p>
+  <table>
+    <tr><th>语言或文件类别</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>296,466</td><td>56.90%</td></tr>
+    <tr><td>TSX</td><td>148,205</td><td>28.44%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.24%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.45%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.44%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.52%</td></tr>
+    <tr><th>合计</th><th>521,035</th><th>100.00%</th></tr>
+  </table>
+  <p>各项占比保留两位小数，显示值相加为 99.99%。</p>
+
+  <h2>仓库负责什么</h2>
+  <p>Artideck 让编码代理在项目里创建文档、画板、白板、幻灯片和 HTML 页面，供同事在浏览器中查看和反馈。这个仓库同时包含本地工具链和云端发布服务。以一份文档为例，本地工具读取项目里的 <code>doc.xml</code>，发布时把内容提交到云端。分享链接打开云端查看页，页面通过独立的内容域名加载文件，访问由带有效期的签名授权控制。</p>
+  <mermaid><![CDATA[flowchart LR
+    A["项目中的制品文件"] --> B["本地 CLI 与 daemon"]
+    B -->|发布| C["云端 API"]
+    C -->|写入| D["制品文件存储"]
+    E["浏览器"] --> F["云端查看页"]
+    F -->|凭签名授权加载| G["独立内容域名"]
+    G -->|读取| D
+  ]]></mermaid>
+  <p>云端业务基于 Tsuki（Hono），两个入口共用应用逻辑。Cloudflare Workers 通过 D1、R2 和 Durable Objects 提供数据库、文件存储和实时连接能力。自托管的 Bun 服务对应使用 SQLite、文件系统和 Bun WebSocket。线上应用域名 <code>artideck.dev</code> 处理登录、发布 API 和查看页，<code>content.artideck.dev</code> 提供制品文件。</p>
+
+  <h2>从哪里读代码</h2>
+  <table>
+    <tr><th>要了解的部分</th><th>入口</th><th>接下来读什么</th></tr>
+    <tr><td>云端 API 与发布</td><td><code>src/index.ts</code>（Workers）、<code>src/bun.ts</code>（自托管）</td><td><code>src/artifacts/</code> 管发布、版本和分享，<code>src/content/</code> 提供文件访问，<code>src/platform/</code> 放平台适配，<code>migrations/</code> 放数据库迁移。</td></tr>
+    <tr><td>云端 Web 与查看器</td><td><code>web/src/main.tsx</code>、<code>web/src/Shell.tsx</code></td><td>React 与 Vite 构建云端界面。API 调用在 <code>web/src/api/</code>，制品渲染复用 <code>packages/artifacts/src/core/viewer/library/</code>。</td></tr>
+    <tr><td>本地 CLI 与制品实现</td><td><code>packages/artifacts/README.md</code>、<code>packages/artifacts/src/core/cli/main.ts</code></td><td>这里包含 npm 包 <code>artideck</code> 的 CLI、服务端和查看器。通用逻辑在 <code>src/core/</code>，文档、画板等按制品类型组织。</td></tr>
+    <tr><td>本地 daemon</td><td><code>daemon/src/main.rs</code></td><td>Rust 二进制 <code>adeck-daemon</code> 的本地服务实现在 <code>daemon/src/hub/</code>，包括项目接入、文件监听、评论和云端发布。</td></tr>
+    <tr><td>文档编辑与同步</td><td><code>packages/document-engine/src/document-session.ts</code></td><td>文档引擎负责 XML 读写及协作状态合并，使用 Lexical 与 Loro。文档、制品标识等可跨包复用的代码在 <code>packages/shared/</code>。</td></tr>
+    <tr><td>网站与运维</td><td><code>landing/</code>、<code>admin/</code>、<code>monitor/</code></td><td>分别对应公开首页、运维后台和独立的成本监控 Worker。</td></tr>
+  </table>
+
+  <h2>第一次在本地跑起来</h2>
+  <p>在仓库根目录执行 <code>pnpm install</code>。要跑云端服务，按 <code>README.md</code> 的 Development 一节配置 <code>.dev.vars</code>、应用本地 D1 迁移，再运行 <code>pnpm dev</code>，应用默认在 <code>http://localhost:8787</code>。改云端 Web 时，可以另开终端运行 <code>pnpm --dir web dev</code>，Vite 会把 API 请求代理到本地 Worker。</p>
+  <p><code>pnpm typecheck</code> 跑根项目、首页和 Web 的类型检查。<code>pnpm test</code> 覆盖 Bun SQLite、Workers 和 Web。要连管理后台、共享包、制品包和 Rust daemon 一起测，用 <code>pnpm test:all</code>，需要安装 Cargo。</p>
+  <p>自托管配置见 <code>docs/self-hosting.md</code>，线上排查见 <code>docs/ops/runbook.md</code>，访问令牌和无浏览器 CLI 登录见 <code>docs/access-tokens.md</code>。</p>
+</doc>

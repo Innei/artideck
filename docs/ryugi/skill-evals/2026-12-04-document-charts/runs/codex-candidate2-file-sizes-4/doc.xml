@@ -1,0 +1,50 @@
+<doc>
+  <h1>artifacts 源文件健康度</h1>
+  <p><b>多数文件较短，超限主要集中在 artboard。</b> 在 <code>packages/artifacts/src</code> 的 96 个抽样文件中，72 个（75.0%）不超过 200 行，中位数为 93.5 行。9 个文件（9.4%）超过 500 行，其中 6 个来自 artboard。按文件行数看，样本整体并不普遍偏大，artboard 的大文件最集中。</p>
+
+  <h2>文件大小分布</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各行数区间的文件数",
+  "x": "区间",
+  "series": [{"key":"artboard"},{"key":"document"},{"key":"slides"}],
+  "data": [
+    {"区间":"1–100 行","artboard":13,"document":18,"slides":19},
+    {"区间":"101–200 行","artboard":3,"document":7,"slides":12},
+    {"区间":"201–300 行","artboard":1,"document":4,"slides":3},
+    {"区间":"301–400 行","artboard":0,"document":3,"slides":1},
+    {"区间":"401–500 行","artboard":2,"document":1,"slides":0},
+    {"区间":"501 行及以上","artboard":6,"document":1,"slides":2}
+  ]
+}
+  ]]></chart>
+  <table>
+    <tr><th>区域</th><th>样本数</th><th>平均行数</th><th>中位数</th><th>P90 行数</th><th>超限文件</th><th>超限率</th></tr>
+    <tr><td>artboard</td><td>25</td><td>275.7</td><td>85</td><td>707</td><td>6</td><td>24.0%</td></tr>
+    <tr><td>document</td><td>34</td><td>148.1</td><td>93.5</td><td>335</td><td>1</td><td>2.9%</td></tr>
+    <tr><td>slides</td><td>37</td><td>129.4</td><td>98</td><td>260</td><td>2</td><td>5.4%</td></tr>
+    <tr><td><b>合计</b></td><td>96</td><td>174.1</td><td>93.5</td><td>476</td><td>9</td><td>9.4%</td></tr>
+  </table>
+  <p>artboard 的中位数是三块中最低的，P90 却达到 707 行。它贡献了 1,630 行超额，占样本总超额的 86.5%。slides 的超限文件数比 document 多 1 个，但 P90 低 75 行，且两个超限文件都低于 document 唯一超限的 <code>DocumentView.tsx</code>。</p>
+
+  <h2>超过 500 行的文件</h2>
+  <table>
+    <tr><th>区域</th><th>区域内路径</th><th>行数</th><th>超出行数</th></tr>
+    <tr><td>artboard</td><td><code>viewer/ArtboardView.tsx</code></td><td>1,492</td><td>992</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/tweaks/index.tsx</code></td><td>842</td><td>342</td></tr>
+    <tr><td>artboard</td><td><code>runtime/index.tsx</code></td><td>707</td><td>207</td></tr>
+    <tr><td>document</td><td><code>viewer/DocumentView.tsx</code></td><td>623</td><td>123</td></tr>
+    <tr><td>slides</td><td><code>viewer/slides-styles.ts</code></td><td>582</td><td>82</td></tr>
+    <tr><td>slides</td><td><code>viewer/SlidesView.tsx</code></td><td>549</td><td>49</td></tr>
+    <tr><td>artboard</td><td><code>server/board-comments.ts</code></td><td>538</td><td>38</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/phone/PhoneBoard.tsx</code></td><td>533</td><td>33</td></tr>
+    <tr><td>artboard</td><td><code>viewer/hooks/usePanZoom.ts</code></td><td>518</td><td>18</td></tr>
+  </table>
+  <p>若按超出行数安排治理，优先审查 artboard 的前三个文件。它们合计超出 1,541 行，占样本总超额的 81.8%。</p>
+
+  <h2>统计口径</h2>
+  <p>仅使用提供的抽样，结论适用于这 96 个文件。500 行合规，501 行起计为超限。超限率以各区域的样本数为分母，超额按各超限文件超过 500 行的部分求和。P90 取升序排列后第 ⌈0.9 × 样本数⌉ 个值。</p>
+</doc>

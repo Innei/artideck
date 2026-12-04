@@ -1,0 +1,1 @@
+已写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.r0wY9mDM7n/doc.xml)。96 个样本中有 9 个超限，其中 6 个在 artboard。样本中位数为 93.5 行，但超限文件占总行数的 38.2%。

@@ -1,0 +1,43 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p><b>先拆 viewer 的大 chunk，再核对两个 daemon 是否都需要随包发。</b> viewer 占明细合计的 48.8%，其中 other chunks 和 editor chunk 就有 21.32 MB。两个 daemon 合计 7.11 MB，如果发布链路只需要其中一个，停发另一份便可省下 3.49–3.62 MB。runtime 有 7.64 MB，拿到文件级明细后再定具体削减项。</p>
+  <p>数据来自提供的 <code>du -k</code> 快照，沿用 MB 口径。逐项相加为 <b>46.31 MB</b>，与给出的约 46.3 MB 一致。下文占比以 46.31 MB 为分母。</p>
+
+  <h2>体积分布</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "viewer 占明细合计近一半",
+  "x": "category",
+  "series": [{"key": "size", "label": "体积"}],
+  "data": [
+    {"category": "viewer", "size": 22.61},
+    {"category": "native", "size": 11.17},
+    {"category": "runtime", "size": 7.64},
+    {"category": "scripts", "size": 4.89}
+  ],
+  "format": {"unit": " MB", "decimals": 2}
+}
+  ]]></chart>
+  <table>
+    <tr><th>目录或类别</th><th>明细</th><th>小计（MB）</th><th>占明细合计</th></tr>
+    <tr><td><code>viewer/</code></td><td>other chunks 13.68，editor chunk 7.64，<code>index4.css</code> 0.77，<code>WhiteboardEditor</code> 0.52</td><td>22.61</td><td>48.8%</td></tr>
+    <tr><td>native</td><td><code>loro_wasm_bg.wasm</code> 4.06，<code>adeck-daemon</code> 3.62，<code>ryugi-daemon</code> 3.49</td><td>11.17</td><td>24.1%</td></tr>
+    <tr><td><code>runtime/</code></td><td>整个目录 7.64</td><td>7.64</td><td>16.5%</td></tr>
+    <tr><td>scripts</td><td><code>document-engine.cjs</code> 3.46，<code>cli.cjs</code> 1.27，other 0.16</td><td>4.89</td><td>10.6%</td></tr>
+    <tr><th>合计</th><td></td><th>46.31</th><th>100.0%</th></tr>
+  </table>
+
+  <h2>先砍哪些</h2>
+  <ol>
+    <li><b>先拆 viewer 的 21.32 MB。</b> 把 other chunks 按文件排序，再用构建分析按模块归因。重点查 editor 和其他入口是否重复打入同一依赖，以及发布包是否包含用不到的功能代码或调试产物。先从确认可移除的模块、重复依赖或多余文件下手。把 editor 改成按需加载可以改善首屏，但如果 chunk 仍随包发，dist 总量不会因此下降。</li>
+    <li><b>并行核对两个 daemon 的发布用途。</b> 从 CLI、安装脚本和运行时入口追踪两个名字，确认是否分别服务不同场景、目标平台或旧版调用。若它们可共用一份二进制，保留必要的入口兼容性后重测安装和启动。若两份各有用途，再看能否按目标或使用场景打包。</li>
+    <li><b>拆开 runtime 的 7.64 MB 再决定。</b> 先列最大的文件和目录，区分运行必需文件、重复副本与构建附带文件。有可直接省掉的副本就提前处理。然后看 4.06 MB 的 Loro WASM 是否有多份拷贝或可省的调试段，在保留运行能力的前提下比较 release 构建大小。</li>
+    <li><b>scripts 和小块放在后面。</b> scripts 合计 4.89 MB，其中 <code>document-engine.cjs</code> 占约 71%，优先检查它和 <code>cli.cjs</code> 的共享依赖是否重复打包。<code>index4.css</code> 与 <code>WhiteboardEditor</code> 两项加起来只有 1.29 MB，单独优化它们的体积收益空间较小。</li>
+  </ol>
+
+  <h2>怎么确认真的变小了</h2>
+  <p>用相同平台、构建配置和发布文件清单做干净的前后构建，分别记录 dist 的 <code>du -k</code> 总量与分组差值。如果目标还包括下载体积，再单独量压缩后的发布包。改动 viewer、daemon 或 WASM 后，分别验证查看与编辑、安装与启动、文档读写。若要解释 dist 为何一直增长，用同一口径再量上一个可重建版本，按文件或模块找增量。</p>
+</doc>

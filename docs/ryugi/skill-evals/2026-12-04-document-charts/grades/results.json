@@ -389,6 +389,149 @@
     "dynamic": 0
   },
   {
+    "run": "claude-candidate2-bundle-1",
+    "charts": [
+      {
+        "type": "treemap",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "group",
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate2-commit-mix-1",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate2-file-sizes-1",
+    "charts": [
+      {
+        "type": "beeswarm",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "group",
+          "scale",
+          "highlight",
+          "refs"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "refs"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate2-languages-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate2-package-compare-1",
+    "charts": [
+      {
+        "type": "radar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "normalize",
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate2-pkg-ranking-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "treemap",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "group"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
     "run": "codex-candidate-bundle-1",
     "charts": [
       {
@@ -404,6 +547,50 @@
   },
   {
     "run": "codex-candidate-bundle-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-bundle-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-bundle-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-bundle-5",
     "charts": [
       {
         "type": "bar:h",
@@ -449,6 +636,54 @@
     "dynamic": 0
   },
   {
+    "run": "codex-candidate-commit-mix-3",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-commit-mix-4",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-commit-mix-5",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
     "run": "codex-candidate-file-sizes-1",
     "charts": [
       {
@@ -464,6 +699,48 @@
   },
   {
     "run": "codex-candidate-file-sizes-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-file-sizes-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-file-sizes-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-file-sizes-5",
     "charts": [
       {
         "type": "bar:h",
@@ -498,6 +775,36 @@
     "dynamic": 0
   },
   {
+    "run": "codex-candidate-languages-3",
+    "charts": [],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-languages-4",
+    "charts": [],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-languages-5",
+    "charts": [
+      {
+        "type": "split",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "rest"
+        ]
+      }
+    ],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
     "run": "codex-candidate-package-compare-1",
     "charts": [
       {
@@ -526,6 +833,48 @@
     "dynamic": 0
   },
   {
+    "run": "codex-candidate-package-compare-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-package-compare-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-package-compare-5",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
     "run": "codex-candidate-pkg-ranking-1",
     "charts": [
       {
@@ -541,6 +890,495 @@
   },
   {
     "run": "codex-candidate-pkg-ranking-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-pkg-ranking-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-pkg-ranking-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-pkg-ranking-5",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-bundle-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-bundle-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-bundle-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-bundle-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-bundle-5",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-commit-mix-1",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-commit-mix-2",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-commit-mix-3",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-commit-mix-4",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-commit-mix-5",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-file-sizes-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-file-sizes-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-file-sizes-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-file-sizes-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-file-sizes-5",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-languages-1",
+    "charts": [
+      {
+        "type": "split",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "rest"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-languages-2",
+    "charts": [
+      {
+        "type": "pie",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-languages-3",
+    "charts": [],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-languages-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-languages-5",
+    "charts": [
+      {
+        "type": "split",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "rest"
+        ]
+      }
+    ],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-package-compare-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-package-compare-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-package-compare-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-package-compare-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-package-compare-5",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-pkg-ranking-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-pkg-ranking-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-pkg-ranking-3",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-pkg-ranking-4",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate2-pkg-ranking-5",
     "charts": [
       {
         "type": "bar:h",

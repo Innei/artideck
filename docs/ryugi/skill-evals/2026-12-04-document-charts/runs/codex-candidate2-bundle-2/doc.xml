@@ -1,0 +1,42 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p><code>dist</code> 约 <b>46.3 MB</b>。<code>viewer/</code> 占 <b>22.61 MB（48.8%）</b>，其中两组 JS chunk 就有 21.32 MB。建议先拆解最大的 <code>viewer/other chunks</code>，同时检查两个 daemon 是否都需要随同一发布包装入。后者如果确认只需分发一个，单包可少约 3.5 MB。</p>
+
+  <h2>体积构成</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各类产物在 dist 中的体积",
+  "x": "category",
+  "series": [{"key": "size", "label": "体积"}],
+  "format": {"unit": " MB", "decimals": 2},
+  "data": [
+    {"category": "viewer/", "size": 22.61},
+    {"category": "native", "size": 11.17},
+    {"category": "runtime/", "size": 7.64},
+    {"category": "scripts", "size": 4.89}
+  ]
+}
+  ]]></chart>
+  <table>
+    <tr><th>类别</th><th>明细</th><th>小计</th><th>占比</th></tr>
+    <tr><td>viewer/</td><td>other chunks 13.68 MB、editor chunk 7.64 MB、index4.css 0.77 MB、WhiteboardEditor 0.52 MB</td><td>22.61 MB</td><td>48.8%</td></tr>
+    <tr><td>native</td><td>loro_wasm_bg.wasm 4.06 MB、adeck-daemon 3.62 MB、ryugi-daemon 3.49 MB</td><td>11.17 MB</td><td>24.1%</td></tr>
+    <tr><td>runtime/</td><td>整个目录 7.64 MB，待拆到文件级</td><td>7.64 MB</td><td>16.5%</td></tr>
+    <tr><td>scripts</td><td>document-engine.cjs 3.46 MB、cli.cjs 1.27 MB、other 0.16 MB</td><td>4.89 MB</td><td>10.6%</td></tr>
+  </table>
+  <p>按给出的 <code>du -k</code> 换算值加总为 46.31 MB，占比以此计算。这是当前产物的磁盘占用快照。要定位近期增长，需要用相同口径和构建配置与上一版比较。</p>
+
+  <h2>裁剪顺序</h2>
+  <ol>
+    <li><b>先拆 viewer 的两组 JS chunk。</b> 从 13.68 MB 的 other chunks 开始，用打包报告按文件和依赖排序，再和 7.64 MB 的 editor chunk 对照。优先找重复打入且可安全共享的依赖、仅供开发的产物，以及可从发布清单移出的可选功能。单纯把 editor 改成懒加载只会改变加载时机，文件仍在 <code>dist</code> 时，磁盘占用仍需计入。</li>
+    <li><b>同时核对双 daemon 的发布需求。</b> 两个二进制合计 7.11 MB。检查 CLI、安装器和宿主的启动路径，以及旧版本兼容契约。如果同一发布目标只需要其中一个，按目标调整打包清单可少 3.49–3.62 MB，约占现有体积的 7.5%–7.8%。如果两者都需要，先查 release 构建中可安全剥离的调试信息，再实测收益。</li>
+    <li><b>展开 runtime，再检查它与脚本包的重复。</b> 先拿到 <code>runtime/</code> 的文件级清单，再查 3.46 MB 的 <code>document-engine.cjs</code> 和 1.27 MB 的 <code>cli.cjs</code> 各自内嵌了什么。若多个入口确实重复携带相同依赖，评估能否共享同一份随包文件，并验证各入口在实际安装布局下都能独立启动。</li>
+    <li><b>第二轮再做 WASM 和小项。</b> <code>loro_wasm_bg.wasm</code> 占 4.06 MB，先确认它的构建配置和调用方，再评估 release 体积优化，验证文档读写与同步兼容性。<code>index4.css</code>、<code>WhiteboardEditor</code> 和其余 scripts 三项合计 1.45 MB，适合在已有低成本改动时顺手处理。</li>
+  </ol>
+
+  <h2>怎么确认真的变小</h2>
+  <p>每次改动后用相同配置干净重建，比较 <code>du -k</code> 的总量和文件差异，并检查最终发布包的文件清单。按受影响的入口验证 viewer 浏览与编辑、白板打开、文档引擎与 CLI 启动、各发布目标的 daemon 启动。首屏下载量如果也需要优化，单独记录首次加载的请求和传输字节数。</p>
+</doc>

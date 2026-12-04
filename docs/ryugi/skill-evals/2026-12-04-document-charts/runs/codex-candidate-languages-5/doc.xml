@@ -1,0 +1,81 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>ryugi-cloud 主要用 <b>TypeScript</b> 编写。<code>.ts</code> 和 <code>.tsx</code> 合计 444,671 行，占 <b>85.34%</b>。Rust 占 9.24%，本地 Hub 的原生守护进程 <code>adeck-daemon</code> 就用 Rust 编写。</p>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "split",
+  "title": "各文件类别的行数占比",
+  "x": "category",
+  "series": [{"key": "lines", "label": "行数"}],
+  "data": [
+    {"category": "TypeScript", "lines": 296466},
+    {"category": "TSX", "lines": 148205},
+    {"category": "Rust", "lines": 48130},
+    {"category": "CSS", "lines": 12764},
+    {"category": "JavaScript", "lines": 12737},
+    {"category": "其他", "lines": 2733}
+  ],
+  "rest": "其他"
+}
+  ]]></chart>
+  <table>
+    <tr><th>类别</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript（.ts）</td><td>296,466</td><td>56.90%</td></tr>
+    <tr><td>TSX（.tsx）</td><td>148,205</td><td>28.44%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.24%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.45%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.44%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.52%</td></tr>
+    <tr><td><b>合计</b></td><td><b>521,035</b></td><td><b>100%</b></td></tr>
+  </table>
+  <p>统计口径为 <code>git ls-files</code> 跟踪的文件，按扩展名统计行数。TSX 是包含 JSX 的 TypeScript，这里按扩展名单列。各项占比四舍五入至小数点后两位。</p>
+
+  <h2>这个仓库管什么</h2>
+  <p>Artideck 在项目目录里生成和编辑文档、画板、白板、幻灯片和 HTML 等作品。这个仓库同时包含本地 Artideck 工具和 Cloud 服务。本地工具负责创作、预览和发布，Cloud 保存发布版本，提供作品管理和分享页面。本地实时会话也可以经 Cloud 的 Relay 连接到远端浏览器。</p>
+  <p>Cloud API 用 Tsuki（基于 Hono）组织业务模块。Worker 从 <code>src/index.ts</code> 启动，使用 D1、R2 和 Durable Objects。自托管从 <code>src/bun.ts</code> 启动，使用 SQLite、文件系统和 Bun WebSocket。两端复用业务层和 <code>migrations/</code> 下的 SQL 迁移。</p>
+
+  <h2>按任务找代码</h2>
+  <table>
+    <tr><th>目录</th><th>负责什么</th><th>从哪里看</th></tr>
+    <tr><td><code>src/</code></td><td>Cloud API、分享访问、内容分发和实时 Relay</td><td>从 <code>src/app.module.ts</code> 找模块。发布看 <code>src/artifacts/</code>，内容读取看 <code>src/content/</code>，运行时差异看 <code>src/platform/</code>。</td></tr>
+    <tr><td><code>web/</code></td><td>React + Vite 的 Cloud 界面，包括作品库、分享页和预览</td><td>页面看 <code>web/src/layouts/</code>，请求看 <code>web/src/api/</code>。Cloud 和本地预览共用 artifacts 的 viewer 库。</td></tr>
+    <tr><td><code>packages/artifacts/</code></td><td>本地 CLI、服务端、viewer 和作品运行时，发布到 npm 的包名为 <code>artideck</code></td><td>公共逻辑在 <code>src/core/</code>，文档、画板等类型各自有目录。改某种作品时，从该类型目录找 <code>server</code>、<code>viewer</code> 或 <code>runtime</code>。</td></tr>
+    <tr><td><code>packages/document-engine/</code>、<code>packages/shared/</code></td><td>文档编解码与会话逻辑，以及跨包复用的协议、类型和工具</td><td>文档 XML 从 <code>packages/document-engine/src/document-codec.ts</code> 看起，Hub 协议看 <code>packages/shared/src/daemon-protocol.ts</code>。</td></tr>
+    <tr><td><code>daemon/</code></td><td>Rust 实现的本地 <code>adeck-daemon</code>，负责 Hub 和本地进程、会话管理</td><td>命令入口在 <code>daemon/src/main.rs</code>，Hub 逻辑在 <code>daemon/src/hub/</code>。</td></tr>
+    <tr><td><code>admin/</code>、<code>landing/</code></td><td>运维控制台和公开产品介绍页</td><td>运维界面从 <code>admin/</code> 找，对应 API 在 <code>src/admin/</code>。首页演示在 <code>landing/demos/</code>。</td></tr>
+  </table>
+
+  <h2>跟一次发布请求</h2>
+  <mermaid><![CDATA[
+sequenceDiagram
+    participant Local as 本地 Artideck
+    participant App as Cloud 应用域
+    participant Browser as 浏览器
+    participant Content as Cloud 内容域
+    Local->>App: 按哈希上传文件
+    Local->>App: 提交发布版本
+    App-->>Local: 返回发布结果
+    Browser->>App: 打开分享页
+    App-->>Browser: 提供 viewer 和限时签名授权
+    Browser->>Content: 携带授权请求作品文件
+    Content-->>Browser: 返回版本文件
+  ]]></mermaid>
+  <p>客户端从 <code>packages/artifacts/src/core/server/cloud/cloud-publish.ts</code> 读起，服务端接着看 <code>src/artifacts/artifacts.controller.ts</code> 和 <code>src/artifacts/artifact-publishing.ts</code>。排查「分享页能打开，但作品文件加载失败」时，沿 <code>src/viewer/</code> 到 <code>src/content/content.service.ts</code> 看访问检查和签名授权。发布、并发冲突和文件访问分别有 <code>test/artifacts.test.ts</code>、<code>test/publish-conflict.test.ts</code> 和 <code>test/content.test.ts</code> 可对照。</p>
+
+  <h2>本地开发</h2>
+  <steps>
+    <step title="启动 Cloud API">
+      <p>在仓库根目录执行 <code>pnpm install</code>，按 README 的 Development 一节创建本地 <code>.dev.vars</code>，再应用 D1 迁移并启动 Worker。</p>
+      <codeblock lang="bash"><![CDATA[pnpm exec wrangler d1 migrations apply ryugi --local
+pnpm dev]]></codeblock>
+    </step>
+    <step title="打开 Cloud 前端">
+      <p>另开一个终端执行 <code>pnpm --dir web dev</code>。Vite 默认监听 <code>5182</code>，并把 API 请求代理给 <code>8787</code> 上的 Worker。修改作品的独立 runtime 后，重新运行 <code>pnpm build:artifacts</code>。</p>
+    </step>
+    <step title="运行相关测试">
+      <p>根目录 <code>pnpm test</code> 覆盖 Bun/SQLite、Workers 和 Web。只改 Cloud UI 时可先跑 <code>pnpm --dir web test</code>。跨工作区改动可用 <code>pnpm typecheck:all</code> 和 <code>pnpm test:all</code>，后者也运行 Rust 测试，需要 Cargo。</p>
+    </step>
+  </steps>
+  <p>仓库内的入口文档见 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/a42bbe76e/README.md">根目录 README</a>、<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/a42bbe76e/packages/artifacts/README.md">Artideck CLI README</a>和<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/a42bbe76e/docs/self-hosting.md">自托管手册</a>。</p>
+</doc>

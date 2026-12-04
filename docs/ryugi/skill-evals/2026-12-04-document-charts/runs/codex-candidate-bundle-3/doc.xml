@@ -1,0 +1,44 @@
+<doc>
+  <h1>packages/artifacts 的 dist 体积分析</h1>
+  <p><b>先拆解 viewer 的 other chunks 和 editor chunk，再查 runtime 是否打包了相同依赖。</b>这三项合计 <b>28.96 MB，占 62.5%</b>，是最值得先做模块归因的范围。与此同时，可以核对两个 daemon 的调用入口。如果 release 包只需要其中一个，单项就有机会省下约 3.5 MB。</p>
+
+  <h2>体积集中在哪</h2>
+  <p>按提供的 <code>du -k</code> 明细加总，当前快照为 <b>46.31 MB</b>。下文沿用原表的 MB 口径，占比用 46.31 MB 计算。这是磁盘占用的单次快照，判断近期增长来自哪些模块还需要上一版同口径数据。</p>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "dist 各组磁盘占用",
+  "x": "group",
+  "series": [{"key": "mb", "label": "体积"}],
+  "data": [
+    {"group": "viewer", "mb": 22.61},
+    {"group": "native", "mb": 11.17},
+    {"group": "runtime", "mb": 7.64},
+    {"group": "scripts", "mb": 4.89}
+  ],
+  "format": {"unit": " MB", "decimals": 2},
+  "source": "用户提供的 du -k 明细，按目录分组加总"
+}
+  ]]></chart>
+  <table>
+    <tr><th>目录</th><th>小计</th><th>占 dist</th><th>明细（MB）</th></tr>
+    <tr><td><code>viewer/</code></td><td>22.61 MB</td><td>48.8%</td><td>other chunks 13.68，editor chunk 7.64，index4.css 0.77，WhiteboardEditor 0.52</td></tr>
+    <tr><td>native</td><td>11.17 MB</td><td>24.1%</td><td>loro_wasm_bg.wasm 4.06，adeck-daemon 3.62，ryugi-daemon 3.49</td></tr>
+    <tr><td><code>runtime/</code></td><td>7.64 MB</td><td>16.5%</td><td>整个目录 7.64，待拆分到文件和模块</td></tr>
+    <tr><td>scripts</td><td>4.89 MB</td><td>10.6%</td><td>document-engine.cjs 3.46，cli.cjs 1.27，other 0.16</td></tr>
+  </table>
+  <p><code>viewer/</code> 的两项大头合计 21.32 MB，占整个 dist 的 46.0%。其中 other chunks 是多个文件的汇总。下一步应先展开文件清单，再用构建工具的模块体积报告确认具体由哪些依赖撑大。</p>
+
+  <h2>按什么顺序砍</h2>
+  <ol>
+    <li><b>先砍 viewer 和 runtime 中确认的重复依赖、未使用功能和误打包文件。</b>把 viewer 的两个大项拆到模块，同时列出 runtime 的文件和入口，核对同一依赖是否跨入口重复产出，以及占用较大的模块是否真的被发布入口使用。若共用依赖，先确认解析路径和交付边界允许共享。仅做懒加载或换 chunk 切分方式，如果发布的文件仍然齐全，主要改善首屏加载，dist 体积通常不会随之下降。</li>
+    <li><b>并行核对两个 daemon 能否按需发货。</b><code>adeck-daemon</code> 和 <code>ryugi-daemon</code> 合计 7.11 MB，占 15.4%。检查启动入口、安装清单和兼容调用，再决定是否只在需要的包中交付对应二进制。若确认其中一个可以从当前包移除，可省 3.49 或 3.62 MB，约占总量的 7.5%–7.8%。</li>
+    <li><b>随后看 WASM 和 document engine。</b><code>loro_wasm_bg.wasm</code>（4.06 MB）先检查发布构建是否还带可剥离的调试信息、是否启用了实际可用的体积优化。<code>document-engine.cjs</code>（3.46 MB）先查内联的依赖和未使用功能，再判断能否裁剪，或能否由安装包中已有的依赖提供。变更后分别验证使用 WASM 的路径和文档处理入口。</li>
+    <li><b>CSS、白板 chunk 和小脚本放后面。</b><code>index4.css</code>、<code>WhiteboardEditor</code> 和 scripts 的 other 加起来也只有 1.45 MB，占 3.1%。<code>cli.cjs</code>（1.27 MB）可在查 document engine 的依赖时一并看是否重复打包。</li>
+  </ol>
+
+  <h2>怎么确认减重有效</h2>
+  <p>用相同平台、构建配置和 <code>du -k</code> 口径比较两次干净构建，记录 dist 总量、目标目录和实际发布文件的变化。优化跨包依赖或交付范围后，用最终安装包跑查看、编辑、文档处理及相关 daemon 启动路径，确认体积降幅来自实际少交付的字节。</p>
+</doc>

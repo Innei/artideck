@@ -1,0 +1,46 @@
+<doc>
+  <h1>ryugi-cloud 11 月工程月报</h1>
+  <p>统计范围为 <code>ryugi-cloud</code> 的 <code>main</code> 分支，按所给的六类 Conventional Commit 前缀计数。对比上期（10/5–11/4）和本期（11/4–12/4）。</p>
+  <p><b>fix 本期升至第 2 名。</b>提交数从 111 增至 281，超过了本期有 188 次提交的 <code>chore</code>，领先 93 次。六类提交均上涨，无一下降，合计从 540 增至 1,116（+106.7%）。</p>
+
+  <h2>提交数与排名变化</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "slope",
+  "title": "fix 超过 chore，升至第 2 名",
+  "x": "type",
+  "series": [
+    {"key": "previous", "label": "10/5–11/4"},
+    {"key": "current", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "previous": 217, "current": 389},
+    {"type": "fix", "previous": 111, "current": 281},
+    {"type": "chore", "previous": 172, "current": 188},
+    {"type": "docs", "previous": 17, "current": 118},
+    {"type": "refactor", "previous": 14, "current": 78},
+    {"type": "test", "previous": 9, "current": 62}
+  ],
+  "highlight": "fix",
+  "format": {"decimals": 0}
+}
+  ]]></chart>
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>增量</th><th>增幅</th><th>名次（上期 → 本期）</th></tr>
+    <tr><td><code>feat</code></td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>1 → 1</td></tr>
+    <tr><td><b>fix</b></td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td><b>3 → 2</b></td></tr>
+    <tr><td><code>chore</code></td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td>2 → 3</td></tr>
+    <tr><td><code>docs</code></td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>4 → 4</td></tr>
+    <tr><td><code>refactor</code></td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>5 → 5</td></tr>
+    <tr><td><code>test</code></td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>6 → 6</td></tr>
+    <tr><td><b>六类合计</b></td><td>540</td><td>1,116</td><td>+576</td><td>+106.7%</td><td>—</td></tr>
+  </table>
+
+  <h2>增长主要来自哪里</h2>
+  <ul>
+    <li><code>feat</code> 和 <code>fix</code> 的增量最大，分别增加 172 和 170 次，合计贡献六类净增量的 59.4%。</li>
+    <li><code>docs</code> 的增幅最高（+594.1%），<code>test</code> 紧随其后（+588.9%）。两类上期分别只有 17 和 9 次，本期分别增加了 101 和 53 次。</li>
+    <li><code>chore</code> 增加 16 次，是六类里增量最小的一类；它与 <code>fix</code> 互换了名次，其余四类名次相同。</li>
+  </ul>
+</doc>

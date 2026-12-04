@@ -1,0 +1,1 @@
+已写入 [doc.xml](./doc.xml)，建议下季度优先重构 rich-editor，其次是 rich-ext-chart 和 rich-ext-whiteboard。

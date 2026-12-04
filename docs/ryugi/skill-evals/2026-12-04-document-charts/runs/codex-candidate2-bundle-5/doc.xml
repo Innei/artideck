@@ -1,0 +1,48 @@
+<doc>
+  <h1>packages/artifacts 的 dist 体积分析</h1>
+  <p><code>dist</code> 当前约 <b>46.31 MB</b>。<code>viewer/</code> 占 <b>22.61 MB（48.8%）</b>，是最大的目录。建议第一轮同时做两件事：核实两个 daemon 能否按发布目标只带所需的一个，并拆解 <code>viewer/</code> 的 other chunks、editor chunk 和 <code>runtime/</code>。前者如果成立，单份产物可直接省约 <b>3.5–3.6 MB</b>。后三项合计 <b>28.96 MB（62.5%）</b>，是排查依赖和资源重复的主要范围。</p>
+
+  <h2>构建产物构成</h2>
+  <chart><![CDATA[{
+    "version": 1,
+    "type": "bar",
+    "horizontal": true,
+    "title": "各组占用",
+    "x": "group",
+    "series": [{"key": "size", "label": "磁盘占用"}],
+    "format": {"unit": "MB", "decimals": 2},
+    "data": [
+      {"group": "viewer/", "size": 22.61},
+      {"group": "native", "size": 11.17},
+      {"group": "runtime/", "size": 7.64},
+      {"group": "scripts", "size": 4.89}
+    ]
+  }]]></chart>
+  <table>
+    <tr><th>分组</th><th>文件或范围</th><th>MB</th></tr>
+    <tr><td>viewer/</td><td>other chunks</td><td>13.68</td></tr>
+    <tr><td>viewer/</td><td>editor chunk</td><td>7.64</td></tr>
+    <tr><td>viewer/</td><td>index4.css</td><td>0.77</td></tr>
+    <tr><td>viewer/</td><td>WhiteboardEditor</td><td>0.52</td></tr>
+    <tr><td>runtime/</td><td>整个目录</td><td>7.64</td></tr>
+    <tr><td>native</td><td>loro_wasm_bg.wasm</td><td>4.06</td></tr>
+    <tr><td>native</td><td>adeck-daemon</td><td>3.62</td></tr>
+    <tr><td>native</td><td>ryugi-daemon</td><td>3.49</td></tr>
+    <tr><td>scripts</td><td>document-engine.cjs</td><td>3.46</td></tr>
+    <tr><td>scripts</td><td>cli.cjs</td><td>1.27</td></tr>
+    <tr><td>scripts</td><td>other</td><td>0.16</td></tr>
+    <tr><th>合计</th><td></td><th>46.31</th></tr>
+  </table>
+  <p>数据来自提供的 <code>du -k</code> 汇总，沿用原表的 MB 口径。占比按表内合计计算，反映磁盘占用。现有数据只有单次快照，定位增量需要与历史构建做同口径比较。</p>
+
+  <h2>优先精简哪些产物</h2>
+  <ol>
+    <li><b>先查两个 daemon 是否必须随同一份产物发布。</b> 两个二进制合计 7.11 MB。核对打包清单、启动器和兼容回退路径。如果每个发布目标只需要其中一个，按目标打包可节省 3.49 或 3.62 MB，相当于当前基线的约 7.5%–7.8%。用实际发布包验证启动和回退路径后再删。</li>
+    <li><b>第一轮体积归因先看 viewer 和 runtime。</b> 给 other chunks 和 editor chunk 出一份按文件、模块和入口归因的清单，同时盘点 <code>runtime/</code> 实际带出的文件。优先移除确认未使用的依赖、资源和多余副本，并核查 viewer 与 runtime 是否重复打包了相同依赖或资源。若某个发布目标只支持浏览，可以评估是否将编辑产物从该目标的打包清单中移除。懒加载可减少首屏下载量，磁盘收益要以发布清单中实际省下的字节为准。</li>
+    <li><b>第二轮查 WASM 和脚本。</b> <code>loro_wasm_bg.wasm</code> 单文件占 4.06 MB。先确认产物是否包含调试信息、是否采用发布构建优化，以及是否有多个副本随包发布。<code>document-engine.cjs</code> 和 <code>cli.cjs</code> 合计 4.73 MB，可按模块检查两者是否内联了同一依赖。只有确认两个入口能共享依赖且各自的发布和运行方式兼容，才合并重复内容。</li>
+    <li><b>CSS 和 WhiteboardEditor 放到后面。</b> 两项合计 1.29 MB，约占 2.8%。优先在前面的模块清单里检查它们是否有低成本的裁剪机会，单独优化排在大块归因之后。</li>
+  </ol>
+
+  <h2>怎么确认省下来的体积</h2>
+  <p>用相同平台、发布目标和构建参数做一次干净构建，记录 <code>dist</code> 总量、各组小计和实际发布包体积。对照变更前后的清单，记下真正从发布包消失的文件及其大小，并验证受影响的 viewer、编辑器、文档 CLI 和 daemon 入口。若有历史构建，沿用同一口径做文件级差分，找出本轮增长来自哪些文件。</p>
+</doc>

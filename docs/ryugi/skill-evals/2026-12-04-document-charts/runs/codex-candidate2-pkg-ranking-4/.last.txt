@@ -1,0 +1,1 @@
+已将 haklex 各包的代码规模概览写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.HK6tTX1FIz/doc.xml)，排名前两包合计占前 12 名 TypeScript 行数的 54.0%。

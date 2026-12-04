@@ -1,0 +1,57 @@
+<doc>
+  <h1>代码健康度｜源文件行数</h1>
+  <p><b>整体多数文件较短，超限主要集中在 artboard。</b> 96 个样本文件的中位数是 93.5 行，76 个（79.2%）在 250 行以内。超过 500 行的有 9 个（9.4%），这 9 个文件占样本总行数的 38.2%。</p>
+  <p>统计范围为所给的 <code>packages/artifacts/src</code> 下 artboard、document、slides 三块抽样。行数采用原始样本，500 行合规，501 行起计为超限。比例以各自区域的样本数为分母，合计行以 96 个文件为分母。</p>
+
+  <h2>三块的文件大小分布</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "stacked": true,
+  "title": "按行数区间统计文件数",
+  "xLabel": "文件数",
+  "x": "area",
+  "series": [
+    {"key": "small", "label": "≤100 行"},
+    {"key": "medium", "label": "101–250 行"},
+    {"key": "large", "label": "251–400 行"},
+    {"key": "near", "label": "401–500 行"},
+    {"key": "over", "label": ">500 行"}
+  ],
+  "data": [
+    {"area": "artboard", "small": 13, "medium": 3, "large": 1, "near": 2, "over": 6},
+    {"area": "document", "small": 18, "medium": 9, "large": 5, "near": 1, "over": 1},
+    {"area": "slides", "small": 19, "medium": 14, "large": 2, "near": 0, "over": 2}
+  ]
+}
+  ]]></chart>
+  <table>
+    <tr><th>区域</th><th>样本数</th><th>总行数</th><th>中位数</th><th>平均行数</th><th>最大行数</th><th>超限文件</th><th>超出上限的行数合计</th></tr>
+    <tr><td>artboard</td><td>25</td><td>6,892</td><td>85</td><td>275.7</td><td>1,492</td><td>6（24.0%）</td><td>1,630</td></tr>
+    <tr><td>document</td><td>34</td><td>5,037</td><td>93.5</td><td>148.1</td><td>623</td><td>1（2.9%）</td><td>123</td></tr>
+    <tr><td>slides</td><td>37</td><td>4,786</td><td>98</td><td>129.4</td><td>582</td><td>2（5.4%）</td><td>131</td></tr>
+    <tr><td><b>合计</b></td><td>96</td><td>16,715</td><td>93.5</td><td>174.1</td><td>1,492</td><td>9（9.4%）</td><td>1,884</td></tr>
+  </table>
+  <p>“超出上限的行数合计”是每个超限文件减去 500 后的差值之和。<b>artboard 的超限数量和比例都最高</b>，占全部超限行数的 86.5%。它的中位数也是三块中最低的，平均值主要被少数大文件拉高。slides 比 document 多一个超限文件，但平均行数更低，37 个文件中有 33 个在 250 行以内。</p>
+
+  <h2>超限文件</h2>
+  <table>
+    <tr><th>区域</th><th>文件（相对区域目录）</th><th>行数</th><th>超出 500 行</th></tr>
+    <tr><td>artboard</td><td><code>viewer/ArtboardView.tsx</code></td><td>1,492</td><td>992</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/tweaks/index.tsx</code></td><td>842</td><td>342</td></tr>
+    <tr><td>artboard</td><td><code>runtime/index.tsx</code></td><td>707</td><td>207</td></tr>
+    <tr><td>document</td><td><code>viewer/DocumentView.tsx</code></td><td>623</td><td>123</td></tr>
+    <tr><td>slides</td><td><code>viewer/slides-styles.ts</code></td><td>582</td><td>82</td></tr>
+    <tr><td>slides</td><td><code>viewer/SlidesView.tsx</code></td><td>549</td><td>49</td></tr>
+    <tr><td>artboard</td><td><code>server/board-comments.ts</code></td><td>538</td><td>38</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/phone/PhoneBoard.tsx</code></td><td>533</td><td>33</td></tr>
+    <tr><td>artboard</td><td><code>viewer/hooks/usePanZoom.ts</code></td><td>518</td><td>18</td></tr>
+  </table>
+
+  <h2>处理优先级</h2>
+  <p>按超限规模，先看 artboard 的前三个文件。它们合计超出 1,541 行，占样本全部超限行数的 81.8%。其中 <code>ArtboardView.tsx</code> 接近上限的三倍，适合优先阅读源码、确认职责边界，再定拆分方案。其余 6 个文件各超 18–123 行，可以随后逐个处理。</p>
+  <p>接近上限的 3 个文件也值得在后续改动中留意。document 的 <code>server/documents.ts</code> 有 476 行，artboard 的 <code>viewer/features/labels/BoardLabel.tsx</code> 和 <code>viewer/features/phone/index.tsx</code> 分别有 466 和 454 行。</p>
+  <p>抽样方式未提供，上述比例仅描述这批文件。行数可以确定是否触及规则，具体拆分方式还需结合源码判断。</p>
+</doc>

@@ -1,0 +1,91 @@
+<doc>
+  <h1>下季度重构优先级：rich-editor / rich-ext-whiteboard / rich-ext-chart</h1>
+  <p>数据来源：haklex <code>main @ 0cae13c7</code>。这份文档从规模和活跃度两方面比较三个包，目的是定下下季度先重构哪一个。</p>
+  <alert type="important"><p><b>建议先重构 rich-editor。</b>它的改动最频繁（90 天 108 次提交，接近另外两个包的总和），依赖和样式也最多，测试覆盖却和体量最小的 chart 差不多。重构它能直接减少日常开发的摩擦。</p></alert>
+
+  <h2>原始数据</h2>
+  <table>
+    <tr><th>指标</th><th>rich-editor</th><th>rich-ext-whiteboard</th><th>rich-ext-chart</th></tr>
+    <tr><td>源码行数</td><td>17893</td><td><b>18953</b></td><td>3167</td></tr>
+    <tr><td>文件数</td><td><b>189</b></td><td>183</td><td>31</td></tr>
+    <tr><td>测试文件</td><td>38</td><td><b>57</b></td><td>6</td></tr>
+    <tr><td>依赖数</td><td><b>19</b></td><td>16</td><td>10</td></tr>
+    <tr><td>90 天提交</td><td><b>108</b></td><td>41</td><td>59</td></tr>
+    <tr><td>样式行数</td><td><b>2362</b></td><td>768</td><td>552</td></tr>
+  </table>
+
+  <h2>整体轮廓</h2>
+  <p>下图把每项指标按三个包中的最大值归一化。editor 在提交、依赖、样式三项上都是最大值；whiteboard 主要大在代码量和测试数量；chart 各项都小。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "radar",
+  "title": "三个包的规模与活跃度（按各指标最大值归一化）",
+  "x": "metric",
+  "normalize": true,
+  "series": [
+    {"key": "editor", "label": "rich-editor"},
+    {"key": "whiteboard", "label": "rich-ext-whiteboard"},
+    {"key": "chart", "label": "rich-ext-chart"}
+  ],
+  "highlight": "editor",
+  "data": [
+    {"metric": "源码行数", "editor": 17893, "whiteboard": 18953, "chart": 3167},
+    {"metric": "文件数", "editor": 189, "whiteboard": 183, "chart": 31},
+    {"metric": "测试文件", "editor": 38, "whiteboard": 57, "chart": 6},
+    {"metric": "依赖数", "editor": 19, "whiteboard": 16, "chart": 10},
+    {"metric": "90 天提交", "editor": 108, "whiteboard": 41, "chart": 59},
+    {"metric": "样式行数", "editor": 2362, "whiteboard": 768, "chart": 552}
+  ],
+  "source": "haklex main @ 0cae13c7"
+}]]></chart>
+
+  <h2>派生指标</h2>
+  <p>原始数值受包的体量影响很大。按体量归一化后，各包的特点更清楚：</p>
+  <table>
+    <tr><th>派生指标</th><th>rich-editor</th><th>rich-ext-whiteboard</th><th>rich-ext-chart</th></tr>
+    <tr><td>测试文件 / 文件数</td><td>20.1%</td><td><b>31.1%</b></td><td>19.4%</td></tr>
+    <tr><td>90 天提交 / 千行</td><td>6.0</td><td>2.2</td><td><b>18.6</b></td></tr>
+    <tr><td>样式行数 / 源码行数</td><td>13.2%</td><td>4.1%</td><td><b>17.4%</b></td></tr>
+    <tr><td>平均每文件行数</td><td>94.7</td><td>103.6</td><td>102.2</td></tr>
+  </table>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "90 天提交：绝对次数",
+  "subtitle": "editor 一个包的提交量接近另外两个包之和（108 vs 100）",
+  "x": "pkg",
+  "horizontal": true,
+  "series": [{"key": "commits", "label": "90 天提交"}],
+  "data": [
+    {"pkg": "rich-editor", "commits": 108},
+    {"pkg": "rich-ext-chart", "commits": 59},
+    {"pkg": "rich-ext-whiteboard", "commits": 41}
+  ],
+  "source": "haklex main @ 0cae13c7"
+}]]></chart>
+
+  <h2>逐个评估</h2>
+  <h3>rich-editor：优先</h3>
+  <ul>
+    <li><b>改动最集中：</b>108 次提交，绝对次数第一。重构的收益会落在团队最常改的地方。</li>
+    <li><b>耦合最多：</b>19 个依赖，三者中最多；样式 2362 行，是 whiteboard 的 3 倍以上。这说明它的边界和样式层都需要梳理。</li>
+    <li><b>安全网偏弱：</b>测试密度 20.1%，比 whiteboard 低 11 个百分点。重构前需要先补关键路径的测试。</li>
+  </ul>
+  <h3>rich-ext-whiteboard：暂缓</h3>
+  <ul>
+    <li>代码量最大（18953 行），但每千行提交只有 2.2 次，三者中最低，说明它已经比较稳定。</li>
+    <li>测试密度 31.1%，三者中最高。现在重构，投入大、回报小。</li>
+  </ul>
+  <h3>rich-ext-chart：可作热身或穿插</h3>
+  <ul>
+    <li>按每千行算最热（18.6 次），但只有 3167 行，绝对改动量（59 次）不及 editor。</li>
+    <li>测试最少（6 个文件），样式占比最高（17.4%）。体量小，可以安排 1–2 周的小重构，不必占用季度的主线。</li>
+  </ul>
+
+  <h2>局限</h2>
+  <p>这些指标只反映规模和改动频率，没有覆盖圈复杂度、缺陷数、提交的性质（功能还是修复）以及各包的路线图。如果下季度 whiteboard 或 chart 有大功能计划，排序可能需要调整。</p>
+
+  <h2>决策</h2>
+  <p>下季度主线重构对象：<ask id="refactor-target-next-quarter" recommend="rich-editor"><option value="rich-editor">rich-editor（先补测试再重构）</option><option value="rich-ext-whiteboard">rich-ext-whiteboard</option><option value="rich-ext-chart">rich-ext-chart</option></ask></p>
+  <p>是否同时把 rich-ext-chart 的小重构作为穿插任务：<ask id="chart-side-task" recommend="yes"><option value="yes">是，穿插进行</option><option value="no">否，只做主线</option></ask></p>
+</doc>

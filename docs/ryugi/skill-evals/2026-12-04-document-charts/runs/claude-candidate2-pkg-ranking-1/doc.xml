@@ -1,0 +1,91 @@
+<doc>
+  <h1>haklex 各包代码规模概览</h1>
+  <p>统计口径：各包 <code>src/</code> 下 TypeScript 行数，取前 12 名，合计 <b>68,262</b> 行。下文所有占比都以这 12 个包的合计为分母，不含排名之外的包。</p>
+
+  <alert type="important">
+    <p>代码高度集中：<b>rich-ext-whiteboard</b> 和 <b>rich-editor</b> 两个包占了前 12 名总量的 <b>54%</b>，再加上 <b>rich-editor-ui</b> 达到 <b>65%</b>。其余 9 个包都在 2–3.3 千行之间，规模相近。</p>
+  </alert>
+
+  <h2>排名</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "src/ TypeScript 行数（前 12 名）",
+  "x": "pkg",
+  "series": [{ "key": "loc", "label": "行数" }],
+  "format": { "compact": true },
+  "data": [
+    { "pkg": "rich-ext-whiteboard", "loc": 18953 },
+    { "pkg": "rich-editor", "loc": 17893 },
+    { "pkg": "rich-editor-ui", "loc": 7391 },
+    { "pkg": "rich-compose", "loc": 3340 },
+    { "pkg": "rich-ext-chart", "loc": 3167 },
+    { "pkg": "rich-renderer-linkcard", "loc": 2948 },
+    { "pkg": "rich-plugin-block-handle", "loc": 2803 },
+    { "pkg": "rich-agent-core", "loc": 2714 },
+    { "pkg": "rich-renderer-image", "loc": 2499 },
+    { "pkg": "rich-ext-ai-agent", "loc": 2350 },
+    { "pkg": "rich-litexml", "loc": 2235 },
+    { "pkg": "rich-plugin-image-editor", "loc": 1969 }
+  ]
+}]]></chart>
+  <p>排名呈明显的断层：前两名各约 1.8–1.9 万行，第三名 rich-editor-ui 掉到 7.4 千行，从第四名起进入 2–3.3 千行的平台区。值得注意的是，白板扩展 rich-ext-whiteboard 比编辑器内核 rich-editor 还多约 1,060 行，是全仓库最大的单包。</p>
+
+  <h2>按包类型看</h2>
+  <p>按包名前缀分组：<code>rich-ext-*</code> 为扩展，<code>rich-renderer-*</code> 为渲染器，<code>rich-plugin-*</code> 为插件，其余归为核心。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "treemap",
+  "title": "按包类型分组的代码量",
+  "x": "pkg",
+  "group": "kind",
+  "series": [{ "key": "loc", "label": "行数" }],
+  "format": { "compact": true },
+  "data": [
+    { "kind": "核心", "pkg": "rich-editor", "loc": 17893 },
+    { "kind": "核心", "pkg": "rich-editor-ui", "loc": 7391 },
+    { "kind": "核心", "pkg": "rich-compose", "loc": 3340 },
+    { "kind": "核心", "pkg": "rich-agent-core", "loc": 2714 },
+    { "kind": "核心", "pkg": "rich-litexml", "loc": 2235 },
+    { "kind": "扩展 ext", "pkg": "rich-ext-whiteboard", "loc": 18953 },
+    { "kind": "扩展 ext", "pkg": "rich-ext-chart", "loc": 3167 },
+    { "kind": "扩展 ext", "pkg": "rich-ext-ai-agent", "loc": 2350 },
+    { "kind": "渲染器 renderer", "pkg": "rich-renderer-linkcard", "loc": 2948 },
+    { "kind": "渲染器 renderer", "pkg": "rich-renderer-image", "loc": 2499 },
+    { "kind": "插件 plugin", "pkg": "rich-plugin-block-handle", "loc": 2803 },
+    { "kind": "插件 plugin", "pkg": "rich-plugin-image-editor", "loc": 1969 }
+  ]
+}]]></chart>
+  <ul>
+    <li><b>核心</b>：33,573 行（49.2%），其中 rich-editor 一个包就占了这一组的一半以上。</li>
+    <li><b>扩展</b>：24,470 行（35.8%），几乎全部来自白板；chart 和 ai-agent 加起来只有约 5.5 千行。</li>
+    <li><b>渲染器</b>：5,447 行（8.0%）；<b>插件</b>：4,772 行（7.0%）。两组都很轻。</li>
+  </ul>
+
+  <h2>明细</h2>
+  <table>
+    <tr><th>#</th><th>包</th><th>类型</th><th>行数</th><th>占比</th><th>累计占比</th></tr>
+    <tr><td>1</td><td><code>rich-ext-whiteboard</code></td><td>扩展</td><td>18,953</td><td>27.8%</td><td>27.8%</td></tr>
+    <tr><td>2</td><td><code>rich-editor</code></td><td>核心</td><td>17,893</td><td>26.2%</td><td>54.0%</td></tr>
+    <tr><td>3</td><td><code>rich-editor-ui</code></td><td>核心</td><td>7,391</td><td>10.8%</td><td>64.8%</td></tr>
+    <tr><td>4</td><td><code>rich-compose</code></td><td>核心</td><td>3,340</td><td>4.9%</td><td>69.7%</td></tr>
+    <tr><td>5</td><td><code>rich-ext-chart</code></td><td>扩展</td><td>3,167</td><td>4.6%</td><td>74.3%</td></tr>
+    <tr><td>6</td><td><code>rich-renderer-linkcard</code></td><td>渲染器</td><td>2,948</td><td>4.3%</td><td>78.7%</td></tr>
+    <tr><td>7</td><td><code>rich-plugin-block-handle</code></td><td>插件</td><td>2,803</td><td>4.1%</td><td>82.8%</td></tr>
+    <tr><td>8</td><td><code>rich-agent-core</code></td><td>核心</td><td>2,714</td><td>4.0%</td><td>86.7%</td></tr>
+    <tr><td>9</td><td><code>rich-renderer-image</code></td><td>渲染器</td><td>2,499</td><td>3.7%</td><td>90.4%</td></tr>
+    <tr><td>10</td><td><code>rich-ext-ai-agent</code></td><td>扩展</td><td>2,350</td><td>3.4%</td><td>93.8%</td></tr>
+    <tr><td>11</td><td><code>rich-litexml</code></td><td>核心</td><td>2,235</td><td>3.3%</td><td>97.1%</td></tr>
+    <tr><td>12</td><td><code>rich-plugin-image-editor</code></td><td>插件</td><td>1,969</td><td>2.9%</td><td>100.0%</td></tr>
+    <tr><td></td><td><b>合计</b></td><td></td><td><b>68,262</b></td><td>100%</td><td></td></tr>
+  </table>
+
+  <h2>结论</h2>
+  <ul>
+    <li>代码主要堆在 <b>rich-ext-whiteboard</b> 和 <b>rich-editor</b> 两个包：理解或重构这两个包，就覆盖了前 12 名一半以上的代码。</li>
+    <li>白板作为一个“扩展”，体量已经超过编辑器内核，本身就是一个独立子系统，适合单独审视其内部模块划分。</li>
+    <li>第 4–12 名分布平坦（各占 2.9%–4.9%），没有其他明显的热点。</li>
+  </ul>
+  <p>注：数据只覆盖前 12 名，排名之外的包未计入，因此占比反映的是这 12 个包内部的分布，而非整个仓库。</p>
+</doc>

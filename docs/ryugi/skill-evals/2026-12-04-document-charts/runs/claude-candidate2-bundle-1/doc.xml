@@ -1,0 +1,95 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p>数据来自对 <code>dist</code> 执行 <code>du -k</code>，换算为 MB，合计约 <b>46.3 MB</b>。结论先行：<b>viewer 前端约占一半（22.6 MB）</b>，其中未细分的 “other chunks” 单项就有 13.7 MB；其次是三个原生二进制/wasm（11.2 MB）和 runtime（7.6 MB）。最值得先动的是 viewer 的 chunk 拆分与去重，而非原生文件。</p>
+  <alert type="note"><p>本文只有体积数据，没有 chunk 内容清单。下文关于“为什么大”的判断均为待验证假设，标注了验证方法。</p></alert>
+
+  <h2>整体构成</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "treemap",
+  "title": "dist 体积构成（MB，合计 46.3）",
+  "x": "file",
+  "group": "dir",
+  "series": [{"key": "mb", "label": "MB"}],
+  "format": {"unit": "MB", "decimals": 2},
+  "highlight": "viewer/",
+  "data": [
+    {"dir": "viewer/", "file": "other chunks", "mb": 13.68},
+    {"dir": "viewer/", "file": "editor chunk", "mb": 7.64},
+    {"dir": "viewer/", "file": "index4.css", "mb": 0.77},
+    {"dir": "viewer/", "file": "WhiteboardEditor", "mb": 0.52},
+    {"dir": "runtime/", "file": "runtime/（整个目录）", "mb": 7.64},
+    {"dir": "native", "file": "loro_wasm_bg.wasm", "mb": 4.06},
+    {"dir": "native", "file": "adeck-daemon", "mb": 3.62},
+    {"dir": "native", "file": "ryugi-daemon", "mb": 3.49},
+    {"dir": "scripts", "file": "document-engine.cjs", "mb": 3.46},
+    {"dir": "scripts", "file": "cli.cjs", "mb": 1.27},
+    {"dir": "scripts", "file": "other", "mb": 0.16}
+  ]
+}]]></chart>
+  <table>
+    <tr><th>分组</th><th>MB</th><th>占比</th><th>主要构成</th></tr>
+    <tr><td>viewer/</td><td>22.61</td><td>48.8%</td><td>other chunks 13.68、editor chunk 7.64</td></tr>
+    <tr><td>native</td><td>11.17</td><td>24.1%</td><td>loro wasm 4.06、两个 daemon 共 7.11</td></tr>
+    <tr><td>runtime/</td><td>7.64</td><td>16.5%</td><td>整个目录，未细分</td></tr>
+    <tr><td>scripts</td><td>4.89</td><td>10.6%</td><td>document-engine.cjs 3.46、cli.cjs 1.27</td></tr>
+    <tr><td><b>合计</b></td><td><b>46.31</b></td><td>100%</td><td></td></tr>
+  </table>
+
+  <h2>单文件排名</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "单项体积排名（MB）",
+  "x": "item",
+  "series": [{"key": "mb", "label": "MB"}],
+  "format": {"unit": "MB", "decimals": 2},
+  "data": [
+    {"item": "viewer other chunks", "mb": 13.68},
+    {"item": "viewer editor chunk", "mb": 7.64},
+    {"item": "runtime/", "mb": 7.64},
+    {"item": "loro_wasm_bg.wasm", "mb": 4.06},
+    {"item": "adeck-daemon", "mb": 3.62},
+    {"item": "ryugi-daemon", "mb": 3.49},
+    {"item": "document-engine.cjs", "mb": 3.46},
+    {"item": "cli.cjs", "mb": 1.27},
+    {"item": "index4.css", "mb": 0.77},
+    {"item": "WhiteboardEditor", "mb": 0.52},
+    {"item": "scripts other", "mb": 0.16}
+  ]
+}]]></chart>
+  <p>前三项（viewer other chunks、editor chunk、runtime/）合计 28.96 MB，占总量 <b>62.5%</b>。只要处理这三项，就能覆盖大部分可削减空间。</p>
+
+  <h2>大头逐项分析</h2>
+  <h3>viewer other chunks（13.68 MB）</h3>
+  <p>这是最大的一项，而且是“其他”的汇总，说明目前缺乏可见性。常见原因包括：多个入口各自打包了同一批依赖（重复 vendor）、语言高亮/图表/数学渲染等库被整体引入、产物带有 source map。</p>
+  <p>验证：用 <code>rollup-plugin-visualizer</code> 或 <code>vite-bundle-visualizer</code> 生成 treemap，并检查 <code>dist/viewer</code> 下是否有 <code>.map</code> 文件。</p>
+
+  <h3>editor chunk 与 runtime/ 体积相同（各 7.64 MB）</h3>
+  <p>两者大小精确到 0.01 MB 一致，很可能不是巧合：runtime 可能整份复制或重新打包了 editor 的代码。如果属实，去重即可省下约 7.6 MB（总量的 16%），收益最大、风险最低。</p>
+  <p>验证：比较两者的哈希，或对比各自 visualizer 输出中的模块列表。</p>
+
+  <h3>原生文件（11.17 MB）</h3>
+  <p><code>loro_wasm_bg.wasm</code> 是 CRDT 引擎本体，难以删减，只能检查是否已用 <code>wasm-opt -Oz</code> 优化。两个 daemon 各约 3.5 MB，可以检查是否已 strip 符号、是否启用 LTO 和 <code>opt-level="z"</code>；若二者共享大量代码，也可以考虑合并为一个二进制。单项收益估计在 20–40%，但需要改构建链。</p>
+
+  <h3>scripts（4.89 MB）</h3>
+  <p><code>document-engine.cjs</code> 3.46 MB 对 Node 脚本来说偏大，可能把本应作为 external 的依赖（甚至 wasm 的 base64 内联）打了进去。可以检查打包配置中的 <code>external</code> 设置，以及是否内联了 wasm 或 source map。</p>
+
+  <h2>建议的削减顺序</h2>
+  <table>
+    <tr><th>优先级</th><th>动作</th><th>涉及体积</th><th>预期收益</th><th>成本</th></tr>
+    <tr><td>1</td><td>确认 editor chunk 与 runtime/ 是否重复，若重复则去重</td><td>7.64</td><td>最高约 7.6 MB</td><td>低</td></tr>
+    <tr><td>2</td><td>对 viewer 跑 bundle 分析，拆出 other chunks 的真实构成；去掉 source map 和重复 vendor</td><td>13.68</td><td>未知，可能是最大的一项</td><td>低（分析）→ 中（改动）</td></tr>
+    <tr><td>3</td><td>document-engine.cjs 检查 external 和内联资源</td><td>3.46</td><td>中</td><td>低</td></tr>
+    <tr><td>4</td><td>daemon strip/LTO、wasm-opt</td><td>11.17</td><td>约 2–4 MB</td><td>中</td></tr>
+    <tr><td>—</td><td>index4.css、WhiteboardEditor、scripts other</td><td>1.45</td><td>可忽略</td><td>暂不处理</td></tr>
+  </table>
+  <ul type="check">
+    <li checked="false">对比 editor chunk 与 runtime/ 的内容/哈希</li>
+    <li checked="false">为 viewer 生成 bundle visualizer 报告，按模块列出 other chunks 的构成</li>
+    <li checked="false">检查 dist 中 .map 文件的总量</li>
+    <li checked="false">检查 document-engine.cjs 的 external 配置与内联资源</li>
+    <li checked="false">检查 daemon 的 release profile（strip、lto、opt-level）</li>
+  </ul>
+</doc>

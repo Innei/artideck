@@ -1,0 +1,46 @@
+<doc>
+  <h1>ryugi-cloud 11 月工程月报</h1>
+  <p>对比 <code>main</code> 分支 10/5–11/4 和 11/4–12/4 两个窗口，所列六类提交从 <b>540</b> 增至 <b>1,116</b>，增加 <b>576</b> 次（+106.7%）。六类提交数均上涨。</p>
+  <p><b>fix 本期升至第 2。</b>提交数从 111 增至 281，反超 <code>chore</code> 93 次，仅次于 389 次的 <code>feat</code>。<code>chore</code> 从第 2 降至第 3，其余四类排名不变。</p>
+
+  <h2>提交量与排名</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "slope",
+  "title": "提交量排名变化",
+  "x": "type",
+  "series": [
+    {"key": "previous", "label": "10/5–11/4"},
+    {"key": "current", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "previous": 217, "current": 389},
+    {"type": "fix", "previous": 111, "current": 281},
+    {"type": "chore", "previous": 172, "current": 188},
+    {"type": "docs", "previous": 17, "current": 118},
+    {"type": "refactor", "previous": 14, "current": 78},
+    {"type": "test", "previous": 9, "current": 62}
+  ],
+  "highlight": "fix"
+}
+  ]]></chart>
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>增减</th><th>增幅</th><th>排名（上期 → 本期）</th></tr>
+    <tr><td><code>feat</code></td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>1 → 1</td></tr>
+    <tr><td><code>fix</code></td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td><b>3 → 2</b></td></tr>
+    <tr><td><code>chore</code></td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td>2 → 3</td></tr>
+    <tr><td><code>docs</code></td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>4 → 4</td></tr>
+    <tr><td><code>refactor</code></td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>5 → 5</td></tr>
+    <tr><td><code>test</code></td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>6 → 6</td></tr>
+    <tr><td><b>合计</b></td><td><b>540</b></td><td><b>1,116</b></td><td><b>+576</b></td><td><b>+106.7%</b></td><td>—</td></tr>
+  </table>
+
+  <h2>提交结构变化</h2>
+  <ul>
+    <li><code>feat</code> 和 <code>fix</code> 的增量最大，分别增加 172 和 170 次，合计贡献六类提交净增量的 59.4%。</li>
+    <li><code>feat</code> 和 <code>chore</code> 的提交数上涨，占比却下降，分别从 40.2% 降至 34.9%、从 31.9% 降至 16.8%。<code>fix</code> 占比从 20.6% 升至 25.2%。</li>
+    <li><code>docs</code> 增幅最高，其次是 <code>test</code> 和 <code>refactor</code>。三类合计从 40 增至 258 次，占比从 7.4% 升至 23.1%。</li>
+  </ul>
+  <p>统计口径为用户提供的 conventional commit 前缀计数。合计、占比和排名均以所列六类为范围，增幅以上期计数为基准。</p>
+</doc>

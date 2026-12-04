@@ -1,0 +1,50 @@
+<doc>
+  <h1>代码健康度｜artboard、document、slides 文件行数</h1>
+  <p>按 <code>packages/artifacts/src</code> 下三个区域提供的 96 个文件样本统计。单文件最多 500 行，501 行起计为超限。以下结论基于这份样本。</p>
+  <h2>典型文件不胖，大文件集中在 artboard</h2>
+  <p>样本中位数为 <b>93.5 行</b>，50 个文件在 100 行以内，76 个在 250 行以内。共有 <b>9 个文件超限（9.4%）</b>，这些文件合计占样本总行数的 <b>38.2%</b>。</p>
+  <p><b>artboard 的超限数和超限率都最高</b>，25 个文件中有 6 个超限（24.0%），其次是 slides 的 2 个（5.4%）和 document 的 1 个（2.9%）。artboard 的中位数只有 85 行，但超限文件占该区域样本总行数的 67.2%，把均值拉到 275.7 行。</p>
+  <h2>三个区域的文件大小分布</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "stacked": true,
+  "title": "各行数区间的文件数",
+  "x": "area",
+  "series": [
+    {"key": "small", "label": "100 行以内"},
+    {"key": "medium", "label": "101–250 行"},
+    {"key": "large", "label": "251–500 行"},
+    {"key": "over", "label": "501 行及以上"}
+  ],
+  "data": [
+    {"area": "artboard", "small": 13, "medium": 3, "large": 3, "over": 6},
+    {"area": "document", "small": 18, "medium": 9, "large": 6, "over": 1},
+    {"area": "slides", "small": 19, "medium": 14, "large": 2, "over": 2}
+  ]
+}
+  ]]></chart>
+  <table>
+    <tr><th>区域</th><th>文件数</th><th>总行数</th><th>中位数（行）</th><th>均值（行）</th><th>最大值（行）</th><th>超限文件</th><th>超限率</th></tr>
+    <tr><td>artboard</td><td>25</td><td>6,892</td><td>85</td><td>275.7</td><td>1,492</td><td>6</td><td>24.0%</td></tr>
+    <tr><td>document</td><td>34</td><td>5,037</td><td>93.5</td><td>148.1</td><td>623</td><td>1</td><td>2.9%</td></tr>
+    <tr><td>slides</td><td>37</td><td>4,786</td><td>98</td><td>129.4</td><td>582</td><td>2</td><td>5.4%</td></tr>
+    <tr><td><b>合计</b></td><td>96</td><td>16,715</td><td>93.5</td><td>174.1</td><td>1,492</td><td>9</td><td>9.4%</td></tr>
+  </table>
+  <h2>超限文件</h2>
+  <p>按超过上限的行数降序排列。前三个文件都在 artboard，合计超出 1,541 行，占样本超出上限行数的 81.8%。如果按超限幅度安排拆分，可从这三个文件开始。</p>
+  <table>
+    <tr><th>区域</th><th>区域内路径</th><th>行数</th><th>超出 500 行的部分</th></tr>
+    <tr><td>artboard</td><td><code>viewer/ArtboardView.tsx</code></td><td>1,492</td><td>992</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/tweaks/index.tsx</code></td><td>842</td><td>342</td></tr>
+    <tr><td>artboard</td><td><code>runtime/index.tsx</code></td><td>707</td><td>207</td></tr>
+    <tr><td>document</td><td><code>viewer/DocumentView.tsx</code></td><td>623</td><td>123</td></tr>
+    <tr><td>slides</td><td><code>viewer/slides-styles.ts</code></td><td>582</td><td>82</td></tr>
+    <tr><td>slides</td><td><code>viewer/SlidesView.tsx</code></td><td>549</td><td>49</td></tr>
+    <tr><td>artboard</td><td><code>server/board-comments.ts</code></td><td>538</td><td>38</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/phone/PhoneBoard.tsx</code></td><td>533</td><td>33</td></tr>
+    <tr><td>artboard</td><td><code>viewer/hooks/usePanZoom.ts</code></td><td>518</td><td>18</td></tr>
+  </table>
+</doc>

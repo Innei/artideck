@@ -1,0 +1,1 @@
+已将面向新同事的 ryugi-cloud 概览写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.RerKNzgohY/doc.xml)，开篇列出各语言的行数与占比。

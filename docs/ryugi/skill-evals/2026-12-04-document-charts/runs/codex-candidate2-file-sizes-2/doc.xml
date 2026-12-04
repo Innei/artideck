@@ -1,0 +1,56 @@
+<doc>
+  <h1>源文件行数健康度</h1>
+  <p><code>packages/artifacts/src</code> 的 96 个抽样文件中，<b>9 个超过 500 行（9.4%）</b>。典型文件较短，中位数为 93.5 行。大文件形成了明显的长尾，9 个超限文件占样本总行数的 38.2%。</p>
+  <p><b>artboard 超限最集中。</b> 25 个样本文件中有 6 个超限（24.0%），占全部超限文件的三分之二。这 6 个文件占 artboard 样本总行数的 67.2%。slides 有 2 个超限（5.4%），document 有 1 个（2.9%）。</p>
+
+  <h2>三区文件大小分布</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "title": "各行数区间的文件数",
+  "subtitle": "按区域堆叠，突出显示超过 500 行的文件",
+  "horizontal": true,
+  "stacked": true,
+  "x": "area",
+  "series": [
+    {"key": "upTo100", "label": "≤100 行"},
+    {"key": "upTo200", "label": "101–200 行"},
+    {"key": "upTo300", "label": "201–300 行"},
+    {"key": "upTo400", "label": "301–400 行"},
+    {"key": "upTo500", "label": "401–500 行"},
+    {"key": "over500", "label": ">500 行"}
+  ],
+  "data": [
+    {"area": "artboard", "upTo100": 13, "upTo200": 3, "upTo300": 1, "upTo400": 0, "upTo500": 2, "over500": 6},
+    {"area": "document", "upTo100": 18, "upTo200": 7, "upTo300": 4, "upTo400": 3, "upTo500": 1, "over500": 1},
+    {"area": "slides", "upTo100": 19, "upTo200": 12, "upTo300": 3, "upTo400": 1, "upTo500": 0, "over500": 2}
+  ],
+  "highlight": "over500"
+}
+  ]]></chart>
+  <table>
+    <tr><th>区域</th><th>样本文件数</th><th>总行数</th><th>中位数（行）</th><th>平均值（行）</th><th>超限数</th><th>超限率</th><th>超限文件行数占比</th></tr>
+    <tr><td>artboard</td><td>25</td><td>6,892</td><td>85</td><td>275.7</td><td>6</td><td>24.0%</td><td>67.2%</td></tr>
+    <tr><td>document</td><td>34</td><td>5,037</td><td>93.5</td><td>148.1</td><td>1</td><td>2.9%</td><td>12.4%</td></tr>
+    <tr><td>slides</td><td>37</td><td>4,786</td><td>98</td><td>129.4</td><td>2</td><td>5.4%</td><td>23.6%</td></tr>
+    <tr><td><b>合计</b></td><td>96</td><td>16,715</td><td>93.5</td><td>174.1</td><td>9</td><td>9.4%</td><td>38.2%</td></tr>
+  </table>
+  <p>72 个文件（75.0%）在 200 行以内，另有 15 个在 201–500 行之间。artboard 的中位数在三区中最低，平均值却最高。它的 3 个文件超过 700 行，合计 3,041 行，占该区样本总行数的 44.1%。</p>
+
+  <h2>超限文件</h2>
+  <p>按行数降序排列，路径相对各自区域目录。</p>
+  <table>
+    <tr><th>区域</th><th>文件</th><th>行数</th><th>超过上限（行）</th></tr>
+    <tr><td>artboard</td><td><code>viewer/ArtboardView.tsx</code></td><td>1,492</td><td>992</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/tweaks/index.tsx</code></td><td>842</td><td>342</td></tr>
+    <tr><td>artboard</td><td><code>runtime/index.tsx</code></td><td>707</td><td>207</td></tr>
+    <tr><td>document</td><td><code>viewer/DocumentView.tsx</code></td><td>623</td><td>123</td></tr>
+    <tr><td>slides</td><td><code>viewer/slides-styles.ts</code></td><td>582</td><td>82</td></tr>
+    <tr><td>slides</td><td><code>viewer/SlidesView.tsx</code></td><td>549</td><td>49</td></tr>
+    <tr><td>artboard</td><td><code>server/board-comments.ts</code></td><td>538</td><td>38</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/phone/PhoneBoard.tsx</code></td><td>533</td><td>33</td></tr>
+    <tr><td>artboard</td><td><code>viewer/hooks/usePanZoom.ts</code></td><td>518</td><td>18</td></tr>
+  </table>
+  <p>统计范围为提供的 96 条样本，结论仅适用于本次样本。500 行计为合规。超限文件行数占比以这些文件的完整行数为分子，以对应区域或合计的样本总行数为分母。</p>
+</doc>

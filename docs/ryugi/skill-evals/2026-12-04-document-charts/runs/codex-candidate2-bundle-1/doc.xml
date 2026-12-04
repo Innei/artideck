@@ -1,0 +1,41 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p><b>首轮先查 viewer 的其他 chunks、editor chunk 和 runtime。</b>三项合计 28.96 MB，占 dist 的 62.5%。其中「其他 chunks」合计 13.68 MB，是当前最大的统计项。先把它拆到文件和依赖，再决定哪些内容可以从交付包删除。若交付形态允许按需安装，editor 和 runtime 也值得优先评估。</p>
+
+  <h2>体积构成</h2>
+  <chart><![CDATA[{
+    "version": 1,
+    "type": "bar",
+    "horizontal": true,
+    "title": "各组 dist 磁盘占用",
+    "x": "group",
+    "series": [{"key": "mb", "label": "磁盘占用"}],
+    "format": {"unit": "MB", "decimals": 2},
+    "data": [
+      {"group": "viewer", "mb": 22.61},
+      {"group": "native", "mb": 11.17},
+      {"group": "runtime", "mb": 7.64},
+      {"group": "scripts", "mb": 4.89}
+    ]
+  }]]></chart>
+  <p>按给出的 <code>du -k</code> 结果汇总为 46.31 MB，沿用原表单位。占比按已四舍五入的明细计算，反映这一批产物的磁盘占用。发布包压缩体积和浏览器传输量需分别实测。</p>
+  <table>
+    <tr><th>分组</th><th>明细</th><th>小计</th><th>占 dist</th></tr>
+    <tr><td><code>viewer/</code></td><td>其他 chunks 13.68 MB，editor chunk 7.64 MB，<code>index4.css</code> 0.77 MB，<code>WhiteboardEditor</code> 0.52 MB</td><td>22.61 MB</td><td>48.8%</td></tr>
+    <tr><td><code>native</code></td><td><code>loro_wasm_bg.wasm</code> 4.06 MB，<code>adeck-daemon</code> 3.62 MB，<code>ryugi-daemon</code> 3.49 MB</td><td>11.17 MB</td><td>24.1%</td></tr>
+    <tr><td><code>runtime/</code></td><td>整个目录 7.64 MB，暂无文件级明细</td><td>7.64 MB</td><td>16.5%</td></tr>
+    <tr><td><code>scripts</code></td><td><code>document-engine.cjs</code> 3.46 MB，<code>cli.cjs</code> 1.27 MB，其他 0.16 MB</td><td>4.89 MB</td><td>10.6%</td></tr>
+    <tr><th>总计</th><td></td><th>46.31 MB</th><th>100.0%</th></tr>
+  </table>
+
+  <h2>裁剪顺序</h2>
+  <ol>
+    <li><b>先拆开 viewer 的其他 chunks（13.68 MB，29.5%）。</b>按文件大小排序，再用构建器的模块明细追到依赖和入口。优先删除确认无引用的产物，核实大依赖是否被多个入口重复打包，以及是否实际存在误带的资源或多余副本。这个分组的大小只能用来确定排查顺序，实际可省多少取决于归因结果。</li>
+    <li><b>并行核对 editor chunk 和 runtime（各 7.64 MB）。</b>从实际入口核对纯查看、编辑和 CLI 各自需要哪些文件。若产品已有纯查看交付形态，评估能否让它省去 editor 及其专用依赖。对 runtime 先列出最大的文件，再判断其中哪些是所有入口必需、哪些只服务特定功能或平台。只做懒加载可以减小首屏下载量，只有文件退出发布包或本身变小，dist 才会缩小。</li>
+    <li><b>再看 native（11.17 MB），先核对两个 daemon 的发布必要性。</b>两个 daemon 共 7.11 MB，占 dist 的 15.4%。追踪启动入口、平台和兼容场景，确认是否有交付包只需要一个。如果确实可以从该包移除其中一个，按当前体积可少约 3.49–3.62 MB。对 4.06 MB 的 WASM，先确认调用方和构建选项，再评估发布构建能否去掉不需要的符号或功能。</li>
+    <li><b>脚本先看 <code>document-engine.cjs</code>（3.46 MB）。</b>对比它与 <code>cli.cjs</code> 的依赖清单，确认是否内联了相同的大依赖，再评估交付环境能否安全共享这些依赖。<code>index4.css</code> 与 <code>WhiteboardEditor</code> 合计 1.29 MB，占 2.8%，放在首轮之后处理。</li>
+  </ol>
+
+  <h2>验收口径</h2>
+  <p>用相同平台和构建配置做干净的前后构建，记录 dist 总量、变更文件的 <code>du -k</code> 差值，以及实际发布包的压缩体积。每次删除或移出发布包的文件都应对应到具体入口，按受影响范围跑通查看、编辑、白板、CLI 和 daemon 启动。当前数据能确定排查优先级，节省量以构建差值为准。</p>
+</doc>

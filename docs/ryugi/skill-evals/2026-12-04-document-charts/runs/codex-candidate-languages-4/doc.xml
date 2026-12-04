@@ -1,0 +1,47 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>ryugi-cloud 主要用 <b>TypeScript</b> 编写。按文件扩展名统计，TypeScript 和 TSX 合计 <b>444,671 行，占 85.34%</b>。TSX 是支持 JSX 的 TypeScript 文件格式，在表中单列。Rust 占 9.24%，其余为 CSS、JavaScript 和其他文件。</p>
+  <table>
+    <tr><th>语言或文件类型</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>296,466</td><td>56.90%</td></tr>
+    <tr><td>TSX</td><td>148,205</td><td>28.44%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.24%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.45%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.44%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.52%</td></tr>
+    <tr><th>合计</th><th>521,035</th><th>100%</th></tr>
+  </table>
+  <p>数据来自提供的 <code>git ls-files</code> 文件列表按扩展名汇总的行数。各项占比四舍五入到小数点后两位。</p>
+
+  <h2>这个仓库做什么</h2>
+  <p>Artideck 在本地创建和编辑作品，ryugi-cloud 接收发布并托管可分享的版本。同一个仓库也包含本地作品工具、查看器和 Rust 守护进程。云端应用域 <code>artideck.dev</code> 提供登录、发布 API 和 <code>/a/&lt;id&gt;</code> 查看页面。作品文件走独立的 <code>content.artideck.dev</code>，通过带签名、会过期的授权访问。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/README.md">仓库 README</a></p>
+  <mermaid><![CDATA[flowchart LR
+    Local["本地 Artideck"] -->|上传文件并发布版本| App["应用域 · 登录 / API / 查看页面"]
+    Browser["浏览器"] -->|打开分享链接| App
+    Browser -->|携带签名授权读取文件| Content["独立内容域"]
+    App -->|记录作品和版本| DB[("作品元数据")]
+    App -->|写入文件| Files[("作品文件存储")]
+    Content -->|读取已授权的文件| Files
+  ]]></mermaid>
+  <p>服务端用基于 Hono 的 Tsuki 组装业务模块。<code>src/app.ts</code> 接收平台模块，<code>src/app.module.ts</code> 注册作品、会话、内容、评论、Relay 等业务模块。Cloudflare Workers 使用 D1、R2 和 Durable Objects。Bun 自部署使用 SQLite、文件系统和 Bun WebSocket。涉及数据库结构的改动从共用的 <code>migrations/</code> 查起。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/src/app.ts">应用组装</a> · <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/docs/self-hosting.md">自部署文档</a></p>
+
+  <h2>按任务找代码</h2>
+  <table>
+    <tr><th>要改什么</th><th>从哪里读</th></tr>
+    <tr><td>发布、版本和分享设置</td><td><a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/src/artifacts/artifacts.controller.ts"><code>src/artifacts/artifacts.controller.ts</code></a> 是发布 API 入口。顺着 controller 读同目录的 service 和 repository。文件授权与交付在 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/src/content/content.service.ts"><code>src/content/content.service.ts</code></a>。</td></tr>
+    <tr><td>云端页面和分享页路径</td><td><a href="https://github.com/ryugi-dev/ryugi-cloud/tree/main/web"><code>web/</code></a> 是 React + Vite 应用，负责工作台和作品查看页。页面路径由 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/src/shared/cloud-routes.ts"><code>src/shared/cloud-routes.ts</code></a> 解析，前端与 Worker 共用。</td></tr>
+    <tr><td>官网和运维后台</td><td><a href="https://github.com/ryugi-dev/ryugi-cloud/tree/main/landing"><code>landing/</code></a> 是 Preact 官网和演示。<a href="https://github.com/ryugi-dev/ryugi-cloud/tree/main/admin"><code>admin/</code></a> 是 React 运维后台。</td></tr>
+    <tr><td>本地 CLI、作品查看器和运行时</td><td><a href="https://github.com/ryugi-dev/ryugi-cloud/tree/main/packages/artifacts"><code>packages/artifacts/</code></a> 按作品类型组织。<code>src/core/</code> 放通用的 server 和 viewer，各类型有自己的 server、viewer 或 runtime。云端 <code>web/</code> 直接复用这里的 viewer 源码。</td></tr>
+    <tr><td>跨端共享逻辑和文档引擎</td><td><a href="https://github.com/ryugi-dev/ryugi-cloud/tree/main/packages/shared"><code>packages/shared/</code></a> 提供 ID、缩略图等共享代码。<a href="https://github.com/ryugi-dev/ryugi-cloud/tree/main/packages/document-engine"><code>packages/document-engine/</code></a> 是独立的文档引擎包。</td></tr>
+    <tr><td>本地守护进程</td><td><a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/daemon/src/main.rs"><code>daemon/src/main.rs</code></a> 是 Rust 二进制 <code>adeck-daemon</code> 的入口，负责分派 <code>hub</code> 和 <code>attach</code> 等命令。</td></tr>
+    <tr><td>平台绑定与启动问题</td><td>Worker 从 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/src/index.ts"><code>src/index.ts</code></a> 启动，绑定见 <code>wrangler.jsonc</code>。Bun 从 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/src/bun.ts"><code>src/bun.ts</code></a> 启动。平台实现分别在 <code>src/platform/cloudflare/</code> 和 <code>src/platform/bun/</code>。</td></tr>
+  </table>
+
+  <h2>第一次上手</h2>
+  <ol>
+    <li>在仓库根目录运行 <code>pnpm install</code>。按 README 的本地开发说明配置 <code>.dev.vars</code>、应用本地 D1 迁移，再用 <code>pnpm dev</code> 启动 Worker，端口为 <code>8787</code>。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/README.md#development">本地开发说明</a></li>
+    <li>改云端 UI 时，另开终端运行 <code>pnpm --dir web dev</code>。Vite 监听 <code>5182</code> 并把 API 请求代理到本地 Worker。改了作品 runtime 后，运行 <code>pnpm build:artifacts</code> 重建。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/web/vite.config.ts">Web 开发配置</a></li>
+    <li>用一次发布串起调用链。从 <code>src/artifacts/artifacts.controller.ts</code> 看文件上传和版本提交，再顺着分享页到 <code>src/content/</code>，看浏览器怎样取回该版本的文件。</li>
+    <li>改动后运行 <code>pnpm typecheck</code> 和对应测试。根目录的 <code>pnpm test</code> 覆盖 Bun、Worker 和 Web。需要覆盖后台、共享包、作品工具和守护进程时用 <code>pnpm test:all</code>，其中 Rust 测试需要 <code>cargo</code>。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/package.json">根目录脚本</a></li>
+  </ol>
+</doc>

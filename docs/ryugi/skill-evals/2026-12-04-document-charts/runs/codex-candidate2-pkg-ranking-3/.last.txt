@@ -1,0 +1,1 @@
+已写入 [doc.xml](./doc.xml)，haklex 规模最大的两个包合计占前 12 名 TypeScript 行数的 54.0%。

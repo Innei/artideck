@@ -1,0 +1,45 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p><code>dist</code> 合计约 <b>46.31 MB</b>。优先拆解 <code>viewer/</code> 的 <code>other chunks</code> 和 <code>editor chunk</code>，两项合计 <b>21.32 MB</b>，占总量 <b>46.0%</b>。同时核实两个 daemon 是否都需要随包交付。若其中一个只是可替换的兼容入口，省下一个副本就有约 3.49–3.62 MB 的空间。</p>
+
+  <h2>体积花在哪</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各类构建产物的磁盘占用",
+  "x": "category",
+  "series": [{ "key": "size", "label": "磁盘占用" }],
+  "data": [
+    { "category": "viewer/", "size": 22.61 },
+    { "category": "native", "size": 11.17 },
+    { "category": "runtime/", "size": 7.64 },
+    { "category": "scripts", "size": 4.89 }
+  ],
+  "format": { "unit": "MB", "decimals": 2 },
+  "source": "提供的 du -k 快照"
+}
+  ]]></chart>
+  <table>
+    <tr><th>分组</th><th>体积</th><th>占比</th><th>构成（MB）</th></tr>
+    <tr><td><code>viewer/</code></td><td>22.61 MB</td><td>48.8%</td><td>other chunks 13.68、editor chunk 7.64、index4.css 0.77、WhiteboardEditor 0.52</td></tr>
+    <tr><td>native</td><td>11.17 MB</td><td>24.1%</td><td>loro_wasm_bg.wasm 4.06、adeck-daemon 3.62、ryugi-daemon 3.49</td></tr>
+    <tr><td><code>runtime/</code></td><td>7.64 MB</td><td>16.5%</td><td>整个目录，尚无文件明细</td></tr>
+    <tr><td>scripts</td><td>4.89 MB</td><td>10.6%</td><td>document-engine.cjs 3.46、cli.cjs 1.27、other 0.16</td></tr>
+    <tr><th>合计</th><th>46.31 MB</th><th>100.0%</th><td>按所列项目加总</td></tr>
+  </table>
+  <p>沿用原表的 MB 口径，按 <code>du -k</code> 的磁盘占用比较。压缩后的发布包大小和浏览器下载量需要分别测量。这份快照可以定位当前大头，增长来源需要和同口径的旧构建对比。</p>
+
+  <h2>先砍哪些</h2>
+  <ol>
+    <li><p><b>先查 viewer 的模块构成。</b> <code>other chunks</code> 单独占 29.5%，先按文件及模块列出贡献最大的依赖，再对照 editor 的 7.64 MB，查同一依赖是否因多版本或独立构建被打包多次，以及是否带入了未使用的功能或资源。有证据后优先删除未用内容、合并可共享的重复代码。单纯拆 chunk 或改成按需加载，收益主要体现在首屏下载量，只有减少实际交付的字节才会缩小 <code>dist</code>。</p></li>
+    <li><p><b>核实两个 daemon 的交付条件。</b> 两者合计 7.11 MB，占 15.4%。对照构建目标、文件哈希和启动入口，确认 <code>adeck-daemon</code> 与 <code>ryugi-daemon</code> 是否有独立职责。如果一个可由另一个兼容，再考虑只交付一个二进制并保留所需入口。改动后验证两个入口以及旧客户端的启动行为。</p></li>
+    <li><p><b>拆开 runtime 的 7.64 MB，再决定砍哪一块。</b> 先按文件列大小，并追到各自的构建或复制步骤及运行时消费者。优先处理确认未被引用的分发内容，或可与其他产物共用的副本。当前的目录汇总只能确定排查优先级。</p></li>
+    <li><p><b>再看 WASM 和 document-engine。</b> <code>loro_wasm_bg.wasm</code> 与 <code>document-engine.cjs</code> 合计 7.52 MB。前者先查发布构建是否保留了可去除的调试信息，后者先用模块体积报告找最大的内嵌依赖，并与 <code>cli.cjs</code> 核对重复。分别用文档读写与同步、CLI 和文档引擎入口验证改动。</p></li>
+  </ol>
+  <p><code>index4.css</code>、<code>WhiteboardEditor</code> 和 scripts 的 <code>other</code> 合计仅 1.45 MB（3.1%），缩减总包时可后置。</p>
+
+  <h2>怎么确认砍到了</h2>
+  <p>用同一平台、构建配置和打包方式做干净的前后构建，保存 <code>dist</code> 总量、分组小计和最大文件的差值。若改动也针对发布包或首屏，另外记录压缩包大小，或在冷缓存条件下分别测首次打开 viewer 和进入 editor 的传输量。按改动范围验证入口和核心功能，再以实际减少的 MB 判断后续优先级。</p>
+</doc>

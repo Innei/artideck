@@ -1,0 +1,57 @@
+<doc>
+  <h1>Haklex 下季度重构优先级</h1>
+  <p><b>下季度先重构 rich-editor。</b> 它的源码规模接近三个包中最大的 rich-ext-whiteboard，近 90 天提交却达到 108 次，是后者的 2.6 倍。在重构资源有限的情况下，优先降低这个大包的日常改动成本。</p>
+
+  <h2>规模与活跃度</h2>
+  <p>数据来自 <code>haklex main @ 0cae13c7</code>。以源码行数和文件数衡量规模，以近 90 天提交数衡量活跃度。测试文件、依赖和样式行数用于判断首轮改动范围。</p>
+  <table>
+    <tr><th>指标</th><th>rich-editor</th><th>rich-ext-whiteboard</th><th>rich-ext-chart</th></tr>
+    <tr><td>源码行数</td><td>17,893</td><td>18,953</td><td>3,167</td></tr>
+    <tr><td>文件数</td><td>189</td><td>183</td><td>31</td></tr>
+    <tr><td>测试文件</td><td>38</td><td>57</td><td>6</td></tr>
+    <tr><td>依赖数</td><td>19</td><td>16</td><td>10</td></tr>
+    <tr><td>近 90 天提交</td><td>108</td><td>41</td><td>59</td></tr>
+    <tr><td>样式行数</td><td>2,362</td><td>768</td><td>552</td></tr>
+  </table>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "title": "源码规模",
+  "horizontal": true,
+  "x": "package",
+  "series": [{"key": "lines", "label": "源码行数"}],
+  "data": [
+    {"package": "rich-ext-whiteboard", "lines": 18953},
+    {"package": "rich-editor", "lines": 17893},
+    {"package": "rich-ext-chart", "lines": 3167}
+  ]
+}
+  ]]></chart>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "title": "近 90 天活跃度",
+  "horizontal": true,
+  "x": "package",
+  "series": [{"key": "commits", "label": "提交数"}],
+  "data": [
+    {"package": "rich-editor", "commits": 108},
+    {"package": "rich-ext-chart", "commits": 59},
+    {"package": "rich-ext-whiteboard", "commits": 41}
+  ]
+}
+  ]]></chart>
+
+  <h2>重构顺序</h2>
+  <ol>
+    <li><b>rich-editor 先做。</b> 源码仅比 whiteboard 少约 6%，同时文件数、依赖数和样式行数均居首。2,362 行样式约是 whiteboard 的 3.1 倍，可结合提交记录判断样式是否与高频逻辑改动集中在同一处。</li>
+    <li><b>rich-ext-whiteboard 排第二。</b> 源码规模最大，但近 90 天提交最少。57 个测试文件可用于梳理现有行为，后续再结合实际覆盖范围划定重构范围。</li>
+    <li><b>rich-ext-chart 做局部整理。</b> 59 次提交高于 whiteboard，但源码只有 editor 的约 18%，共 31 个文件。优先在功能迭代中处理反复修改的模块，整包重构排在两个大包之后。</li>
+  </ol>
+  <p>这个排序优先考虑高频改动发生在多大的代码基面上。提交数反映改动频率，测试文件数反映测试资产规模。实际改动成本和回归风险还需结合提交涉及的文件、改动内容和测试覆盖判断。</p>
+
+  <h2>下季度首轮范围</h2>
+  <p>从 rich-editor 近 90 天的提交中找出反复修改、经常一起变动的文件，选一个边界明确的模块试点。先确认现有测试覆盖关键行为，再用小 PR 调整模块边界，保持公开接口和编辑行为稳定。只有当依赖或样式也集中在这个热点时，才纳入同一轮改动。</p>
+</doc>

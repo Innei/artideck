@@ -1,0 +1,50 @@
+<doc>
+  <h1>packages/artifacts 的 dist 体积分析</h1>
+  <p><code>dist</code> 合计约 <b>46.31 MB</b>。<code>viewer/</code> 占 22.61 MB（48.8%），其中 <code>other chunks</code> 和 <code>editor chunk</code> 就占了全包的 46.0%。第一刀先拆清 viewer 的模块构成，优先移除重复打包和未使用的模块。同时确认两个 daemon 是否都需要随包交付。如果能省掉其中一个，单项可减少 3.49–3.62 MB，约占全包的 7.5%–7.8%。</p>
+
+  <h2>空间花在哪</h2>
+  <chart><![CDATA[
+  {
+    "version": 1,
+    "type": "bar",
+    "horizontal": true,
+    "title": "各组构建产物的磁盘占用",
+    "x": "group",
+    "series": [{"key": "size", "label": "体积"}],
+    "data": [
+      {"group": "viewer/", "size": 22.61},
+      {"group": "native", "size": 11.17},
+      {"group": "runtime/", "size": 7.64},
+      {"group": "scripts", "size": 4.89}
+    ],
+    "format": {"unit": "MB", "decimals": 2},
+    "highlight": "size"
+  }
+  ]]></chart>
+  <table>
+    <tr><th>分组</th><th>文件或统计项</th><th>体积（MB）</th><th>占总量</th></tr>
+    <tr><td>viewer/</td><td><code>other chunks</code></td><td>13.68</td><td>29.5%</td></tr>
+    <tr><td>viewer/</td><td><code>editor chunk</code></td><td>7.64</td><td>16.5%</td></tr>
+    <tr><td>viewer/</td><td><code>index4.css</code></td><td>0.77</td><td>1.7%</td></tr>
+    <tr><td>viewer/</td><td><code>WhiteboardEditor</code></td><td>0.52</td><td>1.1%</td></tr>
+    <tr><td>runtime/</td><td>整个目录</td><td>7.64</td><td>16.5%</td></tr>
+    <tr><td>native</td><td><code>loro_wasm_bg.wasm</code></td><td>4.06</td><td>8.8%</td></tr>
+    <tr><td>native</td><td><code>adeck-daemon</code></td><td>3.62</td><td>7.8%</td></tr>
+    <tr><td>native</td><td><code>ryugi-daemon</code></td><td>3.49</td><td>7.5%</td></tr>
+    <tr><td>scripts</td><td><code>document-engine.cjs</code></td><td>3.46</td><td>7.5%</td></tr>
+    <tr><td>scripts</td><td><code>cli.cjs</code></td><td>1.27</td><td>2.7%</td></tr>
+    <tr><td>scripts</td><td>other</td><td>0.16</td><td>0.3%</td></tr>
+  </table>
+  <p>按提供的 <code>du -k</code> 数据汇总，沿用原表的 MB 标记。占比以表中数值加总得到的 46.31 MB 为分母，四舍五入到一位小数。这份快照反映磁盘占用。要解释增长来自哪里，需要用相同构建和统计口径对比上一版。</p>
+
+  <h2>裁剪顺序</h2>
+  <ol>
+    <li><b>先查 viewer 的两组大块，共 21.32 MB。</b> 把 13.68 MB 的 <code>other chunks</code> 拆成逐文件清单，结合 bundle 分析报告查看最大的模块、引入入口和同一依赖的多份副本。对 7.64 MB 的 <code>editor chunk</code>，重点找可移除的功能和在多个入口重复打入的依赖。如果发布形态允许只读包独立交付，再评估从只读包排除编辑模块。懒加载可以降低首屏下载量，只有发布包少装了文件或内容才会减少 <code>dist</code>。</li>
+    <li><b>并行确认两个 daemon 的交付范围，共 7.11 MB。</b> 查清 CLI、安装流程和发布配置在哪些平台或兼容场景下启动各自的二进制。若某个目标只需要一个，就按目标打包，预计该目标可少带 3.49 或 3.62 MB。两个名字只能提示调查方向，实际取舍取决于调用和兼容性。</li>
+    <li><b>再拆 <code>runtime/</code>，并和脚本的依赖清单交叉对比。</b> 先对 7.64 MB 的目录逐文件排序，检查发布清单是否带入未使用的资产。再看 3.46 MB 的 <code>document-engine.cjs</code> 和 1.27 MB 的 <code>cli.cjs</code> 是否各自内嵌了同一份依赖，或与 runtime 重复。确认重复后再评估共享产物，并核对安装后入口的解析行为。</li>
+    <li><b>之后评估 WASM 和小项。</b> <code>loro_wasm_bg.wasm</code> 占 4.06 MB。先确认副本数量和发布构建是否已经移除调试信息，再判断是否值得调整编译配置。<code>index4.css</code>、<code>WhiteboardEditor</code> 和 scripts 的其余项合计 1.45 MB（3.1%），有明确可删内容时再处理。</li>
+  </ol>
+
+  <h2>怎么确认实际减重</h2>
+  <p>每项改动单独做干净构建，用同一平台、发布目标和 <code>du -k</code> 口径记录全包及受影响分组的前后差值。涉及交付范围或共享依赖的改动，用实际发布包安装后验证对应路径，例如只读打开、编辑保存、CLI 启动 daemon 和文档处理。若改动只改变加载时机，单独记录首屏请求量变化。</p>
+</doc>

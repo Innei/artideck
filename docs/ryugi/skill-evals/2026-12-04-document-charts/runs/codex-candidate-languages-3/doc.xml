@@ -1,0 +1,46 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <h2>语言与代码量</h2>
+  <p>ryugi-cloud 主要用 <b>TypeScript</b> 编写。把 TypeScript 和带 JSX 语法的 TSX 合在一起，共 <b>444,671 行，占 85.34%</b>。Rust 是第二大语言，主要入口在本地守护进程 <code>daemon/</code>。</p>
+  <table>
+    <tr><th>语言或文件类别</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>296,466</td><td>56.90%</td></tr>
+    <tr><td>TSX</td><td>148,205</td><td>28.44%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.24%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.45%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.44%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.52%</td></tr>
+    <tr><th>合计</th><th>521,035</th><th>100.00%</th></tr>
+  </table>
+  <p>统计口径为本次提供的 <code>git ls-files</code> 跟踪文件行数，按扩展名汇总。各项占比独立四舍五入到两位小数。</p>
+
+  <h2>这个仓库负责什么</h2>
+  <p>Artideck 把文档、画板、幻灯片等产物保存在项目里，在本机预览，需要分享时再发布到云端。这个仓库包含本地 CLI、守护进程、查看器，以及处理发布、访问和账户管理的云端服务。Cloud Web 和本地查看器复用同一套产物渲染代码。</p>
+  <mermaid><![CDATA[flowchart LR
+    Local["本地项目中的产物"] --> Hub["adeck CLI 与本地守护进程"]
+    Hub -->|"发布文件与版本"| Cloud["云端发布 API"]
+    Cloud -->|"生成分享链接"| Viewer["Cloud 查看页"]
+    Viewer -->|"用限时签名读取文件"| Content["独立内容域"]
+  ]]></mermaid>
+  <p>应用域 <code>artideck.dev</code> 处理登录、发布 API 和 <code>/a/&lt;id&gt;</code> 查看页。产物文件由独立的 <code>content.artideck.dev</code> 提供，访问使用带过期时间的签名。后端基于 Tsuki 和 Hono。Cloudflare 运行方式使用 D1、R2 和 Durable Objects，自部署的 Bun 版本使用 SQLite、文件系统和 Bun WebSocket。</p>
+
+  <h2>按任务找入口</h2>
+  <table>
+    <tr><th>手上的任务</th><th>从这里读起</th></tr>
+    <tr><td>发布、版本、分享权限</td><td><code>src/artifacts/artifacts.controller.ts</code> 接收创建、上传和版本请求。沿调用追到 <code>artifacts.service.ts</code>。查看页与文件读取分别从 <code>src/viewer/</code> 和 <code>src/content/</code> 入手。</td></tr>
+    <tr><td>Cloud 页面与产物渲染</td><td><code>web/src/main.tsx</code> 是 React Web 应用的入口。涉及云端路径时看 <code>src/shared/cloud-routes.ts</code>，涉及产物展示时看 <code>packages/artifacts/src/core/viewer/library/</code>。</td></tr>
+    <tr><td>本地 CLI 与产物类型</td><td><code>packages/artifacts/src/core/cli/commands/</code> 放命令实现。各产物的服务端、查看器和运行时代码按类型放在 <code>packages/artifacts/src/</code>，例如 <code>document/</code> 和 <code>artboard/</code>。</td></tr>
+    <tr><td>文档格式与协作</td><td><code>packages/document-engine/src/document-codec.ts</code> 是文档编解码入口，<code>document-session.ts</code> 处理文档会话。跨包共用的 ID、缩略图等代码在 <code>packages/shared/</code>。</td></tr>
+    <tr><td>本地守护进程</td><td><code>daemon/src/main.rs</code> 是 Rust 二进制 <code>adeck-daemon</code> 的入口，<code>daemon/Cargo.toml</code> 定义构建和依赖。</td></tr>
+    <tr><td>运行环境与数据存储</td><td><code>src/index.ts</code> 和 <code>src/bun.ts</code> 分别是 Worker 和 Bun 入口。平台实现见 <code>src/platform/</code>，数据库迁移见 <code>migrations/</code>。</td></tr>
+    <tr><td>运营后台与产品首页</td><td><code>admin/</code> 是调用 <code>/api/admin/*</code> 的 React 运营后台。<code>landing/</code> 是用 Preact 构建的公开产品首页。</td></tr>
+  </table>
+
+  <h2>第一次在本地跑</h2>
+  <ol>
+    <li>在仓库根目录运行 <code>pnpm install</code>。按 <code>README.md</code> 的 Development 一节配置本地 <code>.dev.vars</code>，再运行 <code>pnpm exec wrangler d1 migrations apply ryugi --local</code> 初始化本地数据库。</li>
+    <li>运行 <code>pnpm dev</code> 启动 Worker。应用入口是 <code>http://localhost:8787</code>，内容入口是 <code>http://127.0.0.1:8787</code>。改 Cloud 页面时，在另一个终端运行 <code>pnpm --dir web dev</code>，Vite 在 5182 端口提供页面并把 API 请求代理给本地 Worker。</li>
+    <li>用 <code>pnpm typecheck</code> 跑常用类型检查，或用 <code>pnpm typecheck:all</code> 扩大范围。<code>pnpm test</code> 覆盖 Bun、Worker 和 Web 测试，<code>pnpm test:all</code> 还会跑后台、共享包、产物包和 Rust 守护进程的测试，后者需要 Cargo。</li>
+  </ol>
+  <p>想读通第一条链路，可以从 CLI 的 <code>commands/publish/</code> 追到 <code>ArtifactsController</code> 的创建、文件上传和版本发布，再跟着分享链接读 <code>web/</code> 和 <code>src/content/</code>。自部署细节见 <code>docs/self-hosting.md</code>，运维手册在 <code>docs/ops/runbook.md</code>。</p>
+</doc>

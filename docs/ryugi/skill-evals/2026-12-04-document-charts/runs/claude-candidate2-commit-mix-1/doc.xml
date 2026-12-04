@@ -1,0 +1,105 @@
+<doc>
+  <h1>11 月工程月报：ryugi-cloud 提交构成</h1>
+  <p>统计口径：ryugi-cloud <code>main</code> 分支，按 conventional commit 前缀计数。对比窗口为 <b>10/5–11/4</b>（上期）与 <b>11/4–12/4</b>（本期）。</p>
+
+  <alert type="important">
+    <ul>
+      <li><b>fix 本月升至第二</b>：281 次，超过 chore（188）93 次；上期 fix 排第三（111 对 172）。</li>
+      <li><b>没有任何类型的提交数下降</b>，总量从 540 增至 1116（+106.7%）。</li>
+      <li>真正“跌”的是<b>占比</b>：chore 从 31.9% 降到 16.8%，feat 从 40.2% 降到 34.9%。</li>
+      <li>涨幅最大的是 docs（×6.9）、test（×6.9）、refactor（×5.6），三者都是从很小的基数起步。</li>
+    </ul>
+  </alert>
+
+  <h2>排名变化</h2>
+  <p>六个类型中只有 fix 和 chore 互换了位置，其余排名不变：feat 仍居第一，docs、refactor、test 依次排在第四到第六。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "slope",
+  "title": "各类型提交数：上期 → 本期",
+  "subtitle": "fix 超过 chore，升至第二",
+  "x": "type",
+  "series": [
+    {"key": "prev", "label": "10/5–11/4"},
+    {"key": "curr", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "prev": 217, "curr": 389},
+    {"type": "chore", "prev": 172, "curr": 188},
+    {"type": "fix", "prev": 111, "curr": 281},
+    {"type": "docs", "prev": 17, "curr": 118},
+    {"type": "refactor", "prev": 14, "curr": 78},
+    {"type": "test", "prev": 9, "curr": 62}
+  ],
+  "highlight": "fix",
+  "format": {"unit": " 次"},
+  "source": "ryugi-cloud main，conventional commit 前缀"
+}]]></chart>
+
+  <h2>涨幅</h2>
+  <p>按增长率看，小类型涨得最猛；按绝对增量看，feat（+172）和 fix（+170）贡献了新增提交的近 60%。chore 几乎持平，仅 +16。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "环比增长率",
+  "x": "type",
+  "series": [{"key": "growth", "label": "增长率"}],
+  "data": [
+    {"type": "docs", "growth": 594.1},
+    {"type": "test", "growth": 588.9},
+    {"type": "refactor", "growth": 457.1},
+    {"type": "fix", "growth": 153.2},
+    {"type": "feat", "growth": 79.3},
+    {"type": "chore", "growth": 9.3}
+  ],
+  "format": {"unit": "%", "decimals": 1, "signed": true},
+  "note": "docs、test、refactor 上期基数分别只有 17、14、9 次，增长率被小基数放大。"
+}]]></chart>
+
+  <h2>占比变化</h2>
+  <p>总量翻倍的情况下，绝对数都在涨，但结构明显变了：chore 占比几乎腰斩，feat 也让出了约 5 个百分点；fix、docs、refactor、test 的占比都在上升。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "stacked": true,
+  "title": "提交构成占比",
+  "x": "period",
+  "series": [
+    {"key": "feat", "label": "feat"},
+    {"key": "chore", "label": "chore"},
+    {"key": "fix", "label": "fix"},
+    {"key": "docs", "label": "docs"},
+    {"key": "refactor", "label": "refactor"},
+    {"key": "test", "label": "test"}
+  ],
+  "data": [
+    {"period": "10/5–11/4", "feat": 40.2, "chore": 31.9, "fix": 20.6, "docs": 3.1, "refactor": 2.6, "test": 1.7},
+    {"period": "11/4–12/4", "feat": 34.9, "chore": 16.8, "fix": 25.2, "docs": 10.6, "refactor": 7.0, "test": 5.6}
+  ],
+  "format": {"unit": "%", "decimals": 1},
+  "y": {"min": 0, "max": 100}
+}]]></chart>
+
+  <h2>明细</h2>
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>增量</th><th>增长率</th><th>占比（上期 → 本期）</th><th>排名（上期 → 本期）</th></tr>
+    <tr><td>feat</td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>40.2% → 34.9%</td><td>1 → 1</td></tr>
+    <tr><td>chore</td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td>31.9% → 16.8%</td><td><b>2 → 3</b></td></tr>
+    <tr><td>fix</td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td>20.6% → 25.2%</td><td><b>3 → 2</b></td></tr>
+    <tr><td>docs</td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>3.1% → 10.6%</td><td>4 → 4</td></tr>
+    <tr><td>refactor</td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>2.6% → 7.0%</td><td>5 → 5</td></tr>
+    <tr><td>test</td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>1.7% → 5.6%</td><td>6 → 6</td></tr>
+    <tr><td><b>合计</b></td><td><b>540</b></td><td><b>1116</b></td><td><b>+576</b></td><td><b>+106.7%</b></td><td>—</td><td>—</td></tr>
+  </table>
+
+  <h2>解读与注意事项</h2>
+  <ul>
+    <li><b>fix 升至第二</b>：fix 增量（+170）与 feat（+172）几乎相同，说明本月修复工作和新功能开发同步扩张。fix 与 feat 之比从 0.51 升到 0.72，值得结合缺陷来源（新功能引入还是存量问题）进一步确认。</li>
+    <li><b>docs / refactor / test 同步走高</b>：三者合计从 40 次增至 258 次，占比从 7.4% 升到 23.1%，表明本月在文档、重构和测试上的投入显著增加。</li>
+    <li><b>chore 基本持平</b>：总量翻倍时 chore 仅 +16，占比被稀释，不代表维护工作减少。</li>
+  </ul>
+  <alert type="note">
+    <p>提交数只反映提交频次，不代表工作量或代码规模；两个窗口在 11/4 当天边界相接，需确认该日提交未被重复计入。未带 conventional 前缀的提交不在统计内。</p>
+  </alert>
+</doc>

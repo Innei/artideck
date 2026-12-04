@@ -1,0 +1,1 @@
+已写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.Gn8MMstbjt/doc.xml)，含横向条形图和排名表，前三个包占前 12 名 TypeScript 行数的 64.8%。

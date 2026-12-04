@@ -1,0 +1,62 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>ryugi-cloud 主要用 <b>TypeScript</b> 编写。按文件扩展名统计，TypeScript 和 TSX 合计 <b>444,671 行，占 85.34%</b>。Rust 占 9.24%，其余是 CSS、JavaScript 和其他文件。六类共 521,035 行。</p>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "split",
+  "title": "各类文件占总行数的比例",
+  "x": "category",
+  "series": [{"key": "lines", "label": "行数"}],
+  "data": [
+    {"category": "TypeScript", "lines": 296466},
+    {"category": "TSX", "lines": 148205},
+    {"category": "Rust", "lines": 48130},
+    {"category": "CSS", "lines": 12764},
+    {"category": "JavaScript", "lines": 12737},
+    {"category": "其他", "lines": 2733}
+  ],
+  "rest": "其他"
+}
+  ]]></chart>
+  <table>
+    <tr><th>统计类别</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>296,466</td><td>56.90%</td></tr>
+    <tr><td>TSX</td><td>148,205</td><td>28.44%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.24%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.45%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.44%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.52%</td></tr>
+    <tr><td><b>合计</b></td><td><b>521,035</b></td><td><b>100%</b></td></tr>
+  </table>
+  <p>数据来自 <code>git ls-files</code> 列出的跟踪文件，沿用原统计的扩展名分类，TSX 单列。占比以总行数为分母，逐项四舍五入到两位小数。</p>
+
+  <h2>仓库负责什么</h2>
+  <p>Artideck 让编码代理在项目里创建文档、白板、画板和幻灯片等作品，团队可以在浏览器查看。这个仓库既包含本地 CLI、查看器和常驻进程，也包含接收发布、管理版本和提供分享链接的云端服务。</p>
+  <p>云端应用通过同一套 Tsuki（基于 Hono）业务模块支持两种运行方式。Cloudflare Workers 从 <code>src/index.ts</code> 启动，使用 D1、R2 和 Durable Objects。自部署从 <code>src/bun.ts</code> 启动，使用 SQLite、本地文件系统和 Bun WebSocket。两边的平台实现放在 <code>src/platform/</code>，共用 <code>migrations/</code> 下的 SQL 迁移。</p>
+
+  <h2>按改动找入口</h2>
+  <table>
+    <tr><th>要改什么</th><th>从哪里读起</th></tr>
+    <tr><td>发布、版本、分享权限或内容访问</td><td><code>src/</code>。从 <code>app.module.ts</code> 看模块注册，沿 <code>artifacts/</code>、<code>viewer/</code> 和 <code>content/</code> 找对应的路由和服务。</td></tr>
+    <tr><td>云端工作台、分享页或预览</td><td><code>web/</code>。React 和 Vite 应用，复用 <code>packages/artifacts/</code> 的查看器库。运营后台在 <code>admin/</code>，官网和交互演示在 <code>landing/</code>。</td></tr>
+    <tr><td>本地 CLI 或某种作品的渲染</td><td><code>packages/artifacts/</code>。这是 npm 上的 <code>artideck</code> 包。通用代码在 <code>src/core/</code>，各作品类型在自己的目录下组织服务端、查看器和运行时代码。</td></tr>
+    <tr><td>文档解析、编辑会话或共享工具</td><td><code>packages/document-engine/</code> 处理文档编解码与编辑会话。<code>packages/shared/</code> 提供 ID、缩略图等跨包共用逻辑。</td></tr>
+    <tr><td>本地后台进程、项目监听或实时转发</td><td><code>daemon/</code>。Rust 二进制 <code>adeck-daemon</code>，从 <code>src/main.rs</code> 进入，Hub 实现在 <code>src/hub/</code>。</td></tr>
+  </table>
+
+  <h2>跟一遍发布和打开</h2>
+  <ol>
+    <li>从 <code>packages/artifacts/src/core/server/cloud/cloud-publish.ts</code> 看本地怎样准备发布。云端在 <code>src/artifacts/artifacts.controller.ts</code> 接收文件上传和版本发布请求，再交给 <code>ArtifactsService</code>。</li>
+    <li>打开 <code>/a/&lt;id&gt;</code> 时，从 <code>src/viewer/viewer.controller.ts</code> 看云端如何处理查看请求，再到 <code>web/</code> 看浏览器如何渲染作品。</li>
+    <li>应用域名 <code>artideck.dev</code> 提供登录、API 和查看页面。作品文件从独立的 <code>content.artideck.dev</code> 获取，由 <code>src/content/content.service.ts</code> 校验有时效的签名。</li>
+  </ol>
+
+  <h2>本地开发和验证</h2>
+  <ul>
+    <li>在仓库根目录运行 <code>pnpm install</code>。按 <code>README.md</code> 的 Development 小节设置 <code>.dev.vars</code>、应用本地 D1 迁移，再用 <code>pnpm dev</code> 启动 Worker，端口为 <code>8787</code>。</li>
+    <li>改云端界面时，另开终端运行 <code>pnpm --dir web dev</code>。Vite 在 <code>5182</code> 提供页面，并把 API 请求代理给本地 Worker。改了作品运行时代码后，重新运行 <code>pnpm build:artifacts</code>。</li>
+    <li>用 <code>pnpm test</code> 跑 Bun、Workers 和 Web 的测试，用 <code>pnpm typecheck:all</code> 做类型检查。<code>pnpm test:all</code> 还覆盖后台、共享包、作品包和 Rust daemon，需要安装 Cargo。</li>
+  </ul>
+  <p>继续阅读 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/README.md">根目录 README</a>、<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/packages/artifacts/README.md">Artideck 包说明</a>和<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/main/docs/self-hosting.md">自部署说明</a>。</p>
+</doc>
