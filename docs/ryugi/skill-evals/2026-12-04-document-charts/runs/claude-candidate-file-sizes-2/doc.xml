@@ -1,0 +1,103 @@
+<doc>
+  <h1>packages/artifacts/src 代码健康度：文件大小</h1>
+  <p>规矩是<b>单个源文件不超过 500 行</b>。本文统计你给的抽样：artboard、document、slides 三块共 <b>96</b> 个文件、<b>16,715</b> 行。结论只针对这份抽样，没有对照仓库重新数过。</p>
+
+  <alert type="important">
+    <ul>
+      <li><b>超限主要在 artboard。</b>9 个超限文件里有 6 个属于 artboard，这 6 个文件超出 500 行的部分共 1,630 行，占三块全部超出量（1,884 行）的 87%。</li>
+      <li><b>整体不算胖，问题集中在少数几个大文件。</b>所有文件的中位数只有 93.5 行，平均数却是 174 行。平均数被少数大文件拉高了，大部分文件都很小。</li>
+      <li><b>document 和 slides 基本健康。</b>两块各只有 1–2 个文件超限，而且都只超出 10%–25%。</li>
+    </ul>
+  </alert>
+
+  <h2>三块对比</h2>
+  <table>
+    <tr><th>区域</th><th>文件数</th><th>总行数</th><th>平均</th><th>中位数</th><th>超 500 行</th><th>400–500 行（观察）</th><th>超限文件行数占比</th></tr>
+    <tr><td>artboard</td><td>25</td><td>6,892</td><td>276</td><td>85</td><td><b>6（24%）</b></td><td>2</td><td><b>67.2%</b></td></tr>
+    <tr><td>document</td><td>34</td><td>5,037</td><td>148</td><td>93.5</td><td>1（3%）</td><td>1</td><td>12.4%</td></tr>
+    <tr><td>slides</td><td>37</td><td>4,786</td><td>129</td><td>98</td><td>2（5%）</td><td>0</td><td>23.6%</td></tr>
+    <tr><td><b>合计</b></td><td><b>96</b></td><td><b>16,715</b></td><td><b>174</b></td><td><b>93.5</b></td><td><b>9（9.4%）</b></td><td><b>3</b></td><td><b>38.2%</b></td></tr>
+  </table>
+  <p>「超限文件行数占比」指这一块的代码里有多少行位于超过 500 行的文件中。artboard 的中位数（85 行）其实是三块里最低的，可它三分之二的代码挤在 6 个大文件里，分布两极分化最严重。</p>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "stacked": true,
+  "title": "各区域文件行数分布",
+  "subtitle": "按行数区间统计文件个数",
+  "x": "area",
+  "xLabel": "区域",
+  "series": [
+    {"key": "b100", "label": "≤100"},
+    {"key": "b200", "label": "101–200"},
+    {"key": "b300", "label": "201–300"},
+    {"key": "b400", "label": "301–400"},
+    {"key": "b500", "label": "401–500"},
+    {"key": "over", "label": ">500（超限）"}
+  ],
+  "data": [
+    {"area": "artboard", "b100": 13, "b200": 3, "b300": 1, "b400": 0, "b500": 2, "over": 6},
+    {"area": "document", "b100": 18, "b200": 7, "b300": 4, "b400": 3, "b500": 1, "over": 1},
+    {"area": "slides", "b100": 19, "b200": 12, "b300": 3, "b400": 1, "b500": 0, "over": 2}
+  ],
+  "format": {"unit": "个"}
+}]]></chart>
+  <p>三块都有一半以上的文件不超过 100 行。区别在于 artboard 中间几档几乎是空的，文件要么很小，要么超限。document 和 slides 的文件大小则是从小到大逐渐变少，过渡比较平滑。</p>
+
+  <h2>超限与临界文件</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "400 行以上的文件",
+  "x": "file",
+  "series": [{"key": "lines", "label": "行数"}],
+  "data": [
+    {"file": "artboard · viewer/ArtboardView.tsx", "lines": 1492},
+    {"file": "artboard · viewer/features/tweaks/index.tsx", "lines": 842},
+    {"file": "artboard · runtime/index.tsx", "lines": 707},
+    {"file": "document · viewer/DocumentView.tsx", "lines": 623},
+    {"file": "slides · viewer/slides-styles.ts", "lines": 582},
+    {"file": "slides · viewer/SlidesView.tsx", "lines": 549},
+    {"file": "artboard · server/board-comments.ts", "lines": 538},
+    {"file": "artboard · viewer/features/phone/PhoneBoard.tsx", "lines": 533},
+    {"file": "artboard · viewer/hooks/usePanZoom.ts", "lines": 518},
+    {"file": "document · server/documents.ts", "lines": 476},
+    {"file": "artboard · viewer/features/labels/BoardLabel.tsx", "lines": 466},
+    {"file": "artboard · viewer/features/phone/index.tsx", "lines": 454}
+  ],
+  "refs": [{"y": 500, "label": "500 行上限"}],
+  "format": {"unit": "行"}
+}]]></chart>
+
+  <table>
+    <tr><th>文件</th><th>行数</th><th>超出</th><th>超出倍数</th></tr>
+    <tr><td><code>artboard/viewer/ArtboardView.tsx</code></td><td>1,492</td><td>+992</td><td>3.0×</td></tr>
+    <tr><td><code>artboard/viewer/features/tweaks/index.tsx</code></td><td>842</td><td>+342</td><td>1.7×</td></tr>
+    <tr><td><code>artboard/runtime/index.tsx</code></td><td>707</td><td>+207</td><td>1.4×</td></tr>
+    <tr><td><code>document/viewer/DocumentView.tsx</code></td><td>623</td><td>+123</td><td>1.25×</td></tr>
+    <tr><td><code>slides/viewer/slides-styles.ts</code></td><td>582</td><td>+82</td><td>1.16×</td></tr>
+    <tr><td><code>slides/viewer/SlidesView.tsx</code></td><td>549</td><td>+49</td><td>1.10×</td></tr>
+    <tr><td><code>artboard/server/board-comments.ts</code></td><td>538</td><td>+38</td><td>1.08×</td></tr>
+    <tr><td><code>artboard/viewer/features/phone/PhoneBoard.tsx</code></td><td>533</td><td>+33</td><td>1.07×</td></tr>
+    <tr><td><code>artboard/viewer/hooks/usePanZoom.ts</code></td><td>518</td><td>+18</td><td>1.04×</td></tr>
+  </table>
+  <p>光是 <code>ArtboardView.tsx</code> 一个文件就占了全部超出量的 53%（992 / 1,884）。artboard 最大的三个文件加起来 3,041 行，相当于抽样总行数的 18%。</p>
+
+  <h2>建议</h2>
+  <ol>
+    <li><b>先拆 <code>ArtboardView.tsx</code>。</b>它是上限的 3 倍，就算只拆成两半，每份也还是超限，至少要拆成 3–4 个模块。可以按职责拆，比如画布渲染、交互与选择、工具栏和面板、副作用 hooks。参照 document 和 slides 现有的 <code>features/</code>、<code>hooks/</code> 目录结构就行。</li>
+    <li><b>接着处理 <code>tweaks/index.tsx</code>（842）和 <code>runtime/index.tsx</code>（707）。</b>两个都是 <code>index</code> 入口文件却很大，说明实现直接写在了入口里。可以把实现移到同目录的子文件里，<code>index</code> 只负责导出。slides 的 tweaks 已经拆成了 <code>TweakLook</code> 和 <code>TweakText</code>，可以照着做。</li>
+    <li><b>只超出几十行的文件可以顺手处理。</b><code>board-comments.ts</code>、<code>PhoneBoard.tsx</code>、<code>usePanZoom.ts</code>、<code>SlidesView.tsx</code> 都只超出 18–49 行，抽出一个辅助函数或子组件就能降到线内，适合下次改到这些文件时一并处理。<code>slides-styles.ts</code> 是样式文件，可以按视图拆分样式。</li>
+    <li><b>关注 400–500 行的三个文件。</b><code>documents.ts</code>（476）、<code>BoardLabel.tsx</code>（466）、<code>phone/index.tsx</code>（454）离上限不到 50 行，再加一个功能就会超限。建议在 CI 里对 450 行以上的文件给出警告。</li>
+  </ol>
+
+  <details summary="统计口径">
+    <ul>
+      <li>数据来源：你提供的 96 行抽样（区域、文件、行数）。本文没有重新扫描仓库。</li>
+      <li>「超限」指行数大于 500。「超出量」是每个超限文件的行数减去 500 后再求和。</li>
+      <li>中位数：artboard 是第 13 个值；document 和 slides 按排序后的中间值计算，偶数个文件时取中间两个值的平均。</li>
+    </ul>
+  </details>
+</doc>

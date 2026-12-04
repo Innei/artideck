@@ -1,0 +1,75 @@
+<doc>
+  <h1>haklex 各包代码规模概览</h1>
+  <p>统计口径：各包 <code>src/</code> 下的 TypeScript 行数，只取前 12 名，合计 <b>68,262</b> 行。下文的占比都以这 12 个包的合计为分母，不代表整个仓库。</p>
+
+  <h2>结论</h2>
+  <ul>
+    <li><b>两个包占了一半以上</b>：<code>rich-ext-whiteboard</code>（18,953）和 <code>rich-editor</code>（17,893）合计 36,846 行，占前 12 名的 <b>54.0%</b>。</li>
+    <li><b>第三名开始明显断层</b>：<code>rich-editor-ui</code> 有 7,391 行，不到前两名的一半；加上它，前三名占 <b>64.8%</b>。</li>
+    <li><b>其余 9 个包体量接近</b>：都在 2.0k–3.3k 行之间，合计 24,025 行（35.2%），没有哪个特别突出。</li>
+  </ul>
+
+  <h2>各包行数</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "src/ TypeScript 行数（前 12 名）",
+  "x": "package",
+  "series": [{ "key": "lines", "label": "行数" }],
+  "format": { "unit": "行" },
+  "data": [
+    { "package": "rich-ext-whiteboard", "lines": 18953 },
+    { "package": "rich-editor", "lines": 17893 },
+    { "package": "rich-editor-ui", "lines": 7391 },
+    { "package": "rich-compose", "lines": 3340 },
+    { "package": "rich-ext-chart", "lines": 3167 },
+    { "package": "rich-renderer-linkcard", "lines": 2948 },
+    { "package": "rich-plugin-block-handle", "lines": 2803 },
+    { "package": "rich-agent-core", "lines": 2714 },
+    { "package": "rich-renderer-image", "lines": 2499 },
+    { "package": "rich-ext-ai-agent", "lines": 2350 },
+    { "package": "rich-litexml", "lines": 2235 },
+    { "package": "rich-plugin-image-editor", "lines": 1969 }
+  ]
+}]]></chart>
+
+  <h2>集中度</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "split",
+  "title": "前 12 名合计行数的构成",
+  "x": "group",
+  "series": [{ "key": "share", "label": "占比" }],
+  "format": { "unit": "%", "decimals": 1 },
+  "rest": "其余 9 个包",
+  "data": [
+    { "group": "rich-ext-whiteboard", "share": 27.8 },
+    { "group": "rich-editor", "share": 26.2 },
+    { "group": "rich-editor-ui", "share": 10.8 },
+    { "group": "其余 9 个包", "share": 35.2 }
+  ]
+}]]></chart>
+
+  <h2>明细</h2>
+  <table>
+    <tr><th>排名</th><th>包</th><th>行数</th><th>占前 12 名</th><th>累计占比</th></tr>
+    <tr><td>1</td><td><code>rich-ext-whiteboard</code></td><td>18,953</td><td>27.8%</td><td>27.8%</td></tr>
+    <tr><td>2</td><td><code>rich-editor</code></td><td>17,893</td><td>26.2%</td><td>54.0%</td></tr>
+    <tr><td>3</td><td><code>rich-editor-ui</code></td><td>7,391</td><td>10.8%</td><td>64.8%</td></tr>
+    <tr><td>4</td><td><code>rich-compose</code></td><td>3,340</td><td>4.9%</td><td>69.7%</td></tr>
+    <tr><td>5</td><td><code>rich-ext-chart</code></td><td>3,167</td><td>4.6%</td><td>74.3%</td></tr>
+    <tr><td>6</td><td><code>rich-renderer-linkcard</code></td><td>2,948</td><td>4.3%</td><td>78.7%</td></tr>
+    <tr><td>7</td><td><code>rich-plugin-block-handle</code></td><td>2,803</td><td>4.1%</td><td>82.8%</td></tr>
+    <tr><td>8</td><td><code>rich-agent-core</code></td><td>2,714</td><td>4.0%</td><td>86.7%</td></tr>
+    <tr><td>9</td><td><code>rich-renderer-image</code></td><td>2,499</td><td>3.7%</td><td>90.4%</td></tr>
+    <tr><td>10</td><td><code>rich-ext-ai-agent</code></td><td>2,350</td><td>3.4%</td><td>93.8%</td></tr>
+    <tr><td>11</td><td><code>rich-litexml</code></td><td>2,235</td><td>3.3%</td><td>97.1%</td></tr>
+    <tr><td>12</td><td><code>rich-plugin-image-editor</code></td><td>1,969</td><td>2.9%</td><td>100.0%</td></tr>
+    <tr><td></td><td><b>合计</b></td><td><b>68,262</b></td><td>100%</td><td></td></tr>
+  </table>
+
+  <alert type="note">
+    <p>只统计了前 12 名，排在后面的包没有计入分母，所以真实的全仓库占比会比这里低一些。行数也不等于复杂度，比如白板包里可能有大量几何计算和渲染代码。</p>
+  </alert>
+</doc>

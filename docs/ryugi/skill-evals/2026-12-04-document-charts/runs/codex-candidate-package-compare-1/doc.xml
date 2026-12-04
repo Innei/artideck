@@ -1,0 +1,42 @@
+<doc>
+  <h1>haklex 下季度重构优先级</h1>
+  <p><b>下季度先重构 rich-editor。</b>它有 17,893 行源码，规模只比最大的 rich-ext-whiteboard 小约 6%，但近 90 天有 108 次提交，约为 whiteboard 的 2.6 倍。同时，它的依赖数和样式行数都是三个包里最高的。优先处理这个既大又频繁改动的包，最有机会减少后续开发反复遇到的维护成本。</p>
+
+  <h2>规模与活跃度</h2>
+  <p>数据来自 <code>haklex main @ 0cae13c7</code>。提交数采用该快照的 90 天统计窗口。</p>
+  <table>
+    <tr><th>指标</th><th>rich-editor</th><th>rich-ext-whiteboard</th><th>rich-ext-chart</th></tr>
+    <tr><td>源码行数</td><td>17,893</td><td>18,953</td><td>3,167</td></tr>
+    <tr><td>文件数</td><td>189</td><td>183</td><td>31</td></tr>
+    <tr><td>测试文件</td><td>38</td><td>57</td><td>6</td></tr>
+    <tr><td>依赖数</td><td>19</td><td>16</td><td>10</td></tr>
+    <tr><td>90 天提交</td><td>108</td><td>41</td><td>59</td></tr>
+    <tr><td>样式行数</td><td>2,362</td><td>768</td><td>552</td></tr>
+  </table>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "近 90 天提交数",
+  "x": "package",
+  "series": [{"key": "commits", "label": "提交数"}],
+  "data": [
+    {"package": "rich-editor", "commits": 108},
+    {"package": "rich-ext-chart", "commits": 59},
+    {"package": "rich-ext-whiteboard", "commits": 41}
+  ]
+}
+  ]]></chart>
+
+  <h2>三个包怎么排</h2>
+  <p>优先考虑改动频率和涉及的代码规模，再用依赖、样式和测试文件的分布判断从哪里切入。提交数反映活跃度，测试文件数只反映测试资产的数量。实际切入点还需要结合改动记录和已有测试来定。</p>
+  <ol>
+    <li><p><b>rich-editor 优先重构。</b>源码规模接近 whiteboard，文件数、依赖数、样式行数和近期提交数均居首。先找近期反复修改、且常伴随其他模块改动的区域，验证能否在清晰的边界内减少联动修改。</p></li>
+    <li><p><b>rich-ext-chart 排第二。</b>只有 3,167 行源码、31 个文件，但 90 天有 59 次提交。按每千行源码计算，约为 18.6 次提交，高于 editor 的 6.0 次和 whiteboard 的 2.2 次。适合在确认提交集中于同一区域后，做一次范围明确的局部重构。</p></li>
+    <li><p><b>rich-ext-whiteboard 排第三。</b>它的源码最多，测试文件也最多，但近 90 天提交最少。单凭当前数据，近期开发从重构中受益的机会少于另外两包，等有明确的维护痛点或功能改动时再重评。</p></li>
+  </ol>
+
+  <h2>下季度的第一步</h2>
+  <p>按文件回看 rich-editor 的近期提交，定位一个反复改动的模块，梳理它的调用方和现有测试，补齐关键行为的回归用例后再拆分。用同类改动需要触及的模块数衡量首批效果，并通过关键编辑行为的回归测试验证改动。</p>
+</doc>

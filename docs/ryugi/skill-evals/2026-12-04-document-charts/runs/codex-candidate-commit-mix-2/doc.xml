@@ -1,0 +1,39 @@
+<doc>
+  <h1>ryugi-cloud 11 月工程月报</h1>
+  <p>统计范围为 <code>ryugi-cloud</code> 的 <code>main</code> 分支，按 Conventional Commits 前缀比较 10/5–11/4 和 11/4–12/4 两个窗口。合计仅涵盖下列六类提交。</p>
+  <h2>fix 升至第二，六类提交全部增长</h2>
+  <p><code>fix</code> 从 111 增至 281 次，排名从第 3 升至第 2，仅次于 <code>feat</code>（389 次），领先 <code>chore</code> 93 次。<code>chore</code> 仍增加了 16 次，排名降至第 3。其余四类名次不变。</p>
+  <p>六类提交合计从 540 增至 1,116 次，增加 576 次（+106.7%）。六类提交数均上涨。</p>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "slope",
+  "title": "两期提交数与排名变化",
+  "x": "type",
+  "series": [
+    {"key": "previous", "label": "10/5–11/4"},
+    {"key": "current", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "previous": 217, "current": 389},
+    {"type": "fix", "previous": 111, "current": 281},
+    {"type": "chore", "previous": 172, "current": 188},
+    {"type": "docs", "previous": 17, "current": 118},
+    {"type": "refactor", "previous": 14, "current": 78},
+    {"type": "test", "previous": 9, "current": 62}
+  ],
+  "highlight": "fix"
+}
+  ]]></chart>
+  <h2>各类型提交明细</h2>
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>增减</th><th>变化率</th><th>上期 → 本期名次</th></tr>
+    <tr><td><code>feat</code></td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>1 → 1</td></tr>
+    <tr><td><code>fix</code></td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td><b>3 → 2（升 1 位）</b></td></tr>
+    <tr><td><code>chore</code></td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td>2 → 3（降 1 位）</td></tr>
+    <tr><td><code>docs</code></td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>4 → 4</td></tr>
+    <tr><td><code>refactor</code></td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>5 → 5</td></tr>
+    <tr><td><code>test</code></td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>6 → 6</td></tr>
+  </table>
+  <p><code>feat</code> 的增量最大（+172 次），<code>fix</code> 紧随其后（+170 次），两类合计贡献了 59.4% 的净增量。<code>docs</code> 的相对增幅最高（+594.1%），从 17 次增至 118 次。</p>
+</doc>

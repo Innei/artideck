@@ -1,0 +1,1 @@
+已将 haklex 前 12 个包的 TypeScript 行数排名、横向条形图和头部包占比写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.0Tdi9In9Es/doc.xml)。

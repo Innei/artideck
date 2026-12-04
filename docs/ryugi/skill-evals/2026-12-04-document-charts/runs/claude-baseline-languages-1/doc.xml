@@ -1,0 +1,51 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>这份文档写给刚加入的同事，先讲代码用什么语言写、各占多少，帮你判断该先熟悉哪些技术栈。</p>
+
+  <h2>语言构成</h2>
+  <p>ryugi-cloud 总共约 <b>52.1 万行</b>代码，基本是一个 <b>TypeScript 项目</b>：TypeScript 和 TSX 加起来 444,671 行，占 <b>85.3%</b>。另外有一块不小的 <b>Rust</b>，约 4.8 万行，占 9.2%；CSS、JavaScript 和其他文件都只占很小一部分。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "各语言代码行数",
+  "subtitle": "合计 521,035 行",
+  "x": "language",
+  "series": [{ "key": "lines", "label": "行数" }],
+  "data": [
+    { "language": "TypeScript", "lines": 296466 },
+    { "language": "TSX", "lines": 148205 },
+    { "language": "Rust", "lines": 48130 },
+    { "language": "CSS", "lines": 12764 },
+    { "language": "JavaScript", "lines": 12737 },
+    { "language": "其他", "lines": 2733 }
+  ],
+  "format": { "compact": true },
+  "source": "git ls-files 按扩展名统计"
+}]]></chart>
+  <table>
+    <tr><th>语言</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript (.ts)</td><td>296,466</td><td>56.9%</td></tr>
+    <tr><td>TSX (.tsx)</td><td>148,205</td><td>28.4%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.2%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.4%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.4%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.5%</td></tr>
+    <tr><td><b>合计</b></td><td><b>521,035</b></td><td><b>100%</b></td></tr>
+  </table>
+  <p>新同事可以这样理解这些数字：</p>
+  <ul>
+    <li><b>TypeScript 是主语言。</b>.ts 大约是 .tsx 的两倍，说明除了界面代码，还有大量非 UI 的逻辑（服务端、共享库、工具脚本等）也用 TypeScript 写。</li>
+    <li><b>TSX 约占三成</b>，说明前端界面是 React（或兼容 JSX 的框架）写的，体量可观。</li>
+    <li><b>Rust 约占一成</b>，通常是性能敏感或偏底层的部分。如果你的工作会碰到这块，需要单独准备 Rust 环境。</li>
+    <li><b>CSS 和 JavaScript 都很少</b>，各约 2.4%。JavaScript 多半是配置文件和构建脚本，新代码一般都应该用 TypeScript 写。</li>
+  </ul>
+  <alert type="note"><p>以上是行数统计，包含注释和空行，按 git 跟踪的文件算，没有剔除生成代码，所以只能当作大致比例来看。</p></alert>
+
+  <h2>待补充的内容</h2>
+  <p>目前我只有语言统计，还没看过仓库目录，所以下面这些还没写，避免写出不准确的内容：</p>
+  <ul>
+    <li>顶层目录 / 各个包的划分和职责：<ask id="repo-layout" placeholder="贴一下顶层目录树，或者 package / crate 列表"/></li>
+    <li>Rust 部分负责什么、TypeScript 那边怎么调用它：<ask id="rust-role" placeholder="例如 N-API 原生模块、独立服务、WASM…"/></li>
+    <li>本地开发怎么起：<ask id="dev-setup" placeholder="包管理器、常用命令、需要的环境"/></li>
+  </ul>
+</doc>

@@ -1,0 +1,80 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>ryugi-cloud 主要用 <b>TypeScript</b> 编写。按所提供的 <code>git ls-files</code> 扩展名行数统计，Git 跟踪的文件合计 <b>521,035 行</b>。TypeScript 和 TSX 合计 <b>444,671 行，占 85.34%</b>。Rust 是第三大类，占 9.24%。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各类文件的行数占比",
+  "x": "category",
+  "series": [
+    {
+      "key": "share",
+      "label": "占比"
+    }
+  ],
+  "format": {
+    "unit": "%",
+    "decimals": 2
+  },
+  "data": [
+    {
+      "category": "TypeScript",
+      "share": 56.9
+    },
+    {
+      "category": "TSX",
+      "share": 28.44
+    },
+    {
+      "category": "Rust",
+      "share": 9.24
+    },
+    {
+      "category": "CSS",
+      "share": 2.45
+    },
+    {
+      "category": "JavaScript",
+      "share": 2.44
+    },
+    {
+      "category": "其他",
+      "share": 0.52
+    }
+  ]
+}]]></chart>
+  <table>
+    <tr><th>类别</th><th>扩展名</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>.ts</td><td>296,466</td><td>56.90%</td></tr>
+    <tr><td>TSX</td><td>.tsx</td><td>148,205</td><td>28.44%</td></tr>
+    <tr><td>Rust</td><td>.rs</td><td>48,130</td><td>9.24%</td></tr>
+    <tr><td>CSS</td><td>.css</td><td>12,764</td><td>2.45%</td></tr>
+    <tr><td>JavaScript</td><td>.js 等 JavaScript 文件</td><td>12,737</td><td>2.44%</td></tr>
+    <tr><td>其他</td><td>其余扩展名</td><td>2,733</td><td>0.52%</td></tr>
+    <tr><th>合计</th><td>全部</td><td>521,035</td><td>100.00%</td></tr>
+  </table>
+  <p>TSX 是带 JSX 语法的 TypeScript 文件，按扩展名单列。占比以全部跟踪文件的统计行数为分母，各项独立四舍五入至小数点后两位。</p>
+
+  <h2>仓库负责什么</h2>
+  <p>这个仓库同时包含 Artideck 的云服务、本地创作工具和渲染代码。本地工具将制品发布到云端，读者通过 <code>/a/&lt;id&gt;</code> 打开分享页面。应用域提供登录、发布 API 和查看器，独立的内容域凭有时效的签名授权提供制品文件。两种部署共用 Tsuki（基于 Hono）的应用逻辑，Cloudflare Workers 使用 D1、R2 和 Durable Objects，自托管 Bun 使用 SQLite、文件系统和 Bun WebSocket。参见 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/58fb6e569/README.md">仓库 README</a> 和 <a href="https://github.com/ryugi-dev/ryugi-cloud/blob/58fb6e569/docs/self-hosting.md">自托管文档</a>。</p>
+
+  <h2>从哪里读代码</h2>
+  <table>
+    <tr><th>要了解的内容</th><th>源码入口</th></tr>
+    <tr><td>云端 API、发布和版本</td><td><code>src/index.ts</code> 和 <code>src/bun.ts</code> 是运行时入口。发布从 <code>src/artifacts/artifacts.controller.ts</code> 进入，版本写入逻辑在 <code>src/artifacts/artifact-publishing.ts</code>。</td></tr>
+    <tr><td>云端页面、分享和渲染</td><td><code>web/</code> 是 Vite 应用，直接使用 <code>packages/artifacts/src/core/viewer/library/</code> 的查看器源码。云端与 Web 共用 <code>src/shared/cloud-routes.ts</code> 解析路由，文件交付逻辑可从 <code>src/content/content.service.ts</code> 读起。</td></tr>
+    <tr><td>本地 CLI、服务器和制品类型</td><td><code>packages/artifacts/src/core/</code> 下的 <code>cli/</code>、<code>server/</code>、<code>viewer/</code> 是公共入口。文档、画板、幻灯片等实现按制品类型放在同级目录，例如 <code>packages/artifacts/src/document/</code>。文档编码、会话和引擎实现可从 <code>packages/document-engine/src/</code> 入手。</td></tr>
+    <tr><td>Rust 守护进程</td><td><code>daemon/src/main.rs</code> 是 <code>adeck-daemon</code> 的入口，<code>daemon/src/hub/</code> 包含本地 Hub 的 HTTP 路由、文件监听、制品会话及中继代码。</td></tr>
+    <tr><td>运营后台与公共首页</td><td><code>admin/</code> 是运营控制台，云端接口在 <code>src/admin/</code>。<code>landing/</code> 是单独构建的 Preact 公共首页。</td></tr>
+    <tr><td>跨包代码与部署差异</td><td><code>packages/shared/</code> 提供 ID、缩略图等共享模块。<code>src/platform/</code> 放运行时适配代码，<code>migrations/</code> 放两个部署共用的数据库迁移。</td></tr>
+  </table>
+
+  <h2>第一次改动</h2>
+  <ol>
+    <li>在仓库根目录用 <code>pnpm install</code> 安装依赖。启动本地 Worker 前，按 README 的 Development 小节配置 <code>.dev.vars</code>，并应用本地 D1 迁移。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/58fb6e569/README.md#development">开发配置与启动说明</a></li>
+    <li>用 <code>pnpm dev</code> 启动本地 Worker。改云端页面时，可以另开一个终端运行 <code>pnpm --dir web dev</code>，页面开发服务器在 5182 端口，将 API 请求代理给 8787 端口的 Worker。</li>
+    <li>拿发布版本的改动举例，沿 <code>POST /api/artifacts/&lt;id&gt;/versions</code> 找到控制器和发布逻辑，再读 <code>test/publish-conflict.test.ts</code> 与 <code>test/version-history.test.ts</code>，了解并发发布和历史版本的预期行为。</li>
+    <li>在根目录运行 <code>pnpm test</code> 检查 Bun、Worker 与 Web 的行为。<code>pnpm test:all</code> 还会运行后台、共享包、制品包和 Rust 测试，需要安装 Cargo。<a href="https://github.com/ryugi-dev/ryugi-cloud/blob/58fb6e569/package.json">根目录脚本</a></li>
+  </ol>
+</doc>

@@ -1,0 +1,111 @@
+<doc>
+  <h1>packages/artifacts dist 体积分析</h1>
+  <p>数据来自 <code>du -k</code>，换算为 MB，总计约 <b>46.3 MB</b>。本文先说明体积分布，再按“收益 / 风险”排出值得先砍的部分。文中凡是推测性的判断都标为<b>待验证</b>，因为这次只有目录级的体积数字，没看到 chunk 的具体内容。</p>
+
+  <h2>结论速览</h2>
+  <ul>
+    <li><b>viewer/ 占了将近一半</b>（22.61 MB，48.8%），其中 13.68 MB 的 “other chunks” 是最大的单项，而且内容不明。</li>
+    <li><b>原生产物合计 11.17 MB</b>（24.1%），两个 daemon 大小几乎一样（3.62 / 3.49 MB），可能存在重复打包。</li>
+    <li><b>runtime/ 与 editor chunk 恰好都是 7.64 MB</b>，这种巧合值得优先排查是否是同一份依赖被打了两次。</li>
+    <li>CSS、WhiteboardEditor、零散脚本加起来不到 1.5 MB，短期内不值得投入。</li>
+  </ul>
+
+  <h2>按目录分布</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "pie",
+  "donut": true,
+  "title": "dist 按目录分布",
+  "subtitle": "总计 46.31 MB",
+  "x": "group",
+  "series": [{ "key": "mb", "label": "MB" }],
+  "data": [
+    { "group": "viewer/", "mb": 22.61 },
+    { "group": "native", "mb": 11.17 },
+    { "group": "runtime/", "mb": 7.64 },
+    { "group": "scripts", "mb": 4.89 }
+  ],
+  "format": { "unit": "MB", "decimals": 2 },
+  "source": "du -k"
+}]]></chart>
+  <table>
+    <tr><th>目录</th><th>MB</th><th>占比</th><th>包含</th></tr>
+    <tr><td>viewer/</td><td>22.61</td><td>48.8%</td><td>other chunks、editor chunk、index4.css、WhiteboardEditor</td></tr>
+    <tr><td>native</td><td>11.17</td><td>24.1%</td><td>loro_wasm_bg.wasm、adeck-daemon、ryugi-daemon</td></tr>
+    <tr><td>runtime/</td><td>7.64</td><td>16.5%</td><td>整个目录</td></tr>
+    <tr><td>scripts</td><td>4.89</td><td>10.6%</td><td>document-engine.cjs、cli.cjs、其他</td></tr>
+  </table>
+
+  <h2>按文件排序</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "单项体积（从大到小）",
+  "x": "item",
+  "series": [{ "key": "mb", "label": "MB" }],
+  "data": [
+    { "item": "viewer other chunks", "mb": 13.68 },
+    { "item": "viewer editor chunk", "mb": 7.64 },
+    { "item": "runtime/", "mb": 7.64 },
+    { "item": "loro_wasm_bg.wasm", "mb": 4.06 },
+    { "item": "adeck-daemon", "mb": 3.62 },
+    { "item": "ryugi-daemon", "mb": 3.49 },
+    { "item": "document-engine.cjs", "mb": 3.46 },
+    { "item": "cli.cjs", "mb": 1.27 },
+    { "item": "index4.css", "mb": 0.77 },
+    { "item": "WhiteboardEditor", "mb": 0.52 },
+    { "item": "scripts other", "mb": 0.16 }
+  ],
+  "format": { "unit": "MB", "decimals": 2 },
+  "xLabel": "文件 / 目录",
+  "source": "du -k"
+}]]></chart>
+  <p>前三项（other chunks、editor chunk、runtime/）合计 28.96 MB，占 <b>62.5%</b>；再加上 wasm 和两个 daemon，前六项就到了 <b>86.7%</b>。尾部五项合计只有 6.18 MB，优化它们的天花板很低。</p>
+
+  <h2>值得先砍的部分</h2>
+  <steps>
+    <step title="拆开 viewer 的 other chunks（13.68 MB）">
+      <p>这是最大的单项，而且是“其他”这种笼统归类，说明还没人看过里面是什么。先跑一次 bundle 分析（如 <code>rollup-plugin-visualizer</code> 或 <code>vite-bundle-visualizer</code>）出一份 treemap，通常能找到这几类问题：</p>
+      <ul>
+        <li>没做按需加载的大语言包或高亮语法（如 shiki / highlight.js 的全量语法与主题）、mermaid、KaTeX 字体等；</li>
+        <li>同一依赖的多个版本并存；</li>
+        <li>dist 中混进了 sourcemap（<code>.map</code> 文件会被 <code>du</code> 一并计入，常常让体积翻倍）。</li>
+      </ul>
+      <p>预期收益最大，风险最低：只是分析，不改行为。</p>
+    </step>
+    <step title="排查 editor chunk 与 runtime/ 是否重复（各 7.64 MB）">
+      <p>两者体积精确相同，<b>待验证</b>是否同一份编辑器 / 运行时代码被 viewer 和 runtime 各打了一次。如果是，把 runtime/ 改为引用 viewer 的产物（或反过来）可直接省下约 7.6 MB，占总量 16.5%。</p>
+    </step>
+    <step title="核对两个 daemon（3.62 + 3.49 MB）">
+      <p>adeck-daemon 与 ryugi-daemon 体积接近，<b>待验证</b>是否是同一程序改名或只差少量入口代码。可选方向：</p>
+      <ul>
+        <li>合并为一个二进制，靠 argv[0] 或子命令区分；</li>
+        <li>如果必须分开，至少确认发布构建开启了 strip、LTO 和 <code>opt-level="z"</code>/<code>"s"</code>（假设是 Rust 构建）。</li>
+      </ul>
+    </step>
+    <step title="确认 loro wasm 只出现一次（4.06 MB）">
+      <p>loro_wasm_bg.wasm 本身难以缩小，但要确认 <code>document-engine.cjs</code>（3.46 MB）没有再以 base64 等形式内联一份 wasm。若有内联，改为引用同一文件可再省数 MB。另可检查发布前是否跑过 <code>wasm-opt -Oz</code>。</p>
+    </step>
+    <step title="最后再看 scripts 与零散资源">
+      <p>cli.cjs、CSS、WhiteboardEditor 和其他脚本合计约 2.7 MB。可以开压缩（minify）、去掉 sourcemap，但总收益有限，排在后面。</p>
+    </step>
+  </steps>
+
+  <h2>收益估算</h2>
+  <table>
+    <tr><th>动作</th><th>涉及体积</th><th>乐观可省</th><th>前提</th></tr>
+    <tr><td>清理 other chunks</td><td>13.68 MB</td><td>3–7 MB</td><td>treemap 中能找到全量导入、重复依赖或 sourcemap</td></tr>
+    <tr><td>消除 editor / runtime 重复</td><td>7.64 MB</td><td>约 7.6 MB</td><td>两者确实是同一份内容</td></tr>
+    <tr><td>合并或瘦身 daemon</td><td>7.11 MB</td><td>约 3.5 MB</td><td>两个 daemon 大部分代码相同</td></tr>
+    <tr><td>去掉 wasm 内联副本</td><td>3.46 MB</td><td>0–3 MB</td><td>document-engine.cjs 内联了 wasm</td></tr>
+  </table>
+  <p>以上数字是上限估计，不能直接相加作为承诺；各项前提都需要先验证。</p>
+
+  <alert type="tip">
+    <p>建议在 CI 中加一道体积预算检查（例如对 dist 总量和单 chunk 设阈值），避免清理之后又慢慢涨回来。</p>
+  </alert>
+
+  <h2>需要你确认</h2>
+  <p>先从哪一项开始动手？<ask id="first-target" recommend="analyze-viewer"><option value="analyze-viewer">先出 viewer 的 bundle treemap</option><option value="dedupe-runtime">先查 editor / runtime 是否重复</option><option value="merge-daemons">先合并两个 daemon</option></ask></p>
+  <p>dist 是否包含 sourcemap，它们是否需要随包发布？<ask id="sourcemap-policy" recommend="exclude"><option value="exclude">不发布 sourcemap</option><option value="separate">单独上传，不进 dist</option><option value="keep">保留在 dist 中</option></ask></p>
+</doc>

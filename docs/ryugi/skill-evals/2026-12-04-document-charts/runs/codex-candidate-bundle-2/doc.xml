@@ -1,0 +1,42 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p><code>dist</code> 合计约 <b>46.31 MB</b>。<code>viewer/</code> 和 <code>runtime/</code> 合计 30.25 MB，占 65.3%。首轮先拆解最大的 <code>viewer/other chunks</code>，同时对照 7.64 MB 的 editor chunk 和 7.64 MB 的 <code>runtime/</code>，找出可移出默认发行包的功能和可消除的重复打包。</p>
+
+  <h2>体积分布</h2>
+  <chart><![CDATA[
+  {
+    "version": 1,
+    "type": "bar",
+    "horizontal": true,
+    "title": "按产物归类的磁盘占用",
+    "x": "category",
+    "series": [{"key": "mb", "label": "磁盘占用"}],
+    "data": [
+      {"category": "viewer/", "mb": 22.61},
+      {"category": "native", "mb": 11.17},
+      {"category": "runtime/", "mb": 7.64},
+      {"category": "scripts", "mb": 4.89}
+    ],
+    "format": {"unit": " MB", "decimals": 2}
+  }
+  ]]></chart>
+  <table>
+    <tr><th>归类</th><th>产物与体积（MB）</th><th>合计（MB）</th><th>占比</th></tr>
+    <tr><td><code>viewer/</code></td><td>other chunks 13.68、editor chunk 7.64、index4.css 0.77、WhiteboardEditor 0.52</td><td>22.61</td><td>48.8%</td></tr>
+    <tr><td>native</td><td>loro_wasm_bg.wasm 4.06、adeck-daemon 3.62、ryugi-daemon 3.49</td><td>11.17</td><td>24.1%</td></tr>
+    <tr><td><code>runtime/</code></td><td>整个目录 7.64</td><td>7.64</td><td>16.5%</td></tr>
+    <tr><td>scripts</td><td>document-engine.cjs 3.46、cli.cjs 1.27、other 0.16</td><td>4.89</td><td>10.6%</td></tr>
+  </table>
+  <p>数据来自同一份 <code>du -k</code> 快照，沿用原表的 MB 标注。占比按表中已舍入的体积计算。这一口径衡量磁盘占用，压缩后的发行包大小和首屏下载量需要分别测量。</p>
+
+  <h2>优先砍哪里</h2>
+  <ol>
+    <li><b>先拆解 viewer 的 other chunks 和 editor chunk。</b> 两项合计 21.32 MB，占 46.0%。把 13.68 MB 的汇总拆成按体积排序的文件清单，再用构建器的模块体积报告追到依赖与入口。优先处理确认被重复内联的大依赖，以及确认可从默认包移出的编辑功能。如果编辑器仍随包交付，改为懒加载只会改变加载时机，单靠这一改动无法减少 <code>dist</code> 占用。</li>
+    <li><b>并行核对 runtime 实际随包交付的内容。</b> 7.64 MB 目前只有目录合计。先列出最大的文件，再与 viewer 和 scripts 对照，找出重复复制或重复打包的依赖，并确认入口和资源路径能否共享同一份文件。other chunks、editor chunk 与 runtime合计 28.96 MB，占 62.5%，其中能省多少取决于拆解结果。</li>
+    <li><b>随后检查两个 daemon 和 WASM 的交付范围。</b> 两个 daemon 合计 7.11 MB。按发行场景核对调用方和兼容性要求，确认是否必须同时携带两个可执行文件。<code>loro_wasm_bg.wasm</code> 单项 4.06 MB，先查哪些功能必须使用它、是否存在多份副本，再决定是否有删减空间。</li>
+    <li><b>用 scripts 的模块明细补查重复依赖。</b> 从 3.46 MB 的 <code>document-engine.cjs</code> 入手，对照 <code>cli.cjs</code> 和 <code>runtime/</code>。其余小项可后排，<code>index4.css</code>、WhiteboardEditor 和 scripts 的 other 即使全部移除也只涉及 1.45 MB，约占 3.1%。</li>
+  </ol>
+
+  <h2>如何确认砍掉了多少</h2>
+  <p>用同样的构建目标和发行配置做干净构建，按相同的 <code>du -k</code> 口径记录全量 <code>dist</code> 和受影响目录的前后差值。涉及共享依赖或拆分交付时，从实际发行包验证受影响的入口、编辑器和后台进程能正常运行。表中的体积用于确定排查顺序，节省量以改动后的实测差值为准。</p>
+</doc>

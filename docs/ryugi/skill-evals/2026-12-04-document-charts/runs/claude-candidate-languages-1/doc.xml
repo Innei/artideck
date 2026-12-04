@@ -1,0 +1,46 @@
+<doc>
+  <h1>ryugi-cloud 代码库概览</h1>
+  <p>这份文档面向刚加入的同事，帮你在读代码之前先大致了解 ryugi-cloud 的整体情况。第一部分讲代码用什么语言写、各语言占多少。</p>
+
+  <h2>语言构成</h2>
+  <p>ryugi-cloud 以 <b>TypeScript 为主</b>：TypeScript 和 TSX 加起来约 <b>44.5 万行</b>，占全部代码的 <b>85.3%</b>。其中 TSX 约占 28%，说明有相当一部分代码是 React 组件形式的前端界面。<b>Rust</b> 约 4.8 万行（9.2%），是第二大语言。CSS 和 JavaScript 各约占 2.4%，其他文件合计不到 1%。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "pie",
+  "donut": true,
+  "title": "各语言代码行数",
+  "subtitle": "合计 521,035 行",
+  "x": "language",
+  "series": [{"key": "lines", "label": "行数"}],
+  "data": [
+    {"language": "TypeScript", "lines": 296466},
+    {"language": "TSX", "lines": 148205},
+    {"language": "Rust", "lines": 48130},
+    {"language": "CSS", "lines": 12764},
+    {"language": "JavaScript", "lines": 12737},
+    {"language": "其他", "lines": 2733}
+  ],
+  "format": {"compact": true},
+  "source": "git ls-files 按扩展名统计的行数"
+}]]></chart>
+  <table>
+    <tr><th>语言</th><th>行数</th><th>占比</th></tr>
+    <tr><td>TypeScript</td><td>296,466</td><td>56.9%</td></tr>
+    <tr><td>TSX</td><td>148,205</td><td>28.4%</td></tr>
+    <tr><td>Rust</td><td>48,130</td><td>9.2%</td></tr>
+    <tr><td>CSS</td><td>12,764</td><td>2.4%</td></tr>
+    <tr><td>JavaScript</td><td>12,737</td><td>2.4%</td></tr>
+    <tr><td>其他</td><td>2,733</td><td>0.5%</td></tr>
+    <tr><td><b>合计</b></td><td><b>521,035</b></td><td><b>100%</b></td></tr>
+  </table>
+  <p>对新同事来说，这意味着：</p>
+  <ul>
+    <li>熟悉 TypeScript 是读懂大部分代码的前提；TSX 的比重说明前端界面是代码库的重要组成部分。</li>
+    <li>Rust 约占一成，需要改到这部分时再深入即可。</li>
+    <li>JavaScript 占比很小，新代码应优先使用 TypeScript。</li>
+  </ul>
+  <alert type="note"><p>以上行数来自 <code>git ls-files</code> 按扩展名统计，包含所有被 Git 跟踪的文件，没有区分源码、测试、生成代码和配置，也没有排除空行和注释，只能作为大致比例参考。</p></alert>
+
+  <h2>后续章节</h2>
+  <p>目录结构、模块划分、构建与运行方式、开发流程等内容需要查看仓库后才能写，这次手上只有语言统计，所以暂未展开。下一步写哪部分？<ask id="next-section" recommend="structure"><option value="structure">目录结构与模块划分</option><option value="setup">本地开发环境搭建</option><option value="architecture">整体架构（前端、TS 服务与 Rust 的关系）</option></ask></p>
+</doc>

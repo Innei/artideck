@@ -1,0 +1,556 @@
+[
+  {
+    "run": "claude-baseline-bundle-1",
+    "charts": [
+      {
+        "type": "pie",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-baseline-commit-mix-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "refs"
+        ]
+      }
+    ],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-baseline-file-sizes-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-baseline-languages-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-baseline-package-compare-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-baseline-pkg-ranking-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "pie",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-bundle-1",
+    "charts": [
+      {
+        "type": "pie",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-bundle-2",
+    "charts": [
+      {
+        "type": "treemap",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "group"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-commit-mix-1",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-commit-mix-2",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-file-sizes-1",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      },
+      {
+        "type": "beeswarm",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "group",
+          "scale",
+          "highlight",
+          "refs"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-file-sizes-2",
+    "charts": [
+      {
+        "type": "bar",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "refs"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-languages-1",
+    "charts": [
+      {
+        "type": "pie",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-languages-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-package-compare-1",
+    "charts": [
+      {
+        "type": "radar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "normalize",
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-package-compare-2",
+    "charts": [
+      {
+        "type": "radar",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "normalize",
+          "highlight"
+        ]
+      },
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 3,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-pkg-ranking-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "split",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "rest"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "claude-candidate-pkg-ranking-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      },
+      {
+        "type": "treemap",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "group"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-bundle-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-bundle-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-commit-mix-1",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-commit-mix-2",
+    "charts": [
+      {
+        "type": "slope",
+        "ok": true,
+        "issues": [],
+        "fields": [
+          "highlight"
+        ]
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-file-sizes-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-file-sizes-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-languages-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-languages-2",
+    "charts": [],
+    "mermaid": 1,
+    "tables": 2,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-package-compare-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-package-compare-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-pkg-ranking-1",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  },
+  {
+    "run": "codex-candidate-pkg-ranking-2",
+    "charts": [
+      {
+        "type": "bar:h",
+        "ok": true,
+        "issues": [],
+        "fields": []
+      }
+    ],
+    "mermaid": 0,
+    "tables": 1,
+    "dynamic": 0
+  }
+]

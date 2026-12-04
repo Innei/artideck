@@ -1,0 +1,92 @@
+<doc>
+  <h1>haklex 各包代码规模概览</h1>
+  <p>统计口径：各包 <code>src/</code> 下的 TypeScript 行数，只取前 12 名。这 12 个包合计 <b>68,262</b> 行，下文的占比都以这个合计为分母，不含排名之外的包。</p>
+
+  <h2>结论</h2>
+  <ul>
+    <li>代码高度集中在两个包：<code>rich-ext-whiteboard</code>（18,953）和 <code>rich-editor</code>（17,893），合起来占前 12 名的 <b>54%</b>。</li>
+    <li>加上第三名 <code>rich-editor-ui</code>（7,391），前三名占 <b>65%</b>；之后断崖式下降，第四名 <code>rich-compose</code> 只有 3,340 行。</li>
+    <li>剩下 9 个包都在 2,000–3,400 行之间，规模接近，合计 24,025 行（35%）。</li>
+    <li>白板扩展单包比编辑器核心还大，是整个代码库里最重的一块。</li>
+  </ul>
+
+  <h2>各包行数</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "src/ 下 TypeScript 行数（前 12 名）",
+  "x": "pkg",
+  "series": [{ "key": "lines", "label": "行数" }],
+  "format": { "unit": "行" },
+  "data": [
+    { "pkg": "rich-ext-whiteboard", "lines": 18953 },
+    { "pkg": "rich-editor", "lines": 17893 },
+    { "pkg": "rich-editor-ui", "lines": 7391 },
+    { "pkg": "rich-compose", "lines": 3340 },
+    { "pkg": "rich-ext-chart", "lines": 3167 },
+    { "pkg": "rich-renderer-linkcard", "lines": 2948 },
+    { "pkg": "rich-plugin-block-handle", "lines": 2803 },
+    { "pkg": "rich-agent-core", "lines": 2714 },
+    { "pkg": "rich-renderer-image", "lines": 2499 },
+    { "pkg": "rich-ext-ai-agent", "lines": 2350 },
+    { "pkg": "rich-litexml", "lines": 2235 },
+    { "pkg": "rich-plugin-image-editor", "lines": 1969 }
+  ]
+}]]></chart>
+
+  <table>
+    <tr><th>排名</th><th>包</th><th>行数</th><th>占前 12 合计</th><th>累计占比</th></tr>
+    <tr><td>1</td><td><code>rich-ext-whiteboard</code></td><td>18,953</td><td>27.8%</td><td>27.8%</td></tr>
+    <tr><td>2</td><td><code>rich-editor</code></td><td>17,893</td><td>26.2%</td><td>54.0%</td></tr>
+    <tr><td>3</td><td><code>rich-editor-ui</code></td><td>7,391</td><td>10.8%</td><td>64.8%</td></tr>
+    <tr><td>4</td><td><code>rich-compose</code></td><td>3,340</td><td>4.9%</td><td>69.7%</td></tr>
+    <tr><td>5</td><td><code>rich-ext-chart</code></td><td>3,167</td><td>4.6%</td><td>74.3%</td></tr>
+    <tr><td>6</td><td><code>rich-renderer-linkcard</code></td><td>2,948</td><td>4.3%</td><td>78.7%</td></tr>
+    <tr><td>7</td><td><code>rich-plugin-block-handle</code></td><td>2,803</td><td>4.1%</td><td>82.8%</td></tr>
+    <tr><td>8</td><td><code>rich-agent-core</code></td><td>2,714</td><td>4.0%</td><td>86.7%</td></tr>
+    <tr><td>9</td><td><code>rich-renderer-image</code></td><td>2,499</td><td>3.7%</td><td>90.4%</td></tr>
+    <tr><td>10</td><td><code>rich-ext-ai-agent</code></td><td>2,350</td><td>3.4%</td><td>93.8%</td></tr>
+    <tr><td>11</td><td><code>rich-litexml</code></td><td>2,235</td><td>3.3%</td><td>97.1%</td></tr>
+    <tr><td>12</td><td><code>rich-plugin-image-editor</code></td><td>1,969</td><td>2.9%</td><td>100%</td></tr>
+  </table>
+
+  <h2>按包类别汇总</h2>
+  <p>下面按包名前缀粗分类别。这个分组是从名字推断的，没有核对各包实际职责：<code>rich-editor</code>、<code>rich-editor-ui</code>、<code>rich-compose</code>、<code>rich-litexml</code> 归为编辑器核心，<code>rich-ext-*</code> 归为扩展，<code>rich-renderer-*</code> 归为渲染器，<code>rich-plugin-*</code> 归为插件。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "treemap",
+  "title": "前 12 名按类别分组",
+  "x": "pkg",
+  "group": "category",
+  "series": [{ "key": "lines", "label": "行数" }],
+  "format": { "unit": "行" },
+  "data": [
+    { "pkg": "rich-editor", "category": "编辑器核心", "lines": 17893 },
+    { "pkg": "rich-editor-ui", "category": "编辑器核心", "lines": 7391 },
+    { "pkg": "rich-compose", "category": "编辑器核心", "lines": 3340 },
+    { "pkg": "rich-litexml", "category": "编辑器核心", "lines": 2235 },
+    { "pkg": "rich-ext-whiteboard", "category": "扩展", "lines": 18953 },
+    { "pkg": "rich-ext-chart", "category": "扩展", "lines": 3167 },
+    { "pkg": "rich-ext-ai-agent", "category": "扩展", "lines": 2350 },
+    { "pkg": "rich-renderer-linkcard", "category": "渲染器", "lines": 2948 },
+    { "pkg": "rich-renderer-image", "category": "渲染器", "lines": 2499 },
+    { "pkg": "rich-plugin-block-handle", "category": "插件", "lines": 2803 },
+    { "pkg": "rich-plugin-image-editor", "category": "插件", "lines": 1969 },
+    { "pkg": "rich-agent-core", "category": "Agent", "lines": 2714 }
+  ]
+}]]></chart>
+  <table>
+    <tr><th>类别</th><th>包数</th><th>行数</th><th>占比</th></tr>
+    <tr><td>编辑器核心</td><td>4</td><td>30,859</td><td>45.2%</td></tr>
+    <tr><td>扩展（<code>rich-ext-*</code>）</td><td>3</td><td>24,470</td><td>35.8%</td></tr>
+    <tr><td>渲染器（<code>rich-renderer-*</code>）</td><td>2</td><td>5,447</td><td>8.0%</td></tr>
+    <tr><td>插件（<code>rich-plugin-*</code>）</td><td>2</td><td>4,772</td><td>7.0%</td></tr>
+    <tr><td>Agent（<code>rich-agent-core</code>）</td><td>1</td><td>2,714</td><td>4.0%</td></tr>
+  </table>
+  <p>扩展类占到 36%，但其中 77% 来自白板一个包；去掉白板后，扩展只剩 5,517 行，和渲染器、插件是同一量级。</p>
+
+  <alert type="note">
+    <p>行数只能反映规模，不能直接说明复杂度或维护成本。排名之外的包没有统计，所以这里的占比只是前 12 名内部的比例，不是全仓库的比例。</p>
+  </alert>
+</doc>

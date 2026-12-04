@@ -1,0 +1,105 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p>数据来自 <code>du -k</code>，换算为 MB，总计约 <b>46.31 MB</b>。按区域看：<b>viewer/ 占近一半（22.61 MB，48.8%）</b>，其次是三个原生产物（11.17 MB，24.1%）、runtime/（7.64 MB，16.5%）和脚本（4.89 MB，10.6%）。</p>
+
+  <alert type="important"><p>结论：先查 viewer/ 里的 “other chunks” 和 editor chunk，再查 runtime/。这三项合计 28.96 MB，占 62.5%。原生二进制和 wasm 可以做的主要是 strip 或优化体积，属于机械性工作，回报较确定但上限较低。</p></alert>
+
+  <h2>构成总览</h2>
+  <chart><![CDATA[{
+    "version": 1,
+    "type": "treemap",
+    "title": "dist 构成（MB）",
+    "subtitle": "按区域分组，总计 46.31 MB",
+    "x": "name",
+    "group": "area",
+    "series": [{"key": "mb", "label": "MB"}],
+    "format": {"unit": " MB", "decimals": 2},
+    "data": [
+      {"name": "viewer · other chunks", "area": "viewer/", "mb": 13.68},
+      {"name": "viewer · editor chunk", "area": "viewer/", "mb": 7.64},
+      {"name": "viewer · index4.css", "area": "viewer/", "mb": 0.77},
+      {"name": "viewer · WhiteboardEditor", "area": "viewer/", "mb": 0.52},
+      {"name": "runtime/", "area": "runtime/", "mb": 7.64},
+      {"name": "loro_wasm_bg.wasm", "area": "native", "mb": 4.06},
+      {"name": "adeck-daemon", "area": "native", "mb": 3.62},
+      {"name": "ryugi-daemon", "area": "native", "mb": 3.49},
+      {"name": "document-engine.cjs", "area": "scripts", "mb": 3.46},
+      {"name": "cli.cjs", "area": "scripts", "mb": 1.27},
+      {"name": "scripts · other", "area": "scripts", "mb": 0.16}
+    ]
+  }]]></chart>
+
+  <h2>按单项排序</h2>
+  <chart><![CDATA[{
+    "version": 1,
+    "type": "bar",
+    "horizontal": true,
+    "title": "单项体积（MB）",
+    "x": "name",
+    "series": [{"key": "mb", "label": "MB"}],
+    "format": {"unit": " MB", "decimals": 2},
+    "data": [
+      {"name": "viewer/ other chunks", "mb": 13.68},
+      {"name": "viewer/ editor chunk", "mb": 7.64},
+      {"name": "runtime/", "mb": 7.64},
+      {"name": "loro_wasm_bg.wasm", "mb": 4.06},
+      {"name": "adeck-daemon", "mb": 3.62},
+      {"name": "ryugi-daemon", "mb": 3.49},
+      {"name": "document-engine.cjs", "mb": 3.46},
+      {"name": "cli.cjs", "mb": 1.27},
+      {"name": "viewer/ index4.css", "mb": 0.77},
+      {"name": "viewer/ WhiteboardEditor", "mb": 0.52},
+      {"name": "scripts other", "mb": 0.16}
+    ]
+  }]]></chart>
+
+  <table>
+    <tr><th>区域</th><th>MB</th><th>占比</th><th>主要组成</th></tr>
+    <tr><td>viewer/</td><td>22.61</td><td>48.8%</td><td>other chunks 13.68、editor chunk 7.64、CSS 0.77、WhiteboardEditor 0.52</td></tr>
+    <tr><td>native</td><td>11.17</td><td>24.1%</td><td>loro wasm 4.06、adeck-daemon 3.62、ryugi-daemon 3.49</td></tr>
+    <tr><td>runtime/</td><td>7.64</td><td>16.5%</td><td>整个目录，暂无细分</td></tr>
+    <tr><td>scripts</td><td>4.89</td><td>10.6%</td><td>document-engine.cjs 3.46、cli.cjs 1.27</td></tr>
+    <tr><td><b>合计</b></td><td><b>46.31</b></td><td><b>100%</b></td><td></td></tr>
+  </table>
+
+  <h2>大头在哪</h2>
+  <ul>
+    <li><b>viewer/ other chunks（13.68 MB，29.5%）</b>：最大的一项，但目前是一个黑盒，没有细分数据。按经验，这类体积通常来自多个大型依赖各自分包，或是 sourcemap 也被计入了统计。</li>
+    <li><b>editor chunk 和 runtime/ 都恰好是 7.64 MB</b>：数值完全一致很可疑。有可能是同一份编辑器或运行时代码被打进了两处。这只是推测，需要对比两边的内容来确认。如果属实，单这一项就能省下约 7.6 MB（16.5%）。</li>
+    <li><b>两个 daemon 合计 7.11 MB</b>：大小接近，可能各自静态链接了相同的依赖。另外需要确认它们是否已经 strip 掉符号和调试信息。</li>
+    <li><b>loro_wasm_bg.wasm（4.06 MB）与 document-engine.cjs（3.46 MB）</b>：需要确认 document-engine.cjs 里有没有再以 base64 内联一份 loro wasm。如果有，就是重复打包。</li>
+  </ul>
+
+  <h2>建议的砍法与优先级</h2>
+  <steps>
+    <step title="先排除 sourcemap 和重复统计">
+      <p>检查 dist 里是否有 <code>*.map</code> 文件。如果有，发布产物中关闭 sourcemap，或者把它们单独上传。这一步成本最低，可能直接减掉一大块。</p>
+      <codeblock lang="bash"><![CDATA[find packages/artifacts/dist -name '*.map' -exec du -ck {} + | tail -1]]></codeblock>
+    </step>
+    <step title="拆开 viewer/ other chunks">
+      <p>用 <code>rollup-plugin-visualizer</code> 或 <code>vite-bundle-visualizer</code> 生成依赖树状图，找出最大的几个依赖，例如语法高亮的语言包、mermaid、图表库、图标集。然后按需改成懒加载，或改为子路径导入。</p>
+    </step>
+    <step title="核对 editor chunk 与 runtime/ 是否重复">
+      <p>对比两者的模块清单。如果 runtime 已经包含编辑器，viewer 应改为引用 runtime，或者把公共部分抽成一个共享 chunk。</p>
+    </step>
+    <step title="原生产物做体积优化">
+      <p>对 daemon 执行 strip（Rust 用 <code>strip = true</code>、<code>lto = true</code>、<code>opt-level = "z"</code>；Go 用 <code>-ldflags "-s -w"</code>）。对 wasm 执行 <code>wasm-opt -Oz</code>，并确认 document-engine.cjs 里没有再内联一份。</p>
+    </step>
+    <step title="脚本与 CSS 收尾">
+      <p>确认 cli.cjs 和 document-engine.cjs 都开启了 minify，并把运行时依赖 external 掉。index4.css 可以检查是否有未使用的样式。这些项合计不到 6 MB，放在最后处理。</p>
+    </step>
+  </steps>
+
+  <table>
+    <tr><th>优先级</th><th>目标</th><th>涉及体积</th><th>预期收益</th><th>成本</th></tr>
+    <tr><td>P0</td><td>sourcemap 排查</td><td>未知</td><td>可能很大</td><td>极低</td></tr>
+    <tr><td>P0</td><td>editor chunk 和 runtime/ 去重</td><td>7.64 MB</td><td>若确认重复，约 7.6 MB</td><td>中</td></tr>
+    <tr><td>P1</td><td>other chunks 拆分与懒加载</td><td>13.68 MB</td><td>需要分析后才能估算</td><td>中</td></tr>
+    <tr><td>P2</td><td>daemon strip、wasm-opt</td><td>11.17 MB</td><td>通常为数十个百分点，需实测</td><td>低</td></tr>
+    <tr><td>P3</td><td>脚本 minify/external、CSS 清理</td><td>5.66 MB</td><td>较小</td><td>低</td></tr>
+  </table>
+
+  <p>优先方向：<ask id="first-target" recommend="dedupe"><option value="dedupe">先核对 editor chunk 和 runtime/ 是否重复</option><option value="chunks">先拆 other chunks</option><option value="native">先做原生产物 strip</option></ask></p>
+
+  <alert type="note"><p>数据局限：<code>du -k</code> 统计的是磁盘占用，不是 gzip 后的传输体积，而且 other chunks 和 runtime/ 都没有细分。上面关于重复打包、未 strip 的判断都是待验证的推测，应以 bundle 分析结果为准。</p></alert>
+</doc>

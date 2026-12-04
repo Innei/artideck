@@ -1,0 +1,115 @@
+<doc>
+  <h1>ryugi-cloud 工程月报 · 2026 年 11 月</h1>
+  <p>统计范围：<code>ryugi-cloud</code> 的 <code>main</code> 分支，按 conventional commit 前缀分类计数。对比两个窗口：<b>上期 10/5–11/4</b>，<b>本期 11/4–12/4</b>。</p>
+
+  <h2>结论</h2>
+  <ul>
+    <li>六类提交在绝对数量上<b>全部上涨</b>，没有一类下跌。总提交数从 540 增至 1116（<b>+106.7%</b>），约为上期的两倍。</li>
+    <li><b>fix 本月确实成为第二多</b>：281 次，超过 chore（188）93 次。排名从第 3 升到第 2，chore 从第 2 降到第 3。</li>
+    <li>按占比看有跌有涨：<b>chore 占比下跌 15.1 个百分点</b>（31.9% → 16.8%），feat 下跌 5.3 个百分点；docs、fix、refactor、test 的占比都在上升。</li>
+    <li>涨幅最大的是 docs（+594%）、test（+589%）和 refactor（+457%），但它们上期基数都很小（9–17 次），百分比会被放大。</li>
+  </ul>
+
+  <h2>各类型提交数</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "各类型提交数：上期 vs 本期",
+  "subtitle": "ryugi-cloud main，按 conventional commit 前缀",
+  "x": "type",
+  "xLabel": "提交类型",
+  "series": [
+    {"key": "prev", "label": "10/5–11/4"},
+    {"key": "curr", "label": "11/4–12/4"}
+  ],
+  "highlight": "curr",
+  "data": [
+    {"type": "feat", "prev": 217, "curr": 389},
+    {"type": "chore", "prev": 172, "curr": 188},
+    {"type": "fix", "prev": 111, "curr": 281},
+    {"type": "docs", "prev": 17, "curr": 118},
+    {"type": "refactor", "prev": 14, "curr": 78},
+    {"type": "test", "prev": 9, "curr": 62}
+  ]
+}]]></chart>
+
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>变化</th><th>涨幅</th><th>上期排名</th><th>本期排名</th></tr>
+    <tr><td>feat</td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>1</td><td>1</td></tr>
+    <tr><td>fix</td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td>3</td><td><b>2 ↑</b></td></tr>
+    <tr><td>chore</td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td>2</td><td><b>3 ↓</b></td></tr>
+    <tr><td>docs</td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>4</td><td>4</td></tr>
+    <tr><td>refactor</td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>5</td><td>5</td></tr>
+    <tr><td>test</td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>6</td><td>6</td></tr>
+    <tr><td><b>合计</b></td><td><b>540</b></td><td><b>1116</b></td><td><b>+576</b></td><td><b>+106.7%</b></td><td>—</td><td>—</td></tr>
+  </table>
+
+  <h2>排名变化</h2>
+  <p>只有第 2、3 名发生互换，其余四个位置不变。</p>
+  <mermaid><![CDATA[flowchart LR
+  subgraph 上期["10/5–11/4"]
+    a1["1 feat · 217"]
+    a2["2 chore · 172"]
+    a3["3 fix · 111"]
+    a4["4 docs · 17"]
+    a5["5 refactor · 14"]
+    a6["6 test · 9"]
+  end
+  subgraph 本期["11/4–12/4"]
+    b1["1 feat · 389"]
+    b2["2 fix · 281"]
+    b3["3 chore · 188"]
+    b4["4 docs · 118"]
+    b5["5 refactor · 78"]
+    b6["6 test · 62"]
+  end
+  a1 --> b1
+  a3 -- "↑ 升一位" --> b2
+  a2 -- "↓ 降一位" --> b3
+  a4 --> b4
+  a5 --> b5
+  a6 --> b6]]></mermaid>
+  <p>fix 的绝对增量（+170）几乎与 feat（+172）持平，而 chore 只增加了 16 次，两者此消彼长就完成了换位。本期 fix 领先 chore 93 次，差距不小，不是边界上的偶然翻转。</p>
+
+  <h2>占比变化：真正“跌”的是什么</h2>
+  <p>既然所有类型的绝对数都在涨，“跌”只能从结构上看。下图是各类型占当期总提交数的百分比变化。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "各类型占比变化（百分点）",
+  "subtitle": "本期占比 − 上期占比",
+  "x": "type",
+  "xLabel": "提交类型",
+  "series": [{"key": "delta", "label": "占比变化"}],
+  "format": {"unit": "pp", "decimals": 1, "signed": true},
+  "refs": [{"y": 0, "label": "持平"}],
+  "data": [
+    {"type": "feat", "delta": -5.3},
+    {"type": "chore", "delta": -15.1},
+    {"type": "fix", "delta": 4.6},
+    {"type": "docs", "delta": 7.5},
+    {"type": "refactor", "delta": 4.4},
+    {"type": "test", "delta": 3.9}
+  ]
+}]]></chart>
+  <table>
+    <tr><th>类型</th><th>上期占比</th><th>本期占比</th><th>变化</th></tr>
+    <tr><td>feat</td><td>40.2%</td><td>34.9%</td><td>−5.3 pp</td></tr>
+    <tr><td>chore</td><td>31.9%</td><td>16.8%</td><td>−15.1 pp</td></tr>
+    <tr><td>fix</td><td>20.6%</td><td>25.2%</td><td>+4.6 pp</td></tr>
+    <tr><td>docs</td><td>3.1%</td><td>10.6%</td><td>+7.5 pp</td></tr>
+    <tr><td>refactor</td><td>2.6%</td><td>7.0%</td><td>+4.4 pp</td></tr>
+    <tr><td>test</td><td>1.7%</td><td>5.6%</td><td>+3.9 pp</td></tr>
+  </table>
+  <p>上期 feat + chore 合计占 72.1%，本期降到 51.7%。提交结构明显分散开了：fix、docs、refactor、test 四类合计从 28.0% 升到 48.3%，几乎占一半。</p>
+
+  <h2>解读与注意事项</h2>
+  <ul>
+    <li><b>fix 的增长需要追问原因。</b>它的涨幅（+153%）远高于 feat（+79%），可能是新功能上线后的修复潮，也可能是质量问题在累积。建议对照本期的线上事故和 bug 工单数量判断属于哪一种。</li>
+    <li><b>docs / refactor / test 的百分比涨幅看着夸张，但基数很小。</b>上期三类合计只有 40 次，更有参考价值的是它们本期合计 258 次、占比 23.1% 这个绝对水平。</li>
+    <li><b>chore 基本持平（+9.3%）</b>，在总量翻倍的背景下占比被大幅稀释，并不代表维护工作减少。</li>
+  </ul>
+  <alert type="note">
+    <p>口径说明：两个窗口都包含 11/4，若统计时两端都是闭区间，当天的提交会被重复计入。此外，表中只统计了这六种前缀，未带前缀或其他前缀（如 <code>ci</code>、<code>perf</code>、merge commit）的提交不在其中，所以“合计”是这六类之和，不一定等于 main 上的全部提交数。</p>
+  </alert>
+</doc>

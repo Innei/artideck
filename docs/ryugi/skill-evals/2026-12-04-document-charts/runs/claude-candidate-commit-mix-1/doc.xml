@@ -1,0 +1,80 @@
+<doc>
+  <h1>ryugi-cloud 工程月报 · 11 月</h1>
+  <p>数据来源：ryugi-cloud <code>main</code> 分支提交，按 conventional commit 前缀统计。对比窗口为上期 <b>10/5–11/4</b> 与本期 <b>11/4–12/4</b>。</p>
+
+  <h2>结论</h2>
+  <ul>
+    <li><b>fix 本月升到第二</b>：281 次，超过 chore（188 次），排名从第 3 升到第 2；chore 相应从第 2 降到第 3。</li>
+    <li><b>六类提交的绝对数都在涨，没有一类减少</b>。总提交从 540 增至 1116（+576，+106.7%）。</li>
+    <li>真正“跌”的是<b>占比</b>：feat 从 40.2% 降至 34.9%，chore 从 31.9% 降至 16.8%（几乎腰斩）。</li>
+    <li>涨幅最大的是小基数类别：docs ×6.9（17 → 118）、test ×6.9（9 → 62）、refactor ×5.6（14 → 78）。</li>
+  </ul>
+
+  <h2>排名变化</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "slope",
+  "title": "各类型提交数：上期 → 本期",
+  "subtitle": "fix 超过 chore，升至第二",
+  "x": "type",
+  "series": [
+    {"key": "before", "label": "10/5–11/4"},
+    {"key": "after", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "before": 217, "after": 389},
+    {"type": "chore", "before": 172, "after": 188},
+    {"type": "fix", "before": 111, "after": 281},
+    {"type": "docs", "before": 17, "after": 118},
+    {"type": "refactor", "before": 14, "after": 78},
+    {"type": "test", "before": 9, "after": 62}
+  ],
+  "highlight": "fix",
+  "format": {"unit": "次"},
+  "source": "ryugi-cloud main，conventional commit 前缀"
+}]]></chart>
+  <p>前三名中只有 fix 与 chore 互换了位置；feat 稳居第一，docs、refactor、test 依旧是第 4–6 名，次序没有变化。</p>
+
+  <h2>逐类明细</h2>
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>变化</th><th>增幅</th><th>排名</th><th>占比变化</th></tr>
+    <tr><td>feat</td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>1 → 1</td><td>40.2% → 34.9%</td></tr>
+    <tr><td>fix</td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td><b>3 → 2 ↑</b></td><td>20.6% → 25.2%</td></tr>
+    <tr><td>chore</td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td><b>2 → 3 ↓</b></td><td>31.9% → 16.8%</td></tr>
+    <tr><td>docs</td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>4 → 4</td><td>3.1% → 10.6%</td></tr>
+    <tr><td>refactor</td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>5 → 5</td><td>2.6% → 7.0%</td></tr>
+    <tr><td>test</td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>6 → 6</td><td>1.7% → 5.6%</td></tr>
+    <tr><td><b>合计</b></td><td><b>540</b></td><td><b>1116</b></td><td><b>+576</b></td><td><b>+106.7%</b></td><td>—</td><td>—</td></tr>
+  </table>
+
+  <h2>结构变化：谁的份额在缩小</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "各类型占当期提交总数的比例",
+  "subtitle": "feat 与 chore 份额下降，其余四类上升",
+  "x": "type",
+  "series": [
+    {"key": "before", "label": "10/5–11/4"},
+    {"key": "after", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "before": 40.2, "after": 34.9},
+    {"type": "fix", "before": 20.6, "after": 25.2},
+    {"type": "chore", "before": 31.9, "after": 16.8},
+    {"type": "docs", "before": 3.1, "after": 10.6},
+    {"type": "refactor", "before": 2.6, "after": 7.0},
+    {"type": "test", "before": 1.7, "after": 5.6}
+  ],
+  "format": {"unit": "%", "decimals": 1}
+}]]></chart>
+  <p>总量翻倍，chore 却只多了 16 次，所以它在结构里的比重从近三分之一掉到六分之一。feat 增加了 172 次，但比整体涨得慢，份额也被稀释了约 5 个百分点。腾出来的份额主要流向 fix（+4.6 pp）和 docs（+7.5 pp）；refactor、test 合计也多占了约 8 个百分点。</p>
+
+  <h2>解读与注意事项</h2>
+  <ul>
+    <li>fix 与 feat 的绝对增量几乎相同（+170 对 +172），但 fix 基数只有一半，所以修复工作的增速明显快于功能开发。这可能是上期新功能集中上线后的修复期，值得结合 issue/事故数据确认。</li>
+    <li>docs、test、refactor 的百分比增幅很大，但基数小（上期合计 40 次），解读时应以绝对数为主：三类本期合计 258 次，已接近 chore 的 1.4 倍。</li>
+    <li>统计口径只按前缀计数，不反映改动行数或复杂度；没有规范前缀的提交不在表内。</li>
+  </ul>
+  <alert type="note"><p>两个窗口都包含 11/4 这一天，当天的提交可能被重复计入。另外，窗口不是自然月，且本期覆盖 30 天、上期 30 天，长度一致，可以直接对比。</p></alert>
+</doc>

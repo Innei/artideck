@@ -1,0 +1,46 @@
+<doc>
+  <h1>ryugi-cloud 11 月工程月报</h1>
+  <p><code>main</code> 分支 · 按 Conventional Commits 前缀统计 · 本期 11/4–12/4，对照期 10/5–11/4</p>
+  <p><b>fix 升至第 2，超过 chore。</b> 本期 fix 有 281 次提交，仅次于 feat 的 389 次，比 chore 多 93 次。所列六类提交全部增加，合计从 540 次增至 1,116 次，增加 576 次（+106.7%）。</p>
+
+  <h2>提交量排名</h2>
+  <chart><![CDATA[
+{
+  "version": 1,
+  "type": "slope",
+  "x": "type",
+  "series": [
+    {"key": "previous", "label": "10/5–11/4"},
+    {"key": "current", "label": "11/4–12/4"}
+  ],
+  "data": [
+    {"type": "feat", "previous": 217, "current": 389},
+    {"type": "fix", "previous": 111, "current": 281},
+    {"type": "chore", "previous": 172, "current": 188},
+    {"type": "docs", "previous": 17, "current": 118},
+    {"type": "refactor", "previous": 14, "current": 78},
+    {"type": "test", "previous": 9, "current": 62}
+  ],
+  "highlight": "fix"
+}
+  ]]></chart>
+  <p>fix 上升 1 位，chore 下降 1 位。上期 fix 落后 chore 61 次，本期反超 93 次。其余四类排名保持不变。</p>
+
+  <h2>各类提交量变化</h2>
+  <table>
+    <tr><th>类型</th><th>10/5–11/4</th><th>11/4–12/4</th><th>增量</th><th>增幅</th><th>排名（上期 → 本期）</th></tr>
+    <tr><td>feat</td><td>217</td><td>389</td><td>+172</td><td>+79.3%</td><td>1 → 1</td></tr>
+    <tr><td>fix</td><td>111</td><td>281</td><td>+170</td><td>+153.2%</td><td>3 → 2</td></tr>
+    <tr><td>chore</td><td>172</td><td>188</td><td>+16</td><td>+9.3%</td><td>2 → 3</td></tr>
+    <tr><td>docs</td><td>17</td><td>118</td><td>+101</td><td>+594.1%</td><td>4 → 4</td></tr>
+    <tr><td>refactor</td><td>14</td><td>78</td><td>+64</td><td>+457.1%</td><td>5 → 5</td></tr>
+    <tr><td>test</td><td>9</td><td>62</td><td>+53</td><td>+588.9%</td><td>6 → 6</td></tr>
+    <tr><td><b>合计</b></td><td><b>540</b></td><td><b>1,116</b></td><td><b>+576</b></td><td><b>+106.7%</b></td><td>—</td></tr>
+  </table>
+  <ul>
+    <li><b>feat 和 fix 贡献了近六成净增量。</b> 两类合计增加 342 次，占总增量的 59.4%。</li>
+    <li><b>docs 的百分比增幅最大。</b> 上期基数为 17 次，本期增加 101 次，按绝对增量排第三。</li>
+    <li><b>chore 的增量和增幅均为六类最低。</b> 本期仍增加 16 次，降位来自 fix 增长更快。</li>
+  </ul>
+  <p>数据来自所提供的两期提交计数。增幅以各类型上期提交数为基准，合计与排名均限于表内六类。</p>
+</doc>

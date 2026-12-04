@@ -1,0 +1,228 @@
+<doc>
+  <h1>代码健康度：packages/artifacts/src 文件大小分布</h1>
+  <p>团队规矩是<b>单个源文件不超过 500 行</b>。本文根据一份抽样（96 个文件，共 16,715 行），看 artboard、document、slides 三块的文件大小分布：哪块超限最多，整体是否偏胖。</p>
+
+  <alert type="important">
+    <p><b>结论：</b>整体不胖，问题集中在 artboard。全部文件的中位数只有 93.5 行，超限文件 9 个（9.4%）。但其中 6 个在 artboard，这 6 个文件占了 artboard 全部行数的 67%。document 和 slides 基本健康，分别只有 1 个和 2 个文件小幅超限。</p>
+  </alert>
+
+  <h2>各区域概览</h2>
+  <table>
+    <tr><th>区域</th><th>文件数</th><th>总行数</th><th>中位数</th><th>平均</th><th>超过 500 行</th><th>401–500 行（临界）</th><th>超限文件的行数占比</th></tr>
+    <tr><td>artboard</td><td>25</td><td>6,892</td><td>85</td><td>275.7</td><td><b>6</b>（24%）</td><td>2</td><td><b>67.2%</b></td></tr>
+    <tr><td>document</td><td>34</td><td>5,037</td><td>93.5</td><td>148.1</td><td>1（2.9%）</td><td>1</td><td>12.4%</td></tr>
+    <tr><td>slides</td><td>37</td><td>4,786</td><td>98</td><td>129.4</td><td>2（5.4%）</td><td>0</td><td>23.6%</td></tr>
+    <tr><td><b>合计</b></td><td>96</td><td>16,715</td><td>93.5</td><td>174.1</td><td>9（9.4%）</td><td>3</td><td>38.2%</td></tr>
+  </table>
+  <p>artboard 的中位数（85）其实是三块里最低的，平均值却高出一截（275.7），说明它不是普遍偏胖，而是被少数几个巨型文件拉高了。</p>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "stacked": true,
+  "title": "各区域文件数，按行数分档",
+  "x": "area",
+  "series": [
+    {"key": "b100", "label": "≤100"},
+    {"key": "b200", "label": "101–200"},
+    {"key": "b300", "label": "201–300"},
+    {"key": "b400", "label": "301–400"},
+    {"key": "b500", "label": "401–500"},
+    {"key": "over", "label": ">500（超限）"}
+  ],
+  "highlight": "over",
+  "data": [
+    {"area": "artboard", "b100": 13, "b200": 3, "b300": 1, "b400": 0, "b500": 2, "over": 6},
+    {"area": "document", "b100": 18, "b200": 7, "b300": 4, "b400": 3, "b500": 1, "over": 1},
+    {"area": "slides", "b100": 19, "b200": 12, "b300": 3, "b400": 1, "b500": 0, "over": 2}
+  ],
+  "format": {"unit": "个"},
+  "source": "抽样数据，96 个文件"
+}]]></chart>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "stacked": true,
+  "horizontal": true,
+  "title": "行数落在超限文件里的比例",
+  "subtitle": "artboard 三分之二的代码在 6 个超限文件里",
+  "x": "area",
+  "series": [
+    {"key": "over", "label": "超限文件中的行"},
+    {"key": "rest", "label": "其余行"}
+  ],
+  "highlight": "over",
+  "data": [
+    {"area": "artboard", "over": 4630, "rest": 2262},
+    {"area": "document", "over": 623, "rest": 4414},
+    {"area": "slides", "over": 1131, "rest": 3655}
+  ],
+  "format": {"unit": "行"}
+}]]></chart>
+
+  <h2>每个文件的分布</h2>
+  <p>每个点是一个文件，横轴为对数刻度。绝大多数文件落在 100 行上下，越过 500 行红线的点几乎都在 artboard 那一条。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "beeswarm",
+  "title": "文件行数分布（对数刻度）",
+  "x": "file",
+  "group": "area",
+  "scale": "log",
+  "series": [{"key": "lines", "label": "行数"}],
+  "refs": [{"y": 500, "label": "500 行上限"}],
+  "highlight": "artboard",
+  "format": {"unit": "行"},
+  "data": [
+    {"file": "artboard/viewer/ArtboardView.tsx", "area": "artboard", "lines": 1492},
+    {"file": "artboard/viewer/features/tweaks/index.tsx", "area": "artboard", "lines": 842},
+    {"file": "artboard/runtime/index.tsx", "area": "artboard", "lines": 707},
+    {"file": "artboard/server/board-comments.ts", "area": "artboard", "lines": 538},
+    {"file": "artboard/viewer/features/phone/PhoneBoard.tsx", "area": "artboard", "lines": 533},
+    {"file": "artboard/viewer/hooks/usePanZoom.ts", "area": "artboard", "lines": 518},
+    {"file": "artboard/viewer/features/labels/BoardLabel.tsx", "area": "artboard", "lines": 466},
+    {"file": "artboard/viewer/features/phone/index.tsx", "area": "artboard", "lines": 454},
+    {"file": "artboard/viewer/lib/sketch/edit.ts", "area": "artboard", "lines": 251},
+    {"file": "artboard/viewer/lib/sketch/marks.ts", "area": "artboard", "lines": 170},
+    {"file": "artboard/server/board-choices.ts", "area": "artboard", "lines": 167},
+    {"file": "artboard/viewer/features/overview/index.tsx", "area": "artboard", "lines": 101},
+    {"file": "artboard/viewer/features/sketch/index.tsx", "area": "artboard", "lines": 85},
+    {"file": "artboard/server/image-size.ts", "area": "artboard", "lines": 77},
+    {"file": "artboard/viewer/hooks/useArtboardPage.ts", "area": "artboard", "lines": 74},
+    {"file": "artboard/viewer/lib/arrange/history.ts", "area": "artboard", "lines": 59},
+    {"file": "artboard/viewer/hooks/useBoardRuntime.ts", "area": "artboard", "lines": 55},
+    {"file": "artboard/viewer/features/toolbar/useBarCompact.ts", "area": "artboard", "lines": 51},
+    {"file": "artboard/viewer/hooks/useVerifyEntry.ts", "area": "artboard", "lines": 48},
+    {"file": "artboard/server/review.ts", "area": "artboard", "lines": 43},
+    {"file": "artboard/viewer/hooks/useItemSelection.ts", "area": "artboard", "lines": 42},
+    {"file": "artboard/viewer/features/verdicts/index.tsx", "area": "artboard", "lines": 40},
+    {"file": "artboard/viewer/hooks/useCulledBoards.ts", "area": "artboard", "lines": 33},
+    {"file": "artboard/viewer/lib/canvas-grid.ts", "area": "artboard", "lines": 25},
+    {"file": "artboard/viewer/ArtboardLayout.tsx", "area": "artboard", "lines": 21},
+    {"file": "document/viewer/DocumentView.tsx", "area": "document", "lines": 623},
+    {"file": "document/server/documents.ts", "area": "document", "lines": 476},
+    {"file": "document/viewer/features/history/styles.ts", "area": "document", "lines": 365},
+    {"file": "document/viewer/features/comments/CommentCard.tsx", "area": "document", "lines": 335},
+    {"file": "document/viewer/features/codeblock/index.tsx", "area": "document", "lines": 321},
+    {"file": "document/viewer/SnapshotDocument.tsx", "area": "document", "lines": 287},
+    {"file": "document/viewer/DocumentLayout.tsx", "area": "document", "lines": 273},
+    {"file": "document/viewer/features/history/HistoryBody.tsx", "area": "document", "lines": 237},
+    {"file": "document/viewer/lib/agent-stream/player.ts", "area": "document", "lines": 225},
+    {"file": "document/viewer/features/history/history.ts", "area": "document", "lines": 179},
+    {"file": "document/viewer/features/editor/LoroSync.tsx", "area": "document", "lines": 161},
+    {"file": "document/viewer/features/bottom-bar/morph.tsx", "area": "document", "lines": 154},
+    {"file": "document/viewer/lib/agent-stream/queue.ts", "area": "document", "lines": 145},
+    {"file": "document/viewer/features/linked-boards/index.tsx", "area": "document", "lines": 132},
+    {"file": "document/viewer/features/diagrams/MermaidViewerPanel.tsx", "area": "document", "lines": 118},
+    {"file": "document/viewer/hooks/useDocumentSelectionSync.ts", "area": "document", "lines": 113},
+    {"file": "document/viewer/lib/diagram/dom.ts", "area": "document", "lines": 95},
+    {"file": "document/viewer/features/comments/DraftPanel.tsx", "area": "document", "lines": 92},
+    {"file": "document/viewer/features/agent-playback/index.tsx", "area": "document", "lines": 90},
+    {"file": "document/viewer/lib/agent/activity.ts", "area": "document", "lines": 87},
+    {"file": "document/viewer/features/comments/BlockBars.tsx", "area": "document", "lines": 72},
+    {"file": "document/viewer/features/export/index.tsx", "area": "document", "lines": 69},
+    {"file": "document/viewer/hooks/useDocumentAnchor.ts", "area": "document", "lines": 67},
+    {"file": "document/viewer/features/agent-playback/CaretPet.tsx", "area": "document", "lines": 63},
+    {"file": "document/viewer/hooks/useSpills.ts", "area": "document", "lines": 49},
+    {"file": "document/server/hub-ops.ts", "area": "document", "lines": 44},
+    {"file": "document/server/document.ts", "area": "document", "lines": 40},
+    {"file": "document/server/document-comments.ts", "area": "document", "lines": 36},
+    {"file": "document/viewer/features/asks/useIsolatedKeys.ts", "area": "document", "lines": 27},
+    {"file": "document/viewer/features/since-read/elements.ts", "area": "document", "lines": 24},
+    {"file": "document/viewer/features/editor/EditorToolbar.tsx", "area": "document", "lines": 14},
+    {"file": "document/viewer/lib/diagram/editable.ts", "area": "document", "lines": 12},
+    {"file": "document/viewer/components/LocalHandFont/index.tsx", "area": "document", "lines": 8},
+    {"file": "document/server/inbox.ts", "area": "document", "lines": 4},
+    {"file": "slides/viewer/slides-styles.ts", "area": "slides", "lines": 582},
+    {"file": "slides/viewer/SlidesView.tsx", "area": "slides", "lines": 549},
+    {"file": "slides/runtime/edit.ts", "area": "slides", "lines": 304},
+    {"file": "slides/viewer/lib/grid/model.ts", "area": "slides", "lines": 260},
+    {"file": "slides/server/slides-embed.ts", "area": "slides", "lines": 212},
+    {"file": "slides/viewer/features/tweaks/TweakLook.tsx", "area": "slides", "lines": 205},
+    {"file": "slides/viewer/features/tweaks/TweakText.tsx", "area": "slides", "lines": 196},
+    {"file": "slides/viewer/hooks/useSlides.ts", "area": "slides", "lines": 192},
+    {"file": "slides/viewer/features/pins/index.tsx", "area": "slides", "lines": 187},
+    {"file": "slides/viewer/features/editor/EditLayer.tsx", "area": "slides", "lines": 173},
+    {"file": "slides/runtime/magic-move.ts", "area": "slides", "lines": 168},
+    {"file": "slides/viewer/lib/grid/menu.ts", "area": "slides", "lines": 148},
+    {"file": "slides/viewer/components/CameraBubble/index.tsx", "area": "slides", "lines": 141},
+    {"file": "slides/viewer/AudienceView.tsx", "area": "slides", "lines": 127},
+    {"file": "slides/viewer/hooks/useSlidesSheet.ts", "area": "slides", "lines": 125},
+    {"file": "slides/runtime/published.ts", "area": "slides", "lines": 122},
+    {"file": "slides/runtime/code.ts", "area": "slides", "lines": 119},
+    {"file": "slides/viewer/components/InkLayer/index.tsx", "area": "slides", "lines": 106},
+    {"file": "slides/viewer/components/SlideThreads/index.tsx", "area": "slides", "lines": 98},
+    {"file": "slides/server/slides-env.ts", "area": "slides", "lines": 88},
+    {"file": "slides/runtime/motion.ts", "area": "slides", "lines": 82},
+    {"file": "slides/viewer/features/tweaks/index.tsx", "area": "slides", "lines": 79},
+    {"file": "slides/viewer/features/grid/GroupHead.tsx", "area": "slides", "lines": 61},
+    {"file": "slides/viewer/lib/grid/predict.ts", "area": "slides", "lines": 56},
+    {"file": "slides/server/slides-facts.ts", "area": "slides", "lines": 53},
+    {"file": "slides/viewer/features/present-bar/PenTools.tsx", "area": "slides", "lines": 46},
+    {"file": "slides/viewer/features/editor/Openers.tsx", "area": "slides", "lines": 45},
+    {"file": "slides/runtime/canvas.ts", "area": "slides", "lines": 38},
+    {"file": "slides/viewer/features/presenter-header/Timer.tsx", "area": "slides", "lines": 35},
+    {"file": "slides/viewer/lib/cloud-deck-target.ts", "area": "slides", "lines": 32},
+    {"file": "slides/viewer/features/pins/SlideOutline.tsx", "area": "slides", "lines": 30},
+    {"file": "slides/viewer/lib/picker/styles.ts", "area": "slides", "lines": 29},
+    {"file": "slides/viewer/features/laser/index.tsx", "area": "slides", "lines": 28},
+    {"file": "slides/viewer/components/ColorPopover/color-math.ts", "area": "slides", "lines": 20},
+    {"file": "slides/runtime/hidden.ts", "area": "slides", "lines": 18},
+    {"file": "slides/viewer/lib/keyboard/keys.ts", "area": "slides", "lines": 17},
+    {"file": "slides/runtime/free-steps.ts", "area": "slides", "lines": 15}
+  ]
+}]]></chart>
+
+  <h2>超限文件清单</h2>
+  <p>9 个文件合计超出上限 1,884 行。超出量高度集中：仅前三个 artboard 文件就占 1,541 行（82%）。</p>
+  <table>
+    <tr><th>区域</th><th>文件</th><th>行数</th><th>上限倍数</th><th>超出行数</th></tr>
+    <tr><td>artboard</td><td><code>viewer/ArtboardView.tsx</code></td><td><b>1,492</b></td><td><b>2.98×</b></td><td>992</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/tweaks/index.tsx</code></td><td>842</td><td>1.68×</td><td>342</td></tr>
+    <tr><td>artboard</td><td><code>runtime/index.tsx</code></td><td>707</td><td>1.41×</td><td>207</td></tr>
+    <tr><td>document</td><td><code>viewer/DocumentView.tsx</code></td><td>623</td><td>1.25×</td><td>123</td></tr>
+    <tr><td>slides</td><td><code>viewer/slides-styles.ts</code></td><td>582</td><td>1.16×</td><td>82</td></tr>
+    <tr><td>slides</td><td><code>viewer/SlidesView.tsx</code></td><td>549</td><td>1.10×</td><td>49</td></tr>
+    <tr><td>artboard</td><td><code>server/board-comments.ts</code></td><td>538</td><td>1.08×</td><td>38</td></tr>
+    <tr><td>artboard</td><td><code>viewer/features/phone/PhoneBoard.tsx</code></td><td>533</td><td>1.07×</td><td>33</td></tr>
+    <tr><td>artboard</td><td><code>viewer/hooks/usePanZoom.ts</code></td><td>518</td><td>1.04×</td><td>18</td></tr>
+  </table>
+
+  <h3>临界观察名单（401–500 行）</h3>
+  <p>再加几十行就会越线，新增功能时应优先考虑放到新文件里：</p>
+  <ul>
+    <li><code>document/server/documents.ts</code>：476 行</li>
+    <li><code>artboard/viewer/features/labels/BoardLabel.tsx</code>：466 行</li>
+    <li><code>artboard/viewer/features/phone/index.tsx</code>：454 行</li>
+  </ul>
+  <p>其中 <code>phone/index.tsx</code>（454）和已超限的 <code>phone/PhoneBoard.tsx</code>（533）同属 phone 功能，加起来近 1,000 行，整个 phone 目录都值得一起看。</p>
+
+  <h2>判断：整体是不是偏胖？</h2>
+  <ul>
+    <li><b>整体不胖。</b>96 个文件中 50 个不超过 100 行，中位数 93.5 行，离 500 行很远。</li>
+    <li><b>artboard 是“长尾胖”。</b>中位数 85 行，甚至比另外两块还小，但有 6 个超限文件；超过 250 行的 9 个文件里有 8 个都在 450 行以上，中间档几乎是空的。这更像是少数几个入口或聚合文件把逻辑都收了进去。<code>ArtboardView.tsx</code> 一个文件就占 artboard 21.6% 的行数。</li>
+    <li><b>document 最均匀。</b>只有 <code>DocumentView.tsx</code> 超限 123 行，大部分文件在 100–350 行之间，分层比较平滑。</li>
+    <li><b>slides 文件最碎。</b>超限的两个文件都只超出 10% 左右，其中 <code>slides-styles.ts</code> 是样式文件，按区块拆分的成本通常较低。</li>
+  </ul>
+
+  <h2>建议优先级</h2>
+  <steps>
+    <step title="先拆 ArtboardView.tsx">
+      <p>收益最大：一个文件就贡献了全部超出量的 53%。不拆它，其他工作都改变不了 artboard 的面貌。</p>
+    </step>
+    <step title="再处理 artboard 的 tweaks/index.tsx 与 runtime/index.tsx">
+      <p>两者都是 <code>index</code> 文件却有七八百行，说明目录入口承担了实现逻辑，可考虑让入口只做导出与组装。</p>
+    </step>
+    <step title="顺手修小幅超限文件">
+      <p><code>DocumentView.tsx</code>、<code>slides-styles.ts</code>、<code>SlidesView.tsx</code>、<code>board-comments.ts</code>、<code>PhoneBoard.tsx</code>、<code>usePanZoom.ts</code> 都只超出 4%–25%，抽出一两个子组件或辅助函数即可回到线内。</p>
+    </step>
+    <step title="把规矩变成检查">
+      <p>在 lint 或 CI 中加入单文件行数检查（例如 ESLint 的 <code>max-lines</code>），先对现有 9 个文件加豁免，防止新增超限，同时盯住临界名单。</p>
+    </step>
+  </steps>
+
+  <alert type="note">
+    <p>以上基于抽样数据，并非 <code>packages/artifacts/src</code> 的全量统计；行数口径（是否含空行、注释）沿用抽样本身。拆分建议只依据文件大小，具体拆法需要读代码后再定。</p>
+  </alert>
+</doc>

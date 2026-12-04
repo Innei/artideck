@@ -1,0 +1,111 @@
+<doc>
+  <h1>haklex 下季度重构优先级：rich-editor / rich-ext-whiteboard / rich-ext-chart</h1>
+  <alert type="important">
+    <p><b>结论：下季度先重构 rich-editor。</b>它的 90 天提交数（108）是另外两个包的 1.8–2.6 倍，体量接近 1.8 万行，依赖数（19）和样式代码（2362 行）都最多，测试密度却低于 whiteboard。在它上面做重构，覆盖的日常改动最多，收益最大。</p>
+  </alert>
+  <p>数据来源：haklex <code>main</code> @ <code>0cae13c7</code>。下文先列原始数据，再看归一化后的指标，最后给出排序和理由。</p>
+
+  <h2>原始数据</h2>
+  <table>
+    <tr><th>指标</th><th>rich-editor</th><th>rich-ext-whiteboard</th><th>rich-ext-chart</th></tr>
+    <tr><td>源码行数</td><td>17893</td><td><b>18953</b></td><td>3167</td></tr>
+    <tr><td>文件数</td><td><b>189</b></td><td>183</td><td>31</td></tr>
+    <tr><td>测试文件</td><td>38</td><td><b>57</b></td><td>6</td></tr>
+    <tr><td>依赖数</td><td><b>19</b></td><td>16</td><td>10</td></tr>
+    <tr><td>90 天提交</td><td><b>108</b></td><td>41</td><td>59</td></tr>
+    <tr><td>样式行数</td><td><b>2362</b></td><td>768</td><td>552</td></tr>
+  </table>
+
+  <h2>规模与活跃度</h2>
+  <p>两个大包体量相当（约 1.8–1.9 万行），chart 只有它们的六分之一左右。但活跃度的排序不同：rich-editor 最活跃，whiteboard 虽然最大，近 90 天反而最安静。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "90 天提交数",
+  "subtitle": "haklex main @ 0cae13c7",
+  "x": "pkg",
+  "series": [{"key": "commits", "label": "90 天提交"}],
+  "data": [
+    {"pkg": "rich-editor", "commits": 108},
+    {"pkg": "rich-ext-whiteboard", "commits": 41},
+    {"pkg": "rich-ext-chart", "commits": 59}
+  ]
+}]]></chart>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "代码体量",
+  "subtitle": "源码行数与样式行数",
+  "x": "pkg",
+  "series": [
+    {"key": "src", "label": "源码行数"},
+    {"key": "style", "label": "样式行数"}
+  ],
+  "format": {"compact": true},
+  "data": [
+    {"pkg": "rich-editor", "src": 17893, "style": 2362},
+    {"pkg": "rich-ext-whiteboard", "src": 18953, "style": 768},
+    {"pkg": "rich-ext-chart", "src": 3167, "style": 552}
+  ]
+}]]></chart>
+
+  <h2>归一化指标</h2>
+  <p>原始数字受包大小影响，下表按规模归一化后再比较（均由上表直接计算）。</p>
+  <table>
+    <tr><th>派生指标</th><th>rich-editor</th><th>rich-ext-whiteboard</th><th>rich-ext-chart</th></tr>
+    <tr><td>测试文件占比（测试 / 文件）</td><td>20.1%</td><td><b>31.1%</b></td><td>19.4%</td></tr>
+    <tr><td>每个测试文件对应源码行</td><td>471</td><td><b>333</b></td><td>528</td></tr>
+    <tr><td>每千行 90 天提交</td><td>6.0</td><td>2.2</td><td><b>18.6</b></td></tr>
+    <tr><td>样式行 / 源码行</td><td>13.2%</td><td>4.1%</td><td><b>17.4%</b></td></tr>
+    <tr><td>平均每文件行数</td><td>95</td><td>104</td><td>102</td></tr>
+  </table>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "测试文件占比",
+  "x": "pkg",
+  "series": [{"key": "ratio", "label": "测试文件 / 文件数"}],
+  "format": {"unit": "%", "decimals": 1},
+  "y": {"min": 0},
+  "data": [
+    {"pkg": "rich-editor", "ratio": 20.1},
+    {"pkg": "rich-ext-whiteboard", "ratio": 31.1},
+    {"pkg": "rich-ext-chart", "ratio": 19.4}
+  ]
+}]]></chart>
+  <p>几点观察：</p>
+  <ul>
+    <li><b>文件粒度三者接近</b>（每文件约 95–104 行），没有哪个包明显是“大文件堆”，重构动机主要来自耦合与改动频率，而不是拆文件。</li>
+    <li><b>chart 改动密度最高</b>（每千行 18.6 次），说明它在快速迭代，但绝对量小，问题可以就地处理。</li>
+    <li><b>whiteboard 测试最充分、改动最少</b>：已经相对稳定，重构收益低。</li>
+    <li><b>rich-editor 样式代码绝对量是另外两者之和的 1.8 倍</b>，样式层很可能是重构的独立切入点。</li>
+  </ul>
+
+  <h2>排序与理由</h2>
+  <steps>
+    <step title="rich-editor：下季度重构">
+      <p>绝对改动量最大（108 次 / 90 天），意味着团队每周都在这块代码里工作，任何结构改善都会立刻被摊薄到大量日常改动上。依赖最多（19），作为编辑器核心，也是 whiteboard、chart 等扩展的承载方，接口清理能向下游传导。测试占比 20.1%，低于 whiteboard，重构前需要先补关键路径测试。</p>
+    </step>
+    <step title="rich-ext-chart：不重构，补测试">
+      <p>只有约 3.2k 行、6 个测试文件，但改动密度最高。最划算的做法是在本季度顺手补测试、整理样式（样式占比 17.4%），而不是安排专项重构。</p>
+    </step>
+    <step title="rich-ext-whiteboard：暂缓">
+      <p>最大的包，但 90 天只有 41 次提交，测试密度最高。投入大、短期回报小，等它重新进入活跃开发期再评估。</p>
+    </step>
+  </steps>
+
+  <h2>rich-editor 重构的建议范围</h2>
+  <ul>
+    <li>先补测试：把测试文件占比提升到接近 whiteboard 的水平（约 30%），优先覆盖高频改动的模块。</li>
+    <li>梳理 19 个依赖，去掉重复或可内联的，明确对扩展包暴露的公共接口。</li>
+    <li>样式层（2362 行）单独整理：统一 token、去除死样式。</li>
+  </ul>
+
+  <alert type="warning">
+    <p>局限：本数据不含圈复杂度、缺陷数、提交的作者分布和改动集中在哪些文件。开工前建议补一次按文件统计的 churn × 复杂度热点分析，以确定 rich-editor 内部的具体重构范围。</p>
+  </alert>
+
+  <h2>待确认</h2>
+  <p>是否同意下季度先重构 rich-editor？<ask id="refactor-target-q-next" recommend="rich-editor"><option value="rich-editor">同意，先重构 rich-editor</option><option value="rich-ext-chart">改为先处理 rich-ext-chart</option><option value="rich-ext-whiteboard">改为先处理 rich-ext-whiteboard</option></ask></p>
+  <p>开工前是否先做文件级热点分析？<ask id="hotspot-analysis-first" recommend="yes"><option value="yes">先做热点分析再定范围</option><option value="no">直接按上述范围开工</option></ask></p>
+</doc>

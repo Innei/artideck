@@ -1,0 +1,109 @@
+<doc>
+  <h1>packages/artifacts 构建产物体积分析</h1>
+  <p>dist 目前共约 <b>46.3 MB</b>（<code>du -k</code> 换算，单位 MB）。按目录归类后，<b>viewer 前端约占一半</b>，三个原生二进制约占四分之一，runtime 和 scripts 合计约四分之一。下面先给整体构成，再逐块说明，最后给出建议的削减顺序。</p>
+  <alert type="note"><p>本文只基于目录级的 <code>du</code> 数据，没有拆到 chunk 内部的模块。凡是谈到“可能是什么原因”的地方都是待验证的假设，动手前应先用 bundle 分析工具确认。</p></alert>
+
+  <h2>整体构成</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "pie",
+  "donut": true,
+  "title": "dist 按目录分组",
+  "subtitle": "合计 46.31 MB",
+  "x": "group",
+  "series": [{"key": "mb", "label": "MB"}],
+  "data": [
+    {"group": "viewer/", "mb": 22.61},
+    {"group": "native", "mb": 11.17},
+    {"group": "runtime/", "mb": 7.64},
+    {"group": "scripts", "mb": 4.89}
+  ],
+  "format": {"unit": " MB", "decimals": 2},
+  "highlight": "viewer/",
+  "source": "du -k"
+}]]></chart>
+  <table>
+    <tr><th>分组</th><th>MB</th><th>占比</th></tr>
+    <tr><td>viewer/</td><td>22.61</td><td>48.8%</td></tr>
+    <tr><td>native（wasm + 两个 daemon）</td><td>11.17</td><td>24.1%</td></tr>
+    <tr><td>runtime/</td><td>7.64</td><td>16.5%</td></tr>
+    <tr><td>scripts</td><td>4.89</td><td>10.6%</td></tr>
+    <tr><td><b>合计</b></td><td><b>46.31</b></td><td>100%</td></tr>
+  </table>
+
+  <h2>单个文件排行</h2>
+  <p>拆到单项后，前五项（other chunks、editor chunk、runtime、loro wasm、adeck-daemon）合计 36.64 MB，约占总量的 <b>79%</b>。</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各项体积",
+  "x": "item",
+  "series": [{"key": "mb", "label": "MB"}],
+  "data": [
+    {"item": "viewer / other chunks", "mb": 13.68},
+    {"item": "viewer / editor chunk", "mb": 7.64},
+    {"item": "runtime/（整个目录）", "mb": 7.64},
+    {"item": "loro_wasm_bg.wasm", "mb": 4.06},
+    {"item": "adeck-daemon", "mb": 3.62},
+    {"item": "ryugi-daemon", "mb": 3.49},
+    {"item": "document-engine.cjs", "mb": 3.46},
+    {"item": "cli.cjs", "mb": 1.27},
+    {"item": "viewer / index4.css", "mb": 0.77},
+    {"item": "viewer / WhiteboardEditor", "mb": 0.52},
+    {"item": "scripts / other", "mb": 0.16}
+  ],
+  "format": {"unit": " MB", "decimals": 2},
+  "source": "du -k"
+}]]></chart>
+
+  <h2>各部分说明</h2>
+  <h3>viewer/：22.61 MB</h3>
+  <ul>
+    <li><b>other chunks 13.68 MB</b> 是全包最大的一项，但它是很多 chunk 的合计，目前看不出是哪些依赖。下一步要做的是把它拆开（如 <code>rollup-plugin-visualizer</code> / <code>vite-bundle-visualizer</code>），常见的大头有 mermaid、语法高亮语言包、数学渲染、图表库，以及 source map。</li>
+    <li><b>editor chunk 7.64 MB</b> 单个 chunk 就这么大，通常说明编辑器及其依赖被打成了一整块，没有按需拆分。</li>
+    <li>index4.css（0.77 MB）和 WhiteboardEditor（0.52 MB）量级较小，暂不优先处理。</li>
+  </ul>
+
+  <h3>runtime/：7.64 MB</h3>
+  <p>runtime 整个目录与 viewer 的 editor chunk <b>大小完全相同（都是 7.64 MB）</b>。这可能只是巧合，但更可能是同一份 bundle 被产出或拷贝了两次。建议先比对哈希或内容来确认，如果确实重复，这是成本最低的一笔削减。</p>
+
+  <h3>native：11.17 MB</h3>
+  <ul>
+    <li><b>loro_wasm_bg.wasm 4.06 MB</b>：CRDT 引擎。需要确认是否经过 <code>wasm-opt -Oz</code> 并去掉了调试段；另外要检查 viewer chunks 里是否还内联了一份 base64 版本的同一 wasm。</li>
+    <li><b>adeck-daemon 3.62 MB / ryugi-daemon 3.49 MB</b>：两个二进制体积相近，很可能静态链接了大量相同的依赖。可以检查是否 strip 了符号、是否开启了 LTO 和 <code>opt-level="z"</code>/<code>panic="abort"</code>（如果是 Rust）；长期看可以考虑合并成一个带子命令的二进制。</li>
+  </ul>
+
+  <h3>scripts：4.89 MB</h3>
+  <ul>
+    <li><b>document-engine.cjs 3.46 MB</b>：作为一个 CJS 脚本明显偏大，可能把 wasm 以 base64 内联、或打入了 viewer 也用到的渲染依赖。先确认是否压缩过、是否包含 inline source map。</li>
+    <li>cli.cjs（1.27 MB）和其余脚本（0.16 MB）量级较小。</li>
+  </ul>
+
+  <h2>建议的削减顺序</h2>
+  <p>排序依据是“预期收益 ÷ 风险与工作量”，越靠前的越值得先做。</p>
+  <steps>
+    <step title="确认 runtime/ 与 editor chunk 是否重复">
+      <p>比对两者内容。如果确实是同一份产物，去掉其中一份并改为引用，预计可省 <b>约 7.6 MB（16%）</b>，几乎没有功能风险。</p>
+    </step>
+    <step title="拆解 viewer 的 other chunks">
+      <p>用 visualizer 定位 13.68 MB 里的大依赖，并排除 source map 被打进发布产物的情况。对 mermaid、高亮语言包这类大依赖改为懒加载或按需引入。这是绝对体积上限最大的一项。</p>
+    </step>
+    <step title="原生二进制做 strip / 体积优化">
+      <p>对两个 daemon 做 strip + LTO，对 wasm 跑 <code>wasm-opt -Oz</code>。这些只是构建配置改动，通常能带来两到四成的缩减，但需要回归测试运行时行为。</p>
+    </step>
+    <step title="拆分 editor chunk">
+      <p>把编辑器按功能（白板、图表、代码块等）拆成按需加载的 chunk。收益主要体现在首屏加载，对 dist 总量帮助有限，工作量也较大。</p>
+    </step>
+    <step title="排查 document-engine.cjs 的内联内容">
+      <p>确认是否内联了 wasm 或与 viewer 重复的依赖，能外置的就外置。</p>
+    </step>
+    <step title="长期：合并两个 daemon">
+      <p>如果共享依赖占比较高，合并成一个二进制可以省下接近一份的体积（约 3.5 MB），但涉及发布和进程模型的调整，不急着做。</p>
+    </step>
+  </steps>
+
+  <h2>需要你决定</h2>
+  <p>第一步先做哪件事？<ask id="first-cut" recommend="dedupe-runtime"><option value="dedupe-runtime">先确认并去掉 runtime/editor 重复</option><option value="analyze-viewer">先跑 visualizer 拆解 viewer chunks</option><option value="native-opt">先优化原生二进制体积</option></ask></p>
+  <p>dist 的目标体积是多少？<ask id="size-budget" placeholder="例如 30 MB，或首屏 JS 不超过 X MB"/></p>
+</doc>
