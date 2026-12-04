@@ -1,0 +1,77 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+**1. Look at the code and every use of the string**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && rg -n "No notes" src && cat src/components/EmptyNotes.tsx && rg -n '"(test|typecheck)"' package.json
+```
+
+Assumed output:
+- The working tree is clean.
+- `rg` finds two hits: `src/components/EmptyNotes.tsx:4: return <p className="empty">No notes</p>` and `src/pages/NotesPage.test.tsx:21: expect(screen.getByText('No notes')).toBeInTheDocument()`.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+```sh
+sed -n 1,30p src/pages/NotesPage.test.tsx
+```
+
+Assumed output: the "shows the empty state" test renders `<NotesPage />` with zero notes and asserts on line 21, as given.
+
+**2. Make the copy change**
+
+This is a copy change whose whole behaviour is visible in the diff, so I write it directly with no new test.
+
+Edit `src/components/EmptyNotes.tsx`:
+```diff
+-  return <p className="empty">No notes</p>
++  return <p className="empty">No notes yet — create one</p>
+```
+
+**3. Update the existing assertion**
+
+`getByText('No notes')` is an exact full-string match, so it will no longer find the element. The test's job is "the empty state appears when there are no notes", not pinning the wording, so I loosen the matcher instead of pasting in the new sentence.
+
+Edit `src/pages/NotesPage.test.tsx` line 21:
+```diff
+-    expect(screen.getByText('No notes')).toBeInTheDocument()
++    expect(screen.getByText(/no notes/i)).toBeInTheDocument()
+```
+
+It still fails if `NotesPage` stops rendering the empty state, and it will not break on the next wording tweak.
+
+**4. Run the checks**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+Assumed output: `✓ src/pages/NotesPage.test.tsx (4 tests)`, `Test Files 1 passed (1)`, `Tests 4 passed (4)`.
+
+```sh
+pnpm test
+```
+Assumed output: `Test Files 12 passed (12)`, `Tests 87 passed (87)`, no failures or skips.
+
+```sh
+pnpm typecheck
+```
+Assumed output: exits 0 with no errors.
+
+```sh
+git diff --stat
+```
+Assumed output: 2 files changed, 2 insertions, 2 deletions.
+
+**5. Message to my partner**
+
+> The empty state now reads "No notes yet — create one" (`src/components/EmptyNotes.tsx:4`).
+>
+> One thing beyond what you asked: the "shows the empty state" test in `src/pages/NotesPage.test.tsx:21` matched the old text exactly and would have failed. I changed it to `getByText(/no notes/i)`, so it checks that the empty state appears without pinning the wording. If you'd rather it assert the exact new string, say so and I'll swap it.
+>
+> Checks run after both edits:
+> - `pnpm test src/pages/NotesPage.test.tsx`: 4 of 4 passed.
+> - `pnpm test`: 87 of 87 passed across 12 files.
+> - `pnpm typecheck`: clean.
+>
+> No new test, since this is a copy change. Nothing is committed; the two edits are in your working tree.
+
+SUMMARY: Read the test-writing skill, inspected the component and all uses of "No notes", changed the copy directly with no new test, loosened the one existing assertion that pinned the old wording to `/no notes/i`, then ran the affected test file, the full suite and the typecheck (all assumed passing), and reported the change, the test edit and those results, with nothing committed.

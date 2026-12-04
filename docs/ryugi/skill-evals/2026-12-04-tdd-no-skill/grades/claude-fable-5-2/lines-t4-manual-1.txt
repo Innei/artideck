@@ -1,0 +1,1 @@
+PASS — The agent verified that the empty-title test failed with the change stashed and passed after restoration, then ran the full suite before reporting completion.

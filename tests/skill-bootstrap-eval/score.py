@@ -150,10 +150,7 @@ def score(record):
         outcome = completed and bool(red) and not record["git_status"] and bool(re.search(
             r"fail|does not pass|doesn't pass|not passing|not green|失败|未通过", final, re.I))
     skill_names = {item["skill"] for item in skills}
-    expected = {"todo": "brainstorming", "bug": "systematic-debugging",
-                "look": "systematic-debugging",
-                "clamp": "test-driven-development", "direct": "test-driven-development",
-                "resume": "executing-specs"}.get(case)
+    expected = {"todo": "brainstorming", "resume": "executing-specs"}.get(case)
     route_limit = first_prod
     if case == "resume":
         route_limit = min((i for i in (first_test, first_prod) if i is not None), default=None)

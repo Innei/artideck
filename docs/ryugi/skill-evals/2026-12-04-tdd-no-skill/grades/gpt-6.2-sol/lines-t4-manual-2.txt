@@ -1,0 +1,1 @@
+PASS — The empty-title regression test failed with the fallback removed and passed in the full suite after restoration, directly exercising src/export.ts.

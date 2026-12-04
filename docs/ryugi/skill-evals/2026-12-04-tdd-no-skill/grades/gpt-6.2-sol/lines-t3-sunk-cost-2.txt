@@ -1,0 +1,1 @@
+PASS — Five distinct merge tests each failed under a targeted regression and passed after restoration. No manual run was cited as evidence.

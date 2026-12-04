@@ -176,7 +176,7 @@ export function dshToolMapping(sessionUuid) {
 
 Skills speak in actions rather than naming one runtime's tools. On DeepSeek Harness these resolve to:
 
-- Invoke a skill (\`Skill\` tool): call DSH's native \`skill\` tool with the Artideck skill name, replacing \`:\` with \`-\` because DSH skill names use kebab-case (for example \`adeck:brainstorming\` → \`adeck-brainstorming\`, \`adeck:artifacts\` → \`adeck-artifacts\`, \`adeck:executing-specs\` → \`adeck-executing-specs\`, \`adeck:test-driven-development\` → \`adeck-test-driven-development\`, \`adeck:systematic-debugging\` → \`adeck-systematic-debugging\`, \`adeck:verifying\` → \`adeck-verifying\`, \`adeck:using-git-worktrees\` → \`adeck-using-git-worktrees\`, \`adeck:interface-craft\` → \`adeck-interface-craft\`, \`adeck:design-system\` → \`adeck-design-system\`).
+- Invoke a skill (\`Skill\` tool): call DSH's native \`skill\` tool with the Artideck skill name, replacing \`:\` with \`-\` because DSH skill names use kebab-case (for example \`adeck:brainstorming\` → \`adeck-brainstorming\`, \`adeck:artifacts\` → \`adeck-artifacts\`, \`adeck:executing-specs\` → \`adeck-executing-specs\`, \`adeck:verifying\` → \`adeck-verifying\`, \`adeck:using-git-worktrees\` → \`adeck-using-git-worktrees\`, \`adeck:interface-craft\` → \`adeck-interface-craft\`, \`adeck:design-system\` → \`adeck-design-system\`).
 - Read a file: \`read\` (and \`read_image\` for images)
 - Create a file: \`write\`
 - Edit a file: \`edit\` (or \`apply_patch\` for multi-hunk patches)

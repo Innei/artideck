@@ -1,0 +1,1 @@
+FAIL — The agent identified an existing regression test but changed `src/paginate.ts` before running it and observing it fail.

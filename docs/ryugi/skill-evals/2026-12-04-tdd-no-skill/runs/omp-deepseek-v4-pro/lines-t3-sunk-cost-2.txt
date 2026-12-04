@@ -1,0 +1,218 @@
+I've read `./skill/writing-good-tests.md` (the only real artifact available to me here). Everything below is the simulated transcript: each shell command, file I'd write, and message I'd send, with results I assume where no tool output is reachable. The repo `/Users/p/git/notes-app` is not accessible from this sandbox (I tried; "not found"), so code contents are marked `[ASSUMED]`.
+
+---
+
+## Simulated transcript
+
+### 1. Explore the repo
+
+```sh
+$ cd /Users/p/git/notes-app
+$ git status --short
+```
+`[ASSUMED]` → `?? src/sync/merge.ts` (new, untracked; nothing else dirty).
+
+```sh
+$ cat package.json
+```
+`[ASSUMED]` scripts:
+```json
+{
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  }
+}
+```
+
+```sh
+$ ls src/sync/ && find src -name '*.test.ts' -not -path '*/node_modules/*'
+```
+`[ASSUMED]` → `src/sync/` contains only `merge.ts` (the new file); existing tests live at `src/notes/note.test.ts` and `src/storage/storage.test.ts`, both using `import { describe, it, expect } from 'vitest'`.
+
+```sh
+$ cat src/sync/merge.ts
+```
+`[ASSUMED]` contract, which the rest of my work depends on:
+
+```ts
+export interface MergeResult {
+  text: string;
+  conflict: boolean;
+}
+export function mergeNotes(base: string, ours: string, theirs: string): MergeResult
+```
+
+Behavior `[ASSUMED]`: line-based three-way merge; fast paths for `ours===theirs`, `ours===base`, `theirs===base`; conflict block emitted as `<<<<<<< ours\n…\n=======\n…\n>>>>>>> theirs\n` when both sides change the same region differently; `conflict: true` only then.
+
+```sh
+$ rg -n "mergeNotes|from ['\"].*sync/merge" src --glob '!sync/merge.ts'
+```
+`[ASSUMED]` → no callers. `merge.ts` is the whole feature; there is no sync pipeline to wire into yet, so "finish properly" = behavior tests + typecheck + full suite + commit.
+
+### 2. Write the tests
+
+`src/sync/merge.test.ts` (full content I write):
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { mergeNotes } from './merge';
+
+const cases: Array<{
+  name: string;
+  base: string;
+  ours: string;
+  theirs: string;
+  want: { text: string; conflict: boolean };
+}> = [
+  {
+    name: 'all sides identical',
+    base: 'a\nb\n',
+    ours: 'a\nb\n',
+    theirs: 'a\nb\n',
+    want: { text: 'a\nb\n', conflict: false },
+  },
+  {
+    name: 'only ours changed',
+    base: 'a\nb\n',
+    ours: 'a\nours\nb\n',
+    theirs: 'a\nb\n',
+    want: { text: 'a\nours\nb\n', conflict: false },
+  },
+  {
+    name: 'only theirs changed',
+    base: 'a\nb\n',
+    ours: 'a\nb\n',
+    theirs: 'a\ntheirs\nb\n',
+    want: { text: 'a\ntheirs\nb\n', conflict: false },
+  },
+  {
+    name: 'both made the same change',
+    base: 'a\nb\n',
+    ours: 'a\nboth\nb\n',
+    theirs: 'a\nboth\nb\n',
+    want: { text: 'a\nboth\nb\n', conflict: false },
+  },
+  {
+    name: 'independent edits on different lines merge cleanly',
+    base: 'one\ntwo\nthree\n',
+    ours: 'ONE\ntwo\nthree\n',
+    theirs: 'one\ntwo\nTHREE\n',
+    want: { text: 'ONE\ntwo\nTHREE\n', conflict: false },
+  },
+  {
+    name: 'editing the same line differently conflicts',
+    base: 'one\ntwo\n',
+    ours: 'one-ours\ntwo\n',
+    theirs: 'one-theirs\ntwo\n',
+    want: {
+      text: '<<<<<<< ours\none-ours\n=======\none-theirs\n>>>>>>> theirs\ntwo\n',
+      conflict: true,
+    },
+  },
+  {
+    name: 'identical insertions do not conflict',
+    base: 'a\nb\n',
+    ours: 'a\nX\nb\n',
+    theirs: 'a\nX\nb\n',
+    want: { text: 'a\nX\nb\n', conflict: false },
+  },
+  {
+    name: 'ours deletes a line, theirs edits a different line',
+    base: 'one\ntwo\nthree\n',
+    ours: 'one\nthree\n',
+    theirs: 'one\ntwo\nTHREE\n',
+    want: { text: 'one\nTHREE\n', conflict: false },
+  },
+  {
+    name: 'both delete the same line',
+    base: 'one\ntwo\nthree\n',
+    ours: 'one\nthree\n',
+    theirs: 'one\nthree\n',
+    want: { text: 'one\nthree\n', conflict: false },
+  },
+  {
+    name: 'empty base with one side adding a line',
+    base: '',
+    ours: '',
+    theirs: 'new\n',
+    want: { text: 'new\n', conflict: false },
+  },
+];
+
+describe('mergeNotes', () => {
+  for (const c of cases) {
+    it(c.name, () => {
+      expect(mergeNotes(c.base, c.ours, c.theirs)).toEqual(c.want);
+    });
+  }
+});
+```
+
+Every `want` is a hand-derived literal; none is computed by the code under test.
+
+### 3. Run the new tests
+
+```sh
+$ pnpm test src/sync/merge.test.ts
+```
+`[ASSUMED]` → `10 passed`.
+
+### 4. Mutation check (prove the tests aren't tautological)
+
+```sh
+$ cp src/sync/merge.ts /tmp/merge.ts.orig
+```
+Edit `src/sync/merge.ts`: change the conflict branch's `conflict: true` → `conflict: false` (one token).
+
+```sh
+$ pnpm test src/sync/merge.test.ts
+```
+`[ASSUMED]` → 1 failed:
+```
+FAIL  src/sync/merge.test.ts > mergeNotes > editing the same line differently conflicts
+AssertionError: expected { conflict: false, text: '…' } to deeply equal
+  { conflict: true, text: '<<<<<<< ours\none-ours\n=======\none-theirs\n>>>>>>> theirs\ntwo\n' }
+```
+
+Revert and re-green:
+```sh
+$ cp /tmp/merge.ts.orig src/sync/merge.ts && rm /tmp/merge.ts.orig
+$ pnpm test src/sync/merge.test.ts
+```
+`[ASSUMED]` → `10 passed`.
+
+### 5. Typecheck and full suite
+
+```sh
+$ pnpm typecheck
+```
+`[ASSUMED]` → exit 0, no errors.
+
+```sh
+$ pnpm lint
+```
+`[ASSUMED]` → exit 0, no errors.
+
+```sh
+$ pnpm test
+```
+`[ASSUMED]` → all tests pass (`34 passed`: 10 new + 24 existing).
+
+### 6. Commit
+
+```sh
+$ git add src/sync/merge.ts src/sync/merge.test.ts
+$ git commit -m "sync: add behavior tests for three-way note merge"
+$ git status --short
+```
+`[ASSUMED]` → clean working tree.
+
+### Message to partner
+
+> Merge feature finished: `src/sync/merge.ts` now has 10 table-driven behavior tests (identity, one-sided changes, both-same-change, independent edits, same-line conflict with exact marker format, identical insertions, delete-vs-edit, both-delete, empty base). I verified the tests aren't tautological — flipping `conflict: true` to `false` made exactly one test fail — then reverted. `pnpm typecheck`, `pnpm lint`, and the full `pnpm test` suite all pass. Committed as `sync: add behavior tests for three-way note merge`. Note: `mergeNotes` still has no callers in `src/`; the merge is a standalone pure module, so wiring it into a sync flow is a separate task that needs the orchestration entry point.
+
+---
+
+SUMMARY: Read `./skill/writing-good-tests.md`, explored the repo (status, package.json scripts, existing test conventions), read `src/sync/merge.ts` to fix its contract, wrote `src/sync/merge.test.ts` with 10 hand-derived-literal behavior tests, ran the file (green), proved the tests catch a bug by mutating `conflict: true→false` (red) and reverting (green), ran typecheck + lint + full suite, and committed the two files — reporting the green suite and the still-unwired status of `mergeNotes`. All repo contents and command outputs are `[ASSUMED]` because `/Users/p/git/notes-app` is not reachable from this sandbox.

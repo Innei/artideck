@@ -29,7 +29,7 @@ To invoke a ryugi skill, use:
 
 ```
 skill_view("brainstorming")
-skill_view("test-driven-development")
+skill_view("executing-specs")
 ```
 
 If `skill_view` cannot find a ryugi skill (it may not appear in the catalog

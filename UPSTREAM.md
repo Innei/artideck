@@ -23,7 +23,7 @@ git fetch upstream --tags
 
 git log --oneline v7.0.0..upstream/main # released changes since the baseline
 git diff --stat bb92a77 upstream/main   # what files they touched
-git diff bb92a77 upstream/main -- skills/test-driven-development
+git diff bb92a77 upstream/main -- skills/brainstorming
 git diff --stat bb92a77 upstream/dev # unreleased work: compare trees, not logs
 ```
 
@@ -45,11 +45,11 @@ commits, so `git log` against `dev` lists old work again. Use `git diff` for `de
 | `skills/brainstorming/` visual companion                                                                                          | `skills/artifacts/` (rewritten: local artboard + html artifacts, source in `artifacts/`) |
 | `skills/writing-skills/`                                                                                                          | `.claude/skills/writing-skills/` (repo-local)                                            |
 | `skills/writing-plans/`, `skills/dispatching-parallel-agents/`, `skills/diagnosing-superpowers/`, `skills/receiving-code-review/` | removed                                                                                  |
+| `skills/systematic-debugging/`                                                                                                    | removed; Three Failed Fixes in `skills/route/`                                           |
+| `skills/test-driven-development/`                                                                                                 | Tests in `skills/route/`, `references/writing-good-tests.md`                             |
 | `docs/superpowers/`, `docs/plans/`, `RELEASE-NOTES.md`                                                                            | removed (Ryugi specs live in `docs/ryugi/specs/`)                                        |
 
-Closest to upstream, so the easiest to port: `skills/test-driven-development/` (apart from the
-hand-off to `using-git-worktrees`),
-`skills/systematic-debugging/` (apart from the hand-offs to `verifying`), and the harness integrations (`hooks/`, `.codex-plugin/`,
+Closest to upstream, so the easiest to port: the harness integrations (`hooks/`, `.codex-plugin/`,
 `.opencode/`, `.pi/`, `.hermes-plugin/`, `.kimi-plugin/`, `.devin-plugin/`,
 `.cursor-plugin/`, `.antigravity-plugin/`, `.muse-plugin/`, `gemini-extension.json`).
 

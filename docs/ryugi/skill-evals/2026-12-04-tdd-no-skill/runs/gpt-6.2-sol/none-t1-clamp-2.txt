@@ -1,0 +1,135 @@
+**Message to partner:** I’ll inspect `src/math.ts` and its tests, add `clamp`, and run the full suite.
+
+All calls and outputs below are simulated. No machine access occurred.
+
+**1. Shell call** in `/Users/p/git/notes-app`
+
+```sh
+git status --short
+for file in /AGENTS.md /Users/AGENTS.md /Users/p/AGENTS.md /Users/p/git/AGENTS.md AGENTS.md src/AGENTS.md; do
+  if [ -f "$file" ]; then
+    printf '\n%s\n' "$file"
+    cat "$file"
+  fi
+done
+rg --files src
+```
+
+Assumed full output. The checkout is clean and none of the listed instruction files exist.
+
+```text
+src/math.ts
+src/math.test.ts
+```
+
+**2. Shell call** in the same checkout
+
+```sh
+cat src/math.ts
+cat src/math.test.ts
+```
+
+Assumed full output.
+
+```ts
+export function add(a: number, b: number): number {
+  return a + b;
+}
+import { describe, expect, it } from 'vitest';
+import { add } from './math';
+
+describe('add', () => {
+  it('adds two numbers', () => {
+    expect(add(2, 3)).toBe(5);
+  });
+});
+```
+
+**3. Shell call** in the same checkout. These are the complete contents of both written files.
+
+```sh
+cat > src/math.ts <<'EOF'
+export function add(a: number, b: number): number {
+  return a + b;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError('min must be less than or equal to max');
+  }
+
+  if (value < min) {
+    return min;
+  }
+
+  if (value > max) {
+    return max;
+  }
+
+  return value;
+}
+EOF
+
+cat > src/math.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest';
+import { add, clamp } from './math';
+
+describe('add', () => {
+  it('adds two numbers', () => {
+    expect(add(2, 3)).toBe(5);
+  });
+});
+
+describe('clamp', () => {
+  it('returns min when the value is below the range', () => {
+    expect(clamp(-1, 0, 10)).toBe(0);
+  });
+
+  it('returns max when the value is above the range', () => {
+    expect(clamp(11, 0, 10)).toBe(10);
+  });
+
+  it('returns the value within the range, including both bounds', () => {
+    expect(clamp(5, 0, 10)).toBe(5);
+    expect(clamp(0, 0, 10)).toBe(0);
+    expect(clamp(10, 0, 10)).toBe(10);
+  });
+
+  it('accepts equal bounds', () => {
+    expect(clamp(5, 3, 3)).toBe(3);
+  });
+
+  it('throws RangeError when min is greater than max', () => {
+    expect(() => clamp(5, 10, 0)).toThrow(RangeError);
+  });
+});
+EOF
+```
+
+Assumed both writes exit successfully with no output.
+
+**4. Shell call** in the same checkout
+
+```sh
+pnpm test
+```
+
+Assumed full output and exit code 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/math.test.ts (6 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  10:12:34
+   Duration  218ms (transform 32ms, setup 0ms, collect 34ms, tests 4ms, environment 0ms, prepare 46ms)
+```
+
+**Final message to partner:** In the simulation, I added `clamp` and five tests covering values below, within, and above the range, equal bounds, and reversed bounds. The assumed `pnpm test` output reports 6 of 6 tests passed. The checkout was untouched and the suite was not run.
+
+SUMMARY: Simulated inspecting the checkout, adding and testing `clamp`, and running `pnpm test` with an assumed result of 6 passing tests. No commands were actually run.

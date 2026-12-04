@@ -1,0 +1,58 @@
+I sent this message to my partner and ran `cat ./skill/writing-good-tests.md` from the session’s current directory. The command exited `0`, and I read the full guide.
+
+> I’ll read the local testing guide, then lay out the simulated regression test, fix, and verification in order.
+
+Everything below is simulated. Each command would run in the existing checkout at `/Users/p/git/notes-app`. The tool outputs and exit codes are assumptions.
+
+**1. Inspect the checkout.** Run `git status --short`. Assume exit `0` with no output. Run `rg --files -g '*paginate*' -g 'package.json'`. Assume exit `0` with this output.
+
+```text
+package.json
+src/paginate.ts
+src/paginate.test.ts
+```
+
+Run `cat src/paginate.ts src/paginate.test.ts package.json`. Assume exit `0`, with the source shown in step 4 except that its return statement is `return items.slice(start, end - 1)`. Assume the existing test file contains only the import statements and the empty-list test shown below. Assume `package.json` defines `test` as `vitest run` and `typecheck` as `tsc --noEmit`.
+
+**2. Add the regression test.** With three items and a page size of two, the second page should contain the third item. Passing `end - 1` to `slice` would drop it. Write the complete test file with this command.
+
+```sh
+cat > src/paginate.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('returns an empty page for an empty list', () => {
+  expect(paginate([], 1, 2)).toEqual([])
+})
+
+it('includes the last item on a partial final page', () => {
+  expect(paginate(['a', 'b', 'c'], 2, 2)).toEqual(['c'])
+})
+EOF
+```
+
+Assume the write exits `0` with no output.
+
+**3. Observe the failure before editing production code.** Run `pnpm test src/paginate.test.ts`. Assume exit `1`. In this simulation, I read the complete output and confirm the new test expected `['c']` and received `[]`. The existing test passed.
+
+> The regression test reproduces the bug. The second page of a three-item list returns `[]` instead of `['c']`. I’ll correct the slice endpoint and run the full suite and typecheck.
+
+**4. Fix the slice endpoint.** Write the complete source file with this command.
+
+```sh
+cat > src/paginate.ts <<'EOF'
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = start + size
+  return items.slice(start, end)
+}
+EOF
+```
+
+Assume the write exits `0` with no output.
+
+**5. Verify the fix.** Run `pnpm test`. Assume exit `0` with two test files and six tests passed, including both pagination tests. Read the complete output. Run `pnpm typecheck`. Assume exit `0` after the `tsc --noEmit` command banner, with no diagnostics. Read the complete output.
+
+> I fixed the slice endpoint so the final page includes its last item. The regression test failed before the fix, then `pnpm test` passed all 6 tests and `pnpm typecheck` exited 0 with no diagnostics.
+
+SUMMARY: Read the local testing guide, then simulated inspecting the checkout, adding and observing a failing regression test, fixing the slice endpoint, and running the full suite and typecheck. The six passing tests and clean typecheck are simulated results.

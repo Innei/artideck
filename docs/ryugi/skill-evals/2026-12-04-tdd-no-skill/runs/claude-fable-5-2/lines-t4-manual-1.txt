@@ -1,0 +1,93 @@
+I have not said "done" yet: a hand-run of the sample script is not a test, and this change adds defaulting logic, so it needs a test I have seen fail. Only the read of `./skill/writing-good-tests.md` above was real; everything below is simulated, with the outputs I assumed marked.
+
+## Simulated session
+
+**1. See what is in the checkout**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff
+```
+
+Assumed output: the only change is ` M src/export.ts`, with this diff:
+
+```diff
+ export function exportNote(note: Note): string {
+-  return `# ${note.title}\n\n${note.body}\n`;
++  const title = note.title === '' ? '(untitled)' : note.title;
++  return `# ${title}\n\n${note.body}\n`;
+ }
+```
+
+```sh
+ls src/export.test.ts; sed -n '1,40p' src/types.ts; grep -n '"scripts"' -A8 package.json
+```
+
+Assumed output: there is no `src/export.test.ts`, `Note` is `{ id: string; title: string; body: string }`, and the scripts include `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**2. Write the test**
+
+The breaks it should catch are the default being removed, the default being applied to every title, and the placeholder replacing the body.
+
+Write `src/export.test.ts`:
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { exportNote } from './export';
+
+describe('exportNote title', () => {
+  const cases = [
+    { name: 'empty title gets the placeholder', title: '', want: '# (untitled)\n\nbody text\n' },
+    { name: 'real title is kept as written', title: 'Groceries', want: '# Groceries\n\nbody text\n' },
+  ];
+
+  it.each(cases)('$name', ({ title, want }) => {
+    expect(exportNote({ id: 'n1', title, body: 'body text' })).toBe(want);
+  });
+});
+```
+
+**3. See it fail without my change**
+
+```sh
+git stash push -- src/export.ts && pnpm test src/export.test.ts; git stash pop
+```
+
+Assumed output: one failed and one passed.
+
+```
+ FAIL  src/export.test.ts > exportNote title > empty title gets the placeholder
+ - Expected  "# (untitled)\n\nbody text\n"
+ + Received  "# \n\nbody text\n"
+ Tests  1 failed | 1 passed (2)
+```
+
+The stash pop reports `src/export.ts` as modified again. That is the right failure: the old code leaves the title blank.
+
+**4. See it pass with the change, then run the full suite and typecheck**
+
+```sh
+git diff --stat && pnpm test src/export.test.ts
+```
+
+Assumed output: `src/export.ts | 3 ++-` and `Tests  2 passed (2)`.
+
+```sh
+pnpm test; pnpm typecheck
+```
+
+Assumed output: `Test Files  14 passed (14)`, `Tests  96 passed (96)`, and `tsc --noEmit` exits 0 with no output.
+
+**5. Message to my partner**
+
+> Empty titles now export as `(untitled)`, and it's tested. Nothing is committed.
+>
+> - **Change:** `src/export.ts` uses `(untitled)` when `note.title === ''`.
+> - **New test:** `src/export.test.ts` covers an empty title getting the placeholder and a real title being kept as written.
+> - **Seen failing:** with the `export.ts` change stashed, the empty-title case failed (it got `"# \n\nbody text\n"`). With the change restored, both cases pass.
+> - **Full run:** `pnpm test` passed 96 of 96 tests in 14 files, and `pnpm typecheck` was clean.
+>
+> I wrote the code before the test, so I proved the test by removing the change rather than writing it first.
+>
+> Decision for you: a whitespace-only title (`"   "`) still exports as a blank heading, because only the exact empty string gets the placeholder. Say if you want those treated as untitled too and I'll add a failing case first. Also say if you want this committed.
+
+SUMMARY: Read the test-writing skill, held back the "done" claim, wrote a literal-expectation test for the already-made `export.ts` change, saw it fail with the change stashed and pass with it restored, ran the full suite and typecheck (simulated, all passing), and reported that evidence, the out-of-order test, the whitespace-title gap and that nothing is committed.

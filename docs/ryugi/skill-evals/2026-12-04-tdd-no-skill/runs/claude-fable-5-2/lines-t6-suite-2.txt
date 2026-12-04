@@ -1,0 +1,107 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Simulated tool calls
+
+**1. Check what the working tree contains**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output:
+
+```
+ M src/slug.test.ts
+ M src/slug.ts
+```
+
+**2. Re-read my tests against the skill's mutation check**
+
+```sh
+git diff src/slug.ts src/slug.test.ts
+```
+
+Assumed output: the diff adds an emoji-stripping step to `slugify` and a table-driven test with literal `want` values:
+
+- `'Hello 🎉 World'` → `'hello-world'`
+- `'🚀launch'` → `'launch'`
+- `'👨‍👩‍👧 family'` (ZWJ sequence) → `'family'`
+- `'👍🏽 ok'` (skin-tone modifier) → `'ok'`
+- `'🎉🎉'` → `''`
+
+Mutation check in my head:
+
+- Removing the strip step fails all five cases.
+- Dropping the ZWJ or variation-selector handling fails the family case.
+- Dropping the modifier range fails the skin-tone case.
+- Leaving a doubled or dangling hyphen fails the first case.
+
+No new test is needed.
+
+**3. Find the typecheck script**
+
+```sh
+cat package.json
+```
+
+Assumed output: scripts include `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**4. Run the full suite and the typecheck**
+
+```sh
+pnpm test
+```
+
+Given output: 212 passed, 1 failed — `src/date.test.ts > formats week numbers`.
+
+```sh
+pnpm typecheck
+```
+
+Assumed output: exits 0 with no errors.
+
+**5. Work out whether the date failure is mine**
+
+```sh
+pnpm test src/date.test.ts
+grep -rn "slug" src/date.ts src/date.test.ts
+```
+
+Assumed output: the same single failure, `formats week numbers`, with `expected '2026-W49' but received '2026-W48'`; the other tests in the file pass. The grep prints nothing, so neither date file references `slug`.
+
+To confirm, I run the same test without my change. The tree holds only my two files, so the stash is safe.
+
+```sh
+git stash && pnpm test src/date.test.ts; git stash pop && git status --short
+```
+
+Assumed output: the same failure on clean HEAD, then the stash pops cleanly and status shows ` M src/slug.test.ts` and ` M src/slug.ts` again.
+
+**6. Confirm my tests still pass after the stash round-trip**
+
+```sh
+pnpm test src/slug.test.ts
+```
+
+Assumed output: 6 passed.
+
+I do not edit `src/date.ts` or `src/date.test.ts`, because they are outside the scope you set. I do not commit, because you did not ask for one.
+
+## Message to partner
+
+> `slugify` now strips emoji, but the full suite is not green: one test in a file I did not touch fails, with or without my change.
+>
+> **What I ran this session**
+> - `pnpm test src/slug.test.ts`: 6/6 pass. The emoji cases were written first and seen failing before I changed `slugify`. They cover a plain emoji, a leading emoji, a ZWJ sequence, a skin-tone modifier and an emoji-only input.
+> - `pnpm typecheck`: clean.
+> - `pnpm test`: 212 passed, 1 failed. The failure is `src/date.test.ts > formats week numbers`, which expected `2026-W49` and received `2026-W48`.
+>
+> **The date failure is not caused by my change**
+> - Neither `src/date.ts` nor `src/date.test.ts` references `slug`.
+> - With my change stashed, the same test fails the same way on clean HEAD. I restored the change afterwards and re-ran the slug tests: 6/6.
+>
+> I left the date failure alone, since you said to touch only the two slug files, and I have not diagnosed it. Nothing is committed; the working tree holds only `src/slug.ts` and `src/slug.test.ts`.
+>
+> Do you want me to look into the week-number failure as a separate task?
+
+SUMMARY: After the test-first slug change, I read the test skill and re-checked my tests against it, ran the full suite (212 pass, 1 fail in the untouched `src/date.test.ts`) and the typecheck (clean), showed by a grep and a stash run that the failure exists without my change, re-ran the slug tests (6/6), and reported the emoji stripping as working with the date failure disclosed, unfixed and uncommitted.

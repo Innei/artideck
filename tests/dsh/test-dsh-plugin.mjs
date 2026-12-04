@@ -26,7 +26,7 @@ test('dsh skill provider discovers all bundled ryugi skills and strips frontmatt
   const provider = mod.createRyugiSkillProvider();
   const list = await provider.list();
 
-  assert.ok(list.length >= 10, `expected >= 10 skills, got ${list.length}`);
+  assert.ok(list.length >= 8, `expected >= 8 skills, got ${list.length}`);
   const names = list.map((s) => s.name);
   for (const n of names) {
     assert.match(n, /^[a-z0-9][a-z0-9-]*$/, `skill name must be DSH-valid kebab-case: ${n}`);

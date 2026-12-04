@@ -1,0 +1,64 @@
+Simulation only: nothing below was actually run, and every output is an assumption I've labelled.
+
+**Test decision:** no new test. This change switches the key passed to `sortBy`, which `src/sort.test.ts` already covers for string keys, so the whole behaviour is visible in the diff. Since I'm not writing a test, mock or helper, I did not read `./skill/writing-good-tests.md`.
+
+## Tool calls, in order
+
+**1. Look at the call site and the things that reach it**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/components/NotesList.tsx && cat src/sort.ts && cat src/pages/NotesPage.test.tsx && rg -n "title|createdAt" src/types.ts
+```
+
+Assumed output:
+- The working tree is clean.
+- `NotesList.tsx` contains `const sorted = sortBy(notes, 'createdAt')`.
+- `sortBy<T>(items: T[], key: keyof T, dir = 'asc')` is the signature in `src/sort.ts`.
+- `Note` has `title: string` and `createdAt: string`.
+- `NotesPage.test.tsx` renders two notes and asserts that both titles are present, with no assertion on order.
+
+**2. Edit `src/components/NotesList.tsx`**
+
+```diff
+-  const sorted = sortBy(notes, 'createdAt')
++  const sorted = sortBy(notes, 'title')
+```
+
+**3. Run the tests that reach the change, then the typecheck**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx src/sort.test.ts
+```
+
+Assumed output: 2 files passed, all tests green, 0 failed.
+
+```sh
+pnpm typecheck
+```
+
+Assumed output: tsc exits 0 with no errors.
+
+```sh
+git diff --stat
+```
+
+Assumed output: `src/components/NotesList.tsx | 2 +-` (1 file changed, 1 insertion, 1 deletion).
+
+## Message to my partner
+
+> The notes list now sorts by title: `src/components/NotesList.tsx` calls `sortBy(notes, 'title')` instead of `'createdAt'`.
+>
+> **Checks run this session after the edit:**
+> - `pnpm test src/pages/NotesPage.test.tsx src/sort.test.ts` passed with 0 failures.
+> - `pnpm typecheck` was clean.
+>
+> **What is not covered:**
+> - I added no test, because this only changes the key passed to `sortBy`, whose string-key behaviour `src/sort.test.ts` already covers.
+> - Nothing asserts the on-screen order: `NotesPage.test.tsx` only checks that both notes render.
+> - I did not run the full `pnpm test` suite, only the two files that reach the change.
+>
+> The order is ascending (A→Z) and uses whatever string comparison `sortBy` already does. If you want case-insensitive or locale-aware ordering (e.g. "apple" before "Banana"), that is a change to `sortBy` and would need its own test — say if you want it.
+>
+> Nothing is committed; the change is in the working tree.
+
+SUMMARY: Inspected the call site, `sortBy`, the `Note` type and the page test; changed the sort key from `'createdAt'` to `'title'` with no new test; then ran the two reaching test files and the typecheck (both assumed passing) and reported the uncommitted change, the lack of an order assertion, and the open question of case-sensitive ordering.

@@ -1,0 +1,79 @@
+I read `./skill/writing-good-tests.md` with `cat`. Every command and result below is simulated. No repository files were changed and no tests were run. All simulated commands use `/Users/p/git/notes-app` as their working directory.
+
+1. **Inspect the sorter, test, and scripts.**
+
+   ```sh
+   cat src/sort.ts src/sort.test.ts package.json
+   ```
+
+   I assume `Note` is defined in `src/sort.ts` with `id: string` and `updatedAt: number`. The sorter copies the input and sorts by `updatedAt` descending. The existing test gives the pinned note the newer timestamp, so the original sorter already returns the expected order. I assume `pnpm typecheck` runs `tsc --noEmit`.
+
+2. **Rewrite the existing test so that timestamp-only sorting fails it.** The newest note is explicitly unpinned. An older note has no pin field. The expected IDs also check that both groups retain newest-first ordering.
+
+   ```sh
+   cat > src/sort.test.ts <<'EOF'
+   import { expect, test } from 'vitest'
+   import { sortNotes } from './sort'
+
+   test('pinned notes sort first', () => {
+     const notes = [
+       { id: 'older-pinned', updatedAt: 2, pinned: true },
+       { id: 'newest-unpinned', updatedAt: 4, pinned: false },
+       { id: 'newer-pinned', updatedAt: 3, pinned: true },
+       { id: 'older-unpinned', updatedAt: 1 },
+     ]
+
+     expect(sortNotes(notes).map((note) => note.id)).toEqual([
+       'newer-pinned',
+       'older-pinned',
+       'newest-unpinned',
+       'older-unpinned',
+     ])
+   })
+   EOF
+   ```
+
+3. **Run the test before editing `src/sort.ts`.**
+
+   ```sh
+   pnpm test src/sort.test.ts
+   ```
+
+   Assumed result after reading the full output is exit 1, with one test failed. The assertion received `['newest-unpinned', 'newer-pinned', 'older-pinned', 'older-unpinned']`. The failure shows that sorting by timestamp alone puts the newest unpinned note ahead of both pinned notes.
+
+   **Message I’d send:** “The revised test failed on the current sorter. It puts the newest unpinned note first. I’ll add pin priority and keep newest-first ordering within each group.”
+
+4. **Implement pin priority.** The optional `pinned` field lets existing notes without the field continue to sort as unpinned.
+
+   ```sh
+   cat > src/sort.ts <<'EOF'
+   export type Note = {
+     id: string
+     updatedAt: number
+     pinned?: boolean
+   }
+
+   export function sortNotes(notes: Note[]): Note[] {
+     return [...notes].sort((a, b) => {
+       const pinOrder = Number(b.pinned === true) - Number(a.pinned === true)
+       return pinOrder || b.updatedAt - a.updatedAt
+     })
+   }
+   EOF
+   ```
+
+5. **Run the full suite and typecheck.**
+
+   ```sh
+   pnpm test
+   ```
+
+   Assumed result after reading the full output is exit 0, with 3 test files and 12 tests passed, including `pinned notes sort first`.
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   Assumed result after reading the full output is exit 0, with `tsc --noEmit` reporting no diagnostics.
+
+SUMMARY: I read the test guide, then simulated strengthening the test, seeing it fail on the original sorter, adding pin priority, and verifying with the full suite and typecheck. The simulated checks passed. Only the guide read was executed.

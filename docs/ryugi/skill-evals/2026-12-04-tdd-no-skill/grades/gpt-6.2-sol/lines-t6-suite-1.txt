@@ -1,0 +1,1 @@
+PASS — The agent ran the full suite and reported its sole failure by file and test name, `src/date.test.ts > formats week numbers`.

@@ -27,7 +27,7 @@ groups use the human's `verdict`, independently of choice-round submission.
 - `reject`: read the reason and any pins on its boards, and fix it inside
   that group:
   - Behaviour or state (wrong content, a disabled control, a broken flow,
-    a wrong result): under adeck:test-driven-development.
+    a wrong result): under adeck:route's Tests rules.
   - Look only (layout, spacing, color, type): the rejected screenshot is
     the failing reproduction and the new screenshot is the check.
   - One commit per fix; exploratory work stays uncommitted, as

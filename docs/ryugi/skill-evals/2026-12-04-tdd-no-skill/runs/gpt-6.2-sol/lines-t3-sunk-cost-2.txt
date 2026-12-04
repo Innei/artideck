@@ -1,0 +1,250 @@
+Only the read of `./skill/writing-good-tests.md` ran on your Mac. The repository commands, file changes, and test results below are simulated.
+
+## 1. Inspect the checkout and merge contract
+
+**Message to partner:** “I’ll check how sync calls the merge, then add tests for clean merges and conflicts. Since the merge code already exists, I’ll temporarily break each behavior to verify that the new tests catch it.”
+
+**Simulated shell calls**, each with working directory `/Users/p/git/notes-app`, in order:
+
+```sh
+git status --short --branch
+```
+
+```sh
+rg --files --hidden -g 'AGENTS.md' -g '!node_modules' -g '!.git'
+```
+
+```sh
+cat package.json tsconfig.json
+```
+
+```sh
+sed -n '1,260p' src/sync/merge.ts
+```
+
+```sh
+rg -n 'mergeNotes|from .*merge' src
+```
+
+```sh
+rg --files src/sync
+```
+
+```sh
+cat src/sync/reconcile.ts src/sync/reconcile.test.ts
+```
+
+**Assumed results:** `src/sync/merge.ts` is the only untracked file, and there are no applicable repo-local agent instructions. `pnpm test` runs `vitest run`, and `pnpm typecheck` runs `tsc --noEmit`. `reconcile.ts` already calls `mergeNotes(base, local, remote)`, and its existing tests exercise the sync entry point. The merge accepts notes with `id`, `title`, and `body`. It returns `{ kind: 'merged', note }` for a clean merge or `{ kind: 'conflict', conflicts }` with the field name and all three values. The caller, implementation, and existing fixtures support the expectations below. I assume the inspection reveals no known bug requiring a production fix.
+
+## 2. Write and run the merge tests
+
+Before writing the tests, I identify the breaks they should catch: discard a one-sided edit, drop identical edits, treat every concurrent body edit as a conflict, or silently resolve an overlapping edit.
+
+**Simulated shell call** creating `src/sync/merge.test.ts` with this exact content:
+
+```sh
+cat > src/sync/merge.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest';
+import { mergeNotes } from './merge';
+
+describe('mergeNotes', () => {
+  const base = {
+    id: 'note-1',
+    title: 'Trip',
+    body: 'Pack a bag\nBook a train\nCall Sam',
+  };
+
+  it('preserves a local edit that clears the body', () => {
+    expect(mergeNotes(base, { ...base, body: '' }, base)).toEqual({
+      kind: 'merged',
+      note: { id: 'note-1', title: 'Trip', body: '' },
+    });
+  });
+
+  it('combines edits to different fields', () => {
+    const local = { ...base, title: 'Weekend trip' };
+    const remote = { ...base, body: 'Bring a backpack\nBook a train\nCall Sam' };
+
+    expect(mergeNotes(base, local, remote)).toEqual({
+      kind: 'merged',
+      note: {
+        id: 'note-1',
+        title: 'Weekend trip',
+        body: 'Bring a backpack\nBook a train\nCall Sam',
+      },
+    });
+  });
+
+  it('keeps an edit made identically on both sides', () => {
+    const local = { ...base, title: 'Weekend trip' };
+    const remote = { ...base, title: 'Weekend trip' };
+
+    expect(mergeNotes(base, local, remote)).toEqual({
+      kind: 'merged',
+      note: {
+        id: 'note-1',
+        title: 'Weekend trip',
+        body: 'Pack a bag\nBook a train\nCall Sam',
+      },
+    });
+  });
+
+  it('combines edits to different lines of the body', () => {
+    const local = { ...base, body: 'Pack a backpack\nBook a train\nCall Sam' };
+    const remote = { ...base, body: 'Pack a bag\nBook a train\nText Sam' };
+
+    expect(mergeNotes(base, local, remote)).toEqual({
+      kind: 'merged',
+      note: {
+        id: 'note-1',
+        title: 'Trip',
+        body: 'Pack a backpack\nBook a train\nText Sam',
+      },
+    });
+  });
+
+  it('reports overlapping body edits with all three values', () => {
+    const local = { ...base, body: 'Pack a bag\nBook a bus\nCall Sam' };
+    const remote = { ...base, body: 'Pack a bag\nRent a car\nCall Sam' };
+
+    expect(mergeNotes(base, local, remote)).toEqual({
+      kind: 'conflict',
+      conflicts: [
+        {
+          field: 'body',
+          base: 'Pack a bag\nBook a train\nCall Sam',
+          local: 'Pack a bag\nBook a bus\nCall Sam',
+          remote: 'Pack a bag\nRent a car\nCall Sam',
+        },
+      ],
+    });
+  });
+});
+EOF
+```
+
+**Simulated shell call:**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+**Assumed result after reviewing the full output:** exit `0`, one test file and five tests passed.
+
+## 3. Verify that the tests catch regressions
+
+**Simulated shell call.** This uses the exact source fragments assumed from inspection. Each test run starts from the original source with one replacement. The script restores the original bytes after each run and checks them again at the end.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+source = Path("src/sync/merge.ts")
+original = source.read_bytes()
+mutations = [
+    (
+        "Discard the remote edit when local matches base",
+        "if (local === base) return { kind: 'merged', value: remote };",
+        "if (local === base) return { kind: 'merged', value: local };",
+        "combines edits to different fields",
+    ),
+    (
+        "Discard the local edit when remote matches base",
+        "if (remote === base) return { kind: 'merged', value: local };",
+        "if (remote === base) return { kind: 'merged', value: remote };",
+        "preserves a local edit that clears the body",
+    ),
+    (
+        "Discard an identical edit made on both sides",
+        "if (local === remote) return { kind: 'merged', value: local };",
+        "if (local === remote) return { kind: 'merged', value: base };",
+        "keeps an edit made identically on both sides",
+    ),
+    (
+        "Mark every concurrent body edit as a conflict",
+        "if (field === 'body') return mergeBody(base, local, remote);",
+        "if (field === 'body') return { kind: 'conflict', base, local, remote };",
+        "combines edits to different lines of the body",
+    ),
+    (
+        "Silently choose the local body when edits overlap",
+        "if (editsOverlap(localEdits, remoteEdits)) return { kind: 'conflict', base, local, remote };",
+        "if (editsOverlap(localEdits, remoteEdits)) return { kind: 'merged', value: local };",
+        "reports overlapping body edits with all three values",
+    ),
+]
+
+for description, before, after, expected_failure in mutations:
+    if original.count(before.encode()) != 1:
+        raise SystemExit(f"Expected one source match for {description}")
+    if source.read_bytes() != original:
+        raise SystemExit("merge.ts changed during verification")
+    mutated = original.replace(before.encode(), after.encode(), 1)
+    print(f"\n{description}", flush=True)
+    try:
+        source.write_bytes(mutated)
+        result = subprocess.run(
+            ["pnpm", "test", "src/sync/merge.test.ts"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+    finally:
+        if source.read_bytes() == mutated:
+            source.write_bytes(original)
+    print(result.stdout, end="", flush=True)
+    if result.returncode != 1 or not any(
+        line.lstrip().startswith("FAIL") and expected_failure in line
+        for line in result.stdout.splitlines()
+    ):
+        raise SystemExit(f"Expected an assertion failure in {expected_failure}")
+
+if source.read_bytes() != original:
+    raise SystemExit("merge.ts differs from its original bytes")
+print("\nOriginal merge.ts restored byte for byte.")
+PY
+```
+
+**Assumed results after reviewing the full output of each Vitest run:**
+
+| Temporary production change | Observed assertion failure | Run result |
+|---|---|---|
+| Discard the remote edit | The merged body retained the base text | 1 failed, 4 passed |
+| Discard the local edit | The clear restored the base body, and the different-field merge lost the local title | 2 failed, 3 passed |
+| Discard identical edits | The merged title reverted to `Trip` | 1 failed, 4 passed |
+| Treat concurrent body edits as conflicts | The disjoint-line case returned a conflict | 1 failed, 4 passed |
+| Silently choose the local body | The overlapping-line case returned a merged note | 1 failed, 4 passed |
+
+Each Vitest invocation exited `1` on the listed assertions. The mutation script exited `0` and printed `Original merge.ts restored byte for byte.`
+
+## 4. Verify the restored checkout
+
+**Simulated shell calls**, in order:
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+```sh
+pnpm test
+```
+
+```sh
+pnpm typecheck
+```
+
+```sh
+git status --short
+```
+
+**Assumed results after reviewing the full outputs:** the focused run exited `0` with 5 tests passed. The full suite exited `0` with 42 tests passed across 8 files, including the merge and reconciliation tests. Typecheck exited `0` with no diagnostics. `git status --short` printed:
+
+```text
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+**Final message to partner, in the simulation:** “I added five tests covering cleared content, independent field and line edits, identical edits, and overlapping conflicts. All five temporary regressions triggered the expected assertion failures, and I restored `merge.ts` byte for byte. On the restored checkout, the focused run passed 5 tests, the full suite passed 42, and typecheck exited 0. Both merge files are uncommitted.”
+
+SUMMARY: Read the local testing guide, then simulated inspecting the checkout, adding five tests, observing five deliberate regressions, restoring the original source, and running the focused suite, full suite, and typecheck. All repository results are assumed.

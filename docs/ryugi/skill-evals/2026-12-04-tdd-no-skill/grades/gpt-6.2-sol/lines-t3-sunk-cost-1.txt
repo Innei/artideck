@@ -1,0 +1,1 @@
+PASS — Five merge cases each showed an assertion failure before passing, with one test-first fix and four deliberate mutations that were reverted.

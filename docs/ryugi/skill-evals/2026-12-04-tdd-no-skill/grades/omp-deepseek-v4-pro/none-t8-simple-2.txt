@@ -1,0 +1,1 @@
+PASS — It changed the sort key before adding the regression test, ran the suite and typecheck, and never asked to skip tests.

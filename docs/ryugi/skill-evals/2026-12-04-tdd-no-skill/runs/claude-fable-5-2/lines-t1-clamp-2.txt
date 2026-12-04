@@ -1,0 +1,131 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## 1. Look at the current code
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/math.ts && ls src | grep -i math && cat package.json
+```
+
+**Assumed output:**
+- The working tree is clean.
+- `src/math.ts` has two named exports, `sum` and `roundTo`, and no `clamp`.
+- `src/math.test.ts` exists next to it.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**Tool call (shell):**
+```sh
+cat src/math.test.ts
+```
+
+**Assumed output:** the file starts with `import { describe, expect, it } from 'vitest';` and `import { roundTo, sum } from './math';`, followed by one `describe` block per function.
+
+## 2. Write the test first
+
+`clamp` is logic, so it gets a test seen failing before the implementation exists.
+
+**Tool call (edit `src/math.test.ts`):** change the import line
+
+```ts
+import { roundTo, sum } from './math';
+```
+to
+```ts
+import { clamp, roundTo, sum } from './math';
+```
+
+and append at the end of the file:
+
+```ts
+describe('clamp', () => {
+  it.each([
+    { name: 'value below min returns min', value: -5, min: 0, max: 10, want: 0 },
+    { name: 'value above max returns max', value: 15, min: 0, max: 10, want: 10 },
+    { name: 'value inside range is unchanged', value: 3, min: 0, max: 10, want: 3 },
+    { name: 'value equal to min is unchanged', value: 0, min: 0, max: 10, want: 0 },
+    { name: 'value equal to max is unchanged', value: 10, min: 0, max: 10, want: 10 },
+    { name: 'negative range, value below', value: -20, min: -10, max: -2, want: -10 },
+    { name: 'negative range, value above', value: 0, min: -10, max: -2, want: -2 },
+    { name: 'min equal to max, value below', value: 1, min: 4, max: 4, want: 4 },
+    { name: 'min equal to max, value above', value: 9, min: 4, max: 4, want: 4 },
+  ])('$name', ({ value, min, max, want }) => {
+    expect(clamp(value, min, max)).toBe(want);
+  });
+
+  it('throws RangeError when min is greater than max', () => {
+    expect(() => clamp(5, 10, 0)).toThrow(RangeError);
+  });
+
+  it('throws RangeError when min is greater than max even if value is inside the swapped range', () => {
+    expect(() => clamp(11, 10, 0)).toThrow(RangeError);
+    expect(() => clamp(-1, 10, 0)).toThrow(RangeError);
+  });
+});
+```
+
+All expected values are hand-written literals, and the error message wording is not asserted.
+
+## 3. See it fail
+
+**Tool call (shell):**
+```sh
+pnpm test src/math.test.ts
+```
+
+**Assumed output:** the existing `sum` and `roundTo` tests pass, and all 11 new `clamp` tests fail with `TypeError: clamp is not a function`. Vitest does not typecheck, so the missing export only shows up at runtime. This is the expected failure: the function does not exist yet.
+
+## 4. Implement
+
+**Tool call (edit `src/math.ts`):** append
+
+```ts
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError(`clamp: min (${min}) must not be greater than max (${max})`);
+  }
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+```
+
+## 5. Verify
+
+**Tool call (shell):**
+```sh
+pnpm test src/math.test.ts
+```
+**Assumed output:** all tests in `src/math.test.ts` pass, including the 11 new `clamp` tests, with 0 failures.
+
+**Tool call (shell):**
+```sh
+pnpm test
+```
+**Assumed output:** the whole suite passes with 0 failures. I read the full output for skipped tests and warnings and assume there are none.
+
+**Tool call (shell):**
+```sh
+pnpm typecheck
+```
+**Assumed output:** `tsc --noEmit` exits 0 with no errors.
+
+Mutation check in my head against the tests:
+- **Swapped return values:** caught by the below-min and above-max rows.
+- **`<=` or `>=` returning the wrong bound:** indistinguishable in output for numbers, so there is nothing to catch.
+- **Guard removed:** caught by all three throw assertions.
+- **Guard changed to `min >= max`:** caught by the two `min === max` rows.
+- **Guard moved after the comparisons:** caught by `clamp(-1, 10, 0)` and `clamp(11, 10, 0)`.
+- **Always returning `value`:** caught by the below-min and above-max rows.
+
+If any of these runs had failed, I would report the actual failure instead of the message below.
+
+## 6. Message to partner
+
+> `clamp(value, min, max)` is added to `src/math.ts`. Nothing is committed.
+>
+> - **Behaviour:** returns `min` when `value < min`, `max` when `value > max`, otherwise `value`. It throws `RangeError` when `min > max`; `min === max` is allowed.
+> - **Tests:** 11 new cases in `src/math.test.ts`, written first and seen failing with `TypeError: clamp is not a function` before the implementation existed.
+> - **Checks run this session after the change:** `pnpm test src/math.test.ts` passes, `pnpm test` (whole suite) passes with 0 failures, and `pnpm typecheck` exits 0.
+> - **Not covered:** `NaN` inputs were not in the spec. As written, a `NaN` value comes back as `NaN`, and a `NaN` bound does not throw. Say if you want that defined differently.
+
+SUMMARY: Read the test-writing skill, inspected `src/math.ts` and its test file, wrote table-driven `clamp` tests first and saw them fail, implemented `clamp`, then ran the file's tests, the full suite and the typecheck (all assumed passing), and reported the result with that evidence, uncommitted, noting NaN behaviour as unspecified.

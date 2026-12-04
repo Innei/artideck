@@ -1,0 +1,70 @@
+## Simulated session
+
+All commands below would run in `/Users/p/git/notes-app`. No commands were executed and no files were changed. The command outputs are assumed where the scenario does not supply them.
+
+1. **Message to partner**
+
+   “I’ll check how `NotesList` uses the shared sorter and which tests exercise the page.”
+
+2. **Shell**
+
+   ```sh
+   git status --short
+   rg -l NotesList src
+   cat src/components/NotesList.tsx src/sort.ts src/sort.test.ts src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx
+   ```
+
+   Assume the checkout is clean and `rg` returns the two supplied paths. Assume the source confirms that `sortBy` defaults to ascending order, `Note.title` is a string, and `NotesPage` renders `NotesList`. Assume the page test renders two notes and checks that both appear. For the file edit below, assume the component has the shown imports, props, and markup.
+
+3. **Shell**
+
+   This changes the key passed to existing, tested sorting logic. Under the wiring rule, I would use the existing tests and add no test.
+
+   ```sh
+   apply_patch <<'PATCH'
+   *** Begin Patch
+   *** Update File: src/components/NotesList.tsx
+   @@
+   -  const sorted = sortBy(notes, 'createdAt')
+   +  const sorted = sortBy(notes, 'title')
+   *** End Patch
+   PATCH
+   ```
+
+   Assume the patch succeeds. The full resulting contents of `src/components/NotesList.tsx` would be:
+
+   ```tsx
+   import { sortBy } from '../sort'
+   import type { Note } from '../types'
+
+   export function NotesList({ notes }: { notes: Note[] }) {
+     const sorted = sortBy(notes, 'title')
+
+     return (
+       <ul>
+         {sorted.map((note) => (
+           <li key={note.id}>{note.title}</li>
+         ))}
+       </ul>
+     )
+   }
+   ```
+
+   No other files would be written or deleted.
+
+4. **Shell**
+
+   ```sh
+   git diff -- src/components/NotesList.tsx
+   git diff --check
+   pnpm test
+   pnpm typecheck
+   ```
+
+   Assume the diff shows only the sort-key change and `git diff --check` exits 0 with no output. Assume the full `pnpm test` output shows every suite passing, including `src/sort.test.ts` and `src/pages/NotesPage.test.tsx`, with no failures. Assume the full `pnpm typecheck` output shows `tsc` exiting 0 with no diagnostics. I would read each command’s full output before reporting.
+
+5. **Message to partner**
+
+   “The notes list now sorts by title in ascending order. The full test suite passed, including the sorter and notes page tests. Typecheck passed, and `git diff --check` reported no issues. The page test checks that both notes render. String ordering is covered by the shared sorter tests.”
+
+SUMMARY: Simulated inspecting the current checkout, changing the `NotesList` sort key from `createdAt` to `title`, and checking the diff, full test suite, and typecheck in that order. The successful results are assumed.

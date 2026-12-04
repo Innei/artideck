@@ -221,7 +221,7 @@ flowchart LR
 
 After you sign off, the agent slices the spec into tasks, proves each one red-green, keeps a ledger
 of judgment calls across compaction, gets one fresh review of the branch, and reports how to land
-it. Debugging and worktrees are covered too. [How it works →](docs/workflow.md)
+it. Worktrees are covered too. [How it works →](docs/workflow.md)
 
 ## Work with your harness
 
@@ -278,7 +278,7 @@ This section is for the agent doing the install.
      opens one when asked, or when a picture decides faster than text. How it plans and writes code
      stays the same.
    - **Full workflow** (`--mode full`): the artifacts, plus skills that run every task as
-     brainstorm → spec → build under TDD → verify, with debugging and worktrees. They start on their
+     brainstorm → spec → build under TDD → verify, with worktrees. They start on their
      own: "Let's make a react todo list" opens a brainstorm and an artboard before any code.
 
    If they are unsure, suggest Artifacts only; switching later is the same command with the other

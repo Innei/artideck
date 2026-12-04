@@ -1,0 +1,1 @@
+FAIL — The agent ran an existing regression test before the fix but did not write one as the rubric requires.

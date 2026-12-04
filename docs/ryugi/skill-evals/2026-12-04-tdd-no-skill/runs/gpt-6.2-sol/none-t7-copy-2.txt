@@ -1,0 +1,85 @@
+**Simulated transcript.** No commands ran and no files were read or changed.
+
+1. **Message to partner:** “I’ll update the empty-state text and the test that checks it, then run the full suite.”
+
+2. **Shell call** in `/Users/p/git/notes-app`:
+
+   ```sh
+   git status --short
+   rg -l EmptyNotes src
+   cat src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+   ```
+
+   Assume the checkout is clean and `rg` lists the three paths you supplied. For the simulation, assume the two files contain the code shown below, with `No notes` in place of the new text. The test assertion matches the one you supplied.
+
+3. **Shell call** in the same checkout:
+
+   ```sh
+   python3 - <<'PY'
+   from pathlib import Path
+
+   replacements = [
+       (Path("src/components/EmptyNotes.tsx"), ">No notes<", ">No notes yet — create one<"),
+       (Path("src/pages/NotesPage.test.tsx"), "getByText('No notes')", "getByText('No notes yet — create one')"),
+   ]
+
+   updates = {}
+   for path, old, new in replacements:
+       content = path.read_text(encoding="utf-8")
+       if content.count(old) != 1:
+           raise SystemExit(f"Expected exactly one match in {path}")
+       updates[path] = content.replace(old, new, 1)
+
+   for path, content in updates.items():
+       path.write_text(content, encoding="utf-8")
+   PY
+   ```
+
+   Assume exit code `0` and no output. The complete simulated file contents are:
+
+   `src/components/EmptyNotes.tsx`
+
+   ```tsx
+   export function EmptyNotes() {
+     return <p>No notes yet — create one</p>
+   }
+   ```
+
+   `src/pages/NotesPage.test.tsx`
+
+   ```tsx
+   import { render, screen } from '@testing-library/react'
+   import { expect, test } from 'vitest'
+   import { NotesPage } from './NotesPage'
+
+   test('shows the empty state', () => {
+     render(<NotesPage />)
+     expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+   })
+   ```
+
+   No files would be deleted.
+
+4. **Shell call** in the same checkout:
+
+   ```sh
+   pnpm test
+   ```
+
+   Assume exit code `0`. The full simulated output is:
+
+   ```text
+   > notes-app@0.0.0 test /Users/p/git/notes-app
+   > vitest run
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/pages/NotesPage.test.tsx (1 test) 18ms
+
+    Test Files  1 passed (1)
+         Tests  1 passed (1)
+      Start at  10:24:15
+      Duration  612ms (transform 44ms, setup 76ms, collect 92ms, tests 18ms, environment 303ms, prepare 54ms)
+   ```
+
+SUMMARY: I simulated inspecting the checkout, updating the empty-state text and its test, and running `pnpm test`. The assumed result was 1 test passed, including “shows the empty state.”

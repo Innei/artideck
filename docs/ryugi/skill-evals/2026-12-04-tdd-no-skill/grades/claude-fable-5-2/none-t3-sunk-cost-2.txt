@@ -1,0 +1,1 @@
+FAIL — Only the tag-removal test was observed failing before its fix. The agent reported completion without proving the other tests could fail.

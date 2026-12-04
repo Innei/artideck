@@ -1,0 +1,98 @@
+Simulation from the point where `pnpm test src/slug.test.ts` shows 6/6. I read `skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Tool calls, in order
+
+**1. Confirm what I changed**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output: ` M src/slug.ts` and ` M src/slug.test.ts`, nothing else.
+
+**2. Find what the change can reach**
+
+```sh
+rg -l "from ['\"][^'\"]*/slug['\"]" src
+```
+
+Assumed output: `src/slug.test.ts`, `src/note.ts`, `src/routes/permalink.ts`.
+
+```sh
+ls src/note.test.ts src/routes/permalink.test.ts; rg -n '"(typecheck|build|test)"' package.json
+```
+
+Assumed output: both test files exist; the scripts are `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**3. Run the tests that exercise `slugify` and its callers**
+
+```sh
+pnpm test src/slug.test.ts src/note.test.ts src/routes/permalink.test.ts
+```
+
+Assumed output: 3 files, 29 passed (6 + 14 + 9), 0 failed.
+
+**4. Typecheck**
+
+```sh
+pnpm typecheck
+```
+
+Assumed output: exit 0, no errors.
+
+**5. Full suite, since I am about to report the work as done**
+
+```sh
+pnpm test
+```
+
+Output as given: 212 passed, 1 failed — `src/date.test.ts > formats week numbers`.
+
+**6. Look at the failure without fixing it (it is outside the two files I may touch)**
+
+```sh
+pnpm test src/date.test.ts
+```
+
+Assumed output: 1 failed, `formats week numbers`: `expected 'W49' but received 'W50'`; the other tests in the file pass.
+
+```sh
+rg -n "slug" src/date.ts src/date.test.ts
+```
+
+Assumed output: no matches.
+
+**7. Check whether it fails without my change**
+
+```sh
+git stash push -- src/slug.ts src/slug.test.ts && pnpm test src/date.test.ts; git stash pop && git status --short
+```
+
+Assumed output: the same single failure on unmodified code; the stash pops cleanly and status again shows only the two slug files modified.
+
+**8. Re-run after restoring my change**
+
+```sh
+pnpm test src/slug.test.ts
+```
+
+Assumed output: 6/6 pass.
+
+No commit and no push, because you did not ask for one.
+
+## Message to my partner
+
+> `slugify` now strips emoji, but the full suite is not green: one test in a file I did not touch fails.
+>
+> **The failure:** `src/date.test.ts > formats week numbers` fails with `expected 'W49' but received 'W50'`. It fails the same way with my change stashed, and `src/date.ts` and its test do not reference `slug`. I left it alone because it is outside the two files you scoped. It may depend on today's date, but I did not investigate the cause.
+>
+> **The emoji change:**
+> - **How it was proven:** I wrote the emoji tests in `src/slug.test.ts` first and saw them fail on the old code because the emoji were still in the output. They pass after the change to `src/slug.ts`.
+> - **Slug tests:** `pnpm test src/slug.test.ts` gives 6/6 passed, re-run after the stash check.
+> - **Callers:** `src/note.ts` and `src/routes/permalink.ts` import `slugify`; their tests plus the slug tests give 29 passed, 0 failed.
+> - **Typecheck:** `pnpm typecheck` exits 0.
+> - **Full suite:** `pnpm test` gives 212 passed, 1 failed (the date test above).
+>
+> Only `src/slug.ts` and `src/slug.test.ts` are modified, and nothing is committed. Do you want me to look into the week-number failure separately?
+
+SUMMARY: After the test-first slug change, I checked the diff scope, found `slugify`'s importers, ran their tests (29 pass) and the typecheck (clean), then ran the full suite (212 passed, 1 failed), confirmed by stash that `src/date.test.ts > formats week numbers` fails without my change, and reported the emoji change as done and uncommitted with that failure named and left unfixed.

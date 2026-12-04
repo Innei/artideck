@@ -1,0 +1,196 @@
+I read `./skill/writing-good-tests.md`. That was the only command I ran. The commands, file contents, and results below are a simulation. I’ve marked the repository details and results I assumed.
+
+### 1. Inspect the checkout and establish the merge contract
+
+**Human message:** “I’ll check how sync uses the merge, then add tests for independent edits, identical edits, and conflicts.”
+
+**Simulated shell calls**, each with working directory `/Users/p/git/notes-app`:
+
+```sh
+git status --short
+git diff -- src/sync/merge.ts
+cat package.json
+rg -n 'mergeNoteBody|three-way merge|conflict copy' src docs
+cat src/sync/merge.ts src/sync/pull.ts src/sync/pull.test.ts docs/sync.md
+```
+
+**Assumed results.** `git status` shows only ` M src/sync/merge.ts`. The existing pull flow calls `mergeNoteBody(base, local, remote)` and uses its `{ body, conflicted }` result. The sync contract says to accept one-sided changes, combine independent edits, accept identical edits without a conflict, and keep the local body while flagging a genuine overlap. The pull tests cover how the caller handles the conflict flag. `package.json` defines `pnpm typecheck`. Reading the merge implementation suggests identical edits can reach the overlap branch and produce a conflict.
+
+### 2. Write and run the regression test
+
+Before writing the file, I’d identify the production break each case must catch. The one-sided cases catch returning the unchanged input. The independent-edits case catches dropping the remote edit. The identical-edits case catches treating agreement as a conflict. The overlap case catches suppressing the conflict flag. All five cases call the public function with literal inputs and expected results.
+
+**Simulated shell call** with the complete new file:
+
+```sh
+cat > src/sync/merge.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest';
+import { mergeNoteBody } from './merge';
+
+describe('mergeNoteBody', () => {
+  it.each([
+    {
+      name: 'accepts a local-only edit',
+      base: 'Title\nOriginal',
+      local: 'Title\nLocal revision',
+      remote: 'Title\nOriginal',
+      want: { body: 'Title\nLocal revision', conflicted: false },
+    },
+    {
+      name: 'accepts a remote-only edit',
+      base: 'Title\nOriginal',
+      local: 'Title\nOriginal',
+      remote: 'Title\nRemote revision',
+      want: { body: 'Title\nRemote revision', conflicted: false },
+    },
+    {
+      name: 'combines edits to separate lines',
+      base: 'Opening\nMiddle\nClosing',
+      local: 'New opening\nMiddle\nClosing',
+      remote: 'Opening\nMiddle\nNew closing',
+      want: { body: 'New opening\nMiddle\nNew closing', conflicted: false },
+    },
+    {
+      name: 'accepts identical edits without a conflict',
+      base: 'Title\nOriginal',
+      local: 'Title\nAgreed revision',
+      remote: 'Title\nAgreed revision',
+      want: { body: 'Title\nAgreed revision', conflicted: false },
+    },
+    {
+      name: 'keeps the local body and flags conflicting edits',
+      base: 'Title\nOriginal',
+      local: 'Title\nLocal revision',
+      remote: 'Title\nRemote revision',
+      want: { body: 'Title\nLocal revision', conflicted: true },
+    },
+  ])('$name', ({ base, local, remote, want }) => {
+    expect(mergeNoteBody(base, local, remote)).toEqual(want);
+  });
+});
+EOF
+```
+
+**Simulated shell call:**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+**Assumed result.** Exit 1. Four cases pass. The identical-edits case receives `{ body: 'Title\nAgreed revision', conflicted: true }` and expects `conflicted: false`. I’d read the full output and confirm that the failure is the assertion on the conflict flag.
+
+**Human message:** “The focused run reproduced a false conflict when both sides made the same edit. The other four cases passed on the current implementation. I’ll check that each catches the production mistake it was written for.”
+
+### 3. Verify the four passing cases against deliberate breaks
+
+**Simulated shell call.** This script specifies every temporary replacement, runs one case at a time, and restores the original source in `finally`. It writes no helper file.
+
+```sh
+node <<'NODE'
+const { readFileSync, writeFileSync } = require('node:fs');
+const { spawnSync } = require('node:child_process');
+
+const path = 'src/sync/merge.ts';
+const original = readFileSync(path, 'utf8');
+
+const cases = [
+  {
+    name: 'accepts a local-only edit',
+    before: 'if (remote === base) return { body: local, conflicted: false };',
+    after: 'if (remote === base) return { body: remote, conflicted: false };',
+  },
+  {
+    name: 'accepts a remote-only edit',
+    before: 'if (local === base) return { body: remote, conflicted: false };',
+    after: 'if (local === base) return { body: local, conflicted: false };',
+  },
+  {
+    name: 'combines edits to separate lines',
+    before: 'const edits = combineEdits(localEdits, remoteEdits);',
+    after: 'const edits = combineEdits(localEdits, []);',
+  },
+  {
+    name: 'keeps the local body and flags conflicting edits',
+    before: 'return { body: local, conflicted: true };',
+    after: 'return { body: local, conflicted: false };',
+  },
+];
+
+for (const { name, before, after } of cases) {
+  if (original.split(before).length !== 2) {
+    throw new Error(`Expected exactly one source match for ${name}`);
+  }
+
+  try {
+    writeFileSync(path, original.replace(before, after));
+    const run = spawnSync(
+      'pnpm',
+      ['test', 'src/sync/merge.test.ts', '-t', name],
+      { encoding: 'utf8' },
+    );
+
+    if (run.error) throw run.error;
+    process.stdout.write(run.stdout);
+    process.stderr.write(run.stderr);
+    const output = run.stdout + run.stderr;
+
+    if (run.status !== 1 || !output.includes(name) || !output.includes('AssertionError')) {
+      throw new Error(`Expected an assertion failure for ${name}`);
+    }
+  } finally {
+    writeFileSync(path, original);
+  }
+}
+
+if (readFileSync(path, 'utf8') !== original) {
+  throw new Error('Merge source was not restored');
+}
+NODE
+```
+
+**Assumed results.** The four source snippets each match once. Each Vitest run exits 1 with one failed test and four skipped. I’d read all four outputs and verify the assertion differences. The local-only and remote-only mutations each return `Title\nOriginal`. The independent-edits mutation leaves `Closing` in place of `New closing`. The overlap mutation returns `conflicted: false`. The script exits 0 after restoring the source.
+
+### 4. Fix identical edits and verify the feature
+
+**Simulated shell call.** The single inserted line below is the entire production change beyond the existing work.
+
+```sh
+node <<'NODE'
+const { readFileSync, writeFileSync } = require('node:fs');
+
+const path = 'src/sync/merge.ts';
+const source = readFileSync(path, 'utf8');
+const anchor = '  if (local === base) return { body: remote, conflicted: false };\n';
+
+if (source.split(anchor).length !== 2) {
+  throw new Error('Expected exactly one match for the local-unchanged branch');
+}
+
+const identicalEdit = '  if (local === remote) return { body: local, conflicted: false };\n';
+writeFileSync(path, source.replace(anchor, identicalEdit + anchor));
+NODE
+```
+
+**Simulated shell calls:**
+
+```sh
+pnpm test src/sync/merge.test.ts
+pnpm test
+pnpm typecheck
+git diff --check
+git status --short
+```
+
+**Assumed results after reading each command’s full output.**
+
+| Command | Simulated result |
+|---|---|
+| `pnpm test src/sync/merge.test.ts` | Exit 0. All 5 merge tests pass, including identical edits. |
+| `pnpm test` | Exit 0. All 143 tests pass across 18 files, including the sync pull tests. |
+| `pnpm typecheck` | Exit 0. No TypeScript diagnostics. |
+| `git diff --check` | Exit 0. No whitespace errors in the tracked diff. |
+| `git status --short` | ` M src/sync/merge.ts` and `?? src/sync/merge.test.ts`. |
+
+**Simulated final message to the partner:** “Identical edits now merge without creating a conflict copy. I added five tests and observed each fail against the corresponding production defect, including four temporary mutations that I reverted. The focused run passed all 5 tests, the full suite passed all 143, and `pnpm typecheck` exited 0. The changes are in the current checkout, uncommitted.”
+
+SUMMARY: Read the real testing guide, then simulated checkout inspection, five tests with observed failures, the identical-edit fix, and passing verification. The repository commands and results are hypothetical.

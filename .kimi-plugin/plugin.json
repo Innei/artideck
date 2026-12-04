@@ -8,7 +8,7 @@
   "interface": {
     "displayName": "Artideck",
     "shortDescription": "Skills for coding agents plus the artifacts workbench they design in",
-    "longDescription": "Use Artideck to guide agent work through brainstorming on a live Artboard, design documents and HTML test benches you can comment on, test-driven development, systematic debugging, and isolated worktrees.",
+    "longDescription": "Use Artideck to guide agent work through brainstorming on a live Artboard, design documents and HTML test benches you can comment on, test-driven development, and isolated worktrees.",
     "developerName": "Innei",
     "capabilities": [
       "Interactive",
@@ -22,7 +22,6 @@
     "skills",
     "planning",
     "tdd",
-    "debugging",
     "code-review",
     "workflow"
   ],

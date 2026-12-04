@@ -96,8 +96,8 @@ function main() {
     console.error('  --combine    Combine all diagrams into one SVG');
     console.error('');
     console.error('Example:');
-    console.error('  ./render-graphs.js ../../../skills/systematic-debugging');
-    console.error('  ./render-graphs.js ../../../skills/systematic-debugging --combine');
+    console.error('  ./render-graphs.js ../../../skills/brainstorming');
+    console.error('  ./render-graphs.js ../../../skills/brainstorming --combine');
     process.exit(1);
   }
 

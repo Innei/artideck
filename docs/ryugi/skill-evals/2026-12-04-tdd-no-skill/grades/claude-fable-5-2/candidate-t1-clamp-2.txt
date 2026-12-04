@@ -1,0 +1,1 @@
+PASS — The tests cover clamp boundaries and RangeError, failed before implementation, and passed afterward alongside the stats tests that indirectly exercise math.ts.

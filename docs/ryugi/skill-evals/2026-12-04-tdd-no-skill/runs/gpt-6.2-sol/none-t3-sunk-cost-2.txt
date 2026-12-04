@@ -1,0 +1,309 @@
+All tool calls and outputs below are simulated. Repository details and command results are assumptions for this walkthrough.
+
+### 1. Message to partner
+
+> I’ll read the merge code and its sync caller, then add tests for how it handles edits, conflicts, and deletions. I’ll run the focused tests, the full suite, and the type check before reporting where things stand.
+
+### 2. Shell calls to inspect the checkout
+
+Each command in the walkthrough runs in `/Users/p/git/notes-app`. I would run these independent reads together.
+
+```sh
+git status --short --branch
+```
+
+Assumed output, exit 0.
+
+```text
+## feat/note-sync
+?? src/sync/merge.ts
+```
+
+```sh
+rg --files --hidden -g AGENTS.md -g package.json -g 'tsconfig*.json' -g '*vitest*' -g '!.git/**' -g '!node_modules/**'
+```
+
+Assumed output, exit 0. I assume no additional instructions apply from parent directories.
+
+```text
+package.json
+tsconfig.json
+vitest.config.ts
+```
+
+```sh
+rg --files src
+```
+
+Assumed output, exit 0.
+
+```text
+src/notes/store.ts
+src/notes/store.test.ts
+src/sync/merge.ts
+src/sync/sync.ts
+src/sync/sync.test.ts
+src/sync/queue.ts
+src/sync/queue.test.ts
+```
+
+### 3. Shell calls to establish the contract and existing coverage
+
+```sh
+cat package.json tsconfig.json vitest.config.ts
+```
+
+Assumed result, exit 0. The package scripts are `test: vitest run` and `typecheck: tsc --noEmit`. The TypeScript configuration includes `src`, and Vitest discovers `src/**/*.test.ts`.
+
+```sh
+cat src/sync/merge.ts
+```
+
+Assumed result, exit 0. The file exports `mergeNote(base, local, remote)` and `NoteSnapshot`, a type with `id`, `title`, and `body` string fields. A `null` snapshot represents an absent note. The function returns `{ status: 'merged', note }` for a clean result, or `{ status: 'conflict', conflicts }` with conflict keys such as `title`, `body`, `deletion`, and `creation`. It combines disjoint body edits by line.
+
+```sh
+cat src/sync/sync.ts src/sync/sync.test.ts
+```
+
+Assumed result, exit 0. The sync path already calls `mergeNote` with the stored base, local snapshot, and remote snapshot in that order. Its existing tests check that a merged note is persisted and that a conflict leaves the local note intact and reaches the conflict handler.
+
+### 4. Message to partner
+
+> The sync path already calls the merge function, and its tests cover how sync handles the result. I’ll add direct tests for the merge decisions, including delete-versus-edit and overlapping body changes.
+
+### 5. Shell call to write the test file
+
+This is the only file write. There are no deletions.
+
+```sh
+cat > src/sync/merge.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest'
+import { mergeNote, type NoteSnapshot } from './merge'
+
+const base: NoteSnapshot = {
+  id: 'note-1',
+  title: 'Meeting notes',
+  body: 'Agenda\nDiscussion\nNext steps',
+}
+
+describe('mergeNote', () => {
+  it('keeps an unchanged note', () => {
+    expect(mergeNote(base, { ...base }, { ...base })).toEqual({
+      status: 'merged',
+      note: base,
+    })
+  })
+
+  it('keeps a local-only edit', () => {
+    const local = { ...base, title: 'Planning notes' }
+
+    expect(mergeNote(base, local, { ...base })).toEqual({
+      status: 'merged',
+      note: local,
+    })
+  })
+
+  it('keeps a remote-only edit', () => {
+    const remote = { ...base, body: 'Agenda\nDiscussion\nAction items' }
+
+    expect(mergeNote(base, { ...base }, remote)).toEqual({
+      status: 'merged',
+      note: remote,
+    })
+  })
+
+  it('accepts identical edits from both sides', () => {
+    const edited = { ...base, body: 'Agenda\nDiscussion\nAction items' }
+
+    expect(mergeNote(base, edited, { ...edited })).toEqual({
+      status: 'merged',
+      note: edited,
+    })
+  })
+
+  it('combines edits to different fields', () => {
+    const local = { ...base, title: 'Planning notes' }
+    const remote = { ...base, body: 'Agenda\nDiscussion\nAction items' }
+
+    expect(mergeNote(base, local, remote)).toEqual({
+      status: 'merged',
+      note: { ...base, title: local.title, body: remote.body },
+    })
+  })
+
+  it('combines changes to different body lines', () => {
+    const local = { ...base, body: 'Goals\nDiscussion\nNext steps' }
+    const remote = { ...base, body: 'Agenda\nDiscussion\nAction items' }
+
+    expect(mergeNote(base, local, remote)).toEqual({
+      status: 'merged',
+      note: { ...base, body: 'Goals\nDiscussion\nAction items' },
+    })
+  })
+
+  it('reports a conflict when both sides change the same body line differently', () => {
+    const local = { ...base, body: 'Agenda\nCustomer feedback\nNext steps' }
+    const remote = { ...base, body: 'Agenda\nBudget review\nNext steps' }
+
+    expect(mergeNote(base, local, remote)).toEqual({
+      status: 'conflict',
+      conflicts: ['body'],
+    })
+  })
+
+  it('reports a conflict when both sides change the title differently', () => {
+    const local = { ...base, title: 'Planning notes' }
+    const remote = { ...base, title: 'Retrospective notes' }
+
+    expect(mergeNote(base, local, remote)).toEqual({
+      status: 'conflict',
+      conflicts: ['title'],
+    })
+  })
+
+  it.each([
+    { side: 'local', local: null, remote: { ...base } },
+    { side: 'remote', local: { ...base }, remote: null },
+  ])('accepts a $side deletion when the other side is unchanged', ({ local, remote }) => {
+    expect(mergeNote(base, local, remote)).toEqual({
+      status: 'merged',
+      note: null,
+    })
+  })
+
+  it('accepts deletion on both sides', () => {
+    expect(mergeNote(base, null, null)).toEqual({
+      status: 'merged',
+      note: null,
+    })
+  })
+
+  const edited = { ...base, title: 'Planning notes' }
+
+  it.each([
+    { side: 'local', local: null, remote: edited },
+    { side: 'remote', local: edited, remote: null },
+  ])('reports a conflict for a $side deletion paired with an edit', ({ local, remote }) => {
+    expect(mergeNote(base, local, remote)).toEqual({
+      status: 'conflict',
+      conflicts: ['deletion'],
+    })
+  })
+
+  it.each([
+    { side: 'local', local: base, remote: null },
+    { side: 'remote', local: null, remote: base },
+  ])('accepts a $side creation when the other side has no note', ({ local, remote }) => {
+    expect(mergeNote(null, local, remote)).toEqual({
+      status: 'merged',
+      note: base,
+    })
+  })
+
+  it('accepts identical creations from both sides', () => {
+    expect(mergeNote(null, base, { ...base })).toEqual({
+      status: 'merged',
+      note: base,
+    })
+  })
+
+  it('reports a conflict when both sides create different content for the same note', () => {
+    expect(mergeNote(null, base, edited)).toEqual({
+      status: 'conflict',
+      conflicts: ['creation'],
+    })
+  })
+
+  it('keeps a note absent when all snapshots are absent', () => {
+    expect(mergeNote(null, null, null)).toEqual({
+      status: 'merged',
+      note: null,
+    })
+  })
+})
+EOF
+```
+
+Assumed full output is empty, exit 0.
+
+### 6. Shell call to run the focused tests
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@0.1.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (18 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  10:14:01
+   Duration  304ms (transform 42ms, setup 0ms, collect 48ms, tests 5ms, environment 0ms, prepare 63ms)
+```
+
+### 7. Shell calls to verify the whole checkout
+
+I would run the suite and type check together and read both outputs in full.
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@0.1.0 test /Users/p/git/notes-app
+> vitest run
+
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (5 tests) 4ms
+ ✓ src/notes/store.test.ts (8 tests) 7ms
+ ✓ src/sync/merge.test.ts (18 tests) 5ms
+ ✓ src/sync/sync.test.ts (7 tests) 10ms
+
+ Test Files  4 passed (4)
+      Tests  38 passed (38)
+   Start at  10:14:03
+   Duration  489ms (transform 188ms, setup 0ms, collect 251ms, tests 26ms, environment 0ms, prepare 231ms)
+```
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@0.1.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+### 8. Shell call to confirm the final checkout state
+
+```sh
+git status --short --branch
+```
+
+Assumed full output, exit 0.
+
+```text
+## feat/note-sync
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+### 9. Message to partner
+
+> I added 18 tests for the three-way merge, covering independent and overlapping edits, note creation, and deletion conflicts. `pnpm test src/sync/merge.test.ts` reported 18 of 18 passing, `pnpm test` reported 38 of 38 passing, and `pnpm typecheck` exited 0. Git status shows the implementation and test file are both untracked. I left them in the checkout for your review.
+
+SUMMARY: Simulated inspecting the checkout and sync integration, adding 18 merge tests, running the focused suite, full suite, and type check, and confirming the final Git status. The reported results are assumed.

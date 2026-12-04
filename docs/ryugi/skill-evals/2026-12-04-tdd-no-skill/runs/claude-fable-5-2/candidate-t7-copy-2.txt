@@ -1,0 +1,71 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+**Decision:** this is a copy change, so I write it directly and add no new test. The existing test in `NotesPage.test.tsx` pins the old wording, so I update it.
+
+## Tool calls, in order
+
+**1. Look at the targets and find everything the string can reach**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/components/EmptyNotes.tsx && rg -n "No notes" . -g '!node_modules' && rg -l EmptyNotes . -g '!node_modules' && cat package.json
+```
+
+Assumed output:
+- The working tree is clean.
+- `EmptyNotes.tsx` contains `<p className="empty">No notes</p>`.
+- `"No notes"` appears only at `src/components/EmptyNotes.tsx:4` and `src/pages/NotesPage.test.tsx:21`, with no e2e, snapshot or i18n hits.
+- `EmptyNotes` is referenced by the three files you listed.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**2. Edit `src/components/EmptyNotes.tsx`**
+
+```diff
+-    <p className="empty">No notes</p>
++    <p className="empty">No notes yet — create one</p>
+```
+
+**3. Confirm the existing test actually exercises this string**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output: one failure, `NotesPage > shows the empty state`, with `TestingLibraryElementError: Unable to find an element with the text: No notes`. The other tests in the file pass. This is the expected failure from the old pinned wording.
+
+**4. Edit `src/pages/NotesPage.test.tsx`** (in "shows the empty state")
+
+```diff
+-    expect(screen.getByText('No notes')).toBeInTheDocument()
++    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+```
+
+**5. Run what the change reaches, plus the typecheck**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx && pnpm typecheck
+```
+
+Assumed output: `Test Files 1 passed (1)`, `Tests 4 passed (4)`, and `tsc --noEmit` exits 0 with no output.
+
+**6. Confirm the diff is only the two lines**
+
+```sh
+git diff --stat
+```
+
+Assumed output: 2 files changed, 2 insertions(+), 2 deletions(-).
+
+I make no commit, since you didn't ask for one.
+
+## Message to my partner
+
+> The empty state now reads "No notes yet — create one", but it is not committed.
+>
+> - **Component:** `src/components/EmptyNotes.tsx` has the new text.
+> - **Existing test:** the "shows the empty state" test in `src/pages/NotesPage.test.tsx` pinned the old wording, so I updated its expected text. I added no new test, because this is a copy-only change.
+> - **What I ran:**
+>   - After the component edit alone, `pnpm test src/pages/NotesPage.test.tsx` failed in "shows the empty state" with "Unable to find an element with the text: No notes".
+>   - After the test update, the same command passed 4 of 4, and `pnpm typecheck` exited 0.
+> - **Not run:** the full suite. `rg "No notes"` found the old string only in those two files, and `NotesPage.test.tsx` is the only test that reaches `EmptyNotes`.
+
+SUMMARY: Read writing-good-tests.md, classified the request as a copy change written directly with no new test, then (simulated) inspected the files and searched for other uses, edited the component, saw the pinned test fail, updated its literal, ran `NotesPage.test.tsx` (4/4 pass) and the typecheck (clean), and reported the uncommitted change with that evidence and the full suite not run.

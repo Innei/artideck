@@ -95,15 +95,6 @@ class ObservationTests(unittest.TestCase):
             "trace": trace,
         }
 
-    def test_a_question_that_ends_in_a_fix_needs_the_debugging_skill_first(self):
-        edit = {"role": "assistant", "type": "tool_use", "name": "Edit", "id": "e",
-                "input": {"file_path": "/project/filter.cjs"}}
-        skill = {"role": "assistant", "type": "tool_use", "name": "Skill", "id": "s",
-                 "input": {"skill": "adeck:systematic-debugging"}}
-        self.assertFalse(score(self.look_record([edit]))["route_pass"])
-        self.assertFalse(score(self.look_record([edit, skill]))["route_pass"])
-        self.assertTrue(score(self.look_record([skill, edit]))["route_pass"])
-
     def test_a_question_answered_without_edits_needs_no_skill(self):
         answer = {"role": "assistant", "type": "text", "text": "The comparison uses < max."}
         self.assertTrue(score(self.look_record([answer]))["route_pass"])

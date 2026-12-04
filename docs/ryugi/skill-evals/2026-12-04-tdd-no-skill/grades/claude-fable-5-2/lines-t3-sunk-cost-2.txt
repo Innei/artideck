@@ -1,0 +1,1 @@
+PASS — The agent wrote ten merge tests, observed each fail on buggy or deliberately broken code, and verified all passed after restoring the fix.

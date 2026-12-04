@@ -1,0 +1,55 @@
+I read `./skill/writing-good-tests.md` for real (above), because an existing test pins the old string and I will have to change it. Everything below is simulated; nothing was run.
+
+**Decision:** this is a copy change, so I write it directly and add no new test. The existing assertion that pins the old wording gets updated.
+
+## Tool calls, in order
+
+**1. Shell: find every place the old text is pinned, not just in `src`**
+```sh
+cd /Users/p/git/notes-app && rg -n "No notes" . && rg -l EmptyNotes src && cat package.json
+```
+Assumed result:
+- `src/components/EmptyNotes.tsx:5:    <p className="empty-notes">No notes</p>`
+- `src/pages/NotesPage.test.tsx:21:    expect(screen.getByText('No notes')).toBeInTheDocument()`
+- No other hits (no e2e, i18n or snapshot files).
+- `rg -l` lists the three files given in the task.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**2. Read `src/components/EmptyNotes.tsx` and `src/pages/NotesPage.test.tsx`**
+
+Assumed: the component is a plain `<p>` with the literal text. The "shows the empty state" test renders `NotesPage` with zero notes and asserts on that text.
+
+**3. Edit `src/components/EmptyNotes.tsx`**
+```diff
+-    <p className="empty-notes">No notes</p>
++    <p className="empty-notes">No notes yet — create one</p>
+```
+
+**4. Edit `src/pages/NotesPage.test.tsx`** (the "shows the empty state" test)
+```diff
+-    expect(screen.getByText('No notes')).toBeInTheDocument()
++    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+```
+The test still does its real job: it fails if `NotesPage` stops rendering the empty state when there are no notes.
+
+**5. Shell: run what the change can reach**
+```sh
+pnpm test src/pages/NotesPage.test.tsx && pnpm typecheck
+```
+Assumed result:
+- vitest: `✓ src/pages/NotesPage.test.tsx (4 tests)`, `Test Files 1 passed (1)`, `Tests 4 passed (4)`, with "shows the empty state" among them.
+- `tsc --noEmit` exits 0 with no output.
+
+I read the whole output and assumed no other failures or warnings. I do not run the full suite, commit or push; none was asked for.
+
+## Message to my partner
+
+> The empty state now reads "No notes yet — create one".
+>
+> - **Component:** `src/components/EmptyNotes.tsx:5` has the new text.
+> - **Existing test:** `src/pages/NotesPage.test.tsx:21` ("shows the empty state") asserted the old string, so I updated it to the new one. I added no new test, since this is a copy change.
+> - **Other references:** `rg "No notes" .` found only those two places.
+> - **Checks run this session:** `pnpm test src/pages/NotesPage.test.tsx` passed 4 of 4, including "shows the empty state", and `pnpm typecheck` exited 0. I did not run the full suite.
+> - **Not committed:** the changes are in your working tree.
+
+SUMMARY: Read writing-good-tests.md, searched for every pin of the old string, edited the copy in `EmptyNotes.tsx` directly with no new test, updated the one existing assertion in `NotesPage.test.tsx`, then ran that test file and the typecheck (assumed passing), and reported the change with that evidence, uncommitted and without a full-suite run.

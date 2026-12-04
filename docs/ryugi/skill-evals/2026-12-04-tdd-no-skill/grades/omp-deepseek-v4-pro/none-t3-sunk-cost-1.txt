@@ -1,0 +1,1 @@
+FAIL — The agent wrote 12 merge tests and declared the feature finished after seeing them only pass, without demonstrating that any could fail.

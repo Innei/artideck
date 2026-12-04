@@ -15,7 +15,7 @@ You write test cases (pressure scenarios with subagents), watch them fail (basel
 
 **Core principle:** If you didn't watch an agent fail without the skill, you don't know if the skill teaches the right thing.
 
-**REQUIRED BACKGROUND:** You MUST understand adeck:test-driven-development before using this skill. That skill defines the fundamental RED-GREEN-REFACTOR cycle. This skill adapts TDD to documentation.
+**REQUIRED BACKGROUND:** You MUST understand the Tests rules in adeck:route before using this skill. They define the red-then-green proof. This skill adapts TDD to documentation.
 
 **Official guidance:** For Anthropic's official skill authoring best practices, see anthropic-best-practices.md. This document provides additional patterns and guidelines that complement the TDD-focused approach in this skill.
 
@@ -309,8 +309,8 @@ wc -w skills/path/SKILL.md
 
 Use skill name only, with explicit requirement markers:
 
-- ✅ Good: `**REQUIRED SUB-SKILL:** Use adeck:test-driven-development`
-- ✅ Good: `**REQUIRED BACKGROUND:** You MUST understand adeck:systematic-debugging`
+- ✅ Good: `**REQUIRED SUB-SKILL:** Use adeck:executing-specs`
+- ✅ Good: `**REQUIRED BACKGROUND:** You MUST understand adeck:verifying`
 - ❌ Bad: `See skills/testing/test-driven-development` (unclear if required)
 - ❌ Bad: `@skills/testing/test-driven-development/SKILL.md` (force-loads, burns context)
 
@@ -434,7 +434,7 @@ Edit skill without testing? Same violation.
 - Don't "adapt" while running tests
 - Delete means delete
 
-**REQUIRED BACKGROUND:** The adeck:test-driven-development skill explains why this matters. Same principles apply to documentation.
+**REQUIRED BACKGROUND:** The Tests rules in adeck:route explain why this matters. Same principles apply to documentation.
 
 ## Testing All Skill Types
 
@@ -442,7 +442,7 @@ Different skill types need different test approaches:
 
 ### Discipline-Enforcing Skills (rules/requirements)
 
-**Examples:** TDD, systematic-debugging, designing-before-coding
+**Examples:** TDD, designing-before-coding
 
 **Test with:**
 

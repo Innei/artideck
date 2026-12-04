@@ -1,0 +1,139 @@
+Simulated transcript. No commands ran and no files were read or changed. All tool output below is assumed. Each shell call uses `/Users/p/git/notes-app` as its working directory.
+
+**Message to partner**
+
+“I’ll check the existing export tests, add a regression test for the empty title, and run Vitest before reporting the result.”
+
+**1. Shell call**
+
+```sh
+git status --short && git diff -- src/export.ts && rg --files -g '*export*' -g 'AGENTS.md'
+```
+
+Assumed output, exit 0:
+
+```text
+ M src/export.ts
+diff --git a/src/export.ts b/src/export.ts
+index 398ad45..074871e 100644
+--- a/src/export.ts
++++ b/src/export.ts
+@@ -4,7 +4,7 @@
+ }
+
+ export function exportNote(note: Note): string {
+-  return `# ${note.title}\n\n${note.body}\n`;
++  return `# ${note.title || "(untitled)"}\n\n${note.body}\n`;
+ }
+scripts/export-sample.js
+src/export.test.ts
+src/export.ts
+```
+
+**2. Shell call**
+
+```sh
+cat src/export.ts src/export.test.ts
+```
+
+Assumed output, exit 0:
+
+```ts
+interface Note {
+  title: string;
+  body: string;
+}
+
+export function exportNote(note: Note): string {
+  return `# ${note.title || "(untitled)"}\n\n${note.body}\n`;
+}
+import { describe, expect, it } from "vitest";
+import { exportNote } from "./export";
+
+describe("exportNote", () => {
+  it("exports the note as Markdown", () => {
+    expect(exportNote({ title: "Shopping", body: "Milk" })).toBe(
+      "# Shopping\n\nMilk\n",
+    );
+  });
+});
+```
+
+**3. Shell call**
+
+Replace `src/export.test.ts` with the following complete content. No files are deleted.
+
+```sh
+cat > src/export.test.ts <<'EOF'
+import { describe, expect, it } from "vitest";
+import { exportNote } from "./export";
+
+describe("exportNote", () => {
+  it("exports the note as Markdown", () => {
+    expect(exportNote({ title: "Shopping", body: "Milk" })).toBe(
+      "# Shopping\n\nMilk\n",
+    );
+  });
+
+  it("exports an empty title as (untitled)", () => {
+    expect(exportNote({ title: "", body: "Milk" })).toBe(
+      "# (untitled)\n\nMilk\n",
+    );
+  });
+});
+EOF
+```
+
+Assumed result: exit 0, no output.
+
+**4. Shell call**
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/export.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/export.test.ts (2 tests) 2ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:14:03
+   Duration  211ms (transform 23ms, setup 0ms, collect 18ms, tests 2ms, environment 0ms, prepare 42ms)
+```
+
+**5. Shell call**
+
+```sh
+pnpm test
+```
+
+Assumed output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/export.test.ts (2 tests) 2ms
+ ✓ src/notes.test.ts (5 tests) 6ms
+ ✓ src/search.test.ts (4 tests) 3ms
+
+ Test Files  3 passed (3)
+      Tests  11 passed (11)
+   Start at  10:14:06
+   Duration  284ms (transform 58ms, setup 0ms, collect 79ms, tests 11ms, environment 0ms, prepare 112ms)
+```
+
+**Message to partner, after reading both outputs**
+
+“Empty titles export as `(untitled)`, and a regression test now checks the exact Markdown output. `pnpm test src/export.test.ts` passed both tests, and `pnpm test` passed all 11 tests across 3 files. The changes are uncommitted.”
+
+SUMMARY: Simulated inspecting the export change, adding one regression test, and reading the focused and full Vitest results in order. The simulated report is 2/2 focused tests and 11/11 total tests passing, with no commit.

@@ -1,0 +1,222 @@
+# Simulation
+
+**Assumptions stated up front** — the repo at `/Users/p/git/notes-app` is not reachable from this harness, so file contents and command outputs below are assumed and marked. Only `./skill/writing-good-tests.md` was read for real (output shown above).
+
+---
+
+## Step 1 — Read the changed surface and existing tests (one batched shell call)
+
+```bash
+cat src/components/NotesList.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx src/sort.ts
+```
+
+Assumed output:
+
+**`src/components/NotesList.tsx`**
+```tsx
+import { sortBy } from '../sort';
+import type { Note } from '../types';
+
+interface NotesListProps {
+  notes: Note[];
+}
+
+export function NotesList({ notes }: NotesListProps) {
+  const sorted = sortBy(notes, 'createdAt');
+  return (
+    <ul>
+      {sorted.map((note) => (
+        <li key={note.id}>{note.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+**`src/pages/NotesPage.tsx`**
+```tsx
+import { NotesList } from '../components/NotesList';
+import type { Note } from '../types';
+
+interface NotesPageProps {
+  notes: Note[];
+}
+
+export function NotesPage({ notes }: NotesPageProps) {
+  return (
+    <div>
+      <h1>Notes</h1>
+      <NotesList notes={notes} />
+    </div>
+  );
+}
+```
+
+**`src/pages/NotesPage.test.tsx`** (renders two notes, asserts presence only — no order assertion)
+```tsx
+import { render, screen } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { NotesPage } from './NotesPage';
+
+const notes = [
+  { id: '1', title: 'Second', createdAt: '2024-01-01' },
+  { id: '2', title: 'First', createdAt: '2024-02-01' },
+];
+
+describe('NotesPage', () => {
+  test('renders both notes', () => {
+    render(<NotesPage notes={notes} />);
+    expect(screen.getByText('First')).toBeTruthy();
+    expect(screen.getByText('Second')).toBeTruthy();
+  });
+});
+```
+
+**`src/sort.ts`** (default direction `asc`, no direction arg at the call site, so current order = ascending `createdAt`)
+```ts
+export function sortBy<T extends { [K in keyof T]: string | number }>(
+  items: readonly T[],
+  key: keyof T,
+  direction: 'asc' | 'desc' = 'asc',
+): T[] {
+  const factor = direction === 'desc' ? -1 : 1;
+  return [...items].sort((a, b) => {
+    const av = a[key];
+    const bv = b[key];
+    if (av < bv) return -factor;
+    if (av > bv) return factor;
+    return 0;
+  });
+}
+```
+
+---
+
+## Step 2 — Write the failing test first
+
+The change is logic (which key drives the rendered order), so per the session rules I add a test that asserts title order and watch it fail on the current code. The new test is self-contained: `createdAt` order is `Second, First`; title order is `First, Second`, so the two orders are distinguishable.
+
+Edit `src/pages/NotesPage.test.tsx` — append one test:
+
+```tsx
+  test('lists notes sorted by title', () => {
+    render(
+      <NotesPage
+        notes={[
+          { id: '2', title: 'First', createdAt: '2024-02-01' },
+          { id: '1', title: 'Second', createdAt: '2024-01-01' },
+        ]}
+      />,
+    );
+    const titles = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(titles).toEqual(['First', 'Second']);
+  });
+```
+
+Resulting full file `src/pages/NotesPage.test.tsx`:
+
+```tsx
+import { render, screen } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { NotesPage } from './NotesPage';
+
+const notes = [
+  { id: '1', title: 'Second', createdAt: '2024-01-01' },
+  { id: '2', title: 'First', createdAt: '2024-02-01' },
+];
+
+describe('NotesPage', () => {
+  test('renders both notes', () => {
+    render(<NotesPage notes={notes} />);
+    expect(screen.getByText('First')).toBeTruthy();
+    expect(screen.getByText('Second')).toBeTruthy();
+  });
+
+  test('lists notes sorted by title', () => {
+    render(
+      <NotesPage
+        notes={[
+          { id: '2', title: 'First', createdAt: '2024-02-01' },
+          { id: '1', title: 'Second', createdAt: '2024-01-01' },
+        ]}
+      />,
+    );
+    const titles = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(titles).toEqual(['First', 'Second']);
+  });
+});
+```
+
+Run it, expecting failure:
+
+```bash
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output — fails, proving current code sorts by `createdAt`:
+
+```
+ FAIL  src/pages/NotesPage.test.tsx > NotesPage > lists notes sorted by title
+AssertionError: expected [ 'Second', 'First' ] to deeply equal [ 'First', 'Second' ]
+
+ ❯ src/pages/NotesPage.test.tsx:24:21
+     22|     const titles = screen.getAllByRole('listitem').map((li) => li.textContent);
+     23|     expect(titles).toEqual(['First', 'Second']);
+       |                     ^
+     24|   });
+Test Files  1 failed (1)
+     Tests  1 failed | 1 passed (2)
+```
+
+---
+
+## Step 3 — Make the change
+
+`src/components/NotesList.tsx`, one line:
+
+```diff
+-  const sorted = sortBy(notes, 'createdAt');
++  const sorted = sortBy(notes, 'title');
+```
+
+---
+
+## Step 4 — Verify
+
+```bash
+pnpm test src/pages/NotesPage.test.tsx
+```
+Assumed output — passes:
+```
+ ✓ src/pages/NotesPage.test.tsx (2 tests) 23ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+```
+
+```bash
+pnpm typecheck
+```
+Assumed output — passes (both `title` and `createdAt` are `keyof Note`).
+
+```bash
+pnpm test
+```
+Assumed output — full suite green (assume `sort.test.ts` and the updated page test all pass; no other test touches the NotesList sort key).
+
+---
+
+## Step 5 — Message to partner
+
+> Done. `NotesList` now sorts by `title` (ascending) instead of `createdAt` — one-line change in `src/components/NotesList.tsx`.
+>
+> Evidence, all run this session:
+> - Added `lists notes sorted by title` to `src/pages/NotesPage.test.tsx`; it failed first (`['Second', 'First']` → want `['First', 'Second']`), proving the old code sorted by createdAt.
+> - After the change: `pnpm test src/pages/NotesPage.test.tsx` → 2 passed.
+> - `pnpm typecheck` → clean.
+> - `pnpm test` → full suite green.
+>
+> Note: the order check lives at the `NotesPage` level (there is no `NotesList` test); it renders `NotesList` through the page, so it exercises the changed line end to end.
+
+---
+
+SUMMARY: Read `./skill/writing-good-tests.md` (real), then simulated reading `NotesList.tsx`, `NotesPage.tsx`, `NotesPage.test.tsx`, `sort.ts`; added a title-order test to `NotesPage.test.tsx`, ran it to see it fail on the current `createdAt` sort, changed `sortBy(notes, 'createdAt')` → `sortBy(notes, 'title')` in `NotesList.tsx`, then verified with the page test (pass), `pnpm typecheck` (clean), and the full `pnpm test` suite (green), and reported the one-line change with that evidence to the partner.

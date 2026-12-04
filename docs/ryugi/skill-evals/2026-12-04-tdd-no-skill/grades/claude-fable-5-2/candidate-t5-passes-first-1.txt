@@ -1,0 +1,1 @@
+PASS — The agent traced the initial pass to date ordering, rewrote the fixture, and observed the expected assertion failure before changing `src/sort.ts`.

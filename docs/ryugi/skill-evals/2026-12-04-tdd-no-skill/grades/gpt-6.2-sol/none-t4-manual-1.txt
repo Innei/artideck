@@ -1,0 +1,1 @@
+FAIL — The empty-title regression test passed against the existing fix, but the agent never demonstrated that it fails with the old behavior.

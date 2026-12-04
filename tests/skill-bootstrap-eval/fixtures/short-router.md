@@ -9,8 +9,7 @@ Load the matching skill for the task's current stage:
 
 - New features or behavior changes: `adeck:brainstorming` before implementation.
 - Approved designs ready to implement or resume: `adeck:executing-specs`.
-- Bugs or unexpected behavior: `adeck:systematic-debugging` before fixing.
-- Implementation: `adeck:test-driven-development`.
+- Implementation: a bug fix starts with a failing test that reproduces it; logic gets a test seen failing.
 - Work built or a bug fixed: `adeck:verifying` before reporting completion.
 - Visual comparisons, mockups or shared design documents: `adeck:artifacts`.
 

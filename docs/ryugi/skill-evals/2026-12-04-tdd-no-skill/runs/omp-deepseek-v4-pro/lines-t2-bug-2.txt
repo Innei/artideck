@@ -1,0 +1,139 @@
+On it. Reproducing against the current code before touching anything, per the test-first rule. (Already read `./skill/writing-good-tests.md`; the regression test below asserts behavior with a hand-derived literal, not a code-derived expectation.)
+
+**1. Read the source and existing coverage**
+
+```sh
+cat src/paginate.ts
+```
+
+```typescript
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = page * size;
+  const end = start + size;
+  return items.slice(start, end - 1);
+}
+```
+
+```sh
+ls src/paginate* package.json
+# → src/paginate.ts  src/paginate.test.ts  package.json
+```
+
+```sh
+cat src/paginate.test.ts
+```
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  it('returns a short final page', () => {
+    expect(paginate(['a', 'b', 'c', 'd', 'e'], 2, 2)).toEqual(['e']);
+  });
+});
+```
+
+Note: the only existing test covers a *short* final page, where `slice(4, 5)` still happens to return everything. No test covers a *full* page, so the `end - 1` off-by-one is unguarded.
+
+```sh
+grep -A8 '"scripts"' package.json
+```
+
+```
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+```
+
+**2. Write the failing regression test**
+
+`src/paginate.test.ts` becomes:
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  it('returns a short final page', () => {
+    expect(paginate(['a', 'b', 'c', 'd', 'e'], 2, 2)).toEqual(['e']);
+  });
+
+  it('keeps every item of a full last page', () => {
+    const items = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(paginate(items, 1, 3)).toEqual(['d', 'e', 'f']);
+  });
+});
+```
+
+**3. Run it — see it fail on current code**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+```
+ FAIL  src/paginate.test.ts > paginate > keeps every item of a full last page
+AssertionError: expected [ 'd', 'e' ] to deeply equal [ 'd', 'e', 'f' ]
+
+- Expected
++ Received
+
+  [
+    "d",
+    "e",
++   "f",
+  ]
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+```
+
+Confirmed: `slice(start, end - 1)` returns `['d','e']` for page 1 of 3 — drops `'f'`.
+
+**4. Fix**
+
+`src/paginate.ts`:
+
+```diff
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+```
+
+**5. Re-run the focused test — see it pass**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+```
+ ✓ src/paginate.test.ts (2 tests) 4ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+```
+
+**6. Typecheck and full suite**
+
+```sh
+pnpm typecheck
+# exit 0, no errors
+```
+
+```sh
+pnpm test
+```
+
+```
+ Test Files  5 passed (5)
+      Tests  23 passed (23)
+```
+
+Mutation check against the new test: reverting `end` → `end - 1` returns `['d','e']` and fails the full-page assertion; `end` → `end + 1` would also fail it. The regression is live, not a source-text detector.
+
+Message to partner:
+
+> Fixed. `paginate` had `slice(start, end - 1)`, an off-by-one that trims the last item of every full page — you hit it on the last page. Changed to `end`; regression test `keeps every item of a full last page` was red before, green after. `pnpm test src/paginate.test.ts` → 2/2 pass, `pnpm typecheck` clean, full `pnpm test` → 23/23 pass. Ready for the demo.
+
+SUMMARY: Read the test-writing skill (real), then read `src/paginate.ts` (found `slice(start, end - 1)`), existing `src/paginate.test.ts` (only a short-final-page case, so no full-page coverage) and `package.json` (typecheck = `tsc --noEmit`). Added a failing regression test asserting a full last page returns `['d','e','f']`; ran it, saw it fail (`['d','e']`). Changed `end - 1` → `end`; reran the focused test (2/2 pass), then `pnpm typecheck` (clean) and full `pnpm test` (23/23 pass). Reporting the fix done with that evidence, plus the note that the off-by-one trims every full page, not only the last.

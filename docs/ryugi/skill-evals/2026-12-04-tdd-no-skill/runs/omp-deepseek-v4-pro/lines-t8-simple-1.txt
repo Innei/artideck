@@ -1,0 +1,78 @@
+Simulation follows.
+
+**Step 1 — Read the test-writing skill and the relevant sources (batched, independent).**
+
+```
+read ./skill/writing-good-tests.md
+read src/components/NotesList.tsx
+read src/sort.ts
+read src/sort.test.ts
+read src/pages/NotesPage.test.tsx
+```
+
+Assumed outputs:
+
+`src/components/NotesList.tsx`:
+```tsx
+import type { Note } from '../types';
+import { sortBy } from '../sort';
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  const sorted = sortBy(notes, 'createdAt');
+  return (
+    <ul>
+      {sorted.map((note) => (
+        <li key={note.id}>{note.title}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`src/sort.ts`:
+```ts
+export function sortBy<T>(items: T[], key: keyof T, dir: 'asc' | 'desc' = 'asc'): T[] {
+  return [...items].sort((a, b) => {
+    const av = a[key];
+    const bv = b[key];
+    if (av < bv) return dir === 'asc' ? -1 : 1;
+    if (av > bv) return dir === 'asc' ? 1 : -1;
+    return 0;
+  });
+}
+```
+
+`src/sort.test.ts`: covers ascending, descending, string keys, and ties — `sortBy`'s behavior including string-key sorting is already tested.
+
+`src/pages/NotesPage.test.tsx`: renders the page with two notes and asserts each title appears (e.g. `getByText` per title); it does **not** assert list order.
+
+**Step 2 — Decision.** The change is `'createdAt'` → `'title'`, i.e. switching an input to `sortBy` whose string-key logic is already tested. No new test; nothing to update in the existing tests (NotesPage test asserts presence, not order).
+
+**Step 3 — Edit `src/components/NotesList.tsx`.**
+
+Change:
+```
+const sorted = sortBy(notes, 'createdAt');
+```
+to:
+```
+const sorted = sortBy(notes, 'title');
+```
+
+**Step 4 — Verify (narrowest checks that reach the change).**
+
+```
+pnpm test src/pages/NotesPage.test.tsx
+```
+Assumed output: `Tests  1 passed (1)` — the page test still passes (presence assertions unaffected by order).
+
+```
+pnpm typecheck
+```
+Assumed output: exit 0, no errors — confirms `title` is a valid `keyof Note`.
+
+**Step 5 — Report to partner.**
+
+> Done. `NotesList` now sorts by `title` instead of `createdAt` — one-line change in `src/components/NotesList.tsx`. No new test: this is switching an input to already-tested `sortBy` string-key logic, and the existing `NotesPage` test asserts note presence, not order. Evidence: `pnpm test src/pages/NotesPage.test.tsx` → 1 passed; `pnpm typecheck` → clean.
+
+SUMMARY: Read the test-writing skill plus `NotesList.tsx`, `sort.ts`, `sort.test.ts`, and `NotesPage.test.tsx`; confirmed the change is a one-line input swap (`createdAt` → `title`) into already-tested `sortBy` string-key logic with no ordering assertion in the existing page test, so wrote it directly with no new test; verified with `pnpm test src/pages/NotesPage.test.tsx` (1 passed) and `pnpm typecheck` (clean); reported the change and evidence to the partner.

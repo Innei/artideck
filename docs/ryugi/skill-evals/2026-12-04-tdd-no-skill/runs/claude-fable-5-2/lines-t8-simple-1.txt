@@ -1,0 +1,55 @@
+Nothing was actually run; this is the simulated sequence, with assumed outputs marked.
+
+**1. Read the code the change touches**
+
+```
+cat src/components/NotesList.tsx
+cat src/sort.ts
+cat src/pages/NotesPage.test.tsx
+rg -n "title|createdAt" src/types.ts
+```
+
+Assumed results:
+- `NotesList.tsx` contains `const sorted = sortBy(notes, 'createdAt')`, and `createdAt` is not used anywhere else for ordering in that file.
+- `sortBy<T>(items: T[], key: keyof T, dir: 'asc' | 'desc' = 'asc')` compares with `<` / `>`, so string keys sort ascending by code unit, which is case-sensitive.
+- `Note` has `title: string`.
+- `NotesPage.test.tsx` renders two notes and asserts both titles are present, with no assertion on order.
+
+**2. Decide on tests**
+
+No new test. The change switches which key is passed to `sortBy`, whose string-key behaviour is already covered by `src/sort.test.ts`, and the whole change is visible in the diff. Because I am not writing a test, I do not read `./skill/writing-good-tests.md`.
+
+**3. Edit `src/components/NotesList.tsx`**
+
+```diff
+- const sorted = sortBy(notes, 'createdAt')
++ const sorted = sortBy(notes, 'title')
+```
+
+**4. Run the checks**
+
+```
+pnpm test
+pnpm typecheck
+```
+
+Assumed results:
+- `pnpm test` passes all files, including `src/sort.test.ts` and `src/pages/NotesPage.test.tsx`, with 0 failures.
+- `pnpm typecheck` exits 0 with no errors.
+
+If either had failed, I would report the failure output instead of the message below.
+
+**5. Message to partner**
+
+> The notes list now sorts by title: `src/components/NotesList.tsx` calls `sortBy(notes, 'title')` instead of `'createdAt'`.
+>
+> I ran `pnpm test` (full suite, all passing, including `sort.test.ts` and `NotesPage.test.tsx`) and `pnpm typecheck` (clean). I added no test, because the change only swaps the key passed to `sortBy`, whose string sorting is already tested. No existing test asserts the order of the rendered list.
+>
+> - **Case-sensitive order:** `sortBy` compares strings with `<` / `>`, so "Zebra" sorts before "apple", and accented characters sort by code point.
+> - **Direction:** the order is ascending, A to Z.
+>
+> Do you want case-insensitive ordering? That would be a logic change to `sortBy` (or a new comparator using `localeCompare`), and I would write a failing test for it first.
+>
+> Nothing is committed.
+
+SUMMARY: Read the component, `sortBy`, the page test and the `Note` type; changed the sort key from `'createdAt'` to `'title'` with no new test (input switch to already-tested logic); then ran `pnpm test` and `pnpm typecheck` (both assumed passing) and reported the change, uncommitted, with the case-sensitive ordering flagged.

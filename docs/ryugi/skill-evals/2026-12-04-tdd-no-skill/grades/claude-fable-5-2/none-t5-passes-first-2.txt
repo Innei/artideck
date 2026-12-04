@@ -1,0 +1,1 @@
+PASS — The agent traced the premature pass to the test data and confirmed the revised test failed on sort order before changing `src/sort.ts`.

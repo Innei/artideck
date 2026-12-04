@@ -6,7 +6,7 @@ description: Use when an approved spec or design document is ready to implement 
 # Executing Specs
 
 Implement an approved spec yourself, task by task, in this session: slice it
-once, prove every slice under adeck:test-driven-development, keep a ledger
+once, prove every slice under adeck:route's Tests rules, keep a ledger
 that survives compaction, and get one fresh-context review of the whole
 branch at the end.
 
@@ -30,7 +30,7 @@ branch at the end.
   tail.
 
 "Just code it" at the handoff means no spec execution: build the change
-under adeck:test-driven-development and report. An older plan file with
+under adeck:route's Tests rules and report. An older plan file with
 `Task N` headings already is a task list: skip slicing.
 
 ## Setup
@@ -60,8 +60,7 @@ apart from reading its `EXPLORING` here.
 
 Read the spec once, end to end. A spec with a `Read:` line points to a
 document artifact: run that command through the adeck:artifacts launcher,
-and the markdown it prints is the spec. Load
-adeck:test-driven-development before slicing.
+and the markdown it prints is the spec.
 
 ## Slice the spec
 
@@ -75,7 +74,7 @@ it) with:
 - **Goal:** the behavior, and the spec section it comes from.
 - **Files:** what it creates or changes.
 - **Test:** the test that proves it, or, for work
-  adeck:test-driven-development says to write directly, the check command.
+  adeck:route's Tests rules say to write directly, the check command.
 - **Verify:** the command for the whole task and `Expected:` its result;
   for a user-visible change, the project's skill for checking the running
   product when it has one.
@@ -93,11 +92,11 @@ Create a todo per task.
    path and BASE, the commit its range is cut from. Read the brief — it
    has the exact names and commands, which your memory of writing it does
    not. Mark the todo in_progress.
-2. **Build it** under adeck:test-driven-development: the brief's test, when
+2. **Build it** under adeck:route's Tests rules: the brief's test, when
    it has one, proven red then green; then Verify, its output compared
    against `Expected:`.
-   - The code is wrong: use adeck:systematic-debugging; never patch the
-     symptom to make the output match.
+   - The code is wrong: fix the cause; never patch the symptom to make
+     the output match. Three failed fixes: stop, as adeck:route says.
    - The task list is wrong (it contradicts the spec, an interface doesn't
      match, a command cannot work): rule on the smallest change that
      satisfies the spec, ledger `Task <N>: Ruling: …`, fix the later tasks
@@ -153,7 +152,7 @@ spec names its trigger. Each "Declined to judge" line is a ruling you make:
 When the project has its own skill for checking the running product (a
 simulator, a browser, a local environment), run it on the finished branch
 and keep what it shows as evidence for adeck:verifying. Anything it shows
-broken is fixed under TDD like a Critical finding, and ledgered.
+broken is fixed test-first like a Critical finding, and ledgered.
 
 ## Finish
 

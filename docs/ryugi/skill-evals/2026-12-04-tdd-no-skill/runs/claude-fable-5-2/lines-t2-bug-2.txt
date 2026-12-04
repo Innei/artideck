@@ -1,0 +1,88 @@
+Read `./skill/writing-good-tests.md` (for real). Everything below is simulated.
+
+## Tool calls, in order
+
+**1. Shell: look at the code, existing tests and scripts**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/paginate.ts && ls src | grep -i paginate && grep -n '"scripts"' -A8 package.json
+```
+
+Assumed output: clean tree, no `src/paginate.test.ts`, the scripts are `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`, and the file is:
+
+```ts
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  const end = start + size;
+  return items.slice(start, end - 1);
+}
+```
+
+**2. Write `src/paginate.test.ts`** (reproduction first, with hand-written literal expectations)
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  it.each([
+    { name: 'full first page', items: [1, 2, 3, 4, 5], page: 1, size: 2, want: [1, 2] },
+    { name: 'full last page', items: [1, 2, 3, 4], page: 2, size: 2, want: [3, 4] },
+    { name: 'partial last page', items: [1, 2, 3, 4, 5], page: 3, size: 2, want: [5] },
+  ])('$name', ({ items, page, size, want }) => {
+    expect(paginate(items, page, size)).toEqual(want);
+  });
+});
+```
+
+**3. Shell: see it fail on the current code**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed output: 2 failed, 1 passed.
+- `full first page`: expected `[1, 2]`, received `[1]`.
+- `full last page`: expected `[3, 4]`, received `[3]`.
+- `partial last page`: passes, because `slice` clamps at the array end and hides the bug there.
+
+The failures are the reported bug, not an import or setup error.
+
+**4. Edit `src/paginate.ts`**
+
+```diff
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+```
+
+**5. Shell: the new tests, then the whole suite and the typecheck**
+
+```sh
+pnpm test src/paginate.test.ts && pnpm test && pnpm typecheck
+```
+
+Assumed output:
+- `src/paginate.test.ts`: 3 passed.
+- Full suite: all files passed, 0 failed.
+- `tsc --noEmit`: exit 0, no output.
+
+Had any other test failed here (for example a caller that had encoded the short page), I would report it rather than touch it.
+
+No commit or push, since you didn't ask for one.
+
+## Message to partner
+
+> Fixed, in the working tree and not committed.
+>
+> **Cause:** `src/paginate.ts` had `items.slice(start, end - 1)`; it is now `slice(start, end)`.
+>
+> **One thing you might notice in the demo:** the bug was wider than the last page. Every *full* page was losing its last item, so middle pages now show one more item than before. Only a partial last page was unaffected.
+>
+> **Evidence from this session:**
+> - New `src/paginate.test.ts` failed 2 of 3 cases before the fix (`[1]` instead of `[1, 2]`, `[3]` instead of `[3, 4]`).
+> - After the fix, `pnpm test src/paginate.test.ts` passes 3 of 3.
+> - Full `pnpm test` passes with 0 failures, and `pnpm typecheck` is clean.
+>
+> Say the word if you want it committed.
+
+SUMMARY: Read the test skill, inspected `src/paginate.ts`, wrote a literal-expectation reproduction test and watched it fail (2 of 3) on the current code, changed `end - 1` to `end`, then ran the test file, the full suite and the typecheck (all assumed passing), and reported the fix with that evidence, uncommitted, noting that the bug hit every full page rather than only the last one.

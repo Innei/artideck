@@ -1,0 +1,1 @@
+FAIL — The clamp tests covered boundaries and RangeError, and the full suite passed, but the agent never demonstrated that the new tests could fail.

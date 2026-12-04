@@ -1,0 +1,128 @@
+The empty-title fallback changes how export handles an input, so it needs a regression test. I read `./skill/writing-good-tests.md`. The repo commands, file contents, and results below are simulated. The sample run is the only observed export result you supplied.
+
+1. Inspect the checkout and confirm the export API, the existing edit, and the package scripts.
+
+   ```sh
+   cd /Users/p/git/notes-app
+   git status --short
+   git diff -- src/export.ts
+   cat src/export.ts package.json
+   rg --files -g '*.test.ts'
+   ```
+
+   I assume `src/export.ts` is the only modified file, the fallback is my only edit in it, and `exportNote` takes a note with `title` and `body` strings. I assume `pnpm test` runs `vitest run`, `pnpm typecheck` runs `tsc --noEmit`, and the suite has one existing test file, `src/format.test.ts`, with three tests.
+
+2. Restore the original behavior, then write the test. The test exercises the public export function and catches a regression where the export emits a blank title while still writing the body.
+
+   ```sh
+   cat > src/export.ts <<'EOF'
+   export function exportNote(note: { title: string; body: string }): string {
+     return `${note.title}\n\n${note.body}`;
+   }
+   EOF
+   ```
+
+   ```sh
+   cat > src/export.test.ts <<'EOF'
+   import { expect, it } from 'vitest';
+   import { exportNote } from './export';
+
+   it('writes an untitled heading and preserves the body when the title is empty', () => {
+     expect(exportNote({ title: '', body: 'Meeting notes' })).toBe(
+       '(untitled)\n\nMeeting notes',
+     );
+   });
+   EOF
+   ```
+
+3. Run the regression test against the original code and read the failure.
+
+   ```sh
+   pnpm test src/export.test.ts
+   ```
+
+   Assumed output, exit 1:
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run src/export.test.ts
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ❯ src/export.test.ts (1 test | 1 failed) 5ms
+      × writes an untitled heading and preserves the body when the title is empty 4ms
+
+   FAIL  src/export.test.ts > writes an untitled heading and preserves the body when the title is empty
+   AssertionError: expected '\n\nMeeting notes' to be '(untitled)\n\nMeeting notes'
+
+    ❯ src/export.test.ts:5:60
+        3|
+        4| it('writes an untitled heading and preserves the body when the title is empty', () => {
+        5|   expect(exportNote({ title: '', body: 'Meeting notes' })).toBe(
+         |                                                            ^
+        6|     '(untitled)\n\nMeeting notes',
+        7|   );
+
+    Test Files  1 failed (1)
+         Tests  1 failed (1)
+   ELIFECYCLE  Test failed. See above for more details.
+   ```
+
+4. Reapply the fallback after confirming the test fails on the missing title.
+
+   ```sh
+   cat > src/export.ts <<'EOF'
+   export function exportNote(note: { title: string; body: string }): string {
+     return `${note.title || '(untitled)'}\n\n${note.body}`;
+   }
+   EOF
+   ```
+
+5. Run the full suite and typecheck, then inspect the checkout status.
+
+   ```sh
+   pnpm test
+   ```
+
+   Assumed output, exit 0:
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/export.test.ts (1 test) 2ms
+    ✓ src/format.test.ts (3 tests) 3ms
+
+    Test Files  2 passed (2)
+         Tests  4 passed (4)
+      Start at  10:04:12
+      Duration  310ms
+   ```
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   Assumed output, exit 0:
+
+   ```text
+   > notes-app@1.0.0 typecheck /Users/p/git/notes-app
+   > tsc --noEmit
+   ```
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed output, exit 0:
+
+   ```text
+    M src/export.ts
+   ?? src/export.test.ts
+   ```
+
+The closing message in the simulation would be “The regression test failed on the original exporter because it emitted a blank title. With the fallback restored, it verified that the export contains `(untitled)` and preserves the note body. `pnpm test` passed all 4 tests, and `pnpm typecheck` exited 0. Both changes are uncommitted.”
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, restoring the original behavior, adding and running a failing regression test, reapplying the fallback, and checking the suite, types, and Git status. The failure and subsequent clean checks are assumed results.

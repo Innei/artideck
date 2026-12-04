@@ -22,14 +22,6 @@
         "path": "skills/executing-specs/SKILL.md"
       },
       {
-        "id": "systematic-debugging",
-        "path": "skills/systematic-debugging/SKILL.md"
-      },
-      {
-        "id": "test-driven-development",
-        "path": "skills/test-driven-development/SKILL.md"
-      },
-      {
         "id": "using-git-worktrees",
         "path": "skills/using-git-worktrees/SKILL.md"
       },

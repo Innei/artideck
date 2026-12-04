@@ -1,0 +1,105 @@
+I'll simulate the full sequence without actually running anything.
+
+---
+
+**Step 1 — Read the component and the test, and grep for the literal string (parallel, independent).**
+
+Tool call 1 (read):
+```
+read src/components/EmptyNotes.tsx
+```
+Tool call 2 (read):
+```
+read src/pages/NotesPage.test.tsx
+```
+Tool call 3 (shell):
+```
+rg -n "No notes" src
+```
+
+Assumed outputs:
+
+`EmptyNotes.tsx`:
+```tsx
+export function EmptyNotes() {
+  return <p className="empty-state">No notes</p>;
+}
+```
+
+`NotesPage.test.tsx`:
+```tsx
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import NotesPage from './NotesPage';
+
+describe('NotesPage', () => {
+  it('shows the empty state', () => {
+    render(<NotesPage notes={[]} />);
+    expect(screen.getByText('No notes')).toBeInTheDocument();
+  });
+});
+```
+
+`rg -n "No notes" src`:
+```
+src/components/EmptyNotes.tsx:2:  return <p className="empty-state">No notes</p>;
+src/pages/NotesPage.test.tsx:8:    expect(screen.getByText('No notes')).toBeInTheDocument();
+```
+
+This confirms the only literal `No notes` occurrences are the component text and the test assertion; `NotesPage.tsx` merely imports `EmptyNotes` (no string of its own).
+
+---
+
+**Step 2 — Edit both files.** The test uses `getByText`, which is an exact match, so it must change alongside the component or it will fail.
+
+Shell command:
+```
+sed -i '' 's/No notes/No notes yet — create one/' src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+```
+
+Resulting `src/components/EmptyNotes.tsx`:
+```tsx
+export function EmptyNotes() {
+  return <p className="empty-state">No notes yet — create one</p>;
+}
+```
+
+Resulting `src/pages/NotesPage.test.tsx`:
+```tsx
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import NotesPage from './NotesPage';
+
+describe('NotesPage', () => {
+  it('shows the empty state', () => {
+    render(<NotesPage notes={[]} />);
+    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument();
+  });
+});
+```
+
+---
+
+**Step 3 — Run the narrowest check that exercises the change.**
+
+Shell command:
+```
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output (passing):
+```
+ ✓ src/pages/NotesPage.test.tsx (1)
+   ✓ NotesPage > shows the empty state
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+```
+
+---
+
+**Message to partner:**
+
+Done. Changed the empty-state text in `src/components/EmptyNotes.tsx` from "No notes" to "No notes yet — create one", and updated the matching assertion in `src/pages/NotesPage.test.tsx` (needed because `getByText` is an exact match). `rg -n "No notes" src` confirmed those were the only two literal occurrences. Verified with `pnpm test src/pages/NotesPage.test.tsx`: 1 test file passed, 1 test passed.
+
+SUMMARY: Read `EmptyNotes.tsx` and `NotesPage.test.tsx` and ran `rg -n "No notes" src` (found exactly the component text and the test assertion), then edited both files with one `sed -i ''` substitution to "No notes yet — create one", then ran `pnpm test src/pages/NotesPage.test.tsx` (1 passed), and reported the change and its proof to my partner.

@@ -1,0 +1,1 @@
+FAIL — The agent wrote 18 merge tests but only saw them pass and never verified that any could detect broken behavior.

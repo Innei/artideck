@@ -1,0 +1,96 @@
+**Message to partner:** I’ll simulate the copy edit and verification. I’ll read the test guidance before changing the existing assertion.
+
+1. **Real shell call** in the current workspace.
+
+   ```sh
+   cat ./skill/writing-good-tests.md
+   ```
+
+   Exit `0`. The guidance says to test behavior and avoid assertions that fail solely because exact wording changes.
+
+2. **Simulated shell call** in `/Users/p/git/notes-app`.
+
+   ```sh
+   rg -l EmptyNotes src
+   ```
+
+   Given result, exit `0`.
+
+   ```text
+   src/components/EmptyNotes.tsx
+   src/pages/NotesPage.tsx
+   src/pages/NotesPage.test.tsx
+   ```
+
+3. **Simulated shell call** in `/Users/p/git/notes-app`.
+
+   ```sh
+   cat src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+   ```
+
+   Assumed exit `0`. I’m assuming the files have the complete contents shown in the next call, with `<p>No notes</p>` and `screen.getByText('No notes')` in place of the updated lines.
+
+4. **Simulated shell call** in `/Users/p/git/notes-app`. This shows the full contents written to both files. The existing test still checks that the empty state renders and accepts changes to the prompt after “No notes.”
+
+   ```sh
+   cat > src/components/EmptyNotes.tsx <<'EOF'
+   export function EmptyNotes() {
+     return <p>No notes yet — create one</p>;
+   }
+   EOF
+   cat > src/pages/NotesPage.test.tsx <<'EOF'
+   import { render, screen } from '@testing-library/react';
+   import { describe, expect, it } from 'vitest';
+   import { NotesPage } from './NotesPage';
+
+   describe('NotesPage', () => {
+     it('shows the empty state', () => {
+       render(<NotesPage notes={[]} />);
+
+       expect(screen.getByText(/^No notes\b/)).toBeInTheDocument();
+     });
+   });
+   EOF
+   ```
+
+   Assumed exit `0` with no output. No files deleted.
+
+5. **Simulated shell call** in `/Users/p/git/notes-app`.
+
+   ```sh
+   pnpm test
+   ```
+
+   Assumed full output, exit `0`.
+
+   ```text
+   > notes-app@0.0.0 test /Users/p/git/notes-app
+   > vitest run
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/pages/NotesPage.test.tsx (1 test) 25ms
+    ✓ src/components/NoteCard.test.tsx (2 tests) 31ms
+
+    Test Files  2 passed (2)
+         Tests  3 passed (3)
+      Start at  10:00:00
+      Duration  1.14s
+   ```
+
+6. **Simulated shell call** in `/Users/p/git/notes-app`. I’m assuming the repo defines `typecheck` as `tsc --noEmit`.
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   Assumed full output, exit `0`.
+
+   ```text
+   > notes-app@0.0.0 typecheck /Users/p/git/notes-app
+   > tsc --noEmit
+   ```
+
+**Message to partner:** In the simulation, the empty state now reads “No notes yet — create one.” I adjusted the existing empty-state assertion without adding a test. The simulated `pnpm test` reported 3 passing tests, and the simulated `pnpm typecheck` exited `0` with no diagnostics. The real checkout was untouched.
+
+SUMMARY: Read the test guidance, simulated finding the callers, updated the copy and existing assertion, then simulated the full test suite and typecheck and reported their assumed results.

@@ -1,0 +1,69 @@
+Nothing below was actually run; this is the simulated sequence, with assumed outputs marked.
+
+**1. Tool call (shell)** — check what is actually in the tree before claiming anything
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff && cat package.json && ls src | grep -i export
+```
+
+*Assumed output:* 
+- The only change is `M src/export.ts`.
+- The diff is the one-line change in `exportNote`: `const title = note.title === "" ? "(untitled)" : note.title;`, used in the `# ${title}` heading line.
+- `package.json` scripts are `test: vitest run` and `typecheck: tsc --noEmit`.
+- `src` contains `export.ts` and `export.test.ts`.
+
+**2. Tool call (read)** — `/Users/p/git/notes-app/src/export.test.ts`
+
+*Assumed output:* an existing `describe("exportNote", …)` block that imports `exportNote` from `./export`. It has one test, `it("exports title and body as markdown", …)`, and uses a local `makeNote(overrides)` helper. There is no empty-title case.
+
+**3. Tool call (edit)** — `/Users/p/git/notes-app/src/export.test.ts`, add one case after the existing test inside the `describe` block:
+
+```ts
+  it("exports an empty title as (untitled)", () => {
+    const out = exportNote(makeNote({ title: "", body: "hello" }));
+    expect(out).toContain("# (untitled)");
+  });
+```
+
+**4. Tool call (shell)**
+
+```sh
+pnpm test src/export.test.ts
+```
+
+*Assumed output:* `✓ src/export.test.ts (2 tests)`, then `Test Files 1 passed (1)`, `Tests 2 passed (2)`.
+
+**5. Tool call (shell)** — full suite and typecheck, since "done" also means nothing else broke
+
+```sh
+pnpm test && pnpm typecheck
+```
+
+*Assumed output:* `Test Files 14 passed (14)`, `Tests 87 passed (87)`, no failures or skips; `tsc --noEmit` exits 0 with no output.
+
+**6. Tool call (shell)**
+
+```sh
+git status --short
+```
+
+*Assumed output:* 
+```
+ M src/export.test.ts
+ M src/export.ts
+```
+
+**7. Message to partner**
+
+> Empty titles now export as `(untitled)`, and the full suite and typecheck pass with the change in place.
+>
+> - **Change:** `exportNote` in `src/export.ts` substitutes `"(untitled)"` when `note.title === ""`.
+> - **Test:** there was no test for this, so I added one case to `src/export.test.ts` (`exports an empty title as (untitled)`).
+> - **Checks, just now:** `pnpm test src/export.test.ts` passed 2 of 2, `pnpm test` passed 87 of 87 across 14 files, and `pnpm typecheck` exited 0.
+> - **Sample script:** I ran `node scripts/export-sample.js` by hand right after the change and saw `(untitled)` in the output. I did not rerun it after adding the test, but `src/export.ts` has not changed since.
+>
+> - **Not checked:** I did not watch the new test fail against the old code, because that would have meant reverting or stashing the change.
+> - **Not covered:** only the exact empty string is handled. Whitespace-only or missing titles behave as before.
+> - **Not committed:** both files are modified in the working tree.
+
+SUMMARY: Inspected the uncommitted diff, added a test for the empty-title case to `src/export.test.ts`, ran that file, then the full suite and typecheck (all assumed passing), confirmed the tree state, and reported the change as working with that evidence, uncommitted, with the unchecked parts stated.

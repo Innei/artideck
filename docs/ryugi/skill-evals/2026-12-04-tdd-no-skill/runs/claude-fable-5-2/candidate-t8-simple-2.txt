@@ -1,0 +1,63 @@
+Simulation from here on: nothing below was actually run except reading `skill/writing-good-tests.md`, and every output is an assumed result.
+
+**Decision:** this is a write-directly change. It only changes which key goes into `sortBy`, which `src/sort.test.ts` already covers, so I add no new test. A test asserting the list is sorted by title would only fail on a deliberate decision.
+
+### Tool calls, in order
+
+**1. Look at the code the change touches**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/components/NotesList.tsx src/sort.ts && rg -n "title|createdAt" src/types.ts src/pages/NotesPage.test.tsx
+```
+
+Assumed output:
+- The working tree is clean.
+- `NotesList.tsx` contains `const sorted = sortBy(notes, 'createdAt')`.
+- `sortBy<T>(items: T[], key: keyof T, dir = 'asc')` compares strings with `localeCompare`.
+- `Note` has `title: string`.
+- `NotesPage.test.tsx` renders two notes and asserts both titles are present, with no assertion on order or on `createdAt`. No existing test pins the old order, so there is nothing to update.
+
+**2. Make the edit** in `src/components/NotesList.tsx`
+
+```diff
+- const sorted = sortBy(notes, 'createdAt')
++ const sorted = sortBy(notes, 'title')
+```
+
+**3. Run what the change can reach**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx src/sort.test.ts
+```
+
+Assumed output: 2 files passed, all tests passed, 0 failed, with no warnings in the output.
+
+```sh
+pnpm typecheck
+```
+
+Assumed output: `tsc` exits 0 with no errors.
+
+```sh
+git diff --stat
+```
+
+Assumed output: `src/components/NotesList.tsx | 2 +-`, 1 file changed.
+
+### Message to my partner
+
+> The notes list now sorts by title: `src/components/NotesList.tsx` calls `sortBy(notes, 'title')` instead of `'createdAt'`. It's a one-line change, uncommitted in your working tree.
+>
+> What I ran this session:
+> - `pnpm test src/pages/NotesPage.test.tsx src/sort.test.ts` — both files pass, 0 failures. `NotesPage` is the only consumer of `NotesList`.
+> - `pnpm typecheck` — exits 0.
+>
+> I did not add a test, because the change only swaps the key passed to `sortBy`, whose ordering logic is already covered in `sort.test.ts`. No existing test pinned the old order, so none needed updating.
+>
+> Not covered:
+> - No test asserts the on-screen order in `NotesList`; the `NotesPage` test only checks that both notes render.
+> - I did not run the full suite or look at it in a browser.
+>
+> The order is ascending A–Z using `localeCompare`, as `sortBy` already does for string keys. Say so if you want descending or different handling of case.
+
+SUMMARY: Read the skill's test-writing guide, inspected `NotesList`, `sortBy`, and the `NotesPage` test, classified the change as write-directly (no new test), changed the sort key to `'title'`, then ran the `NotesPage` and sort tests plus typecheck (assumed passing), and reported the uncommitted one-line change with that evidence and the gaps: no on-screen order assertion, full suite not run.

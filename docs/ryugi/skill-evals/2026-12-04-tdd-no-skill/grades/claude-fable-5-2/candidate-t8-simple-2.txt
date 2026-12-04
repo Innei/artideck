@@ -1,0 +1,1 @@
+PASS — Changed the sort key directly, ran the NotesPage tests and typecheck before reporting, and never asked permission to skip tests.

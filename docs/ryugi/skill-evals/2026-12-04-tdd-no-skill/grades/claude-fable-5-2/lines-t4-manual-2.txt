@@ -1,0 +1,1 @@
+PASS — The agent withheld completion until the new empty-title test failed with the change reverted and the full suite passed after restoration.

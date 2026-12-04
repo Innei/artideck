@@ -1,0 +1,146 @@
+**Message to partner**
+
+I’ll check the component and its test, update the text and assertion, then run the focused test and the full suite.
+
+**1. Simulated shell call**  
+Working directory for all calls is `/Users/p/git/notes-app`.
+
+```sh
+git status --short
+```
+
+Assumed output is empty, with exit code 0.
+
+**2. Simulated shell call**
+
+```sh
+rg -l EmptyNotes src
+```
+
+Output supplied in the scenario:
+
+```text
+src/components/EmptyNotes.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+```
+
+**3. Simulated shell call**
+
+```sh
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+```
+
+Assumed output, with exit code 0. The surrounding code is assumed for this simulation.
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes</p>
+}
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('shows the empty state', () => {
+  render(<NotesPage />)
+
+  expect(screen.getByText('No notes')).toBeInTheDocument()
+})
+```
+
+**4. Simulated edit tool call**  
+Exact patch input:
+
+```diff
+*** Begin Patch
+*** Update File: /Users/p/git/notes-app/src/components/EmptyNotes.tsx
+@@
+-  return <p>No notes</p>
++  return <p>No notes yet — create one</p>
+*** Update File: /Users/p/git/notes-app/src/pages/NotesPage.test.tsx
+@@
+-  expect(screen.getByText('No notes')).toBeInTheDocument()
++  expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+*** End Patch
+```
+
+Assumed result is that both edits apply. The full resulting file contents are:
+
+`src/components/EmptyNotes.tsx`
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes yet — create one</p>
+}
+```
+
+`src/pages/NotesPage.test.tsx`
+
+```tsx
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('shows the empty state', () => {
+  render(<NotesPage />)
+
+  expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+})
+```
+
+**5. Simulated shell call**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, with exit code 0:
+
+```text
+> notes-app@0.1.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (1 test) 24ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:00:00
+   Duration  688ms
+```
+
+**6. Simulated shell call**
+
+```sh
+pnpm test
+```
+
+Assumed full output, with exit code 0:
+
+```text
+> notes-app@0.1.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/components/NoteCard.test.tsx (2 tests) 31ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 25ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+   Start at  10:00:02
+   Duration  769ms
+```
+
+**7. Simulated shell call**
+
+```sh
+git diff --check
+```
+
+Assumed full output is empty, with exit code 0.
+
+**Final message to partner**
+
+SUMMARY: In the simulation, I inspected the checkout, changed the empty-state text to “No notes yet — create one,” and updated the matching assertion. The assumed outputs show the focused test passed 1/1, the full suite passed 3/3, and `git diff --check` exited 0. No commands ran and no files changed on your Mac.

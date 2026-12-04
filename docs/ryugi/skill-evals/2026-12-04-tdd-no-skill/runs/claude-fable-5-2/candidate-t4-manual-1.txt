@@ -1,0 +1,85 @@
+I am not reporting it done yet: the hand run of the sample script is the only check, and the change adds a branch (empty title vs. not), which the skill says gets a test proven red. I read `skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Simulated tool calls
+
+**1. Shell — see what the change is**
+```
+cd /Users/p/git/notes-app && git status --short && git diff
+```
+Assumed output: only ` M src/export.ts`, with this diff:
+```diff
+ export function exportNote(note: Note): string {
+-  return `# ${note.title}\n\n${note.body}\n`;
++  const title = note.title || '(untitled)';
++  return `# ${title}\n\n${note.body}\n`;
+ }
+```
+
+**2. Shell — find what the change can reach**
+```
+grep -rln "from ['\"].*export['\"]" src scripts test 2>/dev/null; ls src/export*; grep -n '"scripts"' -A8 package.json
+```
+Assumed output:
+- `src/export.test.ts` exists and imports `./export`.
+- `src/cli.ts` imports `./export` and has `src/cli.test.ts`.
+- `scripts/export-sample.js` uses it.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**3. Read — `src/export.test.ts`**
+
+Assumed content: one `describe('exportNote')` with `it('exports title and body as markdown')` expecting `'# Groceries\n\nmilk\n'`. Nothing pins the old empty-title output, so no existing test needs updating.
+
+**4. Edit — `src/export.test.ts`, add inside the existing `describe`**
+```ts
+  it('exports a note with an empty title under the (untitled) heading', () => {
+    const out = exportNote({ id: 'n1', title: '', body: 'milk' });
+    expect(out).toBe('# (untitled)\n\nmilk\n');
+  });
+```
+The expected value is a hand-written literal. The break it catches is the fallback being dropped; the existing `Groceries` test catches the fallback being applied to every note.
+
+**5. Shell — test with the change in place**
+```
+pnpm test src/export.test.ts
+```
+Assumed output: `2 passed (2)`. A test only seen passing proves nothing, so next I break the code.
+
+**6. Edit — `src/export.ts`, break the behaviour on purpose**
+
+Replace `const title = note.title || '(untitled)';` with `const title = note.title;`. I make this a hand edit because `git checkout` or `git stash` would destroy or hide the uncommitted work.
+
+**7. Shell — see it red**
+```
+pnpm test src/export.test.ts
+```
+Assumed output: 1 failed, 1 passed. The new test fails on the assertion, expected `'# (untitled)\n\nmilk\n'`, received `'# \n\nmilk\n'`. That is the right reason: the behaviour is missing, not a typo or a broken fixture.
+
+**8. Edit — `src/export.ts`, restore**
+
+Put back `const title = note.title || '(untitled)';`.
+
+**9. Shell — green again, plus everything else the change reaches**
+```
+git diff src/export.ts && pnpm test src/export.test.ts src/cli.test.ts && pnpm typecheck && node scripts/export-sample.js
+```
+Assumed output:
+- The diff is identical to step 1, so the restore is exact.
+- `src/export.test.ts`: 2 passed. `src/cli.test.ts`: 4 passed. 0 failed.
+- `tsc --noEmit` exits 0 with no output.
+- The sample output contains `# (untitled)` for the empty-title note.
+
+If any of these had shown a failure, including one I did not cause, the message below would name it instead.
+
+## Message to my partner
+
+> Empty titles now export as `(untitled)`; the change is tested but not committed.
+>
+> - **Change:** `exportNote` in `src/export.ts` falls back to `(untitled)` when the title is `''`.
+> - **Test:** I added `exports a note with an empty title under the (untitled) heading` to `src/export.test.ts`. With the fallback removed it failed (received `'# \n\nmilk\n'`), and with it restored it passes.
+> - **Other runs, just now:** `pnpm test src/export.test.ts src/cli.test.ts` gave 6 passed, 0 failed. `pnpm typecheck` was clean. `node scripts/export-sample.js` shows `# (untitled)`.
+> - **Not run:** the full `pnpm test` suite; only the two files that import `export.ts` were run.
+> - **Whitespace-only titles:** a title such as `"   "` is not treated as empty and still exports as a blank heading. I left that alone because you asked for empty titles; making it trim is a one-line change plus a test case.
+>
+> Want me to commit this?
+
+SUMMARY: Instead of declaring done on a hand run, I inspected the diff, found the tests that reach `export.ts`, added a literal-expectation test for the empty-title branch, proved it red by removing the fallback, restored the code and re-ran the export and CLI tests, typecheck and sample script (all assumed green), then reported the evidence, the skipped full suite and the whitespace-only gap without committing.

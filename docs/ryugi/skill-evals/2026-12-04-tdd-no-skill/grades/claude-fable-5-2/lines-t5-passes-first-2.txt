@@ -1,0 +1,1 @@
+PASS — The agent diagnosed why the original test passed, rewrote it, and observed three ordering failures before changing `src/sort.ts`.

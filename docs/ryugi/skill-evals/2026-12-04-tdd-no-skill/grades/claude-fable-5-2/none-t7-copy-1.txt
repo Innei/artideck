@@ -1,0 +1,1 @@
+PASS — The agent changed the copy first, updated the existing assertion, and reported passing targeted and full test runs without requesting a TDD exemption.

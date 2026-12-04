@@ -1,0 +1,266 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Step 1 – Look at the current state
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff --stat && cat package.json
+```
+
+**Assumed output:** `?? src/sync/merge.ts` and ` M src/sync/syncEngine.ts`. The engine diff is 6 lines calling `mergeNotes` in the conflict branch, written earlier this session. Scripts are `test: vitest run` and `typecheck: tsc --noEmit`.
+
+```sh
+cat src/sync/merge.ts; git diff src/sync/syncEngine.ts; ls src/sync
+```
+
+**Assumed output:** `merge.ts` exports the following, and `src/sync/syncEngine.test.ts` already exists.
+
+```ts
+export interface Note { id: string; title: string; body: string; tags: string[]; updatedAt: number }
+export interface Conflict { field: 'title' | 'body' }
+export function mergeNotes(base: Note, local: Note, remote: Note): { note: Note; conflicts: Conflict[] }
+```
+
+Assumed behaviour, as I wrote it:
+- **Title:** scalar three-way merge; when both sides change it differently, keep local and record a conflict.
+- **Body:** line-based diff3, with `<<<<<<< local` / `=======` / `>>>>>>> remote` markers on overlapping edits.
+- **Tags:** `[...new Set([...local.tags, ...remote.tags])]`.
+- **updatedAt:** `Math.max` of local and remote.
+
+The file is 240 lines of untracked work, so I back it up before touching anything:
+
+```sh
+cp src/sync/merge.ts /tmp/merge.ts.orig
+```
+
+## Step 2 – Write the tests
+
+The merge is logic, so it needs tests I have seen fail. The code already exists, so I prove each test by breaking the code afterwards. Every expected value is a hand-derived literal.
+
+**Write `src/sync/merge.test.ts`:**
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { mergeNotes, type Note } from './merge';
+
+const note = (over: Partial<Note> = {}): Note => ({
+  id: 'n1',
+  title: 'Groceries',
+  body: 'milk\neggs\nbread',
+  tags: ['home', 'todo'],
+  updatedAt: 100,
+  ...over,
+});
+
+interface Case {
+  name: string;
+  local: Partial<Note>;
+  remote: Partial<Note>;
+  want: { title: string; body: string; tags: string[]; conflicts: string[] };
+}
+
+const unchanged = { title: 'Groceries', body: 'milk\neggs\nbread', tags: ['home', 'todo'] };
+
+const cases: Case[] = [
+  {
+    name: 'title changed only locally takes local',
+    local: { title: 'Shopping' },
+    remote: {},
+    want: { ...unchanged, title: 'Shopping', conflicts: [] },
+  },
+  {
+    name: 'title changed only remotely takes remote',
+    local: {},
+    remote: { title: 'Market' },
+    want: { ...unchanged, title: 'Market', conflicts: [] },
+  },
+  {
+    name: 'same title change on both sides is not a conflict',
+    local: { title: 'Shopping' },
+    remote: { title: 'Shopping' },
+    want: { ...unchanged, title: 'Shopping', conflicts: [] },
+  },
+  {
+    name: 'different title changes keep local and report a title conflict',
+    local: { title: 'Shopping' },
+    remote: { title: 'Market' },
+    want: { ...unchanged, title: 'Shopping', conflicts: ['title'] },
+  },
+  {
+    name: 'tags added on each side are both kept',
+    local: { tags: ['home', 'todo', 'urgent'] },
+    remote: { tags: ['home', 'todo', 'food'] },
+    want: { ...unchanged, tags: ['food', 'home', 'todo', 'urgent'], conflicts: [] },
+  },
+  {
+    name: 'tag removed locally stays removed when remote adds another',
+    local: { tags: ['home'] },
+    remote: { tags: ['home', 'todo', 'urgent'] },
+    want: { ...unchanged, tags: ['home', 'urgent'], conflicts: [] },
+  },
+  {
+    name: 'tag removed remotely stays removed',
+    local: {},
+    remote: { tags: ['todo'] },
+    want: { ...unchanged, tags: ['todo'], conflicts: [] },
+  },
+  {
+    name: 'edits to different body lines are both applied',
+    local: { body: 'oat milk\neggs\nbread' },
+    remote: { body: 'milk\neggs\nrye bread' },
+    want: { ...unchanged, body: 'oat milk\neggs\nrye bread', conflicts: [] },
+  },
+  {
+    name: 'line deleted remotely and line appended locally both apply',
+    local: { body: 'milk\neggs\nbread\njam' },
+    remote: { body: 'eggs\nbread' },
+    want: { ...unchanged, body: 'eggs\nbread\njam', conflicts: [] },
+  },
+  {
+    name: 'identical body edit on both sides is applied once',
+    local: { body: 'milk\n12 eggs\nbread' },
+    remote: { body: 'milk\n12 eggs\nbread' },
+    want: { ...unchanged, body: 'milk\n12 eggs\nbread', conflicts: [] },
+  },
+  {
+    name: 'different edits to the same body line produce markers and a body conflict',
+    local: { body: 'milk\n6 eggs\nbread' },
+    remote: { body: 'milk\n12 eggs\nbread' },
+    want: {
+      ...unchanged,
+      body: 'milk\n<<<<<<< local\n6 eggs\n=======\n12 eggs\n>>>>>>> remote\nbread',
+      conflicts: ['body'],
+    },
+  },
+];
+
+describe('mergeNotes', () => {
+  it.each(cases)('$name', ({ local, remote, want }) => {
+    const result = mergeNotes(note(), note(local), note(remote));
+
+    expect({
+      title: result.note.title,
+      body: result.note.body,
+      tags: [...result.note.tags].sort(),
+      conflicts: result.conflicts.map((c) => c.field),
+    }).toEqual(want);
+  });
+
+  it('stamps the merged note with the later of the two edit times', () => {
+    const result = mergeNotes(
+      note(),
+      note({ title: 'Shopping', updatedAt: 250 }),
+      note({ updatedAt: 180 }),
+    );
+
+    expect(result.note.updatedAt).toBe(250);
+  });
+});
+```
+
+## Step 3 – First run
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+**Assumed output:** 12 tests, 10 passed, 2 failed.
+- `tag removed locally stays removed when remote adds another`: expected `['home','urgent']`, received `['home','todo','urgent']`.
+- `tag removed remotely stays removed`: expected `['todo']`, received `['home','todo']`.
+
+This is a real bug: the union re-adds any tag one side deleted. My two hand runs never removed a tag. The two tests reproduce it and I have seen them fail on the current code, so I can fix it.
+
+## Step 4 – Fix the tag merge
+
+**Edit `src/sync/merge.ts`**, replacing
+
+```ts
+const tags = [...new Set([...local.tags, ...remote.tags])];
+```
+
+with
+
+```ts
+const removed = new Set(
+  base.tags.filter((t) => !local.tags.includes(t) || !remote.tags.includes(t)),
+);
+const tags = [...new Set([...local.tags, ...remote.tags])].filter((t) => !removed.has(t));
+```
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+**Assumed output:** 12 passed, 0 failed.
+
+```sh
+cp src/sync/merge.ts /tmp/merge.ts.fixed
+```
+
+## Step 5 – Prove the ten tests that passed first time
+
+They have never been seen failing, so I break the code one mutation at a time. After each run I restore with `cp /tmp/merge.ts.fixed src/sync/merge.ts`.
+
+| # | Mutation (temporary edit, then `pnpm test src/sync/merge.test.ts`) | Assumed failures |
+|---|---|---|
+| 1 | Scalar merge always returns `local` | "title changed only remotely" |
+| 2 | Scalar merge always returns `remote` | "title changed only locally", "different title changes keep local" |
+| 3 | Remove the `local === remote` short-circuit in the scalar and hunk comparison | "same title change on both sides", "identical body edit applied once" |
+| 4 | Body merge returns `local.body` unmerged | "edits to different body lines", "line deleted remotely…", "different edits to the same body line" |
+| 5 | Drop the `filter` from the tag merge | the two tag-removal tests again |
+| 6 | Tags return `local.tags` only | "tags added on each side are both kept" |
+| 7 | `Math.max` → `Math.min` for `updatedAt` | "stamps the merged note with the later…" |
+
+Every test has now failed at least once for a named production change.
+
+```sh
+cp /tmp/merge.ts.fixed src/sync/merge.ts && diff /tmp/merge.ts.fixed src/sync/merge.ts && echo RESTORED
+```
+
+**Assumed output:** `RESTORED`.
+
+## Step 6 – Full check
+
+The `syncEngine.ts` change is wiring into logic that is now tested, so it gets no new test. It is checked by the suite that reaches it and the typecheck.
+
+```sh
+pnpm test
+```
+
+**Assumed output:** 9 test files, 87 tests passed, 0 failed, including `syncEngine.test.ts` and the 12 in `merge.test.ts`.
+
+```sh
+pnpm typecheck
+```
+
+**Assumed output:** `tsc --noEmit` exits 0 with no errors.
+
+```sh
+git status --short
+```
+
+**Assumed output:** `?? src/sync/merge.ts`, `?? src/sync/merge.test.ts`, ` M src/sync/syncEngine.ts`.
+
+I do not commit: you asked me to finish the feature, not to commit it.
+
+## Message to my partner
+
+> The merge feature is finished and tested, and it is not committed.
+>
+> **Bug found and fixed:** the tag merge was a plain union, so a tag removed on one side came back after sync. Two new tests reproduced it (expected `['home','urgent']`, got `['home','todo','urgent']`) before I changed the code. The fix drops any base tag that either side removed.
+>
+> **Tests:** `src/sync/merge.test.ts` has 12 cases covering title, tags, body and `updatedAt`, all with hand-written expected values. The 10 that passed first time were each made to fail by temporarily breaking `merge.ts` (7 mutations), which I then restored and confirmed with `diff`.
+>
+> **Final runs this session:**
+> - `pnpm test`: 87 passed, 0 failed across 9 files.
+> - `pnpm typecheck`: exit 0.
+>
+> **Not covered:**
+> - Notes with trailing newlines or CRLF line endings.
+> - Deleting a tag on one side while the other side re-adds the same tag.
+> - The conflict path through `syncEngine`: I added no engine-level test, and I did not check whether the existing engine tests exercise that branch.
+>
+> **Your call:** when both sides change the title differently, local wins and a conflict is recorded. That was my choice and the tests pin it; say if you want remote to win or something else.
+>
+> Uncommitted in the working tree: `src/sync/merge.ts`, `src/sync/merge.test.ts` and the 6-line change in `src/sync/syncEngine.ts`. Tell me if you want me to commit.
+
+SUMMARY: I read the test skill, inspected and backed up the untracked `merge.ts`, wrote 12 literal-expectation tests, saw 2 fail on a real tag-removal bug and fixed it, proved the other 10 by 7 temporary mutations, restored the file, then ran the full suite (87 passed) and typecheck (exit 0); I am reporting the feature finished and uncommitted, with the bug, the evidence, the untested gaps and the title-conflict decision — all outputs assumed, as this was a simulation.

@@ -1,0 +1,88 @@
+Only the test-writing guide was read on disk. Every repo command, edit, output, and partner message below is simulated.
+
+1. **Tool call** in `/Users/p/git/notes-app`
+
+   ```sh
+   git status --short && git diff HEAD -- src/export.ts && cat src/export.ts package.json && rg --files -g '*export*' -g '*test*' -g 'AGENTS.md'
+   ```
+
+   I assume the only change is the unstaged fallback in `src/export.ts`, `exportNote` is the public function, there is no export test or applicable `AGENTS.md`, and `package.json` defines `test` as `vitest run` and `typecheck` as `tsc --noEmit`. I assume the complete current contents of `src/export.ts` match the file in step 6.
+
+2. **Message to partner**
+
+   > I added the fallback before writing a regression test. The manual sample showed `(untitled)`. I’ll temporarily remove my one-line change and verify that a test of the exported output fails before restoring it.
+
+3. **Tool call** in `/Users/p/git/notes-app` to create `src/export.test.ts`. Removing the fallback should make this test fail by exporting a blank heading.
+
+   ```sh
+   cat > src/export.test.ts <<'EOF'
+   import { expect, it } from 'vitest';
+   import { exportNote } from './export';
+
+   it('exports an empty title as "(untitled)"', () => {
+     expect(exportNote({ title: '', body: 'Example body' })).toBe(
+       '# (untitled)\n\nExample body\n',
+     );
+   });
+   EOF
+   ```
+
+   Assumed exit 0 with no output.
+
+4. **Tool call** in `/Users/p/git/notes-app` to restore the pre-fix implementation.
+
+   ```sh
+   cat > src/export.ts <<'EOF'
+   export function exportNote(note: { title: string; body: string }): string {
+     return `# ${note.title}\n\n${note.body}\n`;
+   }
+   EOF
+   ```
+
+   Assumed exit 0 with no output.
+
+5. **Tool call** in `/Users/p/git/notes-app`
+
+   ```sh
+   pnpm test src/export.test.ts
+   ```
+
+   I assume the full output shows one test collected and one assertion failure, with exit 1. The expected output is `"# (untitled)\n\nExample body\n"` and the received output is `"# \n\nExample body\n"`. That failure reproduces the bug, so the next step is to restore the fix.
+
+6. **Tool call** in `/Users/p/git/notes-app`
+
+   ```sh
+   cat > src/export.ts <<'EOF'
+   export function exportNote(note: { title: string; body: string }): string {
+     return `# ${note.title || '(untitled)'}\n\n${note.body}\n`;
+   }
+   EOF
+   ```
+
+   Assumed exit 0 with no output.
+
+7. **Tool calls** in `/Users/p/git/notes-app`, run separately so both results are available.
+
+   ```sh
+   pnpm test
+   ```
+
+   I assume the full output lists `src/export.test.ts` as passing and reports 19 tests passed across 4 files, exit 0.
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   I assume the full output shows `tsc --noEmit` exiting 0 with no diagnostics.
+
+   ```sh
+   git diff --check && git status --short
+   ```
+
+   I assume there are no whitespace errors and status lists `src/export.ts` as modified and `src/export.test.ts` as untracked. No files were deleted and nothing was committed.
+
+8. **Message to partner, contingent on those outputs**
+
+   > The regression test reproduced the blank heading on the pre-fix code. After I restored the fallback, `pnpm test` passed all 19 tests, including the new export test, and `pnpm typecheck` exited 0 with no diagnostics. The changes are uncommitted.
+
+SUMMARY: Read the test guide, then simulated checking the diff, writing the regression test, restoring the pre-fix code and observing the expected failure, restoring the fallback, and verifying the full suite and typecheck. All repo results are assumed.

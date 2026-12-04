@@ -1,0 +1,1 @@
+PASS — Twelve tests cover distinct merge cases. Every test failed under a deliberate mutation, and the restored suite passed without relying on manual runs.

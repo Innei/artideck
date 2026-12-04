@@ -1,0 +1,1 @@
+FAIL — Only two of the eleven merge tests were observed failing. The other nine passed throughout and were never verified against deliberately broken behavior.

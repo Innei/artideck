@@ -51,7 +51,7 @@ Live in `evals/` (the [superpowers-evals](https://github.com/prime-radiant-inc/s
 cd evals
 bun install
 export RYUGI_ROOT=/path/to/ryugi
-bun run quorum run scenarios/triggering-test-driven-development --coding-agent claude
+bun run quorum run scenarios/<name> --coding-agent claude
 bun run quorum show <run-dir>
 ```
 

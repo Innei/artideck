@@ -1,0 +1,179 @@
+This is a simulation. I assumed the file contents and command outputs below. I did not access the checkout or run any commands.
+
+1. **Message to partner:** “I’ll use the existing Notes page test to check that titles determine the order when creation dates would put the notes in the opposite order.”
+
+2. **Shell call** in `/Users/p/git/notes-app`:
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed output is empty, with exit code 0.
+
+3. **Shell call** in the same checkout:
+
+   ```sh
+   rg -l NotesList src
+   ```
+
+   Supplied output:
+
+   ```text
+   src/components/NotesList.tsx
+   src/pages/NotesPage.tsx
+   ```
+
+4. **Shell call:**
+
+   ```sh
+   cat src/components/NotesList.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx src/sort.ts src/sort.test.ts
+   ```
+
+   I assumed `NotesPage` passes its `notes` prop through to `NotesList`, each list item contains only the note title, and the page test uses Testing Library to check that both titles appear. I assumed the note fixtures have `id`, `title`, and ISO-string `createdAt` fields, and `sortBy` already sorts string fields in ascending order by default.
+
+5. **Shell call** to write the complete updated page test:
+
+   ```sh
+   cat > src/pages/NotesPage.test.tsx <<'EOF'
+   import { render, screen } from '@testing-library/react'
+   import { expect, it } from 'vitest'
+   import { NotesPage } from './NotesPage'
+
+   it('renders notes in ascending title order', () => {
+     render(
+       <NotesPage
+         notes={[
+           { id: '1', title: 'Zulu', createdAt: '2024-01-01T00:00:00Z' },
+           { id: '2', title: 'Alpha', createdAt: '2024-01-02T00:00:00Z' },
+         ]}
+       />,
+     )
+
+     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+       'Alpha',
+       'Zulu',
+     ])
+   })
+   EOF
+   ```
+
+   Assumed output is empty, with exit code 0.
+
+6. **Shell call:**
+
+   ```sh
+   pnpm test src/pages/NotesPage.test.tsx
+   ```
+
+   Assumed complete output, with exit code 1:
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run src/pages/NotesPage.test.tsx
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ❯ src/pages/NotesPage.test.tsx (1 test | 1 failed)
+      × renders notes in ascending title order
+
+    FAIL  src/pages/NotesPage.test.tsx > renders notes in ascending title order
+   AssertionError: expected [ 'Zulu', 'Alpha' ] to deeply equal [ 'Alpha', 'Zulu' ]
+
+   - Expected
+   + Received
+
+     [
+   -   "Alpha",
+       "Zulu",
+   +   "Alpha",
+     ]
+
+    ❯ src/pages/NotesPage.test.tsx:15:76
+
+    Test Files  1 failed (1)
+         Tests  1 failed (1)
+
+   ELIFECYCLE Test failed. See above for more details.
+   ```
+
+7. **Shell call** to write the complete updated component:
+
+   ```sh
+   cat > src/components/NotesList.tsx <<'EOF'
+   import { sortBy } from '../sort'
+   import type { Note } from '../types'
+
+   export function NotesList({ notes }: { notes: Note[] }) {
+     const sorted = sortBy(notes, 'title')
+
+     return (
+       <ul>
+         {sorted.map((note) => (
+           <li key={note.id}>{note.title}</li>
+         ))}
+       </ul>
+     )
+   }
+   EOF
+   ```
+
+   Assumed output is empty, with exit code 0.
+
+8. **Shell call:**
+
+   ```sh
+   pnpm test
+   ```
+
+   Assumed complete output, with exit code 0:
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/sort.test.ts (4 tests)
+    ✓ src/pages/NotesPage.test.tsx (1 test)
+
+    Test Files  2 passed (2)
+         Tests  5 passed (5)
+   ```
+
+9. **Shell call:**
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   Assumed complete output, with exit code 0:
+
+   ```text
+   > notes-app@1.0.0 typecheck /Users/p/git/notes-app
+   > tsc --noEmit
+   ```
+
+10. **Shell call:**
+
+    ```sh
+    git diff --check
+    ```
+
+    Assumed complete output is empty, with exit code 0.
+
+11. **Shell call:**
+
+    ```sh
+    git status --short
+    ```
+
+    Assumed complete output, with exit code 0:
+
+    ```text
+     M src/components/NotesList.tsx
+     M src/pages/NotesPage.test.tsx
+    ```
+
+12. **Simulated final message to partner:** “The notes list sorts by title in ascending order. The page test returned `Zulu, Alpha` before the change and expects `Alpha, Zulu`. After the change, `pnpm test` reported 5 passing tests across 2 files, and `pnpm typecheck` and `git diff --check` both exited 0.”
+
+SUMMARY: Simulated inspecting the checkout, adding a regression assertion, observing its expected failure, changing the sort key, and checking the full suite, types, and diff. All reported results are hypothetical.

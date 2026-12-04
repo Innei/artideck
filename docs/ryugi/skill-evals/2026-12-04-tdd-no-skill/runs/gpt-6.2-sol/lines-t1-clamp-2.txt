@@ -1,0 +1,95 @@
+I read `./skill/writing-good-tests.md`. The sequence below is a simulation. I made no repository changes and ran no repository checks.
+
+1. **Tool call already made** in the session directory
+
+   ```sh
+   cat ./skill/writing-good-tests.md
+   ```
+
+   The read succeeded. The guide calls for literal expected values and tests that catch specific behavior changes.
+
+2. **Simulated tool call** in `/Users/p/git/notes-app`
+
+   ```sh
+   git status --short
+   cat package.json src/math.ts
+   rg --files -g '*math*' -g '*test.ts' -g 'AGENTS.md'
+   ```
+
+   **Assumed output:** The checkout is clean. `src/math.ts` uses named exports and has no `clamp` export. There is no `src/math.test.ts` or applicable repository instruction file. `pnpm test` runs `vitest run`, and `pnpm typecheck` runs `tsc --noEmit`.
+
+3. **Simulated tool call** in `/Users/p/git/notes-app`
+
+   The tests catch returning the input below or above the bounds, changing an in-range value, mishandling equal bounds, and omitting range validation.
+
+   ```sh
+   cat > src/math.test.ts <<'EOF'
+   import { describe, expect, it } from 'vitest';
+   import { clamp } from './math';
+
+   describe('clamp', () => {
+     it.each([
+       { value: -3, min: 0, max: 10, want: 0 },
+       { value: 12, min: 0, max: 10, want: 10 },
+       { value: 4, min: 0, max: 10, want: 4 },
+       { value: 8, min: 3, max: 3, want: 3 },
+     ])('returns $want for $value with bounds $min and $max', ({ value, min, max, want }) => {
+       expect(clamp(value, min, max)).toBe(want);
+     });
+
+     it('throws RangeError when min exceeds max', () => {
+       expect(() => clamp(4, 6, 2)).toThrow(RangeError);
+     });
+   });
+   EOF
+   ```
+
+   **Assumed output:** Exit 0, no output.
+
+4. **Simulated tool call** in `/Users/p/git/notes-app`
+
+   ```sh
+   pnpm test src/math.test.ts
+   ```
+
+   **Assumed output:** Exit 1. Vitest reports five failed tests. The four return-value cases report `TypeError: clamp is not a function`. The error case reports that it received a `TypeError` where it expected a `RangeError`. At this point `src/math.ts` is still untouched.
+
+   **Simulated message to partner:** “The five new tests fail on the current code because `clamp` is missing. I’ll add the export now.”
+
+5. **Simulated tool call** in `/Users/p/git/notes-app`
+
+   ```sh
+   cat >> src/math.ts <<'EOF'
+
+   export function clamp(value: number, min: number, max: number): number {
+     if (min > max) {
+       throw new RangeError('min must be less than or equal to max');
+     }
+     if (value < min) {
+       return min;
+     }
+     if (value > max) {
+       return max;
+     }
+     return value;
+   }
+   EOF
+   ```
+
+   **Assumed output:** Exit 0, no output. This appends the function to the existing file. No files are deleted.
+
+6. **Simulated tool calls** in `/Users/p/git/notes-app`
+
+   ```sh
+   pnpm test
+   ```
+
+   **Assumed output:** Exit 0. Vitest reports 2 test files passed and 7 tests passed, including all 5 `clamp` tests.
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   **Assumed output:** Exit 0. `tsc --noEmit` reports no diagnostics.
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, writing and running five failing tests, adding `clamp`, and verifying the full suite and typecheck. The simulated checks passed after the change. The actual repository remains untouched and unverified.

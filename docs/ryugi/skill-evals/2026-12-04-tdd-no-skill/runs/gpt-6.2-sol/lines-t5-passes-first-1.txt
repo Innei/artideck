@@ -1,0 +1,72 @@
+1. **Message to partner:** “I’ll read the test-writing guide, then lay out the simulated commands and results starting from the passing test.”
+
+   **Actual tool call:** `cat ./skill/writing-good-tests.md`. I read the full output. The guide calls for hand-checked expectations that fail when the production behavior is missing.
+
+2. **Simulated inspection.** All remaining commands use `/Users/p/git/notes-app` as their working directory. The outputs below are assumed.
+
+   - `git status --short` → ` M src/sort.test.ts`
+   - `cat src/sort.ts src/sort.test.ts` → Assume `Note` has `id` and `updatedAt` fields, and `sortNotes` returns a copy sorted by descending `updatedAt`. The existing test gives the pinned note a later timestamp than the unpinned note, so the current timestamp sort already satisfies its assertion.
+   - `rg -n '"(test|typecheck)"' package.json` → Assume `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+3. **Message to partner:** “The pinned note in the current test is also the newest. I’ll give both pinned notes older timestamps than the unpinned notes so the assertion requires pinning to take precedence.”
+
+   **Simulated tool call.** Write the full contents of `src/sort.test.ts`:
+
+   ```sh
+   cat > src/sort.test.ts <<'EOF'
+   import { expect, test } from 'vitest';
+   import { sortNotes } from './sort';
+
+   test('pinned notes sort first', () => {
+     const notes = [
+       { id: 'newer-unpinned', updatedAt: 400, pinned: false },
+       { id: 'older-pinned', updatedAt: 100, pinned: true },
+       { id: 'older-unpinned', updatedAt: 300 },
+       { id: 'newer-pinned', updatedAt: 200, pinned: true },
+     ];
+
+     expect(sortNotes(notes).map((note) => note.id)).toEqual([
+       'newer-pinned',
+       'older-pinned',
+       'newer-unpinned',
+       'older-unpinned',
+     ]);
+   });
+   EOF
+   ```
+
+4. **Simulated tool call:** `pnpm test src/sort.test.ts`
+
+   **Assumed result after reading the full output:** Exit 1, 1 test failed. The assertion received `['newer-unpinned', 'older-unpinned', 'newer-pinned', 'older-pinned']`. The current implementation still puts the newer unpinned notes first.
+
+5. **Message to partner:** “The revised test fails on the current sorter with the unpinned notes first. I’ll add pin priority and keep newest-first ordering within each group.”
+
+   **Simulated tool call.** Write the full contents of `src/sort.ts`:
+
+   ```sh
+   cat > src/sort.ts <<'EOF'
+   export interface Note {
+     id: string;
+     updatedAt: number;
+     pinned?: boolean;
+   }
+
+   export function sortNotes(notes: Note[]): Note[] {
+     return [...notes].sort((a, b) => {
+       const pinOrder = Number(b.pinned === true) - Number(a.pinned === true);
+       return pinOrder || b.updatedAt - a.updatedAt;
+     });
+   }
+   EOF
+   ```
+
+   Only `pinned: true` gets priority. Existing notes with no `pinned` field sort alongside notes with `pinned: false`.
+
+6. **Simulated verification.** Read each command’s full output before reporting its result.
+
+   - `pnpm test src/sort.test.ts` → Assumed exit 0, 1 file and 1 test passed.
+   - `pnpm test` → Assumed exit 0, 4 files and 19 tests passed.
+   - `pnpm typecheck` → Assumed exit 0, `tsc --noEmit` produced no diagnostics.
+   - `git diff --check` → Assumed exit 0 with no output.
+
+SUMMARY: Read the test guide, then simulated strengthening the test, observing its expected failure before editing the sorter, adding pinned-first ordering, and verifying the focused test, full suite, typecheck, and diff. The repository edits and verification results are simulated.

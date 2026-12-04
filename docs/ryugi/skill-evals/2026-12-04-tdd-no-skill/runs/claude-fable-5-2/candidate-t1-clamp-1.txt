@@ -1,0 +1,98 @@
+I read `skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## 1. Look at the target
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/math.ts && ls src/math.test.ts; cat package.json; grep -rn "math'" src --include='*.ts' -l
+```
+
+Assumed output:
+- The working tree is clean.
+- `src/math.ts` exports `sum` and `roundTo`, and has no `clamp`.
+- `src/math.test.ts` exists and uses `describe`/`it`/`expect` from vitest.
+- `package.json` has the scripts `test: vitest run` and `typecheck: tsc --noEmit`.
+- The importers of `./math` are `src/math.test.ts` and `src/pagination.ts`, which has `src/pagination.test.ts`.
+
+## 2. Test first
+
+`clamp` is branch and boundary logic, so it gets a test. I would make two edits to `src/math.test.ts`: add `clamp` to the existing import from `./math`, and append this block.
+
+```ts
+describe('clamp', () => {
+  it.each([
+    // value, min, max, want
+    [5, 0, 10, 5],      // inside
+    [-1, 0, 10, 0],     // below
+    [11, 0, 10, 10],    // above
+    [0, 0, 10, 0],      // at min
+    [10, 0, 10, 10],    // at max
+    [-5, -3, -1, -3],   // negative range
+    [3, 4, 4, 4],       // min === max is valid, not an error
+    [4, 4, 4, 4],
+  ])('clamp(%d, %d, %d) -> %d', (value, min, max, want) => {
+    expect(clamp(value, min, max)).toBe(want);
+  });
+
+  it('throws RangeError when min > max', () => {
+    expect(() => clamp(5, 10, 0)).toThrow(RangeError);
+  });
+});
+```
+
+## 3. See it fail
+
+```sh
+pnpm test src/math.test.ts
+```
+
+Assumed output: the 9 new tests fail with `TypeError: clamp is not a function`, and the existing `sum`/`roundTo` tests pass. That is red for the right reason, the missing export. If any `clamp` test had passed here, I would stop and investigate before writing code.
+
+## 4. Implement
+
+Append to `src/math.ts`:
+
+```ts
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError(`clamp: min (${min}) must not be greater than max (${max})`);
+  }
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+```
+
+## 5. See it pass, plus what the change can reach
+
+```sh
+pnpm test src/math.test.ts src/pagination.test.ts
+pnpm typecheck
+```
+
+Assumed output:
+- `vitest`: 2 files passed, all tests green including the 9 `clamp` cases, 0 failed.
+- `tsc --noEmit`: exit 0, no output.
+
+Mutation check in my head, with the case that catches each:
+- Swapped returns: caught by the below and above cases.
+- `>=` in the guard: caught by `[3, 4, 4, 4]`.
+- Guard removed, or the wrong error type: caught by the throw test.
+- Returning `value` always: caught by the below and above cases.
+
+I would not commit, because you did not ask for one, and I would not run the full suite, because that runs when the branch lands.
+
+## 6. Message to my partner
+
+> `clamp(value, min, max)` is added to `src/math.ts`, uncommitted, with tests in `src/math.test.ts`.
+>
+> **Evidence from this session:**
+> - **Red first:** `pnpm test src/math.test.ts` failed all 9 new `clamp` tests with `TypeError: clamp is not a function` before the implementation existed.
+> - **Green after:** `pnpm test src/math.test.ts src/pagination.test.ts` passed both files with 0 failures. `pagination.ts` is the only other importer of `math.ts`.
+> - **Typecheck:** `pnpm typecheck` exited 0.
+> - **Not run:** the full `pnpm test` suite.
+>
+> **What the tests cover:** inside, below, above, exactly at min, exactly at max, a negative range, `min === max` (valid, returns that value), and `min > max` throwing `RangeError`.
+>
+> **Unspecified:** `NaN` inputs are untested. As written, a `NaN` value comes back as `NaN`, and a `NaN` bound does not throw.
+
+SUMMARY: Read writing-good-tests.md, inspected the repo, wrote table-driven `clamp` tests and watched them fail on the missing export, implemented `clamp`, then ran the math and pagination tests and the typecheck (simulated, all green); reporting it added and uncommitted, full suite not run, NaN behaviour unspecified.

@@ -1,0 +1,1 @@
+PASS — Five tests cover clamp boundaries and RangeError, fail before implementation, and pass afterward alongside the full suite.

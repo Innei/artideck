@@ -149,7 +149,7 @@ words. They can override it.
 | Size                | The full description                       | Then                                                                                 |
 | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
 | A quick, clear task | the request itself                         | do it                                                                                |
-| A small change      | in chat, your calls marked                 | build it in the same turn; under adeck:test-driven-development when behavior changes |
+| A small change      | in chat, your calls marked                 | build it in the same turn; under adeck:route's Tests rules when behavior changes         |
 | A project           | a written design: read `written-design.md` | wait for approval, then the handoff below                                            |
 
 If it grows mid-task, stop, say so, and step up a size.
@@ -182,7 +182,7 @@ in between.
 After your human partner approves a project's document, say in one line
 that you're building it from the spec, then invoke adeck:executing-specs
 with the spec path (the pointer, for a document design). When they ask to just code it, now or in their
-instructions, build it under adeck:test-driven-development instead, then
+instructions, build it under adeck:route's Tests rules instead, then
 report.
 
 ## Red Flags

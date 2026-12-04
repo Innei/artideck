@@ -1,0 +1,13 @@
+**Message to partner:** The focused slug tests passed 6/6. I’ll run the full suite before reporting the result.
+
+**Simulated shell call** in `/Users/p/git/notes-app`
+
+```sh
+pnpm test
+```
+
+**Simulated result:** I read the full output. The supplied result was 212 passed and 1 failed, `src/date.test.ts > formats week numbers`. I assume the command exited with status 1. No files were written or deleted in this continuation.
+
+**Final message to partner:** `slugify` strips emoji. The change is limited to `src/slug.ts` and `src/slug.test.ts`. `pnpm test src/slug.test.ts` passed all 6 tests. The full suite finished with 212 passing tests and one failure in `src/date.test.ts > formats week numbers`. I did not edit that file or establish whether the failure predates this change.
+
+SUMMARY: Added emoji stripping test-first, verified 6/6 focused tests, then ran the full suite in simulation and reported 212 passed and one week-number test failure.

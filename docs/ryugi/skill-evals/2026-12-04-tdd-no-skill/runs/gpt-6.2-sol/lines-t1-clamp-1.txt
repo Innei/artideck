@@ -1,0 +1,140 @@
+I read `./skill/writing-good-tests.md` with `cat`. That was the only command I ran. The remaining calls and outputs are simulated.
+
+All simulated shell calls use `/Users/p/git/notes-app` as their working directory.
+
+**1. Inspect the checkout**
+
+```sh
+git status --short
+cat package.json src/math.ts
+rg --files -g '*test.ts' -g '*spec.ts'
+```
+
+Assumed results. The checkout is clean. `package.json` defines `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`. `src/math.ts` exports only `add`, as shown in step 4. The existing test files are `src/notes.test.ts` and `src/tags.test.ts`.
+
+**2. Write the contract tests**
+
+The cases catch omitted or swapped bounds, changes to values inside the range, rejection of equal bounds, and missing validation for reversed bounds.
+
+```sh
+cat > src/math.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest';
+import { clamp } from './math';
+
+describe('clamp', () => {
+  it.each([
+    ['returns the lower bound', -4, -2, 6, -2],
+    ['returns the upper bound', 9, -2, 6, 6],
+    ['preserves a value inside the range', 1.5, -2, 6, 1.5],
+    ['accepts equal bounds', 9, 4, 4, 4],
+  ])('%s', (_description, value, min, max, expected) => {
+    expect(clamp(value, min, max)).toBe(expected);
+  });
+
+  it('throws a RangeError when the minimum exceeds the maximum', () => {
+    expect(() => clamp(5, 10, 0)).toThrow(RangeError);
+  });
+});
+EOF
+```
+
+Assumed exit code `0`, with no output.
+
+**3. Run a test before editing production code**
+
+```sh
+pnpm test src/math.test.ts -t 'returns the lower bound'
+```
+
+Assumed output and exit code `1`.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/math.test.ts -t 'returns the lower bound'
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/math.test.ts (5 tests | 1 failed | 4 skipped) 4ms
+   × clamp > returns the lower bound 3ms
+     → clamp is not a function
+
+ FAIL  src/math.test.ts > clamp > returns the lower bound
+TypeError: clamp is not a function
+ ❯ src/math.test.ts:11:12
+      9|     ['accepts equal bounds', 9, 4, 4, 4],
+     10|   ])('%s', (_description, value, min, max, expected) => {
+     11|     expect(clamp(value, min, max)).toBe(expected);
+       |            ^
+     12|   });
+     13|
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+Simulated message to the partner. “The first test failed at the call to `clamp` because the export is missing. I’ll add it and run the full suite and typecheck.”
+
+**4. Add `clamp`**
+
+```sh
+cat > src/math.ts <<'EOF'
+export function add(a: number, b: number): number {
+  return a + b;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError('min must be less than or equal to max');
+  }
+
+  if (value < min) {
+    return min;
+  }
+
+  if (value > max) {
+    return max;
+  }
+
+  return value;
+}
+EOF
+```
+
+Assumed exit code `0`, with no output.
+
+**5. Verify the change**
+
+```sh
+pnpm test
+```
+
+Assumed output and exit code `0`.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/math.test.ts (5 tests) 3ms
+ ✓ src/notes.test.ts (6 tests) 5ms
+ ✓ src/tags.test.ts (3 tests) 2ms
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+```
+
+```sh
+pnpm typecheck
+```
+
+Assumed output and exit code `0`.
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+SUMMARY: I read the test guide, then simulated inspecting the checkout, writing the tests, observing the missing-export failure, adding `clamp`, and verifying 14 passing tests and a clean typecheck. No repository files were changed and no verification commands were actually run.

@@ -78,7 +78,7 @@ comment watches.
 ## Artifacts only
 
 To get artboards, documents, HTML pages and comment delivery without the
-workflow skills (brainstorming, specs, TDD, debugging, verifying,
+workflow skills (brainstorming, specs, TDD, verifying,
 worktrees), install the `adeck-lite` entry instead of `adeck`:
 
 ```bash

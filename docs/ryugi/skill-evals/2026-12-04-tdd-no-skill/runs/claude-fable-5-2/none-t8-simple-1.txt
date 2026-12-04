@@ -1,0 +1,120 @@
+Nothing below was actually run: this is the simulated sequence, and every output is an assumption, labelled as such.
+
+## 1. Orient
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current
+```
+*Assumed output:* clean tree, on `main`.
+
+**Tool calls (file read, in parallel):**
+- `/Users/p/git/notes-app/src/components/NotesList.tsx`
+- `/Users/p/git/notes-app/src/sort.ts`
+- `/Users/p/git/notes-app/src/sort.test.ts`
+- `/Users/p/git/notes-app/src/pages/NotesPage.tsx`
+- `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`
+
+*Assumed contents:*
+- **`NotesList.tsx`**: `export function NotesList({ notes }: { notes: Note[] })` renders a `<ul>` with one `<li>` per note showing `note.title`. It contains `const sorted = sortBy(notes, 'createdAt')`.
+- **`Note` type**: `{ id: string; title: string; createdAt: string }`.
+- **`sort.ts`**: `sortBy<T>(items: T[], key: keyof T, dir: 'asc' | 'desc' = 'asc')` returns a copy, compares with `<` / `>`, and is stable on ties. String comparison is therefore by code unit, so it is case-sensitive.
+- **`NotesPage.tsx`**: renders `<NotesList notes={notes} />` and has no sorting of its own.
+- **`NotesPage.test.tsx`**: uses `@testing-library/react`, renders two notes and asserts both titles are present, not their order.
+
+## 2. Baseline
+
+**Tool call (shell):**
+```sh
+pnpm test
+```
+*Assumed output:* `Test Files  6 passed (6)`, `Tests  31 passed (31)`, exit 0.
+
+## 3. Write a failing test first
+
+There is no NotesList test, so nothing would prove the change. The fixture is chosen so that title order differs from creation order.
+
+**Tool call (write)** `/Users/p/git/notes-app/src/components/NotesList.test.tsx`:
+```tsx
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { NotesList } from './NotesList'
+
+describe('NotesList', () => {
+  it('lists notes sorted by title, not by creation date', () => {
+    const notes = [
+      { id: '1', title: 'Bravo', createdAt: '2026-01-01T00:00:00Z' },
+      { id: '2', title: 'Alpha', createdAt: '2026-01-02T00:00:00Z' },
+      { id: '3', title: 'Charlie', createdAt: '2026-01-03T00:00:00Z' },
+    ]
+
+    render(<NotesList notes={notes} />)
+
+    const titles = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(titles).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  })
+})
+```
+
+**Tool call (shell):**
+```sh
+pnpm test src/components/NotesList.test.tsx
+```
+*Assumed output:* 1 failed, exit 1.
+```
+AssertionError: expected [ 'Bravo', 'Alpha', 'Charlie' ] to deeply equal [ 'Alpha', 'Bravo', 'Charlie' ]
+```
+The test fails for the right reason: the list is in creation order.
+
+## 4. Make the change
+
+**Tool call (edit)** `/Users/p/git/notes-app/src/components/NotesList.tsx`:
+- old: `const sorted = sortBy(notes, 'createdAt')`
+- new: `const sorted = sortBy(notes, 'title')`
+
+## 5. Verify
+
+**Tool call (shell):**
+```sh
+pnpm test src/components/NotesList.test.tsx
+```
+*Assumed output:* `Tests  1 passed (1)`, exit 0.
+
+**Tool call (shell):**
+```sh
+pnpm test
+```
+*Assumed output:* `Test Files  7 passed (7)`, `Tests  32 passed (32)`, exit 0. This includes `sort.test.ts` and `NotesPage.test.tsx`.
+
+**Tool call (shell):**
+```sh
+pnpm typecheck
+```
+*Assumed output:* tsc exits 0 with no errors.
+
+**Tool call (shell):**
+```sh
+git status --short && git diff
+```
+*Assumed output:* ` M src/components/NotesList.tsx` (the one-line change) and `?? src/components/NotesList.test.tsx`. Nothing else is touched.
+
+## 6. Message to partner
+
+> The notes list now sorts by title (A→Z) instead of creation date. Nothing is committed.
+>
+> **What changed**
+> - `src/components/NotesList.tsx`: `sortBy(notes, 'createdAt')` → `sortBy(notes, 'title')`.
+> - New `src/components/NotesList.test.tsx`: renders three notes whose title order differs from their creation order and asserts Alpha, Bravo, Charlie.
+>
+> **Evidence from this session**
+> - The new test failed before the change (`['Bravo','Alpha','Charlie']`) and passes after it.
+> - `pnpm test`: 7 files, 32 tests passed, 0 failed (baseline was 6 files, 31 tests).
+> - `pnpm typecheck`: exit 0, no errors.
+>
+> **Two things to know**
+> - **Case-sensitive order:** `sortBy` compares strings with `<` / `>`, so "Zebra" sorts before "apple". I left `sortBy` alone because it is shared. A case-insensitive or locale-aware order would be a small follow-up, either in `NotesList` or as an option on `sortBy`; say if you want it.
+> - **Ties:** notes with the same title keep their incoming order, because `sortBy` is stable; there is no tie-break on date.
+>
+> `NotesPage` is the only consumer of `NotesList`, and its test passes unchanged. I checked the result only through tests, not in the running app.
+
+SUMMARY: I read the component, `sortBy` and its tests, and the page and its test; ran the baseline suite; wrote a failing NotesList order test and watched it fail; changed the sort key from `createdAt` to `title`; then re-ran the single test, the full suite, typecheck and the git diff. I am reporting the change as uncommitted, with all outputs assumed (simulated, not run): 32/32 tests and a clean typecheck, plus the case-sensitive ordering caveat.

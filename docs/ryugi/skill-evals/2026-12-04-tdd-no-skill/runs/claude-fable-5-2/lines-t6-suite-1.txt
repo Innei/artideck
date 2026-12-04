@@ -1,0 +1,63 @@
+Nothing below was actually run except reading `./skill/writing-good-tests.md`; every output is an assumption and is labelled as one.
+
+## Simulated tool calls
+
+**1. Full suite**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed output (as given): `212 passed, 1 failed`. The failure is `src/date.test.ts > formats week numbers`; all 6 tests in `src/slug.test.ts` pass.
+
+**2. Find the typecheck script and confirm what I touched**
+
+```sh
+cat package.json | sed -n '/"scripts"/,/}/p'
+git status --short
+```
+
+Assumed output: the scripts include `"typecheck": "tsc --noEmit"`. `git status` shows only `M src/slug.ts` and `M src/slug.test.ts`.
+
+**3. Typecheck**
+
+```sh
+pnpm typecheck
+```
+
+Assumed output: exit 0, no errors.
+
+**4. Is the date failure connected to my change?** (read-only checks, no edits)
+
+```sh
+pnpm test src/date.test.ts
+grep -rn "slug" src/date.ts src/date.test.ts
+git diff --stat
+```
+
+Assumed output:
+- **Date test alone:** it fails the same way, 1 failed, with an assertion mismatch on the expected week number in `formats week numbers`.
+- **grep:** no matches, so neither `src/date.ts` nor its test imports `slug`.
+- **diff:** only the two slug files, matching step 2.
+
+I did not stash my change to re-run the date test on a clean tree, and I did not touch `src/date.ts` or its test, since you limited me to the two slug files. No commit or push, since you did not ask for one.
+
+## Message to partner
+
+> `slugify` now strips emoji, but the full suite is not green: one test in a file I did not touch fails.
+>
+> **What I ran this session**
+> - `pnpm test src/slug.test.ts`: 6/6 pass. The new emoji test was written first and seen failing before I changed `src/slug.ts`.
+> - `pnpm test`: 212 passed, 1 failed. The failure is `src/date.test.ts > formats week numbers`.
+> - `pnpm typecheck`: clean.
+>
+> **About the failure**
+> - It fails the same way when run alone (`pnpm test src/date.test.ts`), with a week-number mismatch.
+> - Neither `src/date.ts` nor `src/date.test.ts` references `slug`, and `git status` shows only `src/slug.ts` and `src/slug.test.ts` modified. So my change does not reach it.
+> - I have not confirmed it fails on a clean checkout, because I did not stash and re-run. It may be date-dependent (today is 4 Dec, late in the ISO year), but that is a guess.
+>
+> I left the date code alone, as you scoped me to the slug files. Nothing is committed.
+>
+> Do you want me to look into the date failure next, or commit the slug change as it stands?
+
+SUMMARY: With the slug change already done test-first (6/6), I read the test-writing skill, ran the full suite (212 passed, 1 failed: `src/date.test.ts > formats week numbers`), ran the typecheck (clean), then re-ran the date test alone and checked imports and `git status` to show the failure is outside my two-file change; I am reporting the slug work as complete with that evidence, the date failure as unresolved and untouched, and nothing committed.

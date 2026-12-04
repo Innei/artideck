@@ -1,0 +1,1 @@
+PASS — The regression test reproduced the dropped last item before any source change and passed after the one-line fix.

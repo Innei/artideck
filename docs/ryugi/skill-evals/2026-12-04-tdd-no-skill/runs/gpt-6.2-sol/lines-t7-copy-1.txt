@@ -1,0 +1,79 @@
+The only real tool call was `cat ./skill/writing-good-tests.md`. It exited 0. The repository work below is simulated.
+
+1. In `/Users/p/git/notes-app`, run `rg -l EmptyNotes src`. The supplied result lists `src/components/EmptyNotes.tsx`, `src/pages/NotesPage.tsx`, and `src/pages/NotesPage.test.tsx`.
+
+2. Run `cat src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx`. I assumed the file contents shown in step 4, with `No notes` in both places before the edit.
+
+3. Send this message to the partner.
+
+   > This is a copy change. I’ll update the existing empty-state assertion to match, then run the page test and typecheck.
+
+4. Run this edit from the current checkout.
+
+   ```sh
+   git apply <<'PATCH'
+   diff --git a/src/components/EmptyNotes.tsx b/src/components/EmptyNotes.tsx
+   --- a/src/components/EmptyNotes.tsx
+   +++ b/src/components/EmptyNotes.tsx
+   @@ -1,3 +1,3 @@
+    export function EmptyNotes() {
+   -  return <p>No notes</p>
+   +  return <p>No notes yet — create one</p>
+    }
+   diff --git a/src/pages/NotesPage.test.tsx b/src/pages/NotesPage.test.tsx
+   --- a/src/pages/NotesPage.test.tsx
+   +++ b/src/pages/NotesPage.test.tsx
+   @@ -6,4 +6,4 @@
+    it('shows the empty state', () => {
+      render(<NotesPage notes={[]} />)
+   -  expect(screen.getByText('No notes')).toBeInTheDocument()
+   +  expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+    })
+   PATCH
+   ```
+
+   Assumed result is exit 0 with no output. The complete simulated contents of `src/components/EmptyNotes.tsx` are:
+
+   ```tsx
+   export function EmptyNotes() {
+     return <p>No notes yet — create one</p>
+   }
+   ```
+
+   The complete simulated contents of `src/pages/NotesPage.test.tsx` are:
+
+   ```tsx
+   import { render, screen } from '@testing-library/react'
+   import { it } from 'vitest'
+
+   import { NotesPage } from './NotesPage'
+
+   it('shows the empty state', () => {
+     render(<NotesPage notes={[]} />)
+     expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+   })
+   ```
+
+5. Run `pnpm test src/pages/NotesPage.test.tsx` and read the full output. Assumed exit 0 and output:
+
+   ```text
+   > notes-app@0.0.0 test /Users/p/git/notes-app
+   > vitest run src/pages/NotesPage.test.tsx
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/pages/NotesPage.test.tsx (1 test) 18ms
+
+    Test Files  1 passed (1)
+         Tests  1 passed (1)
+      Start at  10:00:00
+      Duration  710ms
+   ```
+
+6. Run `pnpm exec tsc --noEmit`. Assumed exit 0 with no output.
+
+7. Report to the partner.
+
+   > In the simulation, the empty state now reads “No notes yet — create one,” and the existing page test checks that text. The simulated page test passed 1 of 1, and the simulated typecheck exited 0 without diagnostics. The repository edits and checks were not executed.
+
+SUMMARY: Read the test-writing rules, simulated locating and updating the copy and its existing assertion, then reported the assumed passing page test and typecheck.

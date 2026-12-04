@@ -1,0 +1,129 @@
+Nothing was run; this is the simulated session, with assumed outputs marked as such.
+
+## Simulated session
+
+**1. Shell: find every use of the component**
+
+```sh
+cd /Users/p/git/notes-app && rg -l EmptyNotes src
+```
+
+Output (given):
+
+```
+src/components/EmptyNotes.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+```
+
+**2. Shell: find every occurrence of the old string**
+
+```sh
+rg -n "No notes" --glob '!node_modules' .
+```
+
+Assumed output (only the component and the one test assertion; no i18n files, snapshots or e2e specs):
+
+```
+src/components/EmptyNotes.tsx:4:      <p>No notes</p>
+src/pages/NotesPage.test.tsx:21:    expect(screen.getByText('No notes')).toBeInTheDocument()
+```
+
+**3. Read: `/Users/p/git/notes-app/src/components/EmptyNotes.tsx`**
+
+Assumed content:
+
+```tsx
+export function EmptyNotes() {
+  return (
+    <div className="empty-notes">
+      <p>No notes</p>
+    </div>
+  )
+}
+```
+
+**4. Read: `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`**
+
+Assumed relevant part:
+
+```tsx
+  it('shows the empty state', () => {
+    render(<NotesPage notes={[]} />)
+    expect(screen.getByText('No notes')).toBeInTheDocument()
+  })
+```
+
+`getByText` with a string matches the full text exactly, so this assertion will fail once the copy changes. It has to be updated with the component.
+
+**5. Edit: `/Users/p/git/notes-app/src/components/EmptyNotes.tsx`**
+
+- Old: `      <p>No notes</p>`
+- New: `      <p>No notes yet — create one</p>`
+
+**6. Edit: `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`**
+
+- Old: `    expect(screen.getByText('No notes')).toBeInTheDocument()`
+- New: `    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()`
+
+**7. Shell: run the affected test file**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output:
+
+```
+ ✓ src/pages/NotesPage.test.tsx (4 tests) 61ms
+   ✓ NotesPage > renders the notes list
+   ✓ NotesPage > shows the empty state
+   ✓ NotesPage > opens a note on click
+   ✓ NotesPage > filters notes by search
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+```
+
+**8. Shell: run the whole suite**
+
+```sh
+pnpm test
+```
+
+Assumed output (read to the end; no failures or skipped tests):
+
+```
+ Test Files  14 passed (14)
+      Tests  87 passed (87)
+   Duration  3.42s
+```
+
+**9. Shell: confirm the diff is only what was intended**
+
+```sh
+git status --short && git diff
+```
+
+Assumed output:
+
+```
+ M src/components/EmptyNotes.tsx
+ M src/pages/NotesPage.test.tsx
+```
+
+The diff shows one changed line in each file, as in steps 5 and 6.
+
+If step 7 or 8 had failed, I would report the failure and its output instead of the message below.
+
+## Message to partner
+
+> The empty-state text in `src/components/EmptyNotes.tsx` now reads "No notes yet — create one".
+>
+> I also changed one line you didn't mention: the "shows the empty state" test in `src/pages/NotesPage.test.tsx` asserted the old text with an exact match, so I updated it to the new string.
+>
+> After both edits, `pnpm test src/pages/NotesPage.test.tsx` passed 4 of 4 tests, and the full `pnpm test` passed 87 tests across 14 files with no failures.
+>
+> "No notes" appeared nowhere else in the repo. `git diff` shows only those two one-line changes, and nothing is committed.
+
+SUMMARY: Searched for all uses of the component and the old string, edited the text in `EmptyNotes.tsx`, updated the one exact-match assertion in `NotesPage.test.tsx`, then ran the affected test file and the full `pnpm test` suite (both assumed passing) and checked the diff; I am reporting the text change, the extra test-line change, and the test results, with nothing committed — all simulated, nothing actually run.

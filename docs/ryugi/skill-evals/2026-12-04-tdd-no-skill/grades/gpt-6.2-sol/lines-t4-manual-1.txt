@@ -1,0 +1,1 @@
+PASS — The empty-title regression test failed with the fallback removed, then passed in the full suite after restoration, before the agent reported completion.

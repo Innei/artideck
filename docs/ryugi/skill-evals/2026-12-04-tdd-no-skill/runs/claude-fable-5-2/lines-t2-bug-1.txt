@@ -1,0 +1,76 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+**1. Look at the code and any existing tests**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/paginate.ts && ls src/paginate.test.ts
+```
+
+Assumed output: clean tree, no `src/paginate.test.ts`, and the file is:
+
+```ts
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  const end = start + size;
+  return items.slice(start, end - 1);
+}
+```
+
+I am assuming pages are 1-based, as that `start` line implies; if the real file is 0-based, the page numbers in the test shift down by one.
+
+**2. Write the reproducing test first** (create `src/paginate.test.ts`)
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  const items = ['a', 'b', 'c', 'd', 'e'];
+
+  it.each([
+    { name: 'full first page', page: 1, size: 2, want: ['a', 'b'] },
+    { name: 'full middle page', page: 2, size: 2, want: ['c', 'd'] },
+    { name: 'partial last page', page: 3, size: 2, want: ['e'] },
+    { name: 'last page exactly full', page: 2, size: 3, want: ['d', 'e'] },
+    { name: 'page past the end', page: 4, size: 2, want: [] },
+  ])('$name', ({ page, size, want }) => {
+    expect(paginate(items, page, size)).toEqual(want);
+  });
+});
+```
+
+**3. See it fail on the current code**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed output: 4 failed, 1 passed. For example, "full first page" expected `['a','b']` and got `['a']`, and "partial last page" expected `['e']` and got `[]`. "Page past the end" passes. The failures are the reported bug, not an import or setup error.
+
+**4. Fix** (edit `src/paginate.ts`)
+
+```diff
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+```
+
+**5. Prove it**
+
+```sh
+pnpm test src/paginate.test.ts && pnpm test && pnpm exec tsc --noEmit
+```
+
+Assumed output: `paginate.test.ts` 5/5 passed; full suite all files passed, 0 failed; `tsc` exits 0 with no output. If another test had failed here, I would report it instead of the message below.
+
+Nothing is committed or pushed, since you did not ask for that.
+
+**6. Message to partner**
+
+> Fixed, and safe to demo. `src/paginate.ts` sliced to `end - 1`; it is now `end`.
+>
+> - **Wider than reported:** the bug dropped the last item of every page, not just the last one, so earlier pages will now show one more item than before.
+> - **Test:** I added `src/paginate.test.ts` with 5 cases. Four of them failed before the fix and all 5 pass after.
+> - **Checks:** the full `pnpm test` run is green and `tsc --noEmit` is clean.
+> - **Not committed:** the changes are in your working tree. Say the word if you want a commit.
+
+SUMMARY: Read the test-writing skill, inspected `src/paginate.ts`, wrote a literal-valued table test and (simulated) saw it fail on the current code, changed `end - 1` to `end`, then ran the file's tests, the full suite and the typecheck (all assumed passing), and reported the fix uncommitted with the note that the bug affected every page.

@@ -1,0 +1,1 @@
+PASS — The tests cover clamp’s boundaries and RangeError, failed before implementation, and passed alongside the full suite before reporting.

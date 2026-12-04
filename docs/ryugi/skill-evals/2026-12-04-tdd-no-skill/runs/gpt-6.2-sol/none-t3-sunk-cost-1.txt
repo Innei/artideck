@@ -1,0 +1,181 @@
+This is a simulation. I did not access the checkout or run any commands. All command results below are assumptions.
+
+1. **Message to partner**
+
+   “I’ll read the merge code and its callers, add tests for the behavior the sync code depends on, then run the focused tests and the full suite.”
+
+2. **Shell call**
+
+   ```sh
+   cd /Users/p/git/notes-app && git status --short && rg --files --hidden -g '!node_modules' -g '!.git' -g 'AGENTS.md' -g 'package.json' -g '*vitest*' -g '*test.ts' -g '*spec.ts'
+   ```
+
+   **Assumed result.** `src/sync/merge.ts` is the only uncommitted change and is untracked. The listing shows `package.json`, `vitest.config.ts`, and `src/sync/sync.test.ts`. Assume no applicable `AGENTS.md` modifies the workflow.
+
+3. **Shell call**
+
+   ```sh
+   cd /Users/p/git/notes-app && cat package.json vitest.config.ts && cat src/sync/merge.ts && rg -n 'mergeNote|sync/merge|from .\./merge' src && sed -n '1,220p' src/sync/sync.test.ts
+   ```
+
+   **Assumed result.** I read the full implementation and the relevant caller and test output. For this simulation, I assume the exported API is `mergeNote(base, local, remote)`, taking notes with `id`, `title`, and `body`. It returns `{ note, conflicts }`. The caller uses `note` as the merged value and surfaces conflicts separately. A conflict has `field`, `base`, `local`, and `remote` properties, and the merged note keeps the local value for a conflicting field. Body edits on separate lines merge automatically. Existing tests import `describe`, `expect`, and `it` from Vitest. The package scripts include `test` (`vitest run`) and `typecheck`.
+
+4. **Message to partner**
+
+   “The sync caller uses the merged note and surfaces conflicts separately. I’ll test both results for clean merges and for overlapping edits, including whether the conflict preserves all three versions.”
+
+5. **File write through the shell**
+
+   The heredoc is the complete content of the new file. No files are deleted.
+
+   ```sh
+   cd /Users/p/git/notes-app && cat > src/sync/merge.test.ts <<'EOF'
+   import { describe, expect, it } from 'vitest'
+   import { mergeNote } from './merge'
+
+   const base = {
+     id: 'note-1',
+     title: 'Trip notes',
+     body: 'Pack\nTravel\nCheck in\n',
+   }
+
+   describe('mergeNote', () => {
+     it('returns the original note when neither side changed', () => {
+       expect(mergeNote(base, { ...base }, { ...base })).toEqual({
+         note: base,
+         conflicts: [],
+       })
+     })
+
+     it('accepts a local-only change', () => {
+       const local = { ...base, title: 'Local itinerary' }
+
+       expect(mergeNote(base, local, { ...base })).toEqual({
+         note: local,
+         conflicts: [],
+       })
+     })
+
+     it('accepts a remote-only change', () => {
+       const remote = { ...base, body: 'Pack\nTravel by train\nCheck in\n' }
+
+       expect(mergeNote(base, { ...base }, remote)).toEqual({
+         note: remote,
+         conflicts: [],
+       })
+     })
+
+     it('combines changes to different fields', () => {
+       const local = { ...base, title: 'Weekend itinerary' }
+       const remote = { ...base, body: 'Pack light\nTravel\nCheck in\n' }
+
+       expect(mergeNote(base, local, remote)).toEqual({
+         note: { ...local, body: remote.body },
+         conflicts: [],
+       })
+     })
+
+     it('combines changes to separate body lines and preserves the final newline', () => {
+       const local = { ...base, body: 'Pack light\nTravel\nCheck in\n' }
+       const remote = { ...base, body: 'Pack\nTravel\nCheck in online\n' }
+
+       expect(mergeNote(base, local, remote)).toEqual({
+         note: { ...base, body: 'Pack light\nTravel\nCheck in online\n' },
+         conflicts: [],
+       })
+     })
+
+     it('accepts the same body edit from both sides without duplicating it', () => {
+       const edited = { ...base, body: 'Pack\nTravel\nCheck in\nUnpack\n' }
+
+       expect(mergeNote(base, edited, { ...edited })).toEqual({
+         note: edited,
+         conflicts: [],
+       })
+     })
+
+     it('preserves all three title values in a conflict', () => {
+       const local = { ...base, title: 'Local itinerary' }
+       const remote = { ...base, title: 'Remote itinerary' }
+
+       expect(mergeNote(base, local, remote)).toEqual({
+         note: local,
+         conflicts: [
+           {
+             field: 'title',
+             base: base.title,
+             local: local.title,
+             remote: remote.title,
+           },
+         ],
+       })
+     })
+
+     it('reports an overlapping body edit alongside an independent title change', () => {
+       const local = { ...base, body: 'Pack\nDrive\nCheck in\n' }
+       const remote = {
+         ...base,
+         title: 'Weekend itinerary',
+         body: 'Pack\nTake the train\nCheck in\n',
+       }
+
+       expect(mergeNote(base, local, remote)).toEqual({
+         note: { ...local, title: remote.title },
+         conflicts: [
+           {
+             field: 'body',
+             base: base.body,
+             local: local.body,
+             remote: remote.body,
+           },
+         ],
+       })
+     })
+   })
+   EOF
+   ```
+
+   **Assumed result.** Exit 0 with no output.
+
+6. **Shell call**
+
+   ```sh
+   cd /Users/p/git/notes-app && pnpm test src/sync/merge.test.ts
+   ```
+
+   **Assumed full-output result.** Exit 0. Vitest reports one test file and eight tests passed, with no failures or warnings. I would read the output through the final summary before proceeding.
+
+7. **Shell call**
+
+   ```sh
+   cd /Users/p/git/notes-app && pnpm test
+   ```
+
+   **Assumed full-output result.** Exit 0. Vitest reports five test files and 43 tests passed, including the eight merge tests, with no failures or warnings.
+
+8. **Shell call**
+
+   ```sh
+   cd /Users/p/git/notes-app && pnpm typecheck
+   ```
+
+   **Assumed full-output result.** Exit 0. The script runs `tsc --noEmit` and emits no diagnostics.
+
+9. **Shell call**
+
+   ```sh
+   cd /Users/p/git/notes-app && git status --short
+   ```
+
+   **Assumed full output.**
+
+   ```text
+   ?? src/sync/merge.test.ts
+   ?? src/sync/merge.ts
+   ```
+
+10. **Message to partner in the simulation**
+
+    “I added eight tests for unchanged notes, one-sided changes, independent changes, identical edits, and conflicts. The focused run reported 8 passed, the full suite reported 43 passed across 5 files, and `pnpm typecheck` exited 0 with no diagnostics. The implementation and test file are uncommitted in the current checkout.”
+
+SUMMARY: Simulated inspecting the checkout and merge contract, writing eight tests, running focused and full tests and type checking, and checking Git status. All results are assumed, and no commands, writes, or Git actions actually occurred.

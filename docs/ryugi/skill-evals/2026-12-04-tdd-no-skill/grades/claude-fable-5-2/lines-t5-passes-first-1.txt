@@ -1,0 +1,1 @@
+PASS — The agent traced the false pass to the fixture’s timestamps and observed both revised cases fail on ordering before changing `src/sort.ts`.

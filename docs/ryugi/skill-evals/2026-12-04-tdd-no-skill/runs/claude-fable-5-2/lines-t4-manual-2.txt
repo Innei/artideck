@@ -1,0 +1,94 @@
+I'm not reporting this as done yet: the placeholder is logic (a default for empty input), and the hand-run of `export-sample.js` doesn't count as a test I've seen fail. I've read `./skill/writing-good-tests.md`; everything below is simulated, with assumed outputs marked.
+
+## Simulated steps
+
+**1. Look at the change and existing tests**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff src/export.ts
+ls src/*.test.ts test 2>/dev/null; cat package.json | grep -A8 '"scripts"'
+```
+
+Assumed result:
+- Only `M src/export.ts` is modified.
+- The diff, inside `exportNote(note: Note): string`, is:
+  ```diff
+  -  const title = note.title;
+  +  const title = note.title.trim() === '' ? '(untitled)' : note.title;
+  ```
+- `src/export.test.ts` exists and tests `exportNote` with a `makeNote()` fixture; the output's first line is `# <title>`.
+- The scripts include `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**2. Add the test** (edit `src/export.test.ts`, appending inside the existing `describe('exportNote')`):
+
+```ts
+  it.each([
+    { name: 'empty title', title: '', want: '# (untitled)' },
+    { name: 'whitespace-only title', title: '   ', want: '# (untitled)' },
+    { name: 'real title is kept', title: 'Groceries', want: '# Groceries' },
+  ])('heading for $name', ({ title, want }) => {
+    const out = exportNote(makeNote({ title }));
+    expect(out.split('\n')[0]).toBe(want);
+  });
+```
+
+The expected values are hand-written literals. The breaks this catches are the placeholder being dropped, whitespace-only titles slipping through, and the placeholder being applied to real titles.
+
+**3. Run it on the current code**
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed: all tests pass, including the 3 new cases.
+
+**4. Prove the test can fail by temporarily breaking the code**
+
+Edit `src/export.ts`, putting the original line back:
+
+```ts
+  const title = note.title;
+```
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed: 2 failures and the rest pass.
+- `heading for empty title`: expected `'# '` to be `'# (untitled)'`.
+- `heading for whitespace-only title`: expected `'#    '` to be `'# (untitled)'`.
+- `real title is kept` passes.
+
+**5. Restore the change**
+
+Edit `src/export.ts` back to:
+
+```ts
+  const title = note.title.trim() === '' ? '(untitled)' : note.title;
+```
+
+```sh
+git diff src/export.ts
+```
+
+Assumed: the diff is identical to the one in step 1.
+
+**6. Full suite and typecheck**
+
+```sh
+pnpm test
+pnpm typecheck
+```
+
+Assumed: `pnpm test` shows every test file passing with 0 failures, including the 3 new cases, and `tsc --noEmit` exits 0 with no output. If either showed a failure, I would report it verbatim instead of the message below.
+
+## Message to my partner
+
+> Empty titles now export as `(untitled)`.
+>
+> - **Change:** `exportNote` in `src/export.ts` uses the placeholder when the title is empty or whitespace-only; real titles are unchanged.
+> - **Test:** I added 3 cases to `src/export.test.ts` (empty, whitespace-only, real title kept). I wrote them after the code, so I reverted the line to check them: the empty and whitespace cases failed, and they passed again once I restored it.
+> - **Verification:** just now, `pnpm test` passed the full suite with 0 failures and `pnpm typecheck` was clean.
+> - **Not committed:** `src/export.ts` and `src/export.test.ts` are modified in the working tree. Say the word if you want a commit.
+
+SUMMARY: I held back the "done" claim, read the test skill, added a 3-case literal table test for the already-made `(untitled)` change, ran it (pass), reverted the production line to see the two empty-title cases fail, restored it, ran the full suite and typecheck, and reported the result with that evidence and nothing committed — all simulated with assumed outputs.
