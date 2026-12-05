@@ -45,7 +45,7 @@
             "powershell": "& \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" stop",
             "shell": "bash",
             "async": false,
-            "timeout": 5
+            "timeout": 20
           }
         ]
       }
@@ -74,6 +74,14 @@
             "shell": "bash",
             "async": true,
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" after-tool",
+            "powershell": "& \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" after-tool",
+            "shell": "bash",
+            "async": false,
+            "timeout": 8
           }
         ]
       }

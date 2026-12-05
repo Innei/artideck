@@ -1,0 +1,175 @@
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+use crate::input::{nonempty, read_stdin_json, truthy};
+
+const AFTER_TOOL_WAIT: Duration = Duration::from_millis(7_000);
+const TURN_END_WAIT: Duration = Duration::from_millis(18_000);
+
+fn issues_of(entry: &Value) -> String {
+    let issues: Vec<&str> = entry["issues"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    format!("{}: {}", entry["artifact"].as_str().unwrap_or_default(), issues.join("; "))
+}
+
+fn pending_of(answer: &Value) -> Vec<String> {
+    answer["pending"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| format!("{} ({})", p["artifact"].as_str().unwrap_or_default(), p["stage"].as_str().unwrap_or_default()))
+        .collect()
+}
+
+pub fn after_tool_output(answer: &Value) -> Option<Value> {
+    let errors: Vec<String> = answer["errors"].as_array().into_iter().flatten().map(issues_of).collect();
+    if !errors.is_empty() {
+        return Some(json!({
+            "decision": "block",
+            "reason": format!(
+                "Artideck checked the documents you just edited and found errors to fix:\n{}\nRun `check --artifact <type>/<id> --detail` for the full report.",
+                errors.join("\n")
+            ),
+        }));
+    }
+    let pending = pending_of(answer);
+    if pending.is_empty() {
+        return None;
+    }
+    Some(json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PostToolUse",
+            "additionalContext": format!(
+                "Artideck could not finish checking {} in time; run `check` on it before relying on it.",
+                pending.join(", ")
+            ),
+        }
+    }))
+}
+
+pub fn turn_end_output(answer: &Value) -> Option<Value> {
+    if answer["block"] != true {
+        return None;
+    }
+    let reason = answer["reason"].as_str().filter(|r| !r.is_empty()).unwrap_or("errors");
+    Some(json!({
+        "decision": "block",
+        "reason": format!("Artideck's check of the documents written this turn found errors to fix before stopping:\n{reason}"),
+    }))
+}
+
+pub fn ask_hub(project: &Path, pathname: &str, body: &Value, wait: Duration) -> Option<Value> {
+    ask_hub_at(&crate::paths::server_info(project), project, pathname, body, wait)
+}
+
+fn ask_hub_at(info_file: &Path, project: &Path, pathname: &str, body: &Value, wait: Duration) -> Option<Value> {
+    let deadline = Instant::now() + wait;
+    let info = std::fs::read_to_string(info_file).ok()?;
+    let info: Value = serde_json::from_str(&info).ok()?;
+    let url = crate::http::parse_url(info.get("url")?.as_str()?)?;
+    let key = crate::http::query_param(&url.query, "key").unwrap_or_default();
+    let host = if url.host == "localhost" { "127.0.0.1" } else { url.host.as_str() };
+    let target = format!("{pathname}?key={}", crate::http::encode_component(&key));
+    let headers = vec![
+        ("X-Ryugi-Project", crate::http::encode_component(&project.to_string_lossy())),
+        ("Content-Type", "application/json".to_string()),
+    ];
+    let payload = body.to_string().into_bytes();
+    let response = crate::http::request(host, url.port, "POST", &target, &headers, Some(&payload), deadline)?;
+    (response.status == 200).then(|| serde_json::from_slice(&response.body).ok()).flatten()
+}
+
+fn project_of(input: &Value, fallback: Option<PathBuf>) -> Option<PathBuf> {
+    let cwd = nonempty(input, "cwd");
+    let project = cwd.and_then(|c| crate::paths::project_root(Path::new(c))).or(fallback)?;
+    let project = crate::paths::hub_project_of(&project);
+    crate::paths::has_hub(&project).then_some(project)
+}
+
+fn emit(output: Option<Value>) {
+    if let Some(output) = output {
+        println!("{output}");
+    }
+}
+
+pub fn after_tool(args: &[String]) {
+    let Some(input) = read_stdin_json(Duration::from_secs(1)) else { return };
+    let Some(session) = nonempty(&input, "session_id") else { return };
+    let Some(project) = project_of(&input, args.first().map(PathBuf::from)) else { return };
+    let body = json!({ "host": "claude", "session": session });
+    emit(ask_hub(&project, "/api/agent/after-tool", &body, AFTER_TOOL_WAIT).as_ref().and_then(after_tool_output));
+}
+
+pub fn stop(args: &[String]) {
+    let input = read_stdin_json(Duration::from_secs(1));
+    let fallback = args.first().filter(|p| !p.is_empty()).map(PathBuf::from);
+    if let Some(input) = &input {
+        let session = nonempty(input, "session_id");
+        if let (Some(session), Some(project)) = (session, project_of(input, fallback.clone())) {
+            let body = json!({
+                "host": "claude",
+                "session": session,
+                "stopHookActive": truthy(input.get("stop_hook_active")),
+            });
+            emit(ask_hub(&project, "/api/agent/turn-end", &body, TURN_END_WAIT).as_ref().and_then(turn_end_output));
+        }
+    }
+    crate::flush::run_with(args, input);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_after_a_tool_block_with_every_document_named() {
+        let out = after_tool_output(&json!({
+            "errors": [{ "artifact": "document/a", "issues": ["bad block"] }, { "artifact": "document/b", "issues": ["x", "y"] }],
+            "pending": [],
+        }))
+        .unwrap();
+        assert_eq!(out["decision"], "block");
+        let reason = out["reason"].as_str().unwrap();
+        assert!(reason.contains("document/a") && reason.contains("document/b"));
+    }
+
+    #[test]
+    fn pending_after_a_tool_adds_context_without_blocking() {
+        let out = after_tool_output(&json!({
+            "errors": [],
+            "pending": [{ "artifact": "document/a", "stage": "validating" }],
+        }))
+        .unwrap();
+        assert!(out.get("decision").is_none());
+        assert_eq!(out["hookSpecificOutput"]["hookEventName"], "PostToolUse");
+        assert!(out["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("document/a"));
+    }
+
+    #[test]
+    fn a_clean_check_prints_nothing() {
+        assert!(after_tool_output(&json!({ "errors": [], "pending": [] })).is_none());
+        assert!(turn_end_output(&json!({ "block": false, "errors": [], "pending": [] })).is_none());
+    }
+
+    #[test]
+    fn a_turn_end_block_stops_the_turn_with_the_hub_reason() {
+        let out = turn_end_output(&json!({ "block": true, "reason": "document/a: bad" })).unwrap();
+        assert_eq!(out["decision"], "block");
+        assert!(out["reason"].as_str().unwrap().contains("document/a: bad"));
+        assert!(turn_end_output(&json!({ "block": false, "reason": "document/a: bad" })).is_none());
+    }
+
+    #[test]
+    fn a_hub_answer_is_read_from_the_registered_server() {
+        let t = crate::testdir::TestDir::new("turn-ask");
+        let (port, rx) = crate::http::tests::serve_once(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n{\"block\":true}",
+        );
+        let info = t.write("server-info", &format!("{{\"url\":\"http://127.0.0.1:{port}/?key=k\"}}"));
+        let answer = ask_hub_at(&info, t.path(), "/api/agent/turn-end", &json!({"host":"claude"}), Duration::from_secs(3));
+        assert_eq!(answer, Some(json!({ "block": true })));
+        let got = String::from_utf8(rx.recv_timeout(Duration::from_secs(3)).unwrap()).unwrap();
+        assert!(got.starts_with("POST /api/agent/turn-end?key=k HTTP/1.1\r\n"), "{got}");
+    }
+}

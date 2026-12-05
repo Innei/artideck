@@ -21,6 +21,7 @@ pub mod wake;
 pub mod watch;
 pub mod worker;
 pub mod text;
+pub mod turn;
 pub mod title;
 pub mod usage;
 #[cfg(test)]

@@ -8,6 +8,10 @@ fn env_set(name: &str) -> bool {
 }
 
 pub fn run(args: &[String]) {
+    run_with(args, None);
+}
+
+pub fn run_with(args: &[String], read: Option<serde_json::Value>) {
     let at = now_ms();
     let fallback = args.first().filter(|p| !p.is_empty()).map(PathBuf::from);
     let antigravity = fallback.is_none()
@@ -21,7 +25,7 @@ pub fn run(args: &[String]) {
     let early = fallback.clone().map(|project| {
         std::thread::spawn(move || crate::hub::post_to_server(&project, "/api/cloud/flush", None))
     });
-    if let Some(input) = read_stdin_json(Duration::from_secs(1)) {
+    if let Some(input) = read.or_else(|| read_stdin_json(Duration::from_secs(1))) {
         let cwd = nonempty(&input, "cwd").or_else(|| input.get("workspacePaths")?.get(0)?.as_str());
         let project = cwd.and_then(|c| crate::paths::project_root(Path::new(c))).or(fallback);
         if let Some(project) = project {

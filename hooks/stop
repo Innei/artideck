@@ -25,5 +25,6 @@ project="$(ryugi_project_root "${CLAUDE_PROJECT_DIR:-$PWD}")"
 [ -f "$(ryugi_store "$project")/artifacts/.state/server-info" ] || [ -f "$project/.git" ] || exit 0
 bin="$(ryugi_hook_bin "${SCRIPT_DIR%[/\\]*}")" || exit 0
 
-"$bin" flush "$project" > /dev/null 2>&1
+# An older hook binary has no stop command and exits 2 without reading stdin; flush then reads it.
+"$bin" stop "$project" 2> /dev/null || "$bin" flush "$project" > /dev/null 2>&1
 exit 0
