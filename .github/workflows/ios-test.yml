@@ -1,0 +1,94 @@
+name: iOS tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/scripts/ios/**'
+      - '.github/workflows/ios-test.yml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/scripts/ios/**'
+      - '.github/workflows/ios-test.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ios-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  SIMULATOR: platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2
+
+jobs:
+  signing-scripts:
+    name: Signing scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/scripts/ios -p 'test_*.py'
+
+  ios:
+    name: Packages and app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Record Xcode and SDK versions
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/**/Package.swift', 'ios/**/Package.resolved', 'ios/project.yml') }}
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+
+      - name: ArtideckKit
+        working-directory: ios/Packages/ArtideckKit
+        run: swift test
+
+      - name: lexical-swift
+        working-directory: ios/Packages/lexical-swift
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme Lexical-Package -destination "$SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/lexical" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            | xcbeautify --renderer github-actions
+
+      - name: ArtideckDocument
+        working-directory: ios/Packages/ArtideckDocument
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme ArtideckDocument-Package -destination "$SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/document" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            | xcbeautify --renderer github-actions
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build the app for testing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Artideck.xcodeproj -scheme Artideck -destination "$SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/app" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            build-for-testing \
+            | xcbeautify --renderer github-actions
