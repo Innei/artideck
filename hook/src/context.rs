@@ -459,12 +459,19 @@ fn whiteboard_selections(session: &Path, root: &Path, budget: i64, mine: &Mine) 
     sections
 }
 
+const PREVIEW_SELECTION_TTL_MS: u64 = 30 * 60 * 1000;
+
 fn preview_selections(session: &Path, root: &Path, budget: i64, mine: &Mine) -> Vec<String> {
     let mut sections = Vec::new();
     let mut left = budget;
+    let now = crate::input::now_ms();
     for id in sorted_dir(&root.join(".state/preview")).into_iter().filter(|id| mine.has(&format!("preview/{id}"))) {
         let file = root.join(".state/preview").join(&id).join("selection.json");
         let Some(value) = read_json(&file) else { continue };
+        let Some(at) = value.get("updatedAt").and_then(Value::as_str).and_then(crate::ids::parse_iso) else { continue };
+        if now.saturating_sub(at) > PREVIEW_SELECTION_TTL_MS {
+            continue;
+        }
         let Some(sel) = value.get("selected").filter(|v| v.is_object() || v.is_array()) else { continue };
         let Some(route) = sel.get("route").and_then(Value::as_str) else { continue };
         let mut parts = vec![route.to_string()];
@@ -644,6 +651,38 @@ pub fn run(args: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn preview_selection(t: &crate::testdir::TestDir, id: &str, age_ms: u64) {
+        let at = crate::ids::iso(crate::input::now_ms() - age_ms);
+        t.write(
+            &format!(".ryugi/artifacts/.state/preview/{id}/selection.json"),
+            &format!(r#"{{"artifact":"preview/{id}","updatedAt":"{at}","selected":{{"route":"/","kind":"element","selector":"button.{id}","tag":"button"}}}}"#),
+        );
+    }
+
+    #[test]
+    fn only_a_preview_selection_from_the_last_half_hour_is_injected() {
+        let t = crate::testdir::TestDir::new("context-preview-fresh");
+        preview_selection(&t, "fresh", 60_000);
+        preview_selection(&t, "stale", 31 * 60_000);
+        preview_selection(&t, "future", 0);
+        let root = t.path().join(".ryugi/artifacts");
+        let got = preview_selections(&root, &root, 10_000, &Mine::of(vec![])).join("\n");
+        assert!(got.contains("button.fresh"), "{got}");
+        assert!(got.contains("button.future"), "{got}");
+        assert!(!got.contains("button.stale"), "{got}");
+    }
+
+    #[test]
+    fn a_preview_selection_without_a_readable_time_is_not_injected() {
+        let t = crate::testdir::TestDir::new("context-preview-undated");
+        t.write(
+            ".ryugi/artifacts/.state/preview/p1/selection.json",
+            r#"{"artifact":"preview/p1","updatedAt":"yesterday","selected":{"route":"/","selector":"button.p1"}}"#,
+        );
+        let root = t.path().join(".ryugi/artifacts");
+        assert!(preview_selections(&root, &root, 10_000, &Mine::of(vec![])).is_empty());
+    }
 
     #[test]
     fn relative_paths_climb_out_of_the_session() {
