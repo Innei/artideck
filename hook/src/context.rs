@@ -236,7 +236,10 @@ fn open_unread(file: &Value, consumed: &[String]) -> Option<usize> {
         .get("threads")?
         .as_array()?
         .iter()
-        .filter(|t| t.get("status").and_then(Value::as_str) != Some("resolved"))
+        .filter(|t| {
+            t.get("status").and_then(Value::as_str) != Some("resolved")
+                || t.get("anchor").and_then(|a| a.get("verdict")).is_some_and(Value::is_string)
+        })
         .cloned()
         .collect();
     let mut copy = file.clone();
@@ -246,7 +249,7 @@ fn open_unread(file: &Value, consumed: &[String]) -> Option<usize> {
 
 fn comment_reminders(root: &Path, key: &str, mine: &Mine) -> String {
     let mut waiting: Vec<(String, usize)> = Vec::new();
-    for kind in ["document", "artboard", "whiteboard", "slides", "storyboard", "report", "html"] {
+    for kind in ["document", "artboard", "whiteboard", "slides", "storyboard", "report", "html", "verify"] {
         for id in sorted_dir(&root.join(kind)) {
             if !mine.has(&format!("{kind}/{id}")) {
                 continue;
@@ -738,5 +741,20 @@ mod tests {
             preview_reminders(&root, "Claude Code", &Mine::of(vec![])),
             "Unread local preview comments: p1 (1)."
         );
+    }
+
+    #[test]
+    fn a_verdict_from_the_page_is_reminded_though_it_arrives_resolved() {
+        let t = crate::testdir::TestDir::new("context-verdict");
+        t.write(
+            ".ryugi/artifacts/artboard/check/comments.json",
+            r#"{"version":1,"threads":[{"id":"v1","anchor":{"page":"verify","x":1,"y":1,"group":"g-a","verdict":"pass"},"status":"resolved","statusBy":"human","messages":[{"id":"m1","author":"human","text":"Pass","at":"2026-12-05T09:15:58.698Z"}]},{"id":"t2","anchor":{"x":1,"y":1},"status":"resolved","messages":[{"id":"m2","author":"human","text":"done","at":"2026-12-05T09:16:00.000Z"}]}]}"#,
+        );
+        t.write(
+            ".ryugi/artifacts/verify/run/comments.json",
+            r#"{"version":1,"threads":[{"id":"v2","anchor":{"claim":"c1","verdict":"reject","hash":"abc"},"status":"resolved","messages":[{"id":"m3","author":"human","text":"still doubles","at":"2026-12-05T09:17:00.000Z"}]},{"id":"v3","anchor":{"claim":"c2","verdict":"pass","hash":"def"},"status":"resolved","messages":[{"id":"m4","author":"agent","text":"Pass","at":"2026-12-05T09:18:00.000Z"}]}]}"#,
+        );
+        let root = t.path().join(".ryugi/artifacts");
+        assert_eq!(reminded(&root, &Mine::of(vec![])), "Unread comment evidence: artboard/check (1), verify/run (1).");
     }
 }
