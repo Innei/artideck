@@ -1,0 +1,6 @@
+Artideck.xcodeproj/
+.generated/
+DerivedData/
+**/xcuserdata/
+**/.build/
+**/.swiftpm/

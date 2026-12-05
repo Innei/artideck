@@ -1,0 +1,37 @@
+{
+  "type": "document",
+  "title": "Retry policy",
+  "updatedAt": "2026-12-04T09:12:00.000Z",
+  "visibility": "public",
+  "owner": false,
+  "access": "public",
+  "published": true,
+  "contentBase": "https://content.artideck.dev/c/abc/3/",
+  "liveContentBase": null,
+  "version": 3,
+  "presence": false,
+  "payload": {
+    "state": {
+      "root": {
+        "type": "root",
+        "version": 1,
+        "children": [
+          {
+            "type": "paragraph",
+            "version": 1,
+            "children": [
+              {
+                "type": "text",
+                "text": "Hello",
+                "format": 0,
+                "version": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "files": ["doc.xml"],
+  "backlinks": {}
+}

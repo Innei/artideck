@@ -1,0 +1,349 @@
+{
+  "contentBase": "https://content.artideck.dev/c/ab12/7/",
+  "payload": {
+    "canvas": {
+      "version": 1,
+      "title": "Landing 赞助区改版",
+      "activePage": "r2",
+      "focus": {
+        "target": "layout"
+      },
+      "pages": [
+        {
+          "id": "r1",
+          "name": "第一轮"
+        },
+        {
+          "id": "r2",
+          "name": "第二轮"
+        }
+      ],
+      "boards": {
+        "old-a": {
+          "file": "pages/r1/a.html",
+          "page": "r1",
+          "x": 0,
+          "y": 300,
+          "w": 1280,
+          "h": 800,
+          "title": "旧方向 A"
+        },
+        "old-b": {
+          "file": "pages/r1/b.html",
+          "page": "r1",
+          "x": 1360,
+          "y": 300,
+          "w": 1280,
+          "h": 800,
+          "title": "旧方向 B"
+        },
+        "layout-a": {
+          "file": "pages/r2/layout.html",
+          "page": "r2",
+          "x": 0,
+          "y": 300,
+          "w": 1280,
+          "h": 800,
+          "title": "一排",
+          "props": {
+            "layout": "row"
+          }
+        },
+        "layout-b": {
+          "file": "pages/r2/layout.html",
+          "page": "r2",
+          "x": 1360,
+          "y": 300,
+          "w": 1280,
+          "h": 800,
+          "title": "卡片墙",
+          "props": {
+            "layout": "wall",
+            "light": {
+              "--card": "#fff"
+            }
+          }
+        },
+        "layout-c": {
+          "file": "pages/r2/layout.html",
+          "page": "r2",
+          "x": 2720,
+          "y": 300,
+          "w": 1280,
+          "h": 800,
+          "title": "分档",
+          "props": {}
+        },
+        "card-a": {
+          "file": "pages/r2/card a.html",
+          "page": "r2",
+          "x": 0,
+          "y": 1400,
+          "w": 640,
+          "h": 400,
+          "title": "圆角"
+        },
+        "card-b": {
+          "file": "pages/r2/card-b.html",
+          "page": "r2",
+          "x": 720,
+          "y": 1400,
+          "w": 640,
+          "h": 400,
+          "title": "直角",
+          "interactive": true
+        },
+        "card-c": {
+          "file": "pages/r2/card-c.html",
+          "page": "r2",
+          "x": 1440,
+          "y": 1400,
+          "w": 640,
+          "h": 400,
+          "title": "描边"
+        },
+        "design": {
+          "file": "pages/r2/cold.html",
+          "page": "r2",
+          "x": 0,
+          "y": 2100,
+          "w": 402,
+          "h": 874,
+          "title": "设计 · 冷启动"
+        },
+        "actual": {
+          "type": "image",
+          "src": "pages/verify/cold.png",
+          "file": "pages/verify/cold.png",
+          "page": "r2",
+          "x": 482,
+          "y": 2100,
+          "w": 402,
+          "h": 874,
+          "title": "实际 · 冷启动"
+        },
+        "clip": {
+          "type": "video",
+          "src": "pages/verify/live.mp4",
+          "file": "pages/verify/live.mp4",
+          "page": "r2",
+          "x": 964,
+          "y": 2100,
+          "w": 402,
+          "h": 874,
+          "title": "录屏"
+        },
+        "loose": {
+          "file": "pages/r2/loose.html",
+          "page": "r2",
+          "x": 0,
+          "y": 3300,
+          "w": 640,
+          "h": 400
+        }
+      },
+      "groups": {
+        "old": {
+          "title": "旧问题",
+          "boards": [
+            "old-a",
+            "old-b"
+          ],
+          "choose": true,
+          "recommend": "old-a"
+        },
+        "layout": {
+          "title": "赞助区布局",
+          "boards": [
+            "layout-a",
+            "layout-b",
+            "layout-c"
+          ],
+          "choose": true,
+          "recommend": "layout-b"
+        },
+        "cards": {
+          "title": "卡片样式",
+          "boards": [
+            "card-a",
+            "card-b",
+            "card-c"
+          ],
+          "choose": true,
+          "recommend": [
+            "card-a",
+            "card-c"
+          ],
+          "combine": [
+            [
+              "card-a",
+              "card-c"
+            ]
+          ]
+        },
+        "verify-cold": {
+          "title": "冷启动",
+          "boards": [
+            "design",
+            "actual",
+            "clip"
+          ],
+          "verify": true,
+          "from": "iPhone 17 Pro 模拟器",
+          "capturedAt": "2026-12-05T09:00:00.000Z",
+          "columns": 2
+        }
+      },
+      "notes": {
+        "r1-title": {
+          "kind": "title",
+          "page": "r1",
+          "x": 0,
+          "y": 0,
+          "text": "第一轮"
+        },
+        "r2-title": {
+          "kind": "title",
+          "page": "r2",
+          "x": 0,
+          "y": 0,
+          "text": "第二轮",
+          "description": "每组选一块后提交"
+        },
+        "r3-title": {
+          "kind": "title",
+          "page": "r2",
+          "x": 0,
+          "y": 2000,
+          "text": "验证"
+        },
+        "why": {
+          "kind": "sticky",
+          "page": "r2",
+          "x": 4100,
+          "y": 300,
+          "text": "推荐卡片墙"
+        }
+      }
+    },
+    "layout": {
+      "pages": {
+        "r1": {
+          "bounds": {
+            "minX": -48,
+            "minY": 0,
+            "maxX": 2688,
+            "maxY": 1148
+          },
+          "groups": {
+            "old": {
+              "x": -48,
+              "y": 156,
+              "w": 2736,
+              "h": 992
+            }
+          },
+          "notes": {
+            "r1-title": {
+              "x": 0,
+              "y": 0,
+              "w": 600,
+              "h": 120
+            }
+          }
+        },
+        "r2": {
+          "bounds": {
+            "minX": -48,
+            "minY": 0,
+            "maxX": 4340,
+            "maxY": 3748
+          },
+          "groups": {
+            "layout": {
+              "x": -48,
+              "y": 156,
+              "w": 4096,
+              "h": 992
+            },
+            "cards": {
+              "x": -48,
+              "y": 1256,
+              "w": 2176,
+              "h": 592
+            },
+            "verify-cold": {
+              "x": -48,
+              "y": 2056,
+              "w": 1462,
+              "h": 966
+            }
+          },
+          "notes": {
+            "r2-title": {
+              "x": 0,
+              "y": 0,
+              "w": 600,
+              "h": 140
+            },
+            "r3-title": {
+              "x": 0,
+              "y": 1900,
+              "w": 600,
+              "h": 120
+            },
+            "why": {
+              "x": 4100,
+              "y": 300,
+              "w": 240,
+              "h": 80
+            }
+          }
+        }
+      }
+    },
+    "versions": {
+      "pages/r1/a.html": 1764900000000,
+      "pages/r1/b.html": 1764900000001,
+      "pages/r2/layout.html": 1764900001234.5,
+      "pages/r2/card a.html": 3,
+      "pages/r2/card-b.html": 4,
+      "pages/r2/cold.html": 5,
+      "pages/verify/cold.png": 6,
+      "pages/verify/live.mp4": 7
+    },
+    "runtimeVersion": "1.126.0+r3",
+    "pending": [
+      "loose"
+    ],
+    "warnings": []
+  },
+  "sources": {
+    "old-a": "https://content.artideck.dev/c/ab12/7/pages/r1/a.html?v=1764900000000&rv=1.126.0%2Br3",
+    "old-b": "https://content.artideck.dev/c/ab12/7/pages/r1/b.html?v=1764900000001&rv=1.126.0%2Br3",
+    "layout-a": "https://content.artideck.dev/c/ab12/7/pages/r2/layout.html?v=1764900001234.5&rv=1.126.0%2Br3#ryugi-props=%7B%22layout%22%3A%22row%22%7D",
+    "layout-b": "https://content.artideck.dev/c/ab12/7/pages/r2/layout.html?v=1764900001234.5&rv=1.126.0%2Br3#ryugi-props=%7B%22layout%22%3A%22wall%22%2C%22light%22%3A%7B%22--card%22%3A%22%23fff%22%7D%7D",
+    "layout-c": "https://content.artideck.dev/c/ab12/7/pages/r2/layout.html?v=1764900001234.5&rv=1.126.0%2Br3",
+    "card-a": "https://content.artideck.dev/c/ab12/7/pages/r2/card a.html?v=3&rv=1.126.0%2Br3",
+    "card-b": "https://content.artideck.dev/c/ab12/7/pages/r2/card-b.html?v=4&rv=1.126.0%2Br3",
+    "card-c": "https://content.artideck.dev/c/ab12/7/pages/r2/card-c.html?v=0&rv=1.126.0%2Br3",
+    "design": "https://content.artideck.dev/c/ab12/7/pages/r2/cold.html?v=5&rv=1.126.0%2Br3",
+    "actual": "https://content.artideck.dev/c/ab12/7/pages/verify/cold.png?v=6&rv=1.126.0%2Br3",
+    "clip": "https://content.artideck.dev/c/ab12/7/pages/verify/live.mp4?v=7&rv=1.126.0%2Br3",
+    "loose": "https://content.artideck.dev/c/ab12/7/pages/r2/loose.html?v=0&rv=1.126.0%2Br3"
+  },
+  "bare": {
+    "old-a": "https://content.artideck.dev/c/ab12/7/pages/r1/a.html?v=1764900000000",
+    "old-b": "https://content.artideck.dev/c/ab12/7/pages/r1/b.html?v=1764900000001",
+    "layout-a": "https://content.artideck.dev/c/ab12/7/pages/r2/layout.html?v=1764900001234.5#ryugi-props=%7B%22layout%22%3A%22row%22%7D",
+    "layout-b": "https://content.artideck.dev/c/ab12/7/pages/r2/layout.html?v=1764900001234.5#ryugi-props=%7B%22layout%22%3A%22wall%22%2C%22light%22%3A%7B%22--card%22%3A%22%23fff%22%7D%7D",
+    "layout-c": "https://content.artideck.dev/c/ab12/7/pages/r2/layout.html?v=1764900001234.5",
+    "card-a": "https://content.artideck.dev/c/ab12/7/pages/r2/card a.html?v=3",
+    "card-b": "https://content.artideck.dev/c/ab12/7/pages/r2/card-b.html?v=4",
+    "card-c": "https://content.artideck.dev/c/ab12/7/pages/r2/card-c.html?v=0",
+    "design": "https://content.artideck.dev/c/ab12/7/pages/r2/cold.html?v=5",
+    "actual": "https://content.artideck.dev/c/ab12/7/pages/verify/cold.png?v=6",
+    "clip": "https://content.artideck.dev/c/ab12/7/pages/verify/live.mp4?v=7",
+    "loose": "https://content.artideck.dev/c/ab12/7/pages/r2/loose.html?v=0"
+  }
+}

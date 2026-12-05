@@ -1,0 +1,368 @@
+{
+  "choiceRounds": [
+    {
+      "id": "r1-title",
+      "page": "r1",
+      "title": "第一轮",
+      "groups": [
+        "old"
+      ],
+      "closed": false
+    },
+    {
+      "id": "r2-title",
+      "page": "r2",
+      "title": "第二轮",
+      "groups": [
+        "layout",
+        "cards"
+      ],
+      "closed": true
+    }
+  ],
+  "pages": {
+    "r1": {
+      "rounds": [
+        {
+          "id": "r1-title",
+          "title": "第一轮",
+          "questions": [
+            {
+              "id": "old",
+              "title": "旧问题",
+              "boards": [
+                "old-a",
+                "old-b"
+              ],
+              "bounds": {
+                "minX": -48,
+                "minY": 156,
+                "maxX": 2688,
+                "maxY": 1148
+              }
+            }
+          ]
+        }
+      ],
+      "opening": {
+        "none": "old",
+        "layout": "old",
+        "round": "old",
+        "board": "old",
+        "missing": "old"
+      },
+      "steps": [
+        {
+          "id": "old",
+          "next": null,
+          "previous": null
+        }
+      ],
+      "pager": [
+        [
+          {
+            "board": "old-a",
+            "option": 1,
+            "options": 2,
+            "question": "old",
+            "questionIndex": 1,
+            "questionTitle": "旧问题",
+            "questionTotal": 1,
+            "round": "r1-title"
+          },
+          {
+            "board": "old-b",
+            "option": 2,
+            "options": 2,
+            "question": "old",
+            "questionIndex": 1,
+            "questionTitle": "旧问题",
+            "questionTotal": 1,
+            "round": "r1-title"
+          }
+        ]
+      ],
+      "start": {
+        "none": "old-a",
+        "focus": "old-a"
+      },
+      "questionSteps": [
+        {
+          "board": "old-a",
+          "next": null,
+          "previous": null
+        },
+        {
+          "board": "old-b",
+          "next": null,
+          "previous": null
+        }
+      ]
+    },
+    "r2": {
+      "rounds": [
+        {
+          "id": "r3-title",
+          "title": "验证",
+          "questions": [
+            {
+              "id": "verify-cold",
+              "title": "冷启动",
+              "boards": [
+                "design",
+                "actual",
+                "clip"
+              ],
+              "bounds": {
+                "minX": -48,
+                "minY": 2056,
+                "maxX": 1414,
+                "maxY": 3022
+              }
+            },
+            {
+              "id": "loose",
+              "title": "loose",
+              "boards": [
+                "loose"
+              ],
+              "bounds": {
+                "minX": 0,
+                "minY": 3300,
+                "maxX": 640,
+                "maxY": 3700
+              }
+            }
+          ]
+        },
+        {
+          "id": "r2-title",
+          "title": "第二轮",
+          "questions": [
+            {
+              "id": "layout",
+              "title": "赞助区布局",
+              "boards": [
+                "layout-a",
+                "layout-b",
+                "layout-c"
+              ],
+              "bounds": {
+                "minX": -48,
+                "minY": 156,
+                "maxX": 4048,
+                "maxY": 1148
+              }
+            },
+            {
+              "id": "cards",
+              "title": "卡片样式",
+              "boards": [
+                "card-a",
+                "card-b",
+                "card-c"
+              ],
+              "bounds": {
+                "minX": -48,
+                "minY": 1256,
+                "maxX": 2128,
+                "maxY": 1848
+              }
+            }
+          ]
+        }
+      ],
+      "opening": {
+        "none": "verify-cold",
+        "layout": "layout",
+        "round": "verify-cold",
+        "board": "cards",
+        "missing": "verify-cold"
+      },
+      "steps": [
+        {
+          "id": "verify-cold",
+          "next": "loose",
+          "previous": null
+        },
+        {
+          "id": "loose",
+          "next": "layout",
+          "previous": "verify-cold"
+        },
+        {
+          "id": "layout",
+          "next": "cards",
+          "previous": "loose"
+        },
+        {
+          "id": "cards",
+          "next": null,
+          "previous": "layout"
+        }
+      ],
+      "pager": [
+        [
+          {
+            "board": "design",
+            "option": 1,
+            "options": 3,
+            "question": "verify-cold",
+            "questionIndex": 1,
+            "questionTitle": "冷启动",
+            "questionTotal": 2,
+            "round": "r3-title"
+          },
+          {
+            "board": "actual",
+            "option": 2,
+            "options": 3,
+            "question": "verify-cold",
+            "questionIndex": 1,
+            "questionTitle": "冷启动",
+            "questionTotal": 2,
+            "round": "r3-title"
+          },
+          {
+            "board": "clip",
+            "option": 3,
+            "options": 3,
+            "question": "verify-cold",
+            "questionIndex": 1,
+            "questionTitle": "冷启动",
+            "questionTotal": 2,
+            "round": "r3-title"
+          },
+          {
+            "board": "loose",
+            "option": 1,
+            "options": 1,
+            "question": "loose",
+            "questionIndex": 2,
+            "questionTitle": "loose",
+            "questionTotal": 2,
+            "round": "r3-title"
+          }
+        ],
+        [
+          {
+            "board": "layout-a",
+            "option": 1,
+            "options": 3,
+            "question": "layout",
+            "questionIndex": 1,
+            "questionTitle": "赞助区布局",
+            "questionTotal": 2,
+            "round": "r2-title"
+          },
+          {
+            "board": "layout-b",
+            "option": 2,
+            "options": 3,
+            "question": "layout",
+            "questionIndex": 1,
+            "questionTitle": "赞助区布局",
+            "questionTotal": 2,
+            "round": "r2-title"
+          },
+          {
+            "board": "layout-c",
+            "option": 3,
+            "options": 3,
+            "question": "layout",
+            "questionIndex": 1,
+            "questionTitle": "赞助区布局",
+            "questionTotal": 2,
+            "round": "r2-title"
+          },
+          {
+            "board": "card-a",
+            "option": 1,
+            "options": 3,
+            "question": "cards",
+            "questionIndex": 2,
+            "questionTitle": "卡片样式",
+            "questionTotal": 2,
+            "round": "r2-title"
+          },
+          {
+            "board": "card-b",
+            "option": 2,
+            "options": 3,
+            "question": "cards",
+            "questionIndex": 2,
+            "questionTitle": "卡片样式",
+            "questionTotal": 2,
+            "round": "r2-title"
+          },
+          {
+            "board": "card-c",
+            "option": 3,
+            "options": 3,
+            "question": "cards",
+            "questionIndex": 2,
+            "questionTitle": "卡片样式",
+            "questionTotal": 2,
+            "round": "r2-title"
+          }
+        ]
+      ],
+      "start": {
+        "none": "design",
+        "focus": "card-a"
+      },
+      "questionSteps": [
+        {
+          "board": "design",
+          "next": "loose",
+          "previous": null
+        },
+        {
+          "board": "actual",
+          "next": "loose",
+          "previous": null
+        },
+        {
+          "board": "clip",
+          "next": "loose",
+          "previous": null
+        },
+        {
+          "board": "loose",
+          "next": null,
+          "previous": "design"
+        },
+        {
+          "board": "layout-a",
+          "next": "card-a",
+          "previous": null
+        },
+        {
+          "board": "layout-b",
+          "next": "card-a",
+          "previous": null
+        },
+        {
+          "board": "layout-c",
+          "next": "card-a",
+          "previous": null
+        },
+        {
+          "board": "card-a",
+          "next": null,
+          "previous": "layout-a"
+        },
+        {
+          "board": "card-b",
+          "next": null,
+          "previous": "layout-a"
+        },
+        {
+          "board": "card-c",
+          "next": null,
+          "previous": "layout-a"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,212 @@
+import ArtideckDocument
+import ArtideckKit
+import UIKit
+import WebKit
+
+final class DocumentViewController: UIViewController {
+  private let artifact: Artifact
+  private let link: ArtifactLink
+  private let documentView = DocumentView()
+  private lazy var outlineButton = UIBarButtonItem(image: UIImage(systemName: "list.bullet"), menu: nil)
+  private lazy var comments = CommentsStore(link: link, mode: .document)
+  private lazy var commentsButton = CommentsBarButton { [weak self] in self?.openComments(nil) }
+  private let follow: (URL, UIViewController) -> Void
+  private var live: DocumentLive?
+
+  init(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
+    self.artifact = artifact
+    self.link = link
+    self.follow = follow
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  override func loadView() {
+    view = documentView
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = Palette.background
+    navigationItem.title = nil
+    navigationItem.largeTitleDisplayMode = .never
+    documentView.blockPage = BlockPage(
+      url: Self.blockURL(for: link),
+      artifactID: link.id,
+      contentBase: artifact.contentBase,
+      dataStore: WebSessions.shared.dataStore
+    )
+    documentView.onOpenURL = { [weak self] url in
+      guard let self else { return }
+      self.follow(url, self)
+    }
+    documentView.setHeader(DocumentHeader(symbol: "doc.text", kind: String(localized: "kind.document"), meta: ArtifactMeta.text(for: artifact)))
+    if let state = artifact.payload?["state"] {
+      try? documentView.load(state, contentBase: artifact.contentBase)
+    }
+    outlineButton.preferredMenuElementOrder = .fixed
+    refreshOutline()
+    startLive()
+    let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
+    toolbarItems = [outlineButton, .flexibleSpace(), commentsButton.item, share]
+    documentView.enableComments(title: String(localized: "comments.action")) { [weak self] anchor in
+      self?.openComments(.block(blockId: anchor.blockId, quote: anchor.quote))
+    }
+    Task {
+      await comments.load()
+      setNeedsUpdateProperties()
+    }
+  }
+
+  private func startLive() {
+    guard artifact.liveContentBase != nil, let token = AppSession.shared.account?.token else {
+      navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: ArtifactMenu.make(link: link))
+      return
+    }
+    let capsule = LiveCapsule(link: link)
+    let live = DocumentLive(link: link, token: token, contentBase: artifact.liveContentBase, documentView: documentView)
+    live.onStatus = { [weak self] status in
+      capsule.show(status)
+      self?.refreshOutline()
+    }
+    live.onComments = { [weak self] page in self?.comments.received(page) }
+    live.onHubComments = { [weak self, weak live] online in
+      guard let self else { return }
+      if online, let live {
+        comments.goLive { try await live.comment($0) }
+      } else {
+        Task { await self.comments.leaveLive() }
+      }
+    }
+    capsule.onReconnect = { [weak live] in live?.reconnect() }
+    navigationItem.rightBarButtonItem = capsule.item
+    self.live = live
+    live.start()
+  }
+
+  private func refreshOutline() {
+    outlineButton.menu = outlineMenu()
+    outlineButton.isEnabled = !documentView.outline().isEmpty
+  }
+
+  override func updateProperties() {
+    super.updateProperties()
+    commentsButton.show(count: comments.openCount)
+  }
+
+  private func openComments(_ target: CommentsSheet.Target?) {
+    let sheet = CommentsSheet(store: comments, target: target, summary: { [weak self] thread in
+      self?.summary(of: thread) ?? ""
+    }, onShowBlock: { [weak self] thread in
+      guard let id = thread.blockId else { return }
+      self?.documentView.scroll(toBlock: id)
+    })
+    CommentsSheet.present(sheet, from: self)
+  }
+
+  private func summary(of thread: CommentThread) -> String {
+    if let ask = thread.ask { return String(localized: "comments.answer \(ask)") }
+    if !thread.quote.isEmpty { return thread.quote }
+    let text = thread.blockId.flatMap(documentView.blockText) ?? ""
+    return text.isEmpty ? String(localized: "comments.wholeBlock") : String(text.prefix(80))
+  }
+
+  override func viewWillAppear(_ animated: Bool) {
+    super.viewWillAppear(animated)
+    navigationController?.setToolbarHidden(false, animated: animated)
+  }
+
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    navigationController?.setToolbarHidden(true, animated: animated)
+  }
+
+  override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    if isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true { live?.stop() }
+  }
+
+  private static func blockURL(for link: ArtifactLink) -> URL {
+    #if DEBUG
+    if let override = ProcessInfo.processInfo.environment["ARTIDECK_BLOCK_URL"].flatMap(URL.init(string:)) { return override }
+    #endif
+    return Cloud.origin.appending(path: "a/\(link.id)/block")
+  }
+
+  private func outlineMenu() -> UIMenu {
+    var items = documentView.outline()
+    if items.filter({ $0.level == 1 }).count == 1, items.first?.level == 1 { items.removeFirst() }
+    let top = items.map(\.level).min() ?? 1
+    var sections: [[OutlineItem]] = []
+    for item in items {
+      if item.level == top || sections.isEmpty { sections.append([item]) } else { sections[sections.count - 1].append(item) }
+    }
+    return UIMenu(title: String(localized: "document.outline"), children: sections.map { section in
+      UIMenu(options: .displayInline, children: section.map { item in
+        UIAction(title: item.title) { [weak self] _ in self?.documentView.scroll(to: item) }
+      })
+    })
+  }
+
+  private func share() {
+    let sheet = UIActivityViewController(activityItems: [link.webURL], applicationActivities: nil)
+    sheet.popoverPresentationController?.sourceItem = toolbarItems?.last
+    present(sheet, animated: true)
+  }
+}
+
+final class DocumentHeader: UIView {
+  init(symbol: String, kind: String, meta: String) {
+    super.init(frame: .zero)
+    let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .regular)))
+    icon.tintColor = Palette.textSecondary
+    let kindLabel = UILabel()
+    kindLabel.text = kind
+    kindLabel.font = .systemFont(ofSize: 13)
+    kindLabel.textColor = Palette.textSecondary
+    let metaLabel = UILabel()
+    metaLabel.text = meta
+    metaLabel.font = .systemFont(ofSize: 13)
+    metaLabel.textColor = Palette.textTertiary
+    let row = UIStackView(arrangedSubviews: [icon, kindLabel, metaLabel])
+    row.spacing = 6
+    row.alignment = .center
+    row.setCustomSpacing(10, after: kindLabel)
+    row.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(row)
+    NSLayoutConstraint.activate([
+      row.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor),
+      row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+    ])
+  }
+
+  required init?(coder: NSCoder) { nil }
+}
+
+enum ArtifactMeta {
+  static func text(for artifact: Artifact) -> String {
+    var parts: [String] = []
+    if let version = artifact.version { parts.append("v\(version)") }
+    let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    if let date = (try? fractional.parse(artifact.updatedAt)) ?? (try? Date.ISO8601FormatStyle().parse(artifact.updatedAt)) {
+      parts.append(RelativeDateTimeFormatter().localizedString(for: date, relativeTo: .now))
+    }
+    return parts.joined(separator: " · ")
+  }
+}
+@MainActor
+enum ArtifactMenu {
+  static func make(link: ArtifactLink) -> UIMenu {
+    UIMenu(children: [
+      UIAction(title: String(localized: "access.openInSafari"), image: UIImage(systemName: "safari")) { _ in
+        UIApplication.shared.open(link.webURL)
+      },
+      UIAction(title: String(localized: "artifact.copyLink"), image: UIImage(systemName: "link")) { _ in
+        UIPasteboard.general.url = link.webURL
+      },
+    ])
+  }
+}

@@ -1,0 +1,957 @@
+{
+  "good": {
+    "entries": [
+      [
+        "accent",
+        {
+          "type": "color",
+          "default": "#B45309",
+          "label": "强调色",
+          "section": "外观",
+          "options": [
+            "#b45309",
+            {
+              "value": "#0f766e",
+              "label": "青"
+            },
+            "#B45309"
+          ]
+        }
+      ],
+      [
+        "radius",
+        {
+          "type": "range",
+          "default": 18,
+          "min": 0,
+          "max": 32,
+          "section": "外观"
+        }
+      ],
+      [
+        "ratio",
+        {
+          "type": "range",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.25
+        }
+      ],
+      [
+        "columns",
+        {
+          "type": "enum",
+          "default": "three",
+          "options": [
+            "two",
+            {
+              "value": "three",
+              "label": "三列"
+            },
+            {
+              "value": "four"
+            }
+          ]
+        }
+      ],
+      [
+        "amount",
+        {
+          "type": "boolean",
+          "default": true,
+          "label": "显示金额"
+        }
+      ],
+      [
+        "count",
+        {
+          "type": "number",
+          "default": 3,
+          "min": 1,
+          "step": 2
+        }
+      ],
+      [
+        "free",
+        {
+          "type": "number",
+          "default": -12.5
+        }
+      ],
+      [
+        "headline",
+        {
+          "type": "text",
+          "default": "这些团队在支持 Artideck"
+        }
+      ]
+    ],
+    "result": {
+      "schema": {
+        "version": 1,
+        "controls": {
+          "accent": {
+            "type": "color",
+            "label": "强调色",
+            "default": "#B45309",
+            "section": "外观",
+            "options": [
+              {
+                "value": "#b45309",
+                "label": "#b45309"
+              },
+              {
+                "value": "#0f766e",
+                "label": "青"
+              },
+              {
+                "value": "#B45309",
+                "label": "#B45309"
+              }
+            ]
+          },
+          "radius": {
+            "type": "range",
+            "label": "radius",
+            "default": 18,
+            "section": "外观",
+            "min": 0,
+            "max": 32,
+            "step": 1
+          },
+          "ratio": {
+            "type": "range",
+            "label": "ratio",
+            "default": 0.5,
+            "min": 0,
+            "max": 1,
+            "step": 0.25
+          },
+          "columns": {
+            "type": "enum",
+            "label": "columns",
+            "default": "three",
+            "options": [
+              {
+                "value": "two",
+                "label": "two"
+              },
+              {
+                "value": "three",
+                "label": "三列"
+              },
+              {
+                "value": "four",
+                "label": "four"
+              }
+            ]
+          },
+          "amount": {
+            "type": "boolean",
+            "label": "显示金额",
+            "default": true
+          },
+          "count": {
+            "type": "number",
+            "label": "count",
+            "default": 3,
+            "min": 1,
+            "step": 2
+          },
+          "free": {
+            "type": "number",
+            "label": "free",
+            "default": -12.5
+          },
+          "headline": {
+            "type": "text",
+            "label": "headline",
+            "default": "这些团队在支持 Artideck"
+          }
+        }
+      },
+      "error": null
+    }
+  },
+  "bad": [
+    {
+      "entries": [
+        [
+          "1st",
+          {
+            "type": "text",
+            "default": ""
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter 1st: invalid key."
+      }
+    },
+    {
+      "entries": [
+        [
+          "Accent",
+          {
+            "type": "text",
+            "default": ""
+          }
+        ],
+        [
+          "accent",
+          {
+            "type": "text",
+            "default": ""
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter accent: duplicate case-insensitive key."
+      }
+    },
+    {
+      "entries": [
+        [
+          "size",
+          {
+            "type": "slider",
+            "default": 1
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter size: unsupported type."
+      }
+    },
+    {
+      "entries": [
+        [
+          "size",
+          {
+            "type": "range",
+            "default": 1,
+            "min": 0
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter size: range needs min and max."
+      }
+    },
+    {
+      "entries": [
+        [
+          "size",
+          {
+            "type": "range",
+            "default": 1,
+            "min": 2,
+            "max": 1
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter size: invalid bounds or step."
+      }
+    },
+    {
+      "entries": [
+        [
+          "size",
+          {
+            "type": "range",
+            "default": 1,
+            "min": 0,
+            "max": 2,
+            "step": 0
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter size: invalid bounds or step."
+      }
+    },
+    {
+      "entries": [
+        [
+          "size",
+          {
+            "type": "number",
+            "default": 1,
+            "min": "a"
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter size: min must be a finite number."
+      }
+    },
+    {
+      "entries": [
+        [
+          "size",
+          {
+            "type": "number",
+            "default": 1.5,
+            "min": 0,
+            "step": 1
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter size: default does not match its type, options or bounds."
+      }
+    },
+    {
+      "entries": [
+        [
+          "pick",
+          {
+            "type": "enum",
+            "default": "x",
+            "options": []
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter pick: options must contain 1–32 choices."
+      }
+    },
+    {
+      "entries": [
+        [
+          "pick",
+          {
+            "type": "enum",
+            "default": "x",
+            "options": [
+              "x",
+              "x"
+            ]
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter pick: invalid or duplicate option."
+      }
+    },
+    {
+      "entries": [
+        [
+          "pick",
+          {
+            "type": "enum",
+            "default": "z",
+            "options": [
+              "x"
+            ]
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter pick: default does not match its type, options or bounds."
+      }
+    },
+    {
+      "entries": [
+        [
+          "tint",
+          {
+            "type": "color",
+            "default": "red"
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter tint: default does not match its type, options or bounds."
+      }
+    },
+    {
+      "entries": [
+        [
+          "tint",
+          {
+            "type": "color",
+            "default": "#ffffff",
+            "options": [
+              "blue"
+            ]
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter tint: invalid or duplicate option."
+      }
+    },
+    {
+      "entries": [
+        [
+          "flag",
+          {
+            "type": "boolean",
+            "default": "yes"
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter flag: default does not match its type, options or bounds."
+      }
+    },
+    {
+      "entries": [
+        [
+          "copy",
+          {
+            "type": "text",
+            "default": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter copy: default does not match its type, options or bounds."
+      }
+    },
+    {
+      "entries": [
+        [
+          "copy",
+          {
+            "type": "text",
+            "default": "",
+            "label": 7
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter copy: label must be short text."
+      }
+    },
+    {
+      "entries": [
+        [
+          "constructor",
+          {
+            "type": "text",
+            "default": ""
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter constructor: invalid key."
+      }
+    },
+    {
+      "entries": [
+        [
+          "big",
+          {
+            "type": "number",
+            "default": 2000000000
+          }
+        ]
+      ],
+      "result": {
+        "schema": null,
+        "error": "Parameter big: default does not match its type, options or bounds."
+      }
+    }
+  ],
+  "many": {
+    "entries": [
+      [
+        "k0",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k1",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k2",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k3",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k4",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k5",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k6",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k7",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k8",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k9",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k10",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k11",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k12",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k13",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k14",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k15",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k16",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k17",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k18",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k19",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k20",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k21",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k22",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k23",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k24",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k25",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k26",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k27",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k28",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k29",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k30",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k31",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      [
+        "k32",
+        {
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    ],
+    "result": {
+      "schema": null,
+      "error": "Declare at most 32 parameters."
+    }
+  },
+  "invalidRoots": [
+    {
+      "input": null,
+      "result": {
+        "schema": null,
+        "error": null
+      }
+    },
+    {
+      "input": 1,
+      "result": {
+        "schema": null,
+        "error": "Expected version 1 and a controls object."
+      }
+    },
+    {
+      "input": {
+        "version": 2,
+        "controls": {}
+      },
+      "result": {
+        "schema": null,
+        "error": "Expected version 1 and a controls object."
+      }
+    },
+    {
+      "input": {
+        "version": 1
+      },
+      "result": {
+        "schema": null,
+        "error": "Expected version 1 and a controls object."
+      }
+    },
+    {
+      "input": {
+        "version": 1,
+        "controls": []
+      },
+      "result": {
+        "schema": null,
+        "error": "Expected version 1 and a controls object."
+      }
+    }
+  ],
+  "values": [
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 1000000000,
+        "headline": ""
+      },
+      "read": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 1000000000,
+        "headline": ""
+      }
+    },
+    {
+      "input": {
+        "accent": "#0F766E",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 0,
+        "headline": ""
+      },
+      "read": {
+        "accent": "#0F766E",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 0,
+        "headline": ""
+      }
+    },
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 33,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 0,
+        "headline": ""
+      },
+      "read": null
+    },
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.3,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 0,
+        "headline": ""
+      },
+      "read": null
+    },
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "five",
+        "amount": false,
+        "count": 5,
+        "free": 0,
+        "headline": ""
+      },
+      "read": null
+    },
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 4,
+        "free": 0,
+        "headline": ""
+      },
+      "read": null
+    },
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": false,
+        "count": 5,
+        "free": 0
+      },
+      "read": null
+    },
+    {
+      "input": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "ratio": 0.75,
+        "columns": "four",
+        "amount": "no",
+        "count": 5,
+        "free": 0,
+        "headline": ""
+      },
+      "read": null
+    }
+  ],
+  "changedEntries": [
+    [
+      "accent",
+      {
+        "type": "color",
+        "default": "#000000"
+      }
+    ],
+    [
+      "radius",
+      {
+        "type": "range",
+        "default": 12,
+        "min": 0,
+        "max": 16
+      }
+    ],
+    [
+      "added",
+      {
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  ],
+  "reconcile": [
+    {
+      "previous": {},
+      "withPreviousSchema": false,
+      "result": {
+        "accent": "#000000",
+        "radius": 12,
+        "added": true
+      }
+    },
+    {
+      "previous": {
+        "accent": "#0f766e",
+        "radius": 20,
+        "headline": "x"
+      },
+      "withPreviousSchema": false,
+      "result": {
+        "accent": "#0f766e",
+        "radius": 12,
+        "added": true
+      }
+    },
+    {
+      "previous": {
+        "accent": "#B45309",
+        "radius": 12
+      },
+      "withPreviousSchema": true,
+      "result": {
+        "accent": "#000000",
+        "radius": 12,
+        "added": true
+      }
+    },
+    {
+      "previous": {
+        "accent": "#0f766e",
+        "radius": 18
+      },
+      "withPreviousSchema": true,
+      "result": {
+        "accent": "#0f766e",
+        "radius": 12,
+        "added": true
+      }
+    }
+  ]
+}

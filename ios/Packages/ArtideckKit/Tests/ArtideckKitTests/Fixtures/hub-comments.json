@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "id1",
+      "anchor": {
+        "blockId": "b1",
+        "quote": "Goal"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T08:05:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "id2",
+          "author": "human",
+          "name": "Ada",
+          "text": "Tighten this",
+          "at": "2026-12-05T08:00:00.000Z"
+        },
+        {
+          "id": "id3",
+          "author": "agent",
+          "name": "Claude",
+          "text": "Tightened",
+          "at": "2026-12-05T08:01:00.000Z"
+        },
+        {
+          "id": "id4",
+          "author": "human",
+          "text": "Thanks",
+          "at": "2026-12-05T08:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "id5",
+      "anchor": {
+        "blockId": "b2",
+        "quote": ""
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T08:03:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "id6",
+          "author": "human",
+          "text": "",
+          "at": "2026-12-05T08:03:00.000Z",
+          "deleted": true,
+          "editedAt": "2026-12-05T08:04:00.000Z"
+        }
+      ]
+    }
+  ]
+}

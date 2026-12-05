@@ -1,0 +1,114 @@
+name: Artideck
+options:
+  bundleIdPrefix: app.innei
+  deploymentTarget:
+    iOS: '26.0'
+  developmentLanguage: en
+  knownRegions:
+    - en
+    - zh-Hans
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    DEVELOPMENT_TEAM: KAMM5N88X3
+    CODE_SIGN_STYLE: Automatic
+    SUPPORTS_MACCATALYST: 'NO'
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: 'NO'
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: 'NO'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+packages:
+  ArtideckKit:
+    path: Packages/ArtideckKit
+  ArtideckDocument:
+    path: Packages/ArtideckDocument
+targets:
+  Artideck:
+    type: application
+    platform: iOS
+    sources:
+      - path: Artideck
+    info:
+      path: .generated/Artideck/Info.plist
+      properties:
+        CFBundleDisplayName: Artideck
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: app.innei.artideck
+            CFBundleURLSchemes:
+              - artideck
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+    entitlements:
+      path: .generated/Artideck/Artideck.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:artideck.dev
+          - webcredentials:artideck.dev
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.innei.artideck
+        TARGETED_DEVICE_FAMILY: '1,2'
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - package: ArtideckKit
+      - package: ArtideckDocument
+      - target: ArtideckShare
+  ArtideckShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+    info:
+      path: .generated/ArtideckShare/Info.plist
+      properties:
+        CFBundleDisplayName: Artideck
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.innei.artideck.share
+        APPLICATION_EXTENSION_API_ONLY: 'YES'
+        TARGETED_DEVICE_FAMILY: '1,2'
+        SKIP_INSTALL: 'YES'
+    dependencies:
+      - package: ArtideckKit
+  ArtideckUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ArtideckUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.innei.artideck.uitests
+        GENERATE_INFOPLIST_FILE: 'YES'
+        TARGETED_DEVICE_FAMILY: '1,2'
+    dependencies:
+      - target: Artideck
+schemes:
+  Artideck:
+    build:
+      targets:
+        Artideck: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ArtideckUITests

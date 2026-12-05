@@ -1,0 +1,238 @@
+import ArtideckKit
+import Foundation
+import Lexical
+import UIKit
+
+final class DetailsBlockView: UIView, KeptBlockView {
+  private static let inset: CGFloat = 14
+  private let box = UIView()
+  private let chevron = KeptViews.symbol("chevron.right", size: 11, color: DocumentPalette.textSecondary)
+  private let summary = KeptViews.label()
+  private let body = KeptViews.label()
+  private var key: NodeKey?
+  private var initiallyOpen = false
+  private weak var state: BlockState?
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    box.backgroundColor = DocumentPalette.surface
+    box.layer.cornerRadius = 10
+    box.layer.cornerCurve = .continuous
+    addSubview(box)
+    [chevron, summary, body].forEach(box.addSubview)
+    box.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(toggle)))
+    isAccessibilityElement = true
+    accessibilityTraits = .button
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  private static func summaryText(_ node: KeptSnapshot) -> NSAttributedString {
+    var style = TextStyle()
+    style.weight = .semibold
+    return RichText.inline([.object(["type": .string("text"), "text": node["summary"] ?? .string("")])], style: style)
+  }
+
+  private static func headerHeight(_ node: KeptSnapshot, width: CGFloat) -> CGFloat {
+    max(44, KeptViews.textHeight(summaryText(node), width: width - inset * 2 - 20) + 24)
+  }
+
+  static func height(_ node: KeptSnapshot, width: CGFloat, state: BlockState?) -> CGFloat {
+    var height = KeptViews.margin * 2 + headerHeight(node, width: width)
+    if state?.isExpanded(node.key, initially: node["open"]?.bool ?? false) ?? (node["open"]?.bool ?? false) {
+      height += KeptViews.textHeight(RichText.blocks(node["children"]?.array ?? []), width: width - inset * 2) + 14
+    }
+    return height
+  }
+
+  func show(_ node: KeptSnapshot, state: BlockState?) {
+    key = node.key
+    initiallyOpen = node["open"]?.bool ?? false
+    self.state = state
+    summary.attributedText = Self.summaryText(node)
+    body.attributedText = RichText.blocks(node["children"]?.array ?? [])
+    accessibilityLabel = summary.text
+    setNeedsLayout()
+  }
+
+  private var open: Bool {
+    guard let key else { return initiallyOpen }
+    return state?.isExpanded(key, initially: initiallyOpen) ?? initiallyOpen
+  }
+
+  @objc private func toggle() {
+    guard let key else { return }
+    state?.toggle(key, initially: initiallyOpen)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let inset = Self.inset
+    box.frame = bounds.insetBy(dx: 0, dy: KeptViews.margin)
+    let summaryHeight = KeptViews.textHeight(summary.attributedText ?? NSAttributedString(), width: box.bounds.width - inset * 2 - 20)
+    let header = max(44, summaryHeight + 24)
+    chevron.frame = CGRect(x: inset - 2, y: (header - 16) / 2, width: 16, height: 16)
+    chevron.transform = open ? CGAffineTransform(rotationAngle: .pi / 2) : .identity
+    summary.frame = CGRect(x: inset + 20, y: (header - summaryHeight) / 2, width: box.bounds.width - inset * 2 - 20, height: summaryHeight)
+    body.isHidden = !open
+    body.frame = CGRect(x: inset, y: header, width: box.bounds.width - inset * 2, height: KeptViews.textHeight(body.attributedText ?? NSAttributedString(), width: box.bounds.width - inset * 2))
+    accessibilityValue = open ? String(localized: "document.details.expanded", bundle: .module) : String(localized: "document.details.collapsed", bundle: .module)
+  }
+}
+
+final class StepsBlockView: UIView, KeptBlockView {
+  private static let rail: CGFloat = 36
+  private static let gap: CGFloat = 16
+  private var parts: [(circle: UILabel, title: UILabel, body: UILabel, line: UIView)] = []
+
+  private static func steps(_ node: KeptSnapshot) -> [(NSAttributedString, NSAttributedString)] {
+    var heading = TextStyle()
+    heading.weight = .semibold
+    return (node["steps"]?.array ?? []).map { step in
+      (RichText.inline([.object(["type": .string("text"), "text": step["title"] ?? .string("")])], style: heading), RichText.state(step["content"]))
+    }
+  }
+
+  private static func stepHeight(_ step: (NSAttributedString, NSAttributedString), width: CGFloat) -> CGFloat {
+    let title = max(24, KeptViews.textHeight(step.0, width: width - rail))
+    let body = KeptViews.textHeight(step.1, width: width - rail)
+    return title + (body > 0 ? 4 + body : 0)
+  }
+
+  static func height(_ node: KeptSnapshot, width: CGFloat, state: BlockState?) -> CGFloat {
+    let items = steps(node)
+    let content = items.reduce(CGFloat(0)) { $0 + stepHeight($1, width: width) } + gap * CGFloat(max(0, items.count - 1))
+    return KeptViews.margin * 2 + content
+  }
+
+  func show(_ node: KeptSnapshot, state: BlockState?) {
+    parts.forEach { $0.circle.removeFromSuperview(); $0.title.removeFromSuperview(); $0.body.removeFromSuperview(); $0.line.removeFromSuperview() }
+    parts = Self.steps(node).enumerated().map { index, step in
+      let circle = KeptViews.label(lines: 1)
+      circle.text = "\(index + 1)"
+      circle.textAlignment = .center
+      circle.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+      circle.textColor = DocumentPalette.accent
+      circle.backgroundColor = DocumentPalette.accent.withAlphaComponent(0.12)
+      circle.layer.cornerRadius = 12
+      circle.clipsToBounds = true
+      let title = KeptViews.label()
+      title.attributedText = step.0
+      let body = KeptViews.label()
+      body.attributedText = step.1
+      let line = UIView()
+      line.backgroundColor = DocumentPalette.fill
+      [line, circle, title, body].forEach(addSubview)
+      return (circle, title, body, line)
+    }
+    setNeedsLayout()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let width = bounds.width
+    var y = KeptViews.margin
+    for (index, part) in parts.enumerated() {
+      let titleHeight = max(24, KeptViews.textHeight(part.title.attributedText ?? NSAttributedString(), width: width - Self.rail))
+      let bodyHeight = KeptViews.textHeight(part.body.attributedText ?? NSAttributedString(), width: width - Self.rail)
+      part.circle.frame = CGRect(x: 0, y: y, width: 24, height: 24)
+      part.title.frame = CGRect(x: Self.rail, y: y, width: width - Self.rail, height: titleHeight)
+      part.body.frame = CGRect(x: Self.rail, y: y + titleHeight + 4, width: width - Self.rail, height: bodyHeight)
+      let height = titleHeight + (bodyHeight > 0 ? 4 + bodyHeight : 0)
+      let last = index == parts.count - 1
+      part.line.isHidden = last
+      part.line.frame = CGRect(x: 11.25, y: y + 28, width: 1.5, height: max(0, height + Self.gap - 32))
+      y += height + Self.gap
+    }
+  }
+}
+
+final class InlineChipView: UIView {
+  private static let pad: CGFloat = 5
+  private let icon = UIImageView()
+  private let label = KeptViews.label(lines: 1)
+  private var url: URL?
+  private weak var state: BlockState?
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    layer.cornerRadius = 5
+    layer.cornerCurve = .continuous
+    icon.contentMode = .center
+    addSubview(icon)
+    addSubview(label)
+    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(open)))
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  private struct Look {
+    var text: String
+    var symbol: String?
+    var color: UIColor
+    var fill: UIColor
+    var monospaced = false
+    var scale: CGFloat = 1
+  }
+
+  private static func look(_ node: KeptSnapshot) -> Look {
+    let json = JSONValue.object(node.fields.merging(["type": .string(node.type)]) { a, _ in a })
+    switch node.type {
+    case "ref": return Look(text: InlineLabels.ref(json), symbol: "arrow.up.forward.square", color: DocumentPalette.accent, fill: DocumentPalette.accent.withAlphaComponent(0.08))
+    case "ask": return Look(text: InlineLabels.ask(json), symbol: "questionmark.circle", color: DocumentPalette.textSecondary, fill: DocumentPalette.fill)
+    case "footnote": return Look(text: "[\(node["identifier"]?.string ?? "")]", color: DocumentPalette.accent, fill: .clear, scale: 0.75)
+    case "katex-inline": return Look(text: node["equation"]?.string ?? "", color: DocumentPalette.text, fill: DocumentPalette.fill, monospaced: true, scale: 0.9)
+    default: return Look(text: node["text"]?.string ?? "…", color: DocumentPalette.textSecondary, fill: .clear)
+    }
+  }
+
+  private static func font(_ look: Look, base: UIFont) -> UIFont {
+    let size = base.pointSize * look.scale
+    return look.monospaced ? .monospacedSystemFont(ofSize: size, weight: .regular) : .systemFont(ofSize: size, weight: .medium)
+  }
+
+  static func size(_ node: KeptSnapshot, font base: UIFont) -> CGSize {
+    let look = look(node)
+    let font = font(look, base: base)
+    let text = (look.text as NSString).size(withAttributes: [.font: font]).width
+    let iconWidth = look.symbol == nil ? 0 : font.pointSize + 3
+    let pad = look.fill == .clear ? 1 : Self.pad
+    return CGSize(width: ceil(text + iconWidth + pad * 2), height: ceil(base.lineHeight))
+  }
+
+  func show(_ node: KeptSnapshot, state: BlockState?) {
+    let look = Self.look(node)
+    self.state = state
+    let base = UIFont.systemFont(ofSize: 17)
+    label.font = Self.font(look, base: base)
+    label.text = look.text
+    label.textColor = look.color
+    backgroundColor = look.fill
+    icon.image = look.symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: base.pointSize * 0.7, weight: .semibold)) }
+    icon.tintColor = look.color
+    icon.isHidden = look.symbol == nil
+    url = node.type == "ref" ? InlineLabels.refURL(JSONValue.object(node.fields)) : nil
+    isUserInteractionEnabled = url != nil
+    accessibilityLabel = look.text
+    accessibilityTraits = url != nil ? .link : .staticText
+    isAccessibilityElement = true
+    setNeedsLayout()
+  }
+
+  @objc private func open() {
+    guard let url else { return }
+    state?.openURL?(url)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let pad = backgroundColor == .clear ? 1 : Self.pad
+    var x = pad
+    if !icon.isHidden {
+      let side = label.font.pointSize + 3
+      icon.frame = CGRect(x: x, y: 0, width: side, height: bounds.height)
+      x += side
+    }
+    label.frame = CGRect(x: x, y: 0, width: bounds.width - x - pad, height: bounds.height)
+  }
+}

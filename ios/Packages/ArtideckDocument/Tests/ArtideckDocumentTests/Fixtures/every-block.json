@@ -1,0 +1,521 @@
+{
+  "root": {
+    "type": "root",
+    "children": [
+      {
+        "type": "heading",
+        "tag": "h1",
+        "children": [
+          {
+            "type": "text",
+            "text": "Every block",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "version": 1
+      },
+      {
+        "type": "paragraph",
+        "children": [
+          {
+            "type": "text",
+            "text": "Inline ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          },
+          {
+            "type": "text",
+            "text": "code",
+            "format": 16,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          },
+          {
+            "type": "text",
+            "text": ", ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          },
+          {
+            "type": "katex-inline",
+            "equation": "E=mc^2",
+            "version": 1
+          },
+          {
+            "type": "text",
+            "text": ", a footnote",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          },
+          {
+            "type": "footnote",
+            "identifier": "1",
+            "version": 1
+          },
+          {
+            "type": "text",
+            "text": ", a ref ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          },
+          {
+            "type": "ref",
+            "version": 1,
+            "document": "sessions-on-rex"
+          },
+          {
+            "type": "text",
+            "text": ", and a question ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          },
+          {
+            "type": "ask",
+            "version": 1,
+            "askId": "pick-one",
+            "recommend": "a",
+            "options": [
+              {
+                "value": "a",
+                "label": "Option A"
+              },
+              {
+                "value": "b",
+                "label": "Option B"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": ".",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "version": 1
+      },
+      {
+        "type": "table",
+        "children": [
+          {
+            "type": "tablerow",
+            "children": [
+              {
+                "type": "tablecell",
+                "headerState": 1,
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "Name",
+                        "format": 0,
+                        "detail": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "version": 1
+                      }
+                    ],
+                    "direction": "ltr",
+                    "format": "",
+                    "indent": 0,
+                    "textFormat": 0,
+                    "textStyle": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "version": 1
+              },
+              {
+                "type": "tablecell",
+                "headerState": 1,
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "Value",
+                        "format": 0,
+                        "detail": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "version": 1
+                      }
+                    ],
+                    "direction": "ltr",
+                    "format": "",
+                    "indent": 0,
+                    "textFormat": 0,
+                    "textStyle": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "version": 1
+              }
+            ],
+            "direction": "ltr",
+            "format": "",
+            "indent": 0,
+            "version": 1
+          },
+          {
+            "type": "tablerow",
+            "children": [
+              {
+                "type": "tablecell",
+                "headerState": 0,
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "retries",
+                        "format": 0,
+                        "detail": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "version": 1
+                      }
+                    ],
+                    "direction": "ltr",
+                    "format": "",
+                    "indent": 0,
+                    "textFormat": 0,
+                    "textStyle": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "version": 1
+              },
+              {
+                "type": "tablecell",
+                "headerState": 0,
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "3",
+                        "format": 1,
+                        "detail": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "version": 1
+                      }
+                    ],
+                    "direction": "ltr",
+                    "format": "",
+                    "indent": 0,
+                    "textFormat": 0,
+                    "textStyle": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "version": 1
+              }
+            ],
+            "direction": "ltr",
+            "format": "",
+            "indent": 0,
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "version": 1
+      },
+      {
+        "type": "alert-quote",
+        "alertType": "warning",
+        "content": {
+          "root": {
+            "type": "root",
+            "children": [
+              {
+                "type": "paragraph",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "Careful with ",
+                    "format": 0,
+                    "detail": 0,
+                    "mode": "normal",
+                    "style": "",
+                    "version": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "this",
+                    "format": 1,
+                    "detail": 0,
+                    "mode": "normal",
+                    "style": "",
+                    "version": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": ".",
+                    "format": 0,
+                    "detail": 0,
+                    "mode": "normal",
+                    "style": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "textFormat": 0,
+                "textStyle": "",
+                "version": 1
+              }
+            ],
+            "direction": "ltr",
+            "format": "",
+            "indent": 0,
+            "version": 1
+          }
+        },
+        "version": 1
+      },
+      {
+        "type": "details",
+        "summary": "More detail",
+        "open": false,
+        "children": [
+          {
+            "type": "paragraph",
+            "children": [
+              {
+                "type": "text",
+                "text": "Hidden body.",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+              }
+            ],
+            "direction": "ltr",
+            "format": "",
+            "indent": 0,
+            "textFormat": 0,
+            "textStyle": "",
+            "version": 1
+          },
+          {
+            "type": "list",
+            "listType": "bullet",
+            "tag": "ul",
+            "start": 1,
+            "children": [
+              {
+                "type": "listitem",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "one",
+                    "format": 0,
+                    "detail": 0,
+                    "mode": "normal",
+                    "style": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "textFormat": 0,
+                "textStyle": "",
+                "version": 1,
+                "value": 1
+              }
+            ],
+            "direction": "ltr",
+            "format": "",
+            "indent": 0,
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "version": 1
+      },
+      {
+        "type": "steps",
+        "steps": [
+          {
+            "id": "s_hjs1sfst",
+            "title": "Install",
+            "content": {
+              "root": {
+                "type": "root",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "Run the installer.",
+                        "format": 0,
+                        "detail": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "version": 1
+                      }
+                    ],
+                    "direction": "ltr",
+                    "format": "",
+                    "indent": 0,
+                    "textFormat": 0,
+                    "textStyle": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "version": 1
+              }
+            }
+          },
+          {
+            "id": "s_oo606hpr",
+            "title": "Open",
+            "content": {
+              "root": {
+                "type": "root",
+                "children": [
+                  {
+                    "type": "paragraph",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "Open the app.",
+                        "format": 0,
+                        "detail": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "version": 1
+                      }
+                    ],
+                    "direction": "ltr",
+                    "format": "",
+                    "indent": 0,
+                    "textFormat": 0,
+                    "textStyle": "",
+                    "version": 1
+                  }
+                ],
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "version": 1
+              }
+            }
+          }
+        ],
+        "version": 1
+      },
+      {
+        "type": "katex-block",
+        "equation": "\\int_0^1 x\\,dx",
+        "version": 1
+      },
+      {
+        "type": "mermaid",
+        "diagram": "flowchart LR\n  a --> b",
+        "version": 1
+      },
+      {
+        "type": "chart",
+        "spec": "{\"version\":1,\"type\":\"bar\",\"x\":\"day\",\"series\":[{\"key\":\"n\",\"label\":\"Opens\"}],\"data\":[{\"day\":\"Mon\",\"n\":3},{\"day\":\"Tue\",\"n\":5}]}",
+        "version": 1
+      },
+      {
+        "type": "dynamic",
+        "url": "assets/demo.html",
+        "props": {
+          "count": 2
+        },
+        "initialHeight": 240,
+        "version": 1
+      },
+      {
+        "type": "ref",
+        "version": 1,
+        "whiteboard": "ios-flow",
+        "frame": "f1",
+        "embed": "true"
+      },
+      {
+        "type": "pending",
+        "intent": "Fill the numbers",
+        "version": 1
+      },
+      {
+        "type": "footnote-section",
+        "definitions": {
+          "1": "The footnote text."
+        },
+        "version": 1
+      }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+  }
+}

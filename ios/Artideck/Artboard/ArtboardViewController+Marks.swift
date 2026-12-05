@@ -1,0 +1,48 @@
+import ArtideckKit
+import UIKit
+
+extension ArtboardViewController {
+  func pins(on board: String) -> [(thread: String, number: Int, x: Double, y: Double)] {
+    let numbers = BoardThread.pinNumbers(store.model.threads)
+    return store.model.threads.compactMap { thread in
+      guard thread.anchor.board == board, thread.isCommentThread, thread.isOpen, thread.hasLiveMessage, let number = numbers[thread.id] else { return nil }
+      return (thread.id, number, thread.anchor.x, thread.anchor.y)
+    }
+  }
+
+  func canMark(_ board: String?) -> Bool {
+    guard store.canAct, let board, let spec = store.payload.canvas.boards[board] else { return false }
+    return !spec.isMedia && pool.existing(board) != nil
+  }
+
+  func startMarking() {
+    guard marking == nil, let board = current, canMark(board), let web = pool.existing(board), let spec = store.payload.canvas.boards[board] else { return }
+    pager.setPaging(false)
+    bar.isHidden = true
+    pageControl.isHidden = true
+    swipeHint.isHidden = true
+    marking = MarkSession(
+      host: view,
+      web: web,
+      header: pager.cell(for: board)?.header,
+      board: board,
+      boardSize: CGSize(width: spec.rect.w, height: spec.rect.h),
+      page: store.page,
+      send: { [weak self] op in
+        guard let self else { return false }
+        let sent = await store.send(op)
+        if !sent { failed() }
+        return sent
+      },
+      ended: { [weak self] in
+        guard let self else { return }
+        marking = nil
+        pager.setPaging(true)
+        bar.isHidden = false
+        pageControl.isHidden = false
+        refresh()
+        placeDots()
+      }
+    )
+  }
+}

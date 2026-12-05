@@ -1,0 +1,2789 @@
+{
+  "root": {
+    "children": [
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "Artboard：Verify 页抽离、页面大纲、「全部通过」与小地图",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h1",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "6Y7FnuiV"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "把画板里 id 为 ",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "verify",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": " 的页从页面菜单里拿出来，变成常驻的验证入口；每页加一份左侧大纲；验证页加上一键「全部通过」；画布右下角加一张小地图。",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "BiULbsHE"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "为什么",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "OQkp1V3Q"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "验证技能让每个做完的功能都在画板里建一页 ",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "verify",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "（名字 \"Verify\"）。这页和设计页不是同一种东西：设计页用来讨论选方向，验证页等人下判定。但现在它只是页面下拉里的一项，进去要先打开菜单找；右上角的「Verified 0/1」和右侧面板的「验证」页签只算当前页，换到设计页就看不到还剩几项。",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "Geo7tFBe"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "页面一多、组一多，画板里只能靠拖动和缩放找东西。验证页尤其明显：几组证据排下来，没有一份能一眼看全、点一下就跳过去的清单。全部看完都没问题时，现在也只能一组一组点「通过」，或者回终端让 agent 跑 ",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "comment pass --all",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "。",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "VEFH0czH"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "目标",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "tURJvJPA"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "验证页有自己的入口，在任何页都看得到「已通过 / 总数」，点一下就进验证页。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "每一页都有大纲：按轮次列出组和单独的板，点一行定位过去。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "在验证页，人能一次通过所有「待验证」的组，按错了能撤销。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "在画布上随时知道自己在整页的哪儿，点一下就能跳到别处。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "N3PSUGoI"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "不做的事",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "oi9biEB9"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "手机视图（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "features/phone",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "、",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "PhoneArtboardBar",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）这一轮不改，问题卡片照旧。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "不改 verify 报告（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verify/<id>",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）那套界面；这里只管画板上的验证组。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "落地页的画板演示（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "landing/demos/artboard",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）先不跟，等这版上线后单独对齐。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "不迁移旧画板：验证组放在别的页上的旧画板（比如 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "artifact-thumbnails",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 的「实现验证 · 本地」页），那一页仍按普通页处理：它不进验证按钮，留在页面菜单里；但验证的功能跟着「这一页有验证组」走，和现在一样：大纲顶部的进度和筛选、底部「全部通过」条、键盘逐项导航都照常出现。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "M1d9sjjp"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "不能变坏的事",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "JHBTxa9D"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "「全部通过」绝不能顺手通过已打回的组。打回要等 agent 修好、换了证据，系统才会把它算回「待验证」。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "只读的人（Cloud 公开快照、没有评论权限，即 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "canJudge",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 为 false）看不到任何判定按钮。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "键盘逐项导航（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "useCaseNav",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）、证据更新标记、打回输入框照常可用。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "Zqg9wVAJ"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "已定的方案",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "mLp1dnuj"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "三个问题在画板 ",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "artboard-outline-verify",
+            "to": "1n29MPBBGhYFoTHyKg9IU"
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": " 第 1 轮里选定，三项都是推荐方案：",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "sTYpgR8Y"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "1. 验证入口：页面切换旁的独立按钮",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h3",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "kNFSMcuh"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "verify-artboard-outline-verify",
+            "to": "Ko22MRKdj8cUzFXWG42Ji",
+            "group": "v1"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "8VAicvLR"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "artboard-outline-verify",
+            "to": "1n29MPBBGhYFoTHyKg9IU",
+            "board": "g1-pill"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "CyLlgHJ4"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "识别规则：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "只认 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "page.id === 'verify'",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "。没有这一页的画板，不出现按钮，一切照旧。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "页面菜单",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "TopLeftBar",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 的下拉）不再列出 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verify",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 页。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "按钮",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "放在左上工具条右边，自成一块浮条：图标 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "circle-check-big",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " + 「验证」+ 徽标「已通过/总数」。不在验证页时是浅色；在验证页时实心深色，页面切换器变灰，显示上次所在的设计页名。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "点按钮进验证页；已经在验证页时再点，回到上次所在的设计页（没有就回第一页）。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "只有验证页的画板",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "（如 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verify-document-byline",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）：隐藏页面切换器，只留验证按钮，常亮。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 5,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "右上工具条里的「Verified x / y」进度去掉，进度并进这个按钮。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 6,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "文案走现有 i18n（中英文），英文用 \"Verify\"。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 7,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "zTnMWgnJ"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "2. 大纲：左侧面板",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h3",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "Z7GKKB35"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "verify-artboard-outline-verify",
+            "to": "Ko22MRKdj8cUzFXWG42Ji",
+            "group": "v2"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "S6T_ks1l"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "artboard-outline-verify",
+            "to": "1n29MPBBGhYFoTHyKg9IU",
+            "board": "g2-left"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "PTEB63En"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "左上工具条末尾加一个开关（图标 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "list-tree",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "），打开后在工具条下方出现浮动面板，宽约 300px，样式沿用右侧面板（同样的圆角、边框、阴影、钉住按钮）。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "内容",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "是当前页的：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "detail": 0,
+                        "format": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "text": "标题便签（",
+                        "type": "text",
+                        "version": 1
+                      },
+                      {
+                        "detail": 0,
+                        "format": 16,
+                        "mode": "normal",
+                        "style": "",
+                        "text": "kind: \"title\"",
+                        "type": "text",
+                        "version": 1
+                      },
+                      {
+                        "detail": 0,
+                        "format": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "text": "）当分节标题；",
+                        "type": "text",
+                        "version": 1
+                      }
+                    ],
+                    "indent": 1,
+                    "value": 1,
+                    "direction": "ltr",
+                    "format": "",
+                    "type": "listitem",
+                    "version": 1
+                  },
+                  {
+                    "children": [
+                      {
+                        "detail": 0,
+                        "format": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "text": "组：编号小标签 + 标题 + 状态。选择组显示「已选 X」「待选」；验证组行尾显示判定图标（通过 / 待验证 / 打回），已通过的标题变灰；",
+                        "type": "text",
+                        "version": 1
+                      }
+                    ],
+                    "indent": 1,
+                    "value": 2,
+                    "direction": "ltr",
+                    "format": "",
+                    "type": "listitem",
+                    "version": 1
+                  },
+                  {
+                    "children": [
+                      {
+                        "detail": 0,
+                        "format": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "text": "不属于任何组的板：用浅色小标签；",
+                        "type": "text",
+                        "version": 1
+                      }
+                    ],
+                    "indent": 1,
+                    "value": 3,
+                    "direction": "ltr",
+                    "format": "",
+                    "type": "listitem",
+                    "version": 1
+                  },
+                  {
+                    "children": [
+                      {
+                        "detail": 0,
+                        "format": 0,
+                        "mode": "normal",
+                        "style": "",
+                        "text": "便签（sticky）、条件节点、连线不进大纲。",
+                        "type": "text",
+                        "version": 1
+                      }
+                    ],
+                    "indent": 1,
+                    "value": 4,
+                    "direction": "ltr",
+                    "format": "",
+                    "type": "listitem",
+                    "version": 1
+                  }
+                ],
+                "listType": "bullet",
+                "start": 1,
+                "tag": "ul",
+                "direction": "ltr",
+                "format": "",
+                "indent": 0,
+                "type": "list",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "顺序",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "按画布位置：先按所属标题便签分节（每个元素归到它上方最近的标题），节内按 y、再按 x。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "交互：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "点一行，画布定位并框住那一组（避开左面板留边）；在画布上选中某板时，大纲里对应的行跟着高亮。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "验证页（以及任何有验证组的页）上",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "，大纲顶部加一行进度（「1 / 3 已通过」+ 圆点 + 「1 待验证 · 1 打回」），下面是现有的筛选（全部 / 待验证 / 有更新）；右侧面板的「验证」页签撤掉，右侧只留评论和检查器。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 5,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "打开状态：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "默认关闭；第一次进验证页时自动打开（它就是用例清单）。只在当前会话里记住，不写存储。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 6,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "左面板和右面板可以同时打开，画布定位时两边都留边。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 7,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "FhpQTNBo"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "3. 全部通过：底部操作条",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h3",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "cVeUL7mg"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "verify-artboard-outline-verify",
+            "to": "Ko22MRKdj8cUzFXWG42Ji",
+            "group": "v3"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "wyVEdbzu"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "artboard-outline-verify",
+            "to": "1n29MPBBGhYFoTHyKg9IU",
+            "board": "g3-bar"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "IB9xYQHF"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "用现有的 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "ActionBar",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 组件，和选择轮的提交条（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "SubmitBar",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）一个样子：白色胶囊、左边文字、细分隔线、次按钮、黑色主按钮。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "出现条件：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "当前页至少有一组「待验证」，并且 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "canJudge",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 为 true。页面上有选择轮提交条时，提交条优先，这条不显示。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "文字：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "「还有 N 项待验证」，有打回时加「· M 项打回待修」。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "「下一项」",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "：跳到下一个待验证的组（复用 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "useCaseNav",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "）。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "「全部通过」",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "：给当前页所有「待验证」的组各记一条人的通过判定，和单组点「通过」写的东西一样（锚点带 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verdict: 'pass'",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "，作者是人）。不碰已打回的组；已通过的组也不重复记。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 5,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "点完弹出提示「已通过 N 项 · 撤销」，约 6 秒。撤销只删掉这一下写的那几条判定，别的不动。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 6,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "不弹确认框：有撤销就够了。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 7,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "N 项里有一条失败时，提示改成「已通过 K / N 项」，没通过的留在待验证，可以再按。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 8,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "27BvFx0K"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "4. 小地图：右下角",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h3",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "K7b_Rd--"
+        }
+      },
+      {
+        "children": [
+          {
+            "type": "ref",
+            "version": 1,
+            "artboard": "verify-artboard-outline-verify",
+            "to": "Ko22MRKdj8cUzFXWG42Ji",
+            "group": "v4"
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "zrhwbkD1"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "在之后的对话里补的需求，没有出方向稿，下面几条都是我的决定。",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "oHyGi5Jk"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "位置和样子：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "固定在画布右下角，离边 12px。白色浮层，样式和其他浮条一样（1px 边框、12px 圆角、阴影）。宽最多 200px、高最多 140px，按当前页内容的长宽比缩放。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "画什么：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "当前页的所有板。有截图的画截图，没有的画浅灰底，复用 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "features/overview",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 现在的绘制和 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "lifecycle.images",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "。组框画成淡线，便签和连线不画。在验证页上，已通过的组外框描绿，打回的描红。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "视口框：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "一个半透明框标出当前看到的范围。拖动框可以平移画布；点小地图别处，画布中心移到那一点；缩放后框跟着变大变小。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "开关：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "默认显示；小地图角上有收起按钮，收起后在右上工具条（缩放比例旁边）留一个 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "map",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 图标，点了再打开。只在当前会话里记住，不写存储。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 1,
+                "mode": "normal",
+                "style": "",
+                "text": "避让：",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "右侧面板打开时，小地图挪到面板左边；放大查看单个板时、以及手机视图里不显示。底部操作条和小地图在窄屏上撞到时怎么让，交给实现者。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 5,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "只读的人也能看到、也能用（只是导航，不写东西）。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 6,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "F8WSLPZN"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "交给实现者决定的",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "rTcr5U8F"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "批量通过怎么发：在查看器里逐组发现有的 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "create",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 操作，还是给服务端加一个带组列表的批量操作。要求只有一个：结果和逐组点「通过」完全一样，撤销能精确删掉这一批。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "大纲面板的组件拆法、文件放哪（遵守 300 行上限）、和 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "SidePanel",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 共用多少样式。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "动效：面板开合沿用右侧面板的开合动画；验证按钮在两种状态之间切换的过渡。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "大纲很长时的滚动与当前行自动滚入视野。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 4,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "6O2lcrmK"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "文档和技能",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "XKv27ApE"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "验证技能的 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "pages.md",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 已经要求页面 id 是 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verify",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "，不用改。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "packages/artifacts/src/artboard/cli/authoring.md",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 的 Verify 段加一句：验证组放在 id 为 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verify",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 的页上，查看器会把它当作独立的验证入口。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "Check 不新增警告，免得旧画板一片黄。（我的决定）",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 3,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "myS82UDg"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "视觉方向",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "dqC2LCOs"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "不另起风格：查看器现有的界面就是方向。中性灰、细 1px 边框、白色浮条、12px 圆角、13px 正文、黑色主按钮；状态颜色沿用现有 token（通过绿、打回红、更新琥珀）。新加的三样东西（验证按钮、左面板、操作条）都由现有零件拼出来：工具条浮条、",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "SidePanel",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": " 的面板外壳、",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "ActionBar",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "。画板上的方向稿用的是近似值，实现时以 ",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "tokens.stylex",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": " 和 lobe-ui 的 ",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 16,
+            "mode": "normal",
+            "style": "",
+            "text": "cssVar",
+            "type": "text",
+            "version": 1
+          },
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": " 为准。",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "textFormat": 0,
+        "textStyle": "",
+        "type": "paragraph",
+        "version": 1,
+        "$": {
+          "blockId": "QWmDkEnu"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "怎么验收",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "t-4m8-eb"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "单元测试：页面菜单过滤掉 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "verify",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "；大纲排序与分节；「全部通过」只选待验证、跳过打回；撤销只删这一批。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "画板验证页：用一个真实画板（如 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "document-byline",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 加一页 verify）截图，对照本设计选定的三张方向稿；加一段录屏，演示进入验证页、点大纲定位、全部通过、撤销。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "VIA_mmW1"
+        }
+      },
+      {
+        "children": [
+          {
+            "detail": 0,
+            "format": 0,
+            "mode": "normal",
+            "style": "",
+            "text": "用到的产物",
+            "type": "text",
+            "version": 1
+          }
+        ],
+        "tag": "h2",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "heading",
+        "version": 1,
+        "$": {
+          "blockId": "6zNO_lB9"
+        }
+      },
+      {
+        "children": [
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "画板 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "artboard/artboard-outline-verify",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "（",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": ".artideck/artifacts/artboard/artboard-outline-verify/",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "），第 1 轮：g1 选 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "g1-pill",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "（独立验证按钮），g2 选 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "g2-left",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "（左侧大纲），g3 选 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "g3-bar",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "（底部操作条）。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 1,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          },
+          {
+            "children": [
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "样例数据来自 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "artboard/document-byline",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": " 和 ",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 16,
+                "mode": "normal",
+                "style": "",
+                "text": "artboard/verify-document-byline",
+                "type": "text",
+                "version": 1
+              },
+              {
+                "detail": 0,
+                "format": 0,
+                "mode": "normal",
+                "style": "",
+                "text": "。",
+                "type": "text",
+                "version": 1
+              }
+            ],
+            "indent": 0,
+            "value": 2,
+            "direction": "ltr",
+            "format": "",
+            "type": "listitem",
+            "version": 1
+          }
+        ],
+        "listType": "bullet",
+        "start": 1,
+        "tag": "ul",
+        "direction": "ltr",
+        "format": "",
+        "indent": 0,
+        "type": "list",
+        "version": 1,
+        "$": {
+          "blockId": "V28SCx6Y"
+        }
+      }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "type": "root",
+    "version": 1
+  }
+}

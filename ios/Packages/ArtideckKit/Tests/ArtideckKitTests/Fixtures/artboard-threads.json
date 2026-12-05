@@ -1,0 +1,1393 @@
+{
+  "threads": [
+    {
+      "id": "t1",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "layout",
+        "round": "r2-title",
+        "choice": "layout-a"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:01:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t2",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:01:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "layout",
+        "round": "r2-title",
+        "choice": "layout-c"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:02:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t4",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "cards",
+        "round": "r2-title",
+        "choice": [
+          "card-a",
+          "card-c"
+        ]
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:03:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t6",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:03:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t7",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "cards",
+        "round": "r2-title",
+        "choice": null
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:04:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t8",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:04:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t9",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": true
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:05:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t10",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:05:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t11",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": false
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:06:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t12",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:06:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t13",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": true
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:07:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t14",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:07:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t15",
+      "anchor": {
+        "page": "r1",
+        "x": 0,
+        "y": 0,
+        "group": "old",
+        "round": "r1-title",
+        "choice": "old-b"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:08:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t16",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:08:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t17",
+      "anchor": {
+        "page": "r2",
+        "x": 1400,
+        "y": 2100,
+        "group": "verify-cold",
+        "verdict": "reject"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:16:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t18",
+          "author": "human",
+          "name": "Ada",
+          "text": "按钮颜色不对",
+          "at": "2026-12-05T09:09:00.000Z"
+        },
+        {
+          "id": "t19",
+          "author": "agent",
+          "name": "Claude",
+          "text": "已修",
+          "at": "2026-12-05T09:10:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t20",
+      "anchor": {
+        "page": "r2",
+        "board": "layout-b",
+        "x": 120,
+        "y": 80
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:11:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t21",
+          "author": "human",
+          "name": "Ada",
+          "text": "金额字太淡",
+          "at": "2026-12-05T09:11:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t22",
+      "anchor": {
+        "page": "r2",
+        "board": "card-a",
+        "x": 300,
+        "y": 40,
+        "marks": [
+          {
+            "kind": "box",
+            "board": "card-a",
+            "x": 200,
+            "y": 40,
+            "w": 100,
+            "h": 60
+          }
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:12:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t23",
+          "author": "human",
+          "name": "Ada",
+          "text": "这里",
+          "at": "2026-12-05T09:12:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t24",
+      "anchor": {
+        "page": "r2",
+        "board": "card-b",
+        "x": 10,
+        "y": 10
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:13:00.000Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "t25",
+          "author": "agent",
+          "name": "Claude",
+          "text": "我改了阴影",
+          "at": "2026-12-05T09:13:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t26",
+      "anchor": {
+        "page": "r2",
+        "board": "card-c",
+        "x": 1,
+        "y": 1
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:14:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t27",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:14:00.000Z",
+          "deleted": true,
+          "editedAt": "2026-12-05T09:15:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t28",
+      "anchor": {
+        "page": "r2",
+        "x": 1400,
+        "y": 2100,
+        "group": "verify-cold",
+        "verdict": "pass"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:16:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t29",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:16:00.000Z"
+        }
+      ]
+    }
+  ],
+  "beforePass": [
+    {
+      "id": "t1",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "layout",
+        "round": "r2-title",
+        "choice": "layout-a"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:01:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t2",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:01:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "layout",
+        "round": "r2-title",
+        "choice": "layout-c"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:02:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t4",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "cards",
+        "round": "r2-title",
+        "choice": [
+          "card-a",
+          "card-c"
+        ]
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:03:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t6",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:03:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t7",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "cards",
+        "round": "r2-title",
+        "choice": null
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:04:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t8",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:04:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t9",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": true
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:05:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t10",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:05:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t11",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": false
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:06:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t12",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:06:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t13",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": true
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:07:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t14",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:07:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t15",
+      "anchor": {
+        "page": "r1",
+        "x": 0,
+        "y": 0,
+        "group": "old",
+        "round": "r1-title",
+        "choice": "old-b"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:08:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t16",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:08:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t17",
+      "anchor": {
+        "page": "r2",
+        "x": 1400,
+        "y": 2100,
+        "group": "verify-cold",
+        "verdict": "reject"
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:09:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t18",
+          "author": "human",
+          "name": "Ada",
+          "text": "按钮颜色不对",
+          "at": "2026-12-05T09:09:00.000Z"
+        },
+        {
+          "id": "t19",
+          "author": "agent",
+          "name": "Claude",
+          "text": "已修",
+          "at": "2026-12-05T09:10:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t20",
+      "anchor": {
+        "page": "r2",
+        "board": "layout-b",
+        "x": 120,
+        "y": 80
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:11:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t21",
+          "author": "human",
+          "name": "Ada",
+          "text": "金额字太淡",
+          "at": "2026-12-05T09:11:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t22",
+      "anchor": {
+        "page": "r2",
+        "board": "card-a",
+        "x": 300,
+        "y": 40,
+        "marks": [
+          {
+            "kind": "box",
+            "board": "card-a",
+            "x": 200,
+            "y": 40,
+            "w": 100,
+            "h": 60
+          }
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:12:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t23",
+          "author": "human",
+          "name": "Ada",
+          "text": "这里",
+          "at": "2026-12-05T09:12:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t24",
+      "anchor": {
+        "page": "r2",
+        "board": "card-b",
+        "x": 10,
+        "y": 10
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:13:00.000Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "t25",
+          "author": "agent",
+          "name": "Claude",
+          "text": "我改了阴影",
+          "at": "2026-12-05T09:13:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t26",
+      "anchor": {
+        "page": "r2",
+        "board": "card-c",
+        "x": 1,
+        "y": 1
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:14:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t27",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:14:00.000Z",
+          "deleted": true,
+          "editedAt": "2026-12-05T09:15:00.000Z"
+        }
+      ]
+    }
+  ],
+  "resolvedReject": [
+    {
+      "id": "t1",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "layout",
+        "round": "r2-title",
+        "choice": "layout-a"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:01:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t2",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:01:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "layout",
+        "round": "r2-title",
+        "choice": "layout-c"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:02:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t4",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "cards",
+        "round": "r2-title",
+        "choice": [
+          "card-a",
+          "card-c"
+        ]
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:03:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t6",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:03:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t7",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "group": "cards",
+        "round": "r2-title",
+        "choice": null
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:04:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t8",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:04:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t9",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": true
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:05:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t10",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:05:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t11",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": false
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:06:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t12",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:06:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t13",
+      "anchor": {
+        "page": "r2",
+        "x": 0,
+        "y": 0,
+        "round": "r2-title",
+        "submit": true
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:07:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t14",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:07:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t15",
+      "anchor": {
+        "page": "r1",
+        "x": 0,
+        "y": 0,
+        "group": "old",
+        "round": "r1-title",
+        "choice": "old-b"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:08:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t16",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:08:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t17",
+      "anchor": {
+        "page": "r2",
+        "x": 1400,
+        "y": 2100,
+        "group": "verify-cold",
+        "verdict": "reject"
+      },
+      "status": "resolved",
+      "statusAt": "2026-12-05T09:15:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t18",
+          "author": "human",
+          "name": "Ada",
+          "text": "按钮颜色不对",
+          "at": "2026-12-05T09:09:00.000Z"
+        },
+        {
+          "id": "t19",
+          "author": "agent",
+          "name": "Claude",
+          "text": "已修",
+          "at": "2026-12-05T09:10:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t20",
+      "anchor": {
+        "page": "r2",
+        "board": "layout-b",
+        "x": 120,
+        "y": 80
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:11:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t21",
+          "author": "human",
+          "name": "Ada",
+          "text": "金额字太淡",
+          "at": "2026-12-05T09:11:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t22",
+      "anchor": {
+        "page": "r2",
+        "board": "card-a",
+        "x": 300,
+        "y": 40,
+        "marks": [
+          {
+            "kind": "box",
+            "board": "card-a",
+            "x": 200,
+            "y": 40,
+            "w": 100,
+            "h": 60
+          }
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:12:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t23",
+          "author": "human",
+          "name": "Ada",
+          "text": "这里",
+          "at": "2026-12-05T09:12:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t24",
+      "anchor": {
+        "page": "r2",
+        "board": "card-b",
+        "x": 10,
+        "y": 10
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:13:00.000Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "t25",
+          "author": "agent",
+          "name": "Claude",
+          "text": "我改了阴影",
+          "at": "2026-12-05T09:13:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "t26",
+      "anchor": {
+        "page": "r2",
+        "board": "card-c",
+        "x": 1,
+        "y": 1
+      },
+      "status": "open",
+      "statusAt": "2026-12-05T09:14:00.000Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "t27",
+          "author": "human",
+          "name": "Ada",
+          "text": "",
+          "at": "2026-12-05T09:14:00.000Z",
+          "deleted": true,
+          "editedAt": "2026-12-05T09:15:00.000Z"
+        }
+      ]
+    }
+  ],
+  "passThread": "t28",
+  "choices": {
+    "old": {
+      "choice": "old-b",
+      "choices": [
+        "old-b"
+      ],
+      "byRecommendation": false,
+      "at": "2026-12-05T09:08:00.000Z",
+      "by": "human"
+    },
+    "layout": {
+      "choice": "layout-c",
+      "choices": [
+        "layout-c"
+      ],
+      "byRecommendation": false,
+      "at": "2026-12-05T09:02:00.000Z",
+      "by": "human"
+    },
+    "cards": {
+      "choice": "card-a",
+      "choices": [
+        "card-a",
+        "card-c"
+      ],
+      "byRecommendation": true,
+      "at": "2026-12-05T09:04:00.000Z",
+      "by": "human"
+    },
+    "verify-cold": {
+      "choice": null,
+      "choices": [],
+      "byRecommendation": false
+    }
+  },
+  "choicesWithoutRecommend": {
+    "old": {
+      "choice": "old-b",
+      "choices": [
+        "old-b"
+      ],
+      "byRecommendation": false,
+      "at": "2026-12-05T09:08:00.000Z",
+      "by": "human"
+    },
+    "layout": {
+      "choice": "layout-c",
+      "choices": [
+        "layout-c"
+      ],
+      "byRecommendation": false,
+      "at": "2026-12-05T09:02:00.000Z",
+      "by": "human"
+    },
+    "cards": {
+      "choice": null,
+      "choices": [],
+      "byRecommendation": false,
+      "at": "2026-12-05T09:04:00.000Z",
+      "by": "human"
+    },
+    "verify-cold": {
+      "choice": null,
+      "choices": [],
+      "byRecommendation": false
+    }
+  },
+  "submissions": {
+    "r1-title": {
+      "submitted": false
+    },
+    "r2-title": {
+      "submitted": true,
+      "at": "2026-12-05T09:07:00.000Z",
+      "by": "human"
+    },
+    "r3-title": {
+      "submitted": false
+    }
+  },
+  "verdicts": {
+    "rejected": {
+      "state": "reject",
+      "at": "2026-12-05T09:09:00.000Z",
+      "evidenceUpdated": false,
+      "rejectThreads": 1
+    },
+    "passed": {
+      "state": "pass",
+      "at": "2026-12-05T09:16:00.000Z",
+      "evidenceUpdated": false,
+      "rejectThreads": 0
+    },
+    "stale": {
+      "state": "pending",
+      "at": "2026-12-05T09:16:00.000Z",
+      "evidenceUpdated": true,
+      "rejectThreads": 0
+    },
+    "none": {
+      "state": "pending",
+      "evidenceUpdated": false,
+      "rejectThreads": 0
+    },
+    "resolvedReject": {
+      "state": "pending",
+      "at": "2026-12-05T09:09:00.000Z",
+      "evidenceUpdated": false,
+      "rejectThreads": 0
+    }
+  },
+  "progress": {
+    "before": {
+      "passed": 0,
+      "total": 1,
+      "next": "verify-cold"
+    },
+    "after": {
+      "passed": 1,
+      "total": 1
+    },
+    "other": {
+      "passed": 0,
+      "total": 0
+    }
+  },
+  "picks": [
+    {
+      "current": [],
+      "board": "card-a",
+      "combine": [
+        [
+          "card-a",
+          "card-c"
+        ]
+      ],
+      "next": [
+        "card-a"
+      ]
+    },
+    {
+      "current": [
+        "card-a"
+      ],
+      "board": "card-c",
+      "combine": [
+        [
+          "card-a",
+          "card-c"
+        ]
+      ],
+      "next": [
+        "card-a",
+        "card-c"
+      ]
+    },
+    {
+      "current": [
+        "card-a",
+        "card-c"
+      ],
+      "board": "card-b",
+      "combine": [
+        [
+          "card-a",
+          "card-c"
+        ]
+      ],
+      "next": [
+        "card-b"
+      ]
+    },
+    {
+      "current": [
+        "card-a",
+        "card-c"
+      ],
+      "board": "card-a",
+      "combine": [
+        [
+          "card-a",
+          "card-c"
+        ]
+      ],
+      "next": [
+        "card-c"
+      ]
+    },
+    {
+      "current": [
+        "layout-a"
+      ],
+      "board": "layout-b",
+      "combine": null,
+      "next": [
+        "layout-b"
+      ]
+    },
+    {
+      "current": [
+        "layout-a"
+      ],
+      "board": "layout-a",
+      "combine": null,
+      "next": []
+    }
+  ],
+  "picksOf": [
+    {
+      "value": null,
+      "picks": []
+    },
+    {
+      "value": "a",
+      "picks": [
+        "a"
+      ]
+    },
+    {
+      "value": [
+        "a",
+        "b"
+      ],
+      "picks": [
+        "a",
+        "b"
+      ]
+    }
+  ],
+  "choiceValue": [
+    {
+      "picks": [],
+      "value": null
+    },
+    {
+      "picks": [
+        "a"
+      ],
+      "value": "a"
+    },
+    {
+      "picks": [
+        "a",
+        "b"
+      ],
+      "value": [
+        "a",
+        "b"
+      ]
+    }
+  ],
+  "commentThreads": [
+    "t17",
+    "t20",
+    "t22",
+    "t24",
+    "t26"
+  ],
+  "pins": {
+    "t17": 1,
+    "t20": 2,
+    "t22": 3,
+    "t24": 4,
+    "t26": 5
+  },
+  "anchors": [
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2
+      },
+      "read": {
+        "page": "r2",
+        "x": 1,
+        "y": 2
+      }
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "layout",
+        "choice": "layout-a"
+      },
+      "read": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "layout",
+        "choice": "layout-a"
+      }
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "choice": "layout-a"
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "cards",
+        "choice": [
+          "card-a"
+        ]
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "cards",
+        "choice": [
+          "card-a",
+          "card-a"
+        ]
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "cards",
+        "choice": null
+      },
+      "read": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "cards",
+        "choice": null
+      }
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "round": "r2-title",
+        "submit": true
+      },
+      "read": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "round": "r2-title",
+        "submit": true
+      }
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "submit": true
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "verify-cold",
+        "verdict": "pass"
+      },
+      "read": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "verify-cold",
+        "verdict": "pass"
+      }
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "verdict": "pass"
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": 1,
+        "y": 2,
+        "group": "g",
+        "verdict": "maybe"
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "",
+        "x": 1,
+        "y": 2
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "x": "a",
+        "y": 2
+      },
+      "read": null
+    },
+    {
+      "anchor": {
+        "page": "r2",
+        "board": "layout-a",
+        "x": 1.5,
+        "y": 2
+      },
+      "read": {
+        "page": "r2",
+        "x": 1.5,
+        "y": 2,
+        "board": "layout-a"
+      }
+    }
+  ]
+}

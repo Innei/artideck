@@ -1,0 +1,139 @@
+@testable import ArtideckKit
+import Foundation
+import Testing
+
+struct ArtboardModelTests {
+  private let payload: ArtboardPayload
+
+  init() throws {
+    let board = try JSONDecoder().decode(JSONValue.self, from: fixture("artboard.json"))
+    let raw = try #require(board["payload"])
+    var payload = try #require(ArtboardPayload(json: raw))
+    payload.canvas.notes["r3-title"] = nil
+    self.payload = payload
+  }
+
+  private func model() -> ArtboardModel {
+    ArtboardModel(payload: payload, page: "r2", threads: [], stale: [], otherTitle: "其他")
+  }
+
+  @Test func walksARoundFromFirstPickToSubmission() throws {
+    var model = model()
+    #expect(model.rounds.map(\.id) == ["r2-title"])
+    #expect(model.pages(around: "layout-a").map(\.board) == ["layout-a", "layout-b", "layout-c", "card-a", "card-b", "card-c", "design", "actual", "clip", "loose"])
+
+    let first = model.bar(at: "layout-a")
+    #expect(first.questionIndex == 1 && first.questionTotal == 4)
+    #expect(first.title == "赞助区布局")
+    #expect(first.progress == RoundProgress(chosen: 0, total: 2))
+    #expect(first.action == .choose)
+    #expect(!first.recommended)
+    #expect(model.bar(at: "layout-b").recommended)
+
+    let pick = try #require(model.choose("layout-a"))
+    #expect(pick.advance == "card-a")
+    model.apply(pick.op, at: "2026-12-05T10:00:00.000Z")
+    #expect(model.bar(at: "layout-a").action == .chosen)
+    #expect(model.bar(at: "layout-a").progress == RoundProgress(chosen: 1, total: 2))
+
+    let cardA = try #require(model.choose("card-a"))
+    model.apply(cardA.op, at: "2026-12-05T10:01:00.000Z")
+    let cardC = try #require(model.choose("card-c"))
+    #expect(cardC.op.hubOp["anchor"]?["choice"] == ["card-a", "card-c"])
+    #expect(cardC.advance == "design")
+    model.apply(cardC.op, at: "2026-12-05T10:02:00.000Z")
+
+    #expect(model.bar(at: "card-c").action == .submit(round: "r2-title"))
+    #expect(model.bar(at: "layout-b").action == .choose)
+    #expect(model.bar(at: "card-c").progress == RoundProgress(chosen: 2, total: 2))
+
+    let submit = try #require(model.submit(at: "card-c"))
+    #expect(submit.hubOp["anchor"]?["round"] == "r2-title")
+    model.apply(submit, at: "2026-12-05T10:03:00.000Z")
+    #expect(model.bar(at: "card-c").action == .submitted(round: "r2-title"))
+    #expect(model.bar(at: "layout-b").action == .submitted(round: "r2-title"))
+    #expect(model.choose("layout-b") == nil)
+  }
+
+  @Test func listsTheQuestionsARoundStillNeeds() throws {
+    var model = model()
+    let round = try #require(model.choiceRounds.first { $0.id == "r2-title" })
+    #expect(model.unanswered(in: round) == ["layout", "cards"])
+    let pick = try #require(model.choose("layout-b"))
+    model.apply(pick.op, at: "2026-12-05T10:00:00.000Z")
+    #expect(model.unanswered(in: round) == ["cards"])
+  }
+
+  @Test func unpickingAChoiceDoesNotAdvance() throws {
+    var model = model()
+    let pick = try #require(model.choose("layout-a"))
+    model.apply(pick.op, at: "2026-12-05T10:00:00.000Z")
+    let unpick = try #require(model.choose("layout-a"))
+    #expect(unpick.advance == nil)
+    #expect(unpick.op.hubOp["anchor"]?["choice"] == .null)
+    model.apply(unpick.op, at: "2026-12-05T10:01:00.000Z")
+    #expect(model.bar(at: "layout-a").action == .choose)
+  }
+
+  @Test func aVerifyGroupIsJudgedNotChosen() throws {
+    var model = model()
+    #expect(model.bar(at: "actual").action == .verdict(.pending))
+    #expect(model.choose("actual") == nil)
+    let reject = try #require(model.verdict(.reject, at: "actual", text: "颜色不对"))
+    model.apply(reject, at: "2026-12-05T10:00:00.000Z")
+    #expect(model.bar(at: "design").action == .verdict(.reject))
+    let pass = try #require(model.verdict(.pass, at: "design", text: ""))
+    model.apply(pass, at: "2026-12-05T10:01:00.000Z")
+    #expect(model.bar(at: "clip").action == .verdict(.pass))
+  }
+
+  @Test func aLooseBoardHasNothingToDecide() {
+    #expect(model().bar(at: "loose").action == .none)
+  }
+
+  @Test func aClosedRoundCannotBeChanged() throws {
+    let board = try JSONDecoder().decode(JSONValue.self, from: fixture("artboard.json"))
+    let raw = try #require(board["payload"])
+    let full = try #require(ArtboardPayload(json: raw))
+    let model = ArtboardModel(payload: full, page: "r2", threads: [], stale: [], otherTitle: "其他")
+    #expect(model.bar(at: "layout-a").action == .closed)
+    #expect(model.choose("layout-a") == nil)
+  }
+
+  @Test func reloadedThreadsReplaceTheOptimisticOnes() throws {
+    var model = model()
+    let pick = try #require(model.choose("layout-a"))
+    model.apply(pick.op, at: "2026-12-05T10:00:00.000Z")
+    model.replace(threads: [], stale: [])
+    #expect(model.bar(at: "layout-a").action == .choose)
+  }
+
+  @Test func aSubmittedRoundCanBeWithdrawn() throws {
+    var model = model()
+    for board in ["layout-a", "card-a"] {
+      model.apply(try #require(model.choose(board)).op, at: "2026-12-05T10:00:00.000Z")
+    }
+    model.apply(try #require(model.submit(at: "card-a")), at: "2026-12-05T10:01:00.000Z")
+    #expect(model.withdraw(at: "layout-a") != nil)
+    let withdraw = try #require(model.withdraw(at: "card-a"))
+    #expect(withdraw.hubOp["anchor"]?["round"] == "r2-title")
+    #expect(withdraw.hubOp["anchor"]?["submit"] == false)
+    model.apply(withdraw, at: "2026-12-05T10:02:00.000Z")
+    #expect(model.bar(at: "card-a").action == .submit(round: "r2-title"))
+    #expect(model.withdraw(at: "card-a") == nil)
+  }
+
+  @Test func aPassCanBeTakenBack() throws {
+    var model = model()
+    #expect(model.undoPass(at: "design") == nil)
+    model.apply(try #require(model.verdict(.pass, at: "design", text: "")), at: "2026-12-05T10:00:00.000Z")
+    #expect(model.bar(at: "design").action == .verdict(.pass))
+    let undo = try #require(model.undoPass(at: "design"))
+    guard case .delete(let thread, let message) = undo else { Issue.record("undo is a delete"); return }
+    let pass = try #require(model.threads.last)
+    #expect(thread == pass.id && message == pass.messages.first?.id)
+    model.apply(undo, at: "2026-12-05T10:01:00.000Z")
+    #expect(model.bar(at: "design").action == .verdict(.pending))
+    #expect(model.undoPass(at: "design") == nil)
+  }
+}

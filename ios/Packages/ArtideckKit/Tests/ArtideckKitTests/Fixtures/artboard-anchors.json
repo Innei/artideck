@@ -1,0 +1,107 @@
+{
+  "boxes": [
+    {
+      "box": {
+        "board": "card-a",
+        "x": 200,
+        "y": 40,
+        "w": 100,
+        "h": 60
+      },
+      "anchor": {
+        "page": "r2",
+        "board": "card-a",
+        "x": 300,
+        "y": 40,
+        "marks": [
+          {
+            "kind": "box",
+            "x": 200,
+            "y": 40,
+            "w": 100,
+            "h": 60,
+            "board": "card-a"
+          }
+        ]
+      }
+    },
+    {
+      "box": {
+        "board": "layout-b",
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 800
+      },
+      "anchor": {
+        "page": "r2",
+        "board": "layout-b",
+        "x": 1280,
+        "y": 0,
+        "marks": [
+          {
+            "kind": "box",
+            "x": 0,
+            "y": 0,
+            "w": 1280,
+            "h": 800,
+            "board": "layout-b"
+          }
+        ]
+      }
+    },
+    {
+      "box": {
+        "board": "design",
+        "x": 13,
+        "y": 801,
+        "w": 7,
+        "h": 3
+      },
+      "anchor": {
+        "page": "r2",
+        "board": "design",
+        "x": 20,
+        "y": 801,
+        "marks": [
+          {
+            "kind": "box",
+            "x": 13,
+            "y": 801,
+            "w": 7,
+            "h": 3,
+            "board": "design"
+          }
+        ]
+      }
+    }
+  ],
+  "pins": [
+    {
+      "pin": {
+        "board": "card-a",
+        "x": 12,
+        "y": 30
+      },
+      "anchor": {
+        "page": "r2",
+        "board": "card-a",
+        "x": 12,
+        "y": 30
+      }
+    },
+    {
+      "pin": {
+        "board": "layout-b",
+        "x": 640.4,
+        "y": 399.6
+      },
+      "anchor": {
+        "page": "r2",
+        "board": "layout-b",
+        "x": 640,
+        "y": 400
+      }
+    }
+  ]
+}
