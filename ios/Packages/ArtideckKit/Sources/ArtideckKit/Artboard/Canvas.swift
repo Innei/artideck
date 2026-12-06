@@ -103,6 +103,8 @@ public struct NoteSpec: Equatable, Sendable {
   public var page: String
   public var text: String
   public var description: String?
+  public var x: Double?
+  public var y: Double?
 
   init?(json: JSONValue) {
     guard let kind = json["kind"]?.string.flatMap(Kind.init(rawValue:)), let page = json["page"]?.string, let text = json["text"]?.string else { return nil }
@@ -110,6 +112,25 @@ public struct NoteSpec: Equatable, Sendable {
     self.page = page
     self.text = text
     description = json["description"]?.string
+    x = json["x"]?.number
+    y = json["y"]?.number
+  }
+}
+
+public struct EdgeSpec: Equatable, Sendable {
+  public var from: String
+  public var to: String
+  public var label: String?
+
+  public init(from: String, to: String, label: String? = nil) {
+    self.from = from
+    self.to = to
+    self.label = label
+  }
+
+  init?(json: JSONValue) {
+    guard let from = json["from"]?.string, let to = json["to"]?.string else { return nil }
+    self.init(from: from, to: to, label: json["label"]?.string.flatMap { $0.isEmpty ? nil : $0 })
   }
 }
 
@@ -126,6 +147,7 @@ public struct CanvasSpec: Equatable, Sendable {
   public var boards: [String: BoardSpec]
   public var groups: [String: GroupSpec]
   public var notes: [String: NoteSpec]
+  public var edges: [String: EdgeSpec]
 
   init?(json: JSONValue) {
     guard let pages = json["pages"]?.array, let boards = json["boards"]?.object else { return nil }
@@ -136,6 +158,7 @@ public struct CanvasSpec: Equatable, Sendable {
     self.boards = boards.compactMapValues(BoardSpec.init(json:))
     groups = (json["groups"]?.object ?? [:]).compactMapValues(GroupSpec.init(json:))
     notes = (json["notes"]?.object ?? [:]).compactMapValues(NoteSpec.init(json:))
+    edges = (json["edges"]?.object ?? [:]).compactMapValues(EdgeSpec.init(json:))
     title = json["title"]?.string
     activePage = json["activePage"]?.string
     focus = json["focus"]?["target"]?.string
