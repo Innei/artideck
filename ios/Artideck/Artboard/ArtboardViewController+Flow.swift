@@ -23,17 +23,27 @@ extension ArtboardViewController {
   }
 
   func leavePlayer(showing board: String?, byUser: Bool = true) {
+    guard player != nil else { return }
+    dropPlayer()
+    if byUser { prefersPager = true }
+    current = board ?? current
+    rebuild(focus: nil)
+    navigationItem.rightBarButtonItems?.first?.menu = moreMenu()
+  }
+
+  func dropPlayer() {
     guard let player else { return }
     player.stop()
     player.willMove(toParent: nil)
     player.view.removeFromSuperview()
     player.removeFromParent()
     self.player = nil
-    if byUser { prefersPager = true }
     showPlayerChrome(false)
-    current = board ?? current
-    rebuild(focus: nil)
-    navigationItem.rightBarButtonItems?.first?.menu = moreMenu()
+  }
+
+  func showCanvas() {
+    let play: (() -> Void)? = player == nil && flowHere != nil ? { [weak self] in self?.playFlow(at: self?.current) } : nil
+    CanvasOverview.present(from: self, store: store, current: current, title: store.payload.canvas.title ?? artifact.title ?? "", onPlay: play) { [weak self] board in self?.pick(board) }
   }
 
   func pick(_ board: String) {
@@ -52,6 +62,7 @@ extension ArtboardViewController {
     for chrome in [pager, bar, pageControl, swipeHint] as [UIView] { chrome.isHidden = playing }
     navigationController?.setNavigationBarHidden(playing, animated: false)
     navigationController?.interactivePopGestureRecognizer?.isEnabled = !playing
+    navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = !playing
     setNeedsStatusBarAppearanceUpdate()
   }
 }

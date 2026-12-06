@@ -140,7 +140,11 @@ final class BoardWebView: UIView, WKNavigationDelegate {
 
   func play(edges: Set<String>) {
     playing = edges
-    if hostReady { call("__board.play", edges.sorted()) }
+    if hostReady { call("__board.play", playSpec(edges)) }
+  }
+
+  private func playSpec(_ edges: Set<String>) -> [String: Any] {
+    ["edges": edges.sorted(), "interactive": loaded?["interactive"] as? Bool ?? false]
   }
 
   func stopPlaying() {
@@ -208,13 +212,16 @@ final class BoardWebView: UIView, WKNavigationDelegate {
       guard let self, let spec else { return }
       call("__board.load", spec)
       if interactive { call("__board.interactive", true) }
-      if let playing { call("__board.play", playing.sorted()) }
+      if let playing { call("__board.play", playSpec(playing)) }
     }
     webView.load(URLRequest(url: BoardHostPage.url))
   }
 
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-    if action.targetFrame?.isMainFrame == false { return .allow }
+    if action.targetFrame?.isMainFrame == false {
+      let leaving = action.navigationType == .linkActivated || action.navigationType == .formSubmitted
+      return playing != nil && leaving ? .cancel : .allow
+    }
     return action.request.url?.scheme == BoardHostPage.scheme ? .allow : .cancel
   }
 
@@ -228,7 +235,7 @@ final class BoardWebView: UIView, WKNavigationDelegate {
       connection = fresh
       session = nil
       call("__board.send", ["type": "ryugi:tweaks", "action": "connect", "connection": fresh])
-      if let playing { call("__board.play", playing.sorted()) }
+      if let playing { call("__board.play", playSpec(playing)) }
       onEvent?(.loaded)
     case "ryugi:board:ready":
       if let runtimeVersion, message["version"]?.string != runtimeVersion { return }

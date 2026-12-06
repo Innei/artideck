@@ -48,9 +48,10 @@ final class ArtboardFlowUITests: XCTestCase {
 
     XCTAssertTrue(app.webViews.buttons["Comments"].waitForExistence(timeout: 30))
     sleep(1)
-    app.webViews.staticTexts["Retry policy"].tap()
+    app.webViews.links["View source"].tap()
     let flashed = expectation(for: NSPredicate(format: "value == %@", "flashed"), evaluatedWith: board("doc"))
     wait(for: [flashed], timeout: 5)
+    XCTAssertTrue(app.webViews.staticTexts["Retry policy"].exists, "a link on a board that is not interactive does not navigate it")
     shot("3-flash")
 
     waitHittable(next)
@@ -86,6 +87,15 @@ final class ArtboardFlowUITests: XCTestCase {
     let close = app.webViews.buttons["Close"]
     XCTAssertTrue(close.waitForExistence(timeout: 30))
     close.tap()
+    XCTAssertTrue(board("doc").waitForExistence(timeout: 10), "a hotspot under the dock band still takes the tap")
+
+    app.buttons["artboard.flow.more"].tap()
+    let canvas = app.buttons["artboard.flow.canvas"]
+    XCTAssertTrue(canvas.waitForExistence(timeout: 5))
+    canvas.tap()
+    XCTAssertTrue(app.scrollViews["artboard.overview"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["artboard.overview.play"].exists)
+    app.navigationBars.buttons.element(boundBy: 0).tap()
     XCTAssertTrue(board("doc").waitForExistence(timeout: 10))
 
     app.buttons["artboard.flow.more"].tap()
@@ -106,6 +116,14 @@ final class ArtboardFlowUITests: XCTestCase {
     pager.tap()
     XCTAssertTrue(app.collectionViews["artboard.pager"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.otherElements["artboard.flow"].exists)
+
+    let overview = app.buttons["artboard.bar.overview"]
+    waitHittable(overview)
+    overview.tap()
+    let play = app.buttons["artboard.overview.play"]
+    XCTAssertTrue(play.waitForExistence(timeout: 10), "the canvas offers to play the flow")
+    play.tap()
+    XCTAssertTrue(app.otherElements["artboard.flow"].waitForExistence(timeout: 10))
   }
 
   private func board(_ id: String) -> XCUIElement {

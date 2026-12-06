@@ -80,10 +80,7 @@ final class ArtboardViewController: UIViewController {
     bar.onComments = { [weak self] in self?.showComments(nil) }
     bar.onMark = { [weak self] in self?.startMarking() }
     bar.onTweaks = { [weak self] in self?.showTweaks() }
-    bar.onOverview = { [weak self] in
-      guard let self else { return }
-      CanvasOverview.present(from: self, store: store, current: current, title: titleLabel.text ?? artifact.title ?? "") { [weak self] board in self?.go(to: board) }
-    }
+    bar.onOverview = { [weak self] in self?.showCanvas() }
     store.onChange = { [weak self] in self?.refresh() }
     rebuild(focus: store.payload.canvas.focus)
     startLive()
@@ -151,7 +148,7 @@ final class ArtboardViewController: UIViewController {
 
   func switchPage(_ page: String) {
     guard page != store.page else { return }
-    leavePlayer(showing: nil, byUser: false)
+    dropPlayer()
     prefersPager = false
     store.show(page: page)
     rebuild(focus: nil)

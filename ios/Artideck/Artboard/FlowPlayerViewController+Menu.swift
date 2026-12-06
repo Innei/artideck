@@ -26,6 +26,7 @@ extension FlowPlayerViewController {
     if host.declarations[current]?.schema != nil {
       board.append(UIAction(title: String(localized: "artboard.tweaks"), image: UIImage(systemName: "slider.horizontal.3")) { [weak host] _ in host?.showTweaks() }.identified("artboard.flow.tweaks"))
     }
+    board.append(UIAction(title: String(localized: "artboard.overview"), image: UIImage(systemName: "square.grid.2x2")) { [weak host] _ in host?.showCanvas() }.identified("artboard.flow.canvas"))
     board.append(UIAction(title: String(localized: "artboard.flow.pager"), image: UIImage(systemName: "rectangle.split.3x1")) { [weak self] _ in
       guard let self else { return }
       host.leavePlayer(showing: current)

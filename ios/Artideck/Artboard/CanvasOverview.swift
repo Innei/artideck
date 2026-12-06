@@ -6,6 +6,7 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
   private let current: String?
   private let heading: String
   private let onPick: (String) -> Void
+  private let onPlay: (() -> Void)?
   private let scroll = UIScrollView()
   private let canvas = UIView()
   private let pool = BoardWebViewPool(capacity: CanvasViewport.limit, dataStore: WebSessions.shared.dataStore)
@@ -18,18 +19,19 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
   private let footer = OverviewFooter()
   private let hint = UIVisualEffectView(effect: UIGlassEffect())
 
-  init(store: ArtboardStore, current: String?, title: String, onPick: @escaping (String) -> Void) {
+  init(store: ArtboardStore, current: String?, title: String, onPlay: (() -> Void)? = nil, onPick: @escaping (String) -> Void) {
     self.store = store
     self.current = current
     heading = title
+    self.onPlay = onPlay
     self.onPick = onPick
     super.init(nibName: nil, bundle: nil)
   }
 
   required init?(coder: NSCoder) { nil }
 
-  static func present(from host: UIViewController, store: ArtboardStore, current: String?, title: String, onPick: @escaping (String) -> Void) {
-    let navigation = UINavigationController(rootViewController: CanvasOverview(store: store, current: current, title: title, onPick: onPick))
+  static func present(from host: UIViewController, store: ArtboardStore, current: String?, title: String, onPlay: (() -> Void)? = nil, onPick: @escaping (String) -> Void) {
+    let navigation = UINavigationController(rootViewController: CanvasOverview(store: store, current: current, title: title, onPlay: onPlay, onPick: onPick))
     navigation.modalPresentationStyle = .fullScreen
     host.present(navigation, animated: true)
   }
@@ -46,6 +48,12 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
     let back = UIBarButtonItem(image: UIImage(systemName: "chevron.left"), primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
     back.accessibilityLabel = String(localized: "artboard.overview.back")
     navigationItem.leftBarButtonItem = back
+    if let onPlay {
+      let play = UIBarButtonItem(image: UIImage(systemName: "play"), primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) { onPlay() } })
+      play.accessibilityLabel = String(localized: "artboard.flow.play")
+      play.accessibilityIdentifier = "artboard.overview.play"
+      navigationItem.rightBarButtonItem = play
+    }
     scroll.delegate = self
     scroll.frame = view.bounds
     scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]

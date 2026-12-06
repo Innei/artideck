@@ -59,11 +59,12 @@ enum BoardHostPage {
         interactive = on;
         if (frame) frame.style.pointerEvents = on || playing ? 'auto' : 'none';
       },
-      play(edges) {
-        playing = edges;
+      play(spec) {
+        playing = spec;
         if (!frame) return;
         frame.style.pointerEvents = 'auto';
-        if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'ryugi:flow:play', edges }, '*');
+        if (frame.contentWindow)
+          frame.contentWindow.postMessage({ type: 'ryugi:flow:play', edges: spec.edges, interactive: spec.interactive }, '*');
       },
       stop() {
         playing = null;

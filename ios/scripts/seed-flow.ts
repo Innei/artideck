@@ -9,11 +9,11 @@ if (!project) {
 }
 const dir = path.join(project, '.artideck/artifacts/artboard', id);
 
-const screen = (title: string, color: string, body: string) => `<!doctype html>
+const screen = (title: string, color: string, body: string, bottom = 96) => `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>
 html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;padding:120px 32px 96px;background:${color};font:500 20px -apple-system,system-ui;color:#111}
+body{display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;padding:120px 32px ${bottom}px;background:${color};font:500 20px -apple-system,system-ui;color:#111}
 h1{font-size:44px;margin:0}
 .actions{display:flex;flex-direction:column;gap:14px}
 button{font:600 20px -apple-system,system-ui;border:0;border-radius:16px;padding:20px;background:#111;color:#fff}
@@ -29,8 +29,8 @@ const files: Record<string, string> = {
   ),
   'pages/flow/locked.html': screen('This link is private', '#f6e3d3', '<p>Tap anywhere to borrow the Safari sign-in.</p>'),
   'pages/flow/auth.html': screen('Signed in', '#e6eef4', '<p>Your account can read it now.</p>'),
-  'pages/flow/doc.html': screen('Retry policy', '#ffffff', '<div class="actions"><button data-edge="comment">Comments</button></div>'),
-  'pages/flow/comments.html': screen('Comments', '#eef4e6', '<div class="actions"><button data-edge="close">Close</button></div>'),
+  'pages/flow/doc.html': screen('Retry policy', '#ffffff', '<a href="source.html">View source</a><div class="actions"><button data-edge="comment">Comments</button></div>'),
+  'pages/flow/comments.html': screen('Comments', '#eef4e6', '<div class="actions"><button data-edge="close">Close</button></div>', 44),
   'pages/flow/desktop.html': `<!doctype html>
 <html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}body{display:grid;grid-template-columns:280px 1fr;background:#fafafa;font:500 28px -apple-system,system-ui}aside{background:#ececf0;padding:48px}main{padding:64px;font-size:64px;font-weight:700}</style></head>
 <body><aside>Library</aside><main>Retry policy on the Mac</main></body></html>

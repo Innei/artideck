@@ -53,6 +53,11 @@ final class FlowDock: UIView {
 
   required init?(coder: NSCoder) { nil }
 
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    let hit = super.hitTest(point, with: event)
+    return hit === self ? nil : hit
+  }
+
   func show(next title: String?, comments: Int) {
     nextButton.isHidden = title == nil
     nextButton.configuration?.title = title
