@@ -225,7 +225,7 @@ fn a_hello_names_the_session_and_events_carry_their_commands() {
     let hello = hub.received()[0].clone();
     assert_eq!(
         hello,
-        json!({"t": "hello", "protocol": 1, "version": hello["version"], "host": "claude", "session": "s1", "agent": "Claude Code"})
+        json!({"t": "hello", "protocol": 1, "version": hello["version"], "host": "claude", "session": "s1", "agent": "Claude Code", "project": s.project})
     );
     hub.send(json!({"t": "event", "id": 7, "event": comments(&s.project, "document/plan")}));
     let Signal::Event(event, id) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };

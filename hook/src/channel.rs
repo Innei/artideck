@@ -311,6 +311,7 @@ pub fn open(options: Options, mut on: impl FnMut(&Channel, Signal) + Send + 'sta
                 "host": options.host,
                 "session": session,
                 "agent": options.agent,
+                "project": options.project,
             });
             let Ok(reader) = stream.try_clone() else { continue };
             *handle.writer.lock().unwrap() = Some(stream);
