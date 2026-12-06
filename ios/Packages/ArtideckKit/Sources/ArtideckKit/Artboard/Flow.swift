@@ -83,6 +83,11 @@ public struct ArtboardFlow: Sendable {
     edges.first { $0.id == edge }?.edge.to
   }
 
+  public func exit(_ edge: String) -> FlowExit? {
+    guard let found = edges.first(where: { $0.id == edge }) else { return nil }
+    return FlowExit(edge: found.id, label: found.edge.label, target: found.edge.to, isCondition: isCondition(found.edge.to))
+  }
+
   public func hotspotEdges(for board: String) -> Set<String> {
     var allowed = Set<String>()
     var seen = Set<String>()

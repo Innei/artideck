@@ -106,6 +106,9 @@ struct ArtboardFlowTests {
     #expect(flow.hotspotEdges(for: "lone").isEmpty)
     #expect(flow.target(of: "private") == "locked")
     #expect(flow.target(of: "away") == nil)
+    #expect(flow.exit("private") == FlowExit(edge: "private", label: "Private", target: "locked", isCondition: false))
+    #expect(flow.exit("open")?.isCondition == true)
+    #expect(flow.exit("away") == nil)
   }
 
   @Test func theOutlineIndentsBranchesAndPointsBackAtWhatItAlreadyShowed() {

@@ -202,7 +202,7 @@ final class QuestionBar: UIView {
   }
 }
 
-private extension UIAction {
+extension UIAction {
   func identified(_ id: String) -> UIAction {
     accessibilityIdentifier = id
     return self

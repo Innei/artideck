@@ -20,6 +20,8 @@ final class ArtboardViewController: UIViewController {
   private let titleLabel = UILabel()
   private let subtitleLabel = UILabel()
   private var media: [String: MediaBoardView] = [:]
+  var player: FlowPlayerViewController?
+  var prefersPager = false
 
   init?(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
     guard let payload = artifact.payload.flatMap(ArtboardPayload.init(json:)), let base = artifact.contentBase?.absoluteString else { return nil }
@@ -88,6 +90,18 @@ final class ArtboardViewController: UIViewController {
     Task { await store.load() }
   }
 
+  override var prefersStatusBarHidden: Bool { player != nil }
+
+  override func viewWillAppear(_ animated: Bool) {
+    super.viewWillAppear(animated)
+    if player != nil { showPlayerChrome(true) }
+  }
+
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    if player != nil, isMovingFromParent || isBeingDismissed { showPlayerChrome(false) }
+  }
+
   override func viewDidDisappear(_ animated: Bool) {
     super.viewDidDisappear(animated)
     if isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true { live?.stop() }
@@ -128,12 +142,17 @@ final class ArtboardViewController: UIViewController {
         UIAction(title: page.name.isEmpty ? page.id : page.name, state: page.id == store.page ? .on : .off) { [weak self] _ in self?.switchPage(page.id) }
       }))
     }
+    if player == nil, flowHere != nil {
+      children.insert(UIAction(title: String(localized: "artboard.flow.play"), image: UIImage(systemName: "play")) { [weak self] _ in self?.playFlow(at: self?.current) }.identified("artboard.flow.play"), at: 0)
+    }
     children.append(ArtifactMenu.make(link: link))
     return UIMenu(children: children)
   }
 
   func switchPage(_ page: String) {
     guard page != store.page else { return }
+    leavePlayer(showing: nil, byUser: false)
+    prefersPager = false
     store.show(page: page)
     rebuild(focus: nil)
     navigationItem.rightBarButtonItems?.first?.menu = moreMenu()
@@ -150,6 +169,7 @@ final class ArtboardViewController: UIViewController {
     current = start
     pager.reload(pages, at: pages.firstIndex { $0.board == start } ?? 0)
     refresh()
+    if player == nil, !prefersPager { playFlow() }
   }
 
   func go(to board: String) {
@@ -172,6 +192,11 @@ final class ArtboardViewController: UIViewController {
   }
 
   func refresh() {
+    if let player {
+      bar.isHidden = true
+      player.storeChanged()
+      return
+    }
     guard let current else {
       bar.isHidden = true
       subtitleLabel.text = nil
@@ -191,7 +216,7 @@ final class ArtboardViewController: UIViewController {
   }
 
   private func configure(_ cell: BoardPageCell, _ page: PagerPage) {
-    guard let spec = store.payload.canvas.boards[page.board] else { return }
+    guard player == nil, let spec = store.payload.canvas.boards[page.board] else { return }
     let letter = page.options > 1 ? "\(Character(UnicodeScalar(UInt8(64 + min(page.option, 26))))) · " : ""
     let header = NSMutableAttributedString(string: letter + (spec.title ?? page.board))
     if store.model.payload.canvas.groups[page.question]?.recommend.contains(page.board) == true {
@@ -286,7 +311,7 @@ final class ArtboardViewController: UIViewController {
   }
 
   func showComments(_ target: BoardCommentsSheet.Target?) {
-    let sheet = BoardCommentsSheet(store: store, target: target) { [weak self] board in self?.go(to: board) }
+    let sheet = BoardCommentsSheet(store: store, target: target) { [weak self] board in self?.pick(board) }
     BoardCommentsSheet.present(sheet, from: self)
   }
 
