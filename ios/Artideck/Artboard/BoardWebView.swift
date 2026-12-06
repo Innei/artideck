@@ -140,14 +140,13 @@ final class BoardWebView: UIView, WKNavigationDelegate {
 
   func play(edges: Set<String>) {
     playing = edges
-    let list = edges.sorted()
-    perform { [weak self] in self?.call("__board.play", list) }
+    if hostReady { call("__board.play", edges.sorted()) }
   }
 
   func stopPlaying() {
     guard playing != nil else { return }
     playing = nil
-    perform { [weak self] in self?.webView.evaluateJavaScript("__board.stop()") }
+    if hostReady { webView.evaluateJavaScript("__board.stop()") }
   }
 
   func viewRect(_ rect: CGRect) -> CGRect {

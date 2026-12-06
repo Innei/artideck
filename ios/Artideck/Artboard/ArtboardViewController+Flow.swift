@@ -49,6 +49,7 @@ extension ArtboardViewController {
   }
 
   func showPlayerChrome(_ playing: Bool) {
+    for chrome in [pager, bar, pageControl, swipeHint] as [UIView] { chrome.isHidden = playing }
     navigationController?.setNavigationBarHidden(playing, animated: false)
     navigationController?.interactivePopGestureRecognizer?.isEnabled = !playing
     setNeedsStatusBarAppearanceUpdate()

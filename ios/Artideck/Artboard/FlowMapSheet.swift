@@ -36,7 +36,7 @@ final class FlowMapSheet: UIViewController {
     heading.text = String(localized: "artboard.flow.map")
     heading.font = .systemFont(ofSize: 20, weight: .semibold)
     heading.textColor = Palette.text
-    let list = UIStackView(arrangedSubviews: [heading] + rows.map(line))
+    let list = UIStackView(arrangedSubviews: [heading] + rows.filter { $0.kind != .branch(nil) }.map(line))
     list.axis = .vertical
     list.spacing = 2
     list.setCustomSpacing(14, after: heading)
@@ -76,7 +76,7 @@ final class FlowMapSheet: UIViewController {
       label.textColor = Palette.textSecondary
       symbol = "diamond"
     case .branch(let text):
-      label.text = text ?? "·"
+      label.text = text
       label.font = .systemFont(ofSize: 13, weight: .semibold)
       label.textColor = Palette.textSecondary
       symbol = "arrow.turn.down.right"
@@ -117,7 +117,7 @@ final class FlowMapSheet: UIViewController {
         guard let self else { return }
         let pick = onPick
         dismiss(animated: true) { pick(target) }
-      }, for: .primaryActionTriggered)
+      }, for: .touchUpInside)
     }
     return control
   }

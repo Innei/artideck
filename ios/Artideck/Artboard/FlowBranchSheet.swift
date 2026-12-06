@@ -108,6 +108,8 @@ final class FlowBranchSheet: UIViewController {
     text.spacing = 2
     let chevron = UIImageView(image: UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
     chevron.tintColor = Palette.textTertiary
+    chevron.setContentHuggingPriority(.required, for: .horizontal)
+    text.setContentHuggingPriority(.defaultLow, for: .horizontal)
     let line = UIStackView(arrangedSubviews: [thumb, text, chevron])
     line.alignment = .center
     line.spacing = 14
@@ -126,7 +128,7 @@ final class FlowBranchSheet: UIViewController {
       guard let self else { return }
       let pick = onPick
       dismiss(animated: true) { pick(row.exit) }
-    }, for: .primaryActionTriggered)
+    }, for: .touchUpInside)
     return control
   }
 }

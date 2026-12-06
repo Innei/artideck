@@ -138,6 +138,7 @@ final class FlowPlayerViewController: UIViewController {
     host.current = board
     holder.accessibilityIdentifier = "artboard.flow.board.\(board)"
     if !same {
+      holder.accessibilityValue = nil
       let snapshot = forward == nil ? nil : holder.snapshotView(afterScreenUpdates: false)
       if let previous = web, previous.boardId != board { previous.stopPlaying() }
       web = nil
@@ -167,6 +168,7 @@ final class FlowPlayerViewController: UIViewController {
     }
     web?.showPins(host.pins(on: board))
     update()
+    if !same { reveal() }
   }
 
   private func slide(_ snapshot: UIView, forward: Bool) {
@@ -212,7 +214,6 @@ final class FlowPlayerViewController: UIViewController {
     default: String(localized: "artboard.flow.choose")
     }
     dock.show(next: marking == nil ? next : nil, comments: openComments(on: walk.current))
-    reveal()
   }
 
   private var untaken: [FlowExit] {
@@ -258,6 +259,7 @@ final class FlowPlayerViewController: UIViewController {
 
   private func flash(_ rects: [HotspotRect]) {
     guard let web else { return }
+    holder.accessibilityValue = "flashed"
     for hotspot in rects {
       let frame = web.viewRect(hotspot.rect).insetBy(dx: -4, dy: -4)
       guard frame.width > 0, frame.intersects(holder.bounds) else { continue }
@@ -268,7 +270,6 @@ final class FlowPlayerViewController: UIViewController {
       ring.layer.borderWidth = 2
       ring.layer.borderColor = Palette.accent.cgColor
       ring.backgroundColor = Palette.accent.withAlphaComponent(0.14)
-      ring.accessibilityIdentifier = "artboard.flow.flash"
       ring.alpha = 0
       holder.addSubview(ring)
       UIView.animate(withDuration: 0.18) { ring.alpha = 1 } completion: { _ in

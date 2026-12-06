@@ -2532,13 +2532,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "→ back to %@"
+            "value": "Back to %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "→ 回到 %@"
+            "value": "回到 %@"
           }
         }
       }
