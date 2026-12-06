@@ -20,7 +20,6 @@ public struct ProjectCount: Hashable, Sendable {
 }
 
 public struct LibraryLayout: Sendable {
-  public let waiting: [LibraryItem]
   public let recent: [LibraryItem]
   public let projects: [ProjectCount]
   public let searching: Bool
@@ -35,14 +34,13 @@ public struct LibraryLayout: Sendable {
     let scoped = project.map { filter in visible.filter { ProjectFilter($0.project) == filter } } ?? visible
     let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
     searching = !text.isEmpty
-    if searching {
-      link = Self.link(in: text)
-      waiting = []
-      recent = link == nil ? scoped.filter { ($0.title ?? "").localizedCaseInsensitiveContains(text) } : []
+    link = searching ? Self.link(in: text) : nil
+    if !searching {
+      recent = scoped
+    } else if link == nil {
+      recent = scoped.filter { ($0.title ?? "").localizedCaseInsensitiveContains(text) }
     } else {
-      link = nil
-      waiting = scoped.filter { $0.waiting > 0 }
-      recent = scoped.filter { $0.waiting == 0 }
+      recent = []
     }
   }
 

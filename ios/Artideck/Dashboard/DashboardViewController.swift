@@ -2,8 +2,8 @@ import ArtideckKit
 import UIKit
 
 final class DashboardViewController: UIViewController {
-  enum Section: Hashable { case waiting, recent }
-  enum Item: Hashable { case waiting(String), row(String), link(ArtifactLink), skeleton(Int) }
+  enum Section: Hashable { case recent }
+  enum Item: Hashable { case row(String), link(ArtifactLink), skeleton(Int) }
 
   let store: LibraryStore
   private let session: AppSession
@@ -11,7 +11,7 @@ final class DashboardViewController: UIViewController {
   private lazy var collection = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
   private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
   private var items: [String: ArtideckKit.LibraryItem] = [:]
-  private var headers: [Section: (String, Int?)] = [:]
+  private var header: String?
   private var appeared = false
   private let search = UISearchController(searchResultsController: nil)
   private lazy var filterItem = UIBarButtonItem(
@@ -102,43 +102,28 @@ final class DashboardViewController: UIViewController {
       default: break
       }
     }
-    let cards = UICollectionView.CellRegistration<WaitingCardCell, String> { [weak self] cell, _, id in
-      if let entry = self?.items[id] { cell.show(entry) }
-    }
     let skeletons = UICollectionView.CellRegistration<SkeletonRowCell, Int> { _, _, _ in }
     dataSource = UICollectionViewDiffableDataSource(collectionView: collection) { collection, path, item in
       switch item {
-      case .waiting(let id): collection.dequeueConfiguredReusableCell(using: cards, for: path, item: id)
       case .skeleton(let index): collection.dequeueConfiguredReusableCell(using: skeletons, for: path, item: index)
       case .row, .link: collection.dequeueConfiguredReusableCell(using: rows, for: path, item: item)
       }
     }
-    let header = UICollectionView.SupplementaryRegistration<LibraryHeader>(elementKind: UICollectionView.elementKindSectionHeader) {
-      [weak self] view, _, path in
-      guard let self, let section = dataSource.sectionIdentifier(for: path.section), let (title, count) = headers[section] else { return }
-      view.show(title: title, count: count)
+    let headerView = UICollectionView.SupplementaryRegistration<LibraryHeader>(elementKind: UICollectionView.elementKindSectionHeader) {
+      [weak self] view, _, _ in
+      view.show(title: self?.header ?? "", count: nil)
     }
     dataSource.supplementaryViewProvider = { collection, _, path in
-      collection.dequeueConfiguredReusableSupplementary(using: header, for: path)
+      collection.dequeueConfiguredReusableSupplementary(using: headerView, for: path)
     }
   }
 
   private func makeLayout() -> UICollectionViewCompositionalLayout {
-    UICollectionViewCompositionalLayout { [weak self] index, _ in
-      let section = self?.dataSource.sectionIdentifier(for: index) ?? .recent
-      let layout: NSCollectionLayoutSection
-      if section == .waiting {
-        let size = NSCollectionLayoutSize(widthDimension: .absolute(214), heightDimension: .absolute(150))
-        layout = NSCollectionLayoutSection(group: .horizontal(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
-        layout.orthogonalScrollingBehavior = .continuous
-        layout.interGroupSpacing = 10
-        layout.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 20, bottom: 8, trailing: 20)
-      } else {
-        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(LibraryRowCell.height))
-        layout = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
-        layout.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 24, trailing: 0)
-      }
-      if self?.headers[section] != nil {
+    UICollectionViewCompositionalLayout { [weak self] _, _ in
+      let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(LibraryRowCell.height))
+      let layout = NSCollectionLayoutSection(group: .vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)]))
+      layout.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 24, trailing: 0)
+      if self?.header != nil {
         let header = NSCollectionLayoutBoundarySupplementaryItem(
           layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(40)),
           elementKind: UICollectionView.elementKindSectionHeader,
@@ -155,7 +140,7 @@ final class DashboardViewController: UIViewController {
     navigationItem.rightBarButtonItem = DashboardMenus.accountItem(session: session)
     filterItem.style = store.project == nil ? .plain : .prominent
     var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-    headers = [:]
+    header = nil
     contentUnavailableConfiguration = nil
     switch store.state {
     case .loading:
@@ -165,19 +150,14 @@ final class DashboardViewController: UIViewController {
       contentUnavailableConfiguration = DashboardMenus.failure(error) { [weak self] in self?.reload() }
     case .loaded:
       guard let layout = store.layout else { break }
-      items = Dictionary((layout.waiting + layout.recent).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+      items = Dictionary(layout.recent.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
       if let link = layout.link {
         snapshot.appendSections([.recent])
         snapshot.appendItems([.link(link)], toSection: .recent)
         break
       }
-      if !layout.waiting.isEmpty {
-        headers[.waiting] = (String(localized: "dashboard.waiting"), layout.waiting.count)
-        snapshot.appendSections([.waiting])
-        snapshot.appendItems(layout.waiting.map { .waiting($0.id) }, toSection: .waiting)
-      }
       if !layout.recent.isEmpty {
-        if !layout.searching { headers[.recent] = (recentTitle(), nil) }
+        if !layout.searching { header = recentTitle() }
         snapshot.appendSections([.recent])
         snapshot.appendItems(layout.recent.map { .row($0.id) }, toSection: .recent)
       }
@@ -208,7 +188,7 @@ final class DashboardViewController: UIViewController {
 
   private func entry(at path: IndexPath) -> (ArtifactLink, ArtideckKit.LibraryItem?)? {
     switch dataSource.itemIdentifier(for: path) {
-    case .waiting(let id), .row(let id):
+    case .row(let id):
       guard let item = items[id], let link = item.link else { return nil }
       return (link, item)
     case .link(let link): return (link, nil)

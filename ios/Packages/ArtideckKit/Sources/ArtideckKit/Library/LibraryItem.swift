@@ -8,9 +8,8 @@ public struct LibraryItem: Sendable, Hashable, Decodable {
   public let project: String?
   public let updatedAt: String
   public let version: Int?
-  public let waiting: Int
 
-  public init(id: String, url: URL, type: ArtifactType, title: String?, project: String?, updatedAt: String, version: Int?, waiting: Int) {
+  public init(id: String, url: URL, type: ArtifactType, title: String?, project: String?, updatedAt: String, version: Int?) {
     self.id = id
     self.url = url
     self.type = type
@@ -18,7 +17,6 @@ public struct LibraryItem: Sendable, Hashable, Decodable {
     self.project = project
     self.updatedAt = updatedAt
     self.version = version
-    self.waiting = waiting
   }
 
   public init(from decoder: Decoder) throws {
@@ -30,7 +28,6 @@ public struct LibraryItem: Sendable, Hashable, Decodable {
     project = try container.decodeIfPresent(String.self, forKey: .project)
     updatedAt = try container.decode(String.self, forKey: .updatedAt)
     version = try container.decodeIfPresent(Int.self, forKey: .version)
-    waiting = try container.decodeIfPresent(Int.self, forKey: .waiting) ?? 0
   }
 
   public var published: Bool { version != nil }
@@ -40,6 +37,6 @@ public struct LibraryItem: Sendable, Hashable, Decodable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case id, url, type, title, project, updatedAt, version, waiting
+    case id, url, type, title, project, updatedAt, version
   }
 }

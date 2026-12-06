@@ -40,7 +40,7 @@ struct LibraryStoreTests {
     await store.load()
 
     #expect(store.space?.id == "team-acme")
-    #expect(store.layout?.waiting.map(\.title) == ["Team board"])
+    #expect(store.layout?.recent.map(\.title) == ["Team board"])
     #expect(transport.requests.last?.url?.absoluteString == "https://artideck.dev/api/account/artifacts?space=team-acme")
   }
 
@@ -76,7 +76,7 @@ struct LibraryStoreTests {
     #expect(store.project == nil)
     #expect(store.space?.id == "team-acme")
     #expect(memory.saved["innei"] == "team-acme")
-    #expect(store.layout?.waiting.map(\.title) == ["Team board"])
+    #expect(store.layout?.recent.map(\.title) == ["Team board"])
     await store.select(space: "u1")
     #expect(memory.saved["innei"] == nil)
   }

@@ -60,16 +60,10 @@ final class LibraryRowCell: UICollectionViewCell {
     paint(symbol: ArtifactKind.symbol(item.type), tint: Palette.textSecondary, background: Palette.surface)
     title.text = item.displayTitle(typeName: kind)
     meta.attributedText = Self.meta(project: item.project, kind: kind, when: ArtifactKind.when(item.updatedAt))
-    badge.isHidden = item.published && item.waiting == 0
-    if !item.published {
-      badge.text = String(localized: "dashboard.unpublished")
-      badge.textColor = Palette.textSecondary
-      badge.backgroundColor = .tertiarySystemFill
-    } else if item.waiting > 0 {
-      badge.text = item.waiting.formatted()
-      badge.textColor = .white
-      badge.backgroundColor = Palette.accent
-    }
+    badge.isHidden = item.published
+    badge.text = String(localized: "dashboard.unpublished")
+    badge.textColor = Palette.textSecondary
+    badge.backgroundColor = .tertiarySystemFill
     accessibilityIdentifier = "library.row.\(item.id)"
   }
 
@@ -102,66 +96,6 @@ final class LibraryRowCell: UICollectionViewCell {
     }
     result.append(NSAttributedString(string: [kind, when].compactMap { $0 }.joined(separator: " · "), attributes: plain))
     return result
-  }
-}
-
-final class WaitingCardCell: UICollectionViewCell {
-  private let tile = UIView()
-  private let glyph = UIImageView()
-  private let count = PaddedLabel()
-  private let title = UILabel()
-  private let meta = UILabel()
-
-  override init(frame: CGRect) {
-    super.init(frame: frame)
-    contentView.backgroundColor = Palette.surface
-    contentView.layer.cornerRadius = 14
-    contentView.layer.cornerCurve = .continuous
-    tile.backgroundColor = Palette.background
-    tile.layer.cornerRadius = 9
-    tile.layer.cornerCurve = .continuous
-    glyph.tintColor = Palette.textSecondary
-    glyph.translatesAutoresizingMaskIntoConstraints = false
-    tile.addSubview(glyph)
-    count.font = .systemFont(ofSize: 13, weight: .semibold)
-    count.textColor = .white
-    count.backgroundColor = Palette.accent
-    count.layer.cornerRadius = 12
-    count.layer.masksToBounds = true
-    title.font = .systemFont(ofSize: 17)
-    title.textColor = Palette.text
-    title.numberOfLines = 2
-    meta.font = .systemFont(ofSize: 13)
-    meta.textColor = Palette.textTertiary
-    let top = UIStackView(arrangedSubviews: [tile, UIView(), count])
-    top.alignment = .center
-    let stack = UIStackView(arrangedSubviews: [top, title, UIView(), meta])
-    stack.axis = .vertical
-    stack.spacing = 10
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    contentView.addSubview(stack)
-    NSLayoutConstraint.activate([
-      tile.widthAnchor.constraint(equalToConstant: 32),
-      tile.heightAnchor.constraint(equalToConstant: 32),
-      glyph.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
-      glyph.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
-      count.heightAnchor.constraint(equalToConstant: 24),
-      stack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 14),
-      stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 14),
-      stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -14),
-      stack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -14),
-    ])
-  }
-
-  required init?(coder: NSCoder) { nil }
-
-  func show(_ item: ArtideckKit.LibraryItem) {
-    let kind = ArtifactKind.name(item.type)
-    glyph.image = UIImage(systemName: ArtifactKind.symbol(item.type), withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium))
-    count.text = item.waiting.formatted()
-    title.text = item.displayTitle(typeName: kind)
-    meta.attributedText = LibraryRowCell.meta(project: item.project, kind: kind, when: ArtifactKind.when(item.updatedAt))
-    accessibilityIdentifier = "library.waiting.\(item.id)"
   }
 }
 

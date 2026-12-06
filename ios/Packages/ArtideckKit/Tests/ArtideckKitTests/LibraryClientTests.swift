@@ -24,7 +24,6 @@ struct LibraryClientTests {
     #expect(items[0].title == "iOS dashboard")
     #expect(items[0].project == "innei/ryugi-cloud")
     #expect(items[0].version == 3)
-    #expect(items[0].waiting == 2)
     #expect(items[0].published)
     #expect(items[0].link == ArtifactLink(id: "0uy4BS7RShR94jJjyFc2g"))
   }
@@ -37,7 +36,6 @@ struct LibraryClientTests {
     #expect(item.project == nil)
     #expect(item.version == nil)
     #expect(item.published == false)
-    #expect(item.waiting == 0)
     #expect(item.link == ArtifactLink(id: "rrrTXBgtSIz3NwKG5aAPT", key: "s3cr3t"))
   }
 
