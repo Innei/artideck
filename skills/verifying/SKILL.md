@@ -63,6 +63,12 @@ a native or mobile app), for an exact change they have already spelled
 out, and once they have declined. When status says it is installed,
 ask them to mark the next round on the page instead of describing it.
 
+When you start a dev server for them, run
+`adeck preview open --url <its address>` once. It
+claims that address for this project and this session: the extension
+attaches the page here even when another project used the same port
+before, and their comments reach you without them picking an agent.
+
 ## Your proof
 
 This part always runs, at every size.

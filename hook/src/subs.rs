@@ -320,13 +320,65 @@ fn works_on_artifact(args: &[String]) -> bool {
     }
 }
 
+fn preview_id_of_url(raw: &str) -> Option<String> {
+    let rest = match raw.strip_prefix("http://") {
+        Some(rest) => rest,
+        None if raw.contains("://") => return None,
+        None => raw,
+    };
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(inner) => {
+            let (host, after) = inner.split_once(']')?;
+            (host, after.strip_prefix(':'))
+        }
+        None => match authority.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (authority, None),
+        },
+    };
+    let host = host.to_ascii_lowercase();
+    if !matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1") {
+        return None;
+    }
+    let port: u16 = match port {
+        Some(port) => port.parse().ok()?,
+        None => 80,
+    };
+    let mut id = String::new();
+    for ch in host.chars() {
+        if ch.is_ascii_alphanumeric() {
+            id.push(ch);
+        } else if !id.is_empty() && !id.ends_with('-') {
+            id.push('-');
+        }
+    }
+    let id = id.trim_end_matches('-');
+    (!id.is_empty()).then(|| format!("{id}-{port}"))
+}
+
+fn preview_open_artifact(args: &[String]) -> Option<String> {
+    if args.first().map(String::as_str) != Some("preview") || args.get(1).map(String::as_str) != Some("open") {
+        return None;
+    }
+    let id = match option(args, "--id") {
+        Some(id) => id.to_string(),
+        None => preview_id_of_url(option(args, "--url")?)?,
+    };
+    let artifact = format!("preview/{id}");
+    crate::channel::valid_artifact(&artifact).then_some(artifact)
+}
+
 pub fn subscription_for(args: &[String], proof: Option<&str>) -> Result<Option<Value>, String> {
-    let working = works_on_artifact(args);
+    let opened = preview_open_artifact(args);
+    let working = works_on_artifact(args) || opened.is_some();
     let preview_read = args.first().is_some_and(|a| a == "comment") && args.get(1).is_some_and(|a| a == "list" || a == "read");
     if !working && !preview_read {
         return Ok(None);
     }
-    let Some(artifact) = option(args, "--artifact").filter(|a| crate::channel::valid_artifact(a)) else { return Ok(None) };
+    let Some(artifact) = opened.or_else(|| option(args, "--artifact").filter(|a| crate::channel::valid_artifact(a)).map(str::to_string)) else {
+        return Ok(None);
+    };
     if !working && !artifact.starts_with("preview/") {
         return Ok(None);
     }
@@ -459,6 +511,28 @@ mod tests {
         }
         for line in ["get --artifact a/b", "comment list --artifact a/b", "comment read --artifact a/b", "publish --artifact a/b", "stop"] {
             assert!(!works(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn opening_a_preview_names_the_one_the_hub_will_create() {
+        let opened = |line: &str| preview_open_artifact(&line.split(' ').map(String::from).collect::<Vec<_>>());
+        assert_eq!(opened("preview open --url http://localhost:5173").as_deref(), Some("preview/localhost-5173"));
+        assert_eq!(opened("preview open --url localhost:9/settings").as_deref(), Some("preview/localhost-9"));
+        assert_eq!(opened("preview open --url http://127.0.0.1:3000/app?x=1").as_deref(), Some("preview/127-0-0-1-3000"));
+        assert_eq!(opened("preview open --url http://[::1]:8080").as_deref(), Some("preview/1-8080"));
+        assert_eq!(opened("preview open --url=http://localhost:4321").as_deref(), Some("preview/localhost-4321"));
+        assert_eq!(opened("preview open --url http://localhost").as_deref(), Some("preview/localhost-80"));
+        assert_eq!(opened("preview open --url http://localhost:5173 --id storybook").as_deref(), Some("preview/storybook"));
+        for line in [
+            "preview open --url http://localhost:5173 --id Bad_Id",
+            "preview open --url https://example.com",
+            "preview open --url http://192.168.1.4:5173",
+            "preview open",
+            "preview list",
+            "start --url http://localhost:5173",
+        ] {
+            assert_eq!(opened(line), None, "{line}");
         }
     }
 
