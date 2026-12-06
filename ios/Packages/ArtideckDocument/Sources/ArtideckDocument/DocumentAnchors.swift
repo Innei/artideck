@@ -1,4 +1,5 @@
 import Lexical
+import LexicalListPlugin
 import UIKit
 
 public struct DocumentAnchor: Equatable, Sendable {
@@ -33,8 +34,8 @@ extension DocumentView {
   public func blockIds() -> [String] {
     var ids: [String] = []
     try? editor.read {
-      for block in getRoot()?.getChildren() ?? [] {
-        if let id = block.getStateString("blockId"), !id.isEmpty { ids.append(id) }
+      ids = Self.commentableBlocks().compactMap { block in
+        block.getStateString("blockId").flatMap { $0.isEmpty ? nil : $0 }
       }
     }
     return ids
@@ -44,14 +45,18 @@ extension DocumentView {
     let text = lexicalView.textView.textStorage.string as NSString
     var found: DocumentAnchor?
     try? editor.read {
-      for block in getRoot()?.getChildren() ?? [] {
-        guard let span = editor.textRange(of: block.key), range.location >= span.location, range.location < NSMaxRange(span) || span.length == 0 && range.location == span.location else { continue }
-        guard let id = block.getStateString("blockId"), !id.isEmpty else { return }
-        let overlap = NSIntersectionRange(range, NSRange(location: span.location, length: min(span.length, text.length - span.location)))
-        let quote = overlap.length > 0 ? text.substring(with: overlap) : ""
-        found = DocumentAnchor(blockId: id, quote: quote.trimmingCharacters(in: .whitespacesAndNewlines))
-        return
+      let containing = Self.commentableBlocks().filter { block in
+        guard let span = editor.textRange(of: block.key) else { return false }
+        return range.location >= span.location && range.location < NSMaxRange(span) || span.length == 0 && range.location == span.location
       }
+      guard let block = containing.last, var span = editor.textRange(of: block.key) else { return }
+      guard let id = block.getStateString("blockId"), !id.isEmpty else { return }
+      if let nested = Self.nestedLists(of: block).first, let start = editor.textRange(of: nested.key)?.location {
+        span.length = max(0, start - span.location)
+      }
+      let overlap = NSIntersectionRange(range, NSRange(location: span.location, length: min(span.length, text.length - span.location)))
+      let quote = overlap.length > 0 ? text.substring(with: overlap) : ""
+      found = DocumentAnchor(blockId: id, quote: quote.trimmingCharacters(in: .whitespacesAndNewlines))
     }
     return found
   }
@@ -59,7 +64,12 @@ extension DocumentView {
   public func blockText(_ id: String) -> String? {
     var text: String?
     try? editor.read {
-      text = getRoot()?.getChildren().first { $0.getStateString("blockId") == id }?.getTextContent()
+      guard let block = Self.commentableBlocks().first(where: { $0.getStateString("blockId") == id }) else { return }
+      if let item = block as? ListItemNode {
+        text = item.getChildren().filter { !($0 is ListNode) }.map { $0.getTextContent() }.joined()
+      } else {
+        text = block.getTextContent()
+      }
     }
     return text?.trimmingCharacters(in: .whitespacesAndNewlines)
   }
@@ -68,11 +78,30 @@ extension DocumentView {
   public func scroll(toBlock id: String) -> Bool {
     var location: Int?
     try? editor.read {
-      let block = getRoot()?.getChildren().first { $0.getStateString("blockId") == id }
+      let block = Self.commentableBlocks().first { $0.getStateString("blockId") == id }
       location = block.flatMap { editor.textRange(of: $0.key)?.location }
     }
     guard let location else { return false }
     scroll(toOffset: location)
     return true
+  }
+
+  static func commentableBlocks() -> [Node] {
+    var blocks: [Node] = []
+    func items(of list: ListNode) {
+      for case let item as ListItemNode in list.getChildren() {
+        if let id = item.getStateString("blockId"), !id.isEmpty { blocks.append(item) }
+        for nested in nestedLists(of: item) { items(of: nested) }
+      }
+    }
+    for block in getRoot()?.getChildren() ?? [] {
+      blocks.append(block)
+      if let list = block as? ListNode { items(of: list) }
+    }
+    return blocks
+  }
+
+  static func nestedLists(of node: Node) -> [ListNode] {
+    ((node as? ListItemNode)?.getChildren() ?? []).compactMap { $0 as? ListNode }
   }
 }
