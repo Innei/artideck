@@ -304,8 +304,8 @@ This section is for the agent doing the install.
    and keep their other settings.
 
 Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse, DeepSeek Harness and Grok Build are not
-installer targets. Their plugin commands in [Other harnesses](#work-with-your-harness) install the
-full workflow, with no Artifacts-only option; say so and let them choose before you run one.
+installer targets. Their plugin commands in [Other harnesses](#work-with-your-harness) install the full
+workflow, with no Artifacts-only option; say so and let them choose before you run one.
 
 ## Credits
 

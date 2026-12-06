@@ -47,7 +47,7 @@ hooks/
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup|clear|compact|new|load",
+        "matcher": "startup|clear|compact",
         "hooks": [
           {
             "type": "command",

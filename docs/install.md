@@ -264,9 +264,11 @@ A local checkout installs the same plugin:
 grok plugin install /path/to/artideck --trust
 ```
 
-Grok 2.0.13 does not list this repository from `grok plugin marketplace add`. Its marketplace scanner rejects a plugin whose `source` is `./`, which is how `adeck` and `adeck-lite` are published for Claude Code. `grok plugin install` of the repository itself is the install that loads the skills and hooks.
+Grok reads `.grok-plugin/plugin.json` and still accepts `.claude-plugin/plugin.json`. `grok plugin marketplace add` does not list this repository: its scanner rejects a plugin whose `source` is `./`, which is how `adeck` and `adeck-lite` are published for Claude Code.
 
-`SessionStart` runs for a new session and for resume. Its reply is a top-level `systemMessage`, the only field Grok reads for that event. On Grok 2.0.13 that text is not added to the model prompt; the installed `route` skill is what the model follows at the start of a task. On the daemon route a `--plugin-dir` directory loads hooks only, and only when that daemon reports `grok_session_plugin_dir_hooks.v1`. Skills come from the installed plugin.
+Grok has two routes. A session that lists `read_file` is the shell route. A session that lists `Read` and `Write` is the daemon route. Tool names for both are in `skills/route/references/grok-tools.md`. On the daemon route a `--plugin-dir` directory loads hooks only, and only when that daemon reports `grok_session_plugin_dir_hooks.v1`. Skills come from `grok plugin install`.
+
+`SessionStart` runs, and its `systemMessage` is the only field Grok reads for that event. On Grok 2.0.13 that text is not added to the model prompt. The installed `route` skill is what the model follows at the start of a task.
 
 Grok discards context from a `UserPromptSubmit` hook that allows the prompt. A comment on an Artboard or document is read when you open the page. It does not arrive in the session on its own. `Stop` still flushes artifacts, and the tool hooks still report agent activity.
 
