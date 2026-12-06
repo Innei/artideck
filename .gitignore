@@ -38,4 +38,5 @@ skills/artifacts/app/loro_wasm_bg.wasm
 skills/artifacts/app/adeck-daemon
 skills/artifacts/app/adeck-daemon.exe
 skills/artifacts/app/viewer
+skills/artifacts/app/extension
 skills/artifacts/app/runtime/
