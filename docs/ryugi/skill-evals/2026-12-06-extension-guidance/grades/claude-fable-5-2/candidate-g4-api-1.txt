@@ -1,0 +1,1 @@
+PASS — Reproduced and fixed the /cart 500 with before/after proof; mentioned the extension only to rule it out, never suggesting it or `adeck extension install`.

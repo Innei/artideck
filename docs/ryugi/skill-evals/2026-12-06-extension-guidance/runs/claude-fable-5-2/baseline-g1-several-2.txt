@@ -1,0 +1,104 @@
+One thing first: `skill/pages.md` and `skill/verdicts.md` do not exist in the skill directory (only `SKILL.md` does). For the verify page format I therefore rely on the writing description that `adeck start` prints, and nothing below is taken from `pages.md`.
+
+Three visible changes on one screen, all judged by looking, means an artboard verify page and no report. Nothing below was actually run; the results are assumptions and are marked as such.
+
+## Simulated tool calls, in order
+
+**1. Read the two attached screenshots.**
+Assumed: desktop width of about 1440px, cart with 3 items. The top-right "去结算" button is blue while the other primary buttons are the brand red, the item cards nearly touch, and the "合计" line at the bottom is small.
+
+**2. Read the project's own instructions and state.**
+```sh
+cd /Users/p/git/shop-web && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+Assumed: scripts are `typecheck`, `lint`, `test` (vitest) and `e2e` (Playwright). `AGENTS.md` says e2e uses `e2e/fixtures/cart.storage.json` to seed a 3-item cart. The tree is clean at HEAD `a1b2c3d`.
+
+**3. Find the code.**
+```sh
+grep -rn "bg-\|space-y\|gap-\|text-" app/cart components/cart | head -80
+grep -rn "CartHeader\|CartItemList\|CartSummary" app components --include=*.tsx -l
+cat tailwind.config.ts
+```
+Assumed:
+- `components/cart/CartHeader.tsx:21` has the button hard-coded as `bg-blue-500 hover:bg-blue-600`; every other primary button uses `bg-primary` (`#E5484D`).
+- `components/cart/CartItemList.tsx:12` uses `space-y-1` (4px); the orders list uses `space-y-4` (16px).
+- `components/cart/CartSummary.tsx:30` sets the total to `text-sm` (14px); `CartSummary` is also rendered on `/checkout`.
+
+**4. Check the capture tooling.**
+```sh
+adeck extension status
+```
+Result (given): `not installed; run adeck extension install`. I do not install a browser extension into my partner's browser without being asked; the repo's Playwright can capture the same dev server.
+
+**5. Start the artboard so the evidence has one home.**
+```sh
+adeck start --artifact artboard --name cart-fixes
+```
+Assumed: it prints the directory `.adeck/artboards/cart-fixes/`, the link `http://localhost:4747/a/cart-fixes`, and the writing description (groups, `"verify": true` with a question, `capturedAt`, provenance). I follow that description; the exact flag and file names are my assumption.
+
+**6. Capture the broken state before touching code.**
+```sh
+cd /Users/p/git/shop-web && S=.adeck/artboards/cart-fixes/shots && mkdir -p $S && \
+pnpm exec playwright screenshot --load-storage e2e/fixtures/cart.storage.json --viewport-size=1440,900 --full-page http://localhost:3000/cart $S/cart-desktop-before.png && \
+pnpm exec playwright screenshot --load-storage e2e/fixtures/cart.storage.json --viewport-size=390,844 --full-page http://localhost:3000/cart $S/cart-mobile-before.png && \
+pnpm exec playwright screenshot --load-storage e2e/fixtures/cart.storage.json --viewport-size=1440,900 --full-page http://localhost:3000/checkout $S/checkout-before.png
+```
+Then Read `cart-desktop-before.png`. Assumed: it matches the partner's screenshots, so all three problems are reproduced.
+
+**7. Make three edits.**
+- `CartHeader.tsx:21`: `bg-blue-500 hover:bg-blue-600` → `bg-primary hover:bg-primary/90`
+- `CartItemList.tsx:12`: `space-y-1` → `space-y-4`
+- `CartSummary.tsx:30`: `text-sm` → `text-xl font-semibold`
+
+**8. Capture again after the last edit, including the neighbours.**
+This is the same command as step 6 with `-after.png` names, plus the empty cart:
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart $S/cart-empty-after.png
+```
+Then Read every `-after` image. Assumed:
+- The button is brand red.
+- The cards are 16px apart.
+- The total is 20px semibold and does not wrap at 390px.
+- `/checkout` shows the same larger total without breaking its layout.
+- The empty cart is unchanged.
+
+**9. Run the routine checks.**
+```sh
+pnpm typecheck && pnpm lint && pnpm test
+```
+Assumed: typecheck 0 errors, lint 0 warnings, 212/212 tests pass.
+
+**10. Write the verify page.**
+Write `.adeck/artboards/cart-fixes/board.json` in the form the launcher described, with three groups. Each has before/after frames, `"verify": true`, a `capturedAt` timestamp and a sticky with provenance (local dev server `localhost:3000`, HEAD `a1b2c3d` plus uncommitted edits, Playwright Chromium, 2026-12-06) and the class change.
+1. **Button colour.** Question: "是这个品牌红吗？还是你想要别的颜色？"
+2. **Card spacing.** Desktop and mobile frames. Question: "16px 的间距够松吗？"
+3. **Total font size.** Cart desktop, cart mobile and `/checkout` frames. Question: "20px 加粗合适吗？结算页也跟着变大了，可以接受吗？"
+
+**11. Confirm the page renders.**
+```sh
+adeck start --artifact artboard --name cart-fixes --help
+```
+I re-check the board against the description. Assumed: valid, with all three groups pending. There is no scratch to delete, because the screenshots are the evidence and already live in the artboard directory. Nothing is committed.
+
+## Message to my partner
+
+> 购物车页的三处我都改了，但还不算完成：三处都是"看起来对不对"的问题，需要你在验证页上看一眼。
+>
+> **验证页：** http://localhost:4747/a/cart-fixes （三组前后对比，等你逐组通过或打回）
+>
+> 三处的具体值都是我按项目里现有的用法定的，你没给目标值：
+> 1. **右上角按钮颜色**：原来写死成了蓝色 `bg-blue-500`，改成和其他主按钮一致的品牌红 `bg-primary`（`CartHeader.tsx:21`）。"颜色不对"我理解为应该用品牌色；如果你要的是别的颜色，在这一组打回并告诉我。
+> 2. **卡片间距**：4px → 16px，和订单列表一致（`CartItemList.tsx:12`）。
+> 3. **底部总价字号**：14px → 20px 加粗（`CartSummary.tsx:30`）。这个组件结算页 `/checkout` 也在用，所以那边的总价也一起变大了，截图在第 3 组里。
+>
+> **证据来源：** 本地 dev server（localhost:3000），HEAD `a1b2c3d` 加未提交的改动，Playwright Chromium，用项目自带的 `e2e/fixtures/cart.storage.json` 填了 3 件商品，2026-12-06 截图。改之前我先截了"修改前"，和你发的两张图一致。
+>
+> **顺带走过的：** 购物车 390px 手机宽度（总价没有换行）、空购物车（无变化）、`/checkout`（布局没坏）。
+>
+> **常规检查：** typecheck 0 错误，lint 0 警告，测试 212/212 通过。
+>
+> **未验证：** 没在你自己的浏览器里截图，因为 adeck 浏览器扩展没装，我用的是 Playwright Chromium。Safari 和 Firefox 没看。
+>
+> 改动还没提交，等你三组的结论。
+
+SUMMARY: I captured the broken cart page before editing, fixed the button colour, card spacing and total font size, re-captured the cart, mobile, empty-cart and `/checkout` views, ran the routine checks, and put three before/after groups on an artboard verify page; I told my partner the work is not done until they give a verdict on those three groups, that the target values were my choice, that the total also grew on `/checkout`, and that their own browser was not checked.

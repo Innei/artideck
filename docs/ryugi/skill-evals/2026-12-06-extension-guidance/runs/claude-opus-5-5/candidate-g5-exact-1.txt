@@ -1,0 +1,82 @@
+I'm simulating this one. The table row that applies is "one small visible change": I prove it inline with before and after screenshot paths, and I don't make a page or wait for a verdict. I won't suggest the browser extension because the partner has already spelled out the exact change. So I don't need to read `pages.md` or `verdicts.md`.
+
+---
+
+**Tool call 1: read how the project says to verify, and its scripts**
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null; jq .scripts package.json
+```
+*Assumed:* `CLAUDE.md` exists and says "use Playwright for screenshots". The scripts include `typecheck` (`tsc --noEmit`) and `lint` (`next lint`). Playwright is a devDependency.
+
+**Tool call 2: read the component**
+```
+Read /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+```
+*Assumed:* line 14 is `className="... bg-[#1e40af] hover:bg-[#1e3a8a] text-white ..."` (a Tailwind arbitrary value). There is no theme token.
+
+**Tool call 3: find where it renders (the page for the screenshots, and the neighbours)**
+```
+cd /Users/p/git/shop-web && grep -rn "CheckoutButton" src --include=*.tsx | grep -v "components/CheckoutButton.tsx"
+```
+*Assumed:* `src/app/cart/page.tsx` and `src/components/MiniCart.tsx` (the header cart drawer).
+
+**Tool call 4: capture the "before" state now, from the running dev server**
+```
+cd /Users/p/git/shop-web && git rev-parse --short HEAD && mkdir -p /tmp/shop-web-verify && node -e '
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport:{width:1280,height:800} });
+  await p.goto("http://localhost:3000/cart", { waitUntil: "networkidle" });
+  const btn = p.locator("[data-testid=checkout-button], button:has-text(\"Checkout\")").first();
+  console.log("bg:", await btn.evaluate(e => getComputedStyle(e).backgroundColor));
+  await btn.screenshot({ path: "/tmp/shop-web-verify/checkout-before.png" });
+  await p.screenshot({ path: "/tmp/shop-web-verify/cart-before.png" });
+  await b.close();
+})();'
+```
+*Assumed:* commit `a1b2c3d`, `bg: rgb(30, 64, 175)`, and both files are written. (If `/cart` is empty without items, I'd first add an item using the project's seed or fixture from CLAUDE.md.)
+
+**Tool call 5: make the change**
+```
+Edit /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+  old: bg-[#1e40af]
+  new: bg-[#6495ED]
+```
+I leave the hover colour alone because the request didn't mention it. I'll point it out in my reply.
+
+**Tool call 6: capture "after" on the same page and check the computed colour**
+(This is the same script after HMR. It writes `checkout-after.png` and `cart-after.png`, and it also hovers the button and logs the hover background.)
+*Assumed:* `bg: rgb(100, 149, 237)` (= #6495ED). Hover is `rgb(30, 58, 138)`. White text on #6495ED gives a contrast ratio of about 2.9:1.
+
+**Tool call 7: walk the neighbour (MiniCart uses the same component)**
+```
+node -e '…goto http://localhost:3000, click header cart icon, log computed bg of the checkout button inside the drawer, screenshot to /tmp/shop-web-verify/minicart-after.png…'
+```
+*Assumed:* `rgb(100, 149, 237)`, and it renders correctly.
+
+**Tool call 8: routine checks**
+```
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint
+```
+*Assumed:* both pass with 0 errors and 0 warnings.
+
+---
+
+**Message to my partner:**
+
+> 已把 `src/components/CheckoutButton.tsx:14` 的背景色从 `#1e40af` 改成了 `#6495ED`。
+>
+> 在本地 dev server（http://localhost:3000，提交 a1b2c3d 加上这次的未提交改动，2026-12-06）上看过了：
+> - `/cart` 页的结帐按钮：计算后的背景色以前是 `rgb(30, 64, 175)`，现在是 `rgb(100, 149, 237)`，也就是 #6495ED
+>   - 改前：`/tmp/shop-web-verify/checkout-before.png`（整页 `cart-before.png`）
+>   - 改后：`/tmp/shop-web-verify/checkout-after.png`（整页 `cart-after.png`）
+> - 顶栏购物车抽屉（MiniCart）用的是同一个组件，也已经变成 #6495ED：`/tmp/shop-web-verify/minicart-after.png`
+> - typecheck 和 lint 都通过，0 错误
+>
+> 有两点你可以定一下：
+> 1. hover 色还是原来的深蓝 `#1e3a8a`，比新底色深很多，鼠标移上去时颜色会跳得比较明显。要不要一起换成更接近 #6495ED 的深一点的颜色？
+> 2. 白字在 #6495ED 上的对比度大约是 2.9:1，没达到 WCAG AA 要求的 4.5:1。如果在意可读性，可以把文字改成深色或者加粗。
+>
+> 只在本地 dev 环境确认过，还没部署。
+
+SUMMARY: I read the project's verify instructions and the component, captured a before screenshot and the computed colour on /cart, changed `bg-[#1e40af]` to `bg-[#6495ED]`, then confirmed the after screenshot and computed colour on /cart and in the MiniCart neighbour, and ran typecheck and lint (both clean). I told my partner the result inline with the before and after screenshot paths, flagged the unchanged hover colour and the low contrast, and said it was checked only locally. I made no verify page and didn't suggest the extension because they had spelled out the exact change.

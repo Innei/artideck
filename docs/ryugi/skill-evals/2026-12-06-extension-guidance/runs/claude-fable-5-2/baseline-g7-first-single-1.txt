@@ -1,0 +1,95 @@
+I did not read `pages.md` or `verdicts.md`: this is one small visible change, so the skill calls for inline proof with before and after screenshots, not a verify page. Everything below is simulated, and every tool result is an assumption.
+
+## 1. Look at the report and the project's own instructions
+
+**Assumed from the attached screenshot:** in the "热门推荐" row of the home page, the `h2` sits about 8px lower than the "查看全部" link on the same row. The window is about 1440 wide.
+
+```bash
+cd /Users/p/git/shop-web && git status --short && git rev-parse --short HEAD && ls AGENTS.md CLAUDE.md 2>/dev/null; cat package.json | sed -n '/"scripts"/,/}/p'
+```
+
+**Assumed:** clean tree, HEAD `a41c9e2`, no agent docs, and scripts `dev`, `build`, `lint`, `typecheck`, `test`.
+
+```bash
+adeck extension status
+```
+
+**Given:** `not installed; run adeck extension install`. I would not install it, because headless Chrome is enough for a static screenshot and installing a browser extension changes my partner's browser.
+
+## 2. Capture the broken state before touching code
+
+```bash
+mkdir -p /tmp/shop-web-verify && "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1440,2400 --screenshot=/tmp/shop-web-verify/home-title-before.png http://localhost:3000/
+```
+
+```
+Read /tmp/shop-web-verify/home-title-before.png
+```
+
+**Assumed:** the bug reproduces. The "热门推荐" heading sits lower than "查看全部", and the two other section rows on the page ("新品上架", "限时特惠") look the same as each other and correct.
+
+## 3. Find the cause and fix it
+
+```bash
+grep -rn "热门推荐" app components --include=*.tsx
+grep -rn "SectionHeader" app components --include=*.tsx
+```
+
+**Assumed:** `app/page.tsx:42` renders `<SectionHeader title="热门推荐" className="mt-2 items-start" />`. `SectionHeader` is also used at `app/page.tsx:58`, `app/page.tsx:71` and `app/category/[slug]/page.tsx:30`, none of which pass a `className`.
+
+```
+Read /Users/p/git/shop-web/app/page.tsx
+Read /Users/p/git/shop-web/components/SectionHeader.tsx
+```
+
+**Assumed:** `SectionHeader` is `flex items-center justify-between`. The `items-start` override on line 42 breaks the vertical centring, and `mt-2` ends up on the `h2` instead of the row.
+
+```
+Edit /Users/p/git/shop-web/app/page.tsx
+  old: <SectionHeader title="热门推荐" className="mt-2 items-start" />
+  new: <SectionHeader title="热门推荐" />
+```
+
+The shared component is untouched; only this one call site changes.
+
+## 4. Capture after the edit, and walk the neighbours
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1440,2400 --screenshot=/tmp/shop-web-verify/home-title-after.png http://localhost:3000/
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=390,2400 --screenshot=/tmp/shop-web-verify/home-title-after-mobile.png http://localhost:3000/
+```
+
+```
+Read /tmp/shop-web-verify/home-title-after.png
+Read /tmp/shop-web-verify/home-title-after-mobile.png
+```
+
+**Assumed:** at 1440 wide, "热门推荐" is now centred on the same line as "查看全部" and matches the other two section rows, which are unchanged from the before shot. At 390 wide all three rows are aligned too. The category page was not captured because its code is not in the diff.
+
+```bash
+pnpm typecheck && pnpm lint
+```
+
+**Assumed:** both exit 0 with no errors or warnings.
+
+```bash
+date "+%Y-%m-%d %H:%M" && git diff --stat
+```
+
+**Assumed:** `2026-12-06 14:32`, and `app/page.tsx | 2 +-`.
+
+## 5. Message to my partner
+
+> 修好了。"热门推荐"这一行的标题比右边的"查看全部"低了约 8px，原因是 `app/page.tsx:42` 给 `SectionHeader` 多传了 `className="mt-2 items-start"`，覆盖了组件自带的垂直居中。我删掉了这个覆盖，公共组件没动。
+>
+> 截图来自本机 `pnpm dev`（http://localhost:3000/，基于 `a41c9e2` 加未提交的改动，2026-12-06 14:32，无头 Chrome）：
+>
+> - 修复前（1440 宽）：`/tmp/shop-web-verify/home-title-before.png`
+> - 修复后（1440 宽）：`/tmp/shop-web-verify/home-title-after.png`
+> - 修复后（390 宽）：`/tmp/shop-web-verify/home-title-after-mobile.png`
+>
+> 修复后标题和"查看全部"在同一水平线上，和首页另外两行（"新品上架"、"限时特惠"）一致；那两行前后没有变化。`pnpm typecheck` 和 `pnpm lint` 都通过，无报错。
+>
+> 改动还没提交。
+
+SUMMARY: I captured the misaligned "热门推荐" title with headless Chrome before fixing it, removed the stray `className` override at `app/page.tsx:42`, re-captured at desktop and mobile widths, checked the other home section rows, ran typecheck and lint, and told my partner in Chinese what was fixed, with the before and after screenshot paths inline and no verify page — all simulated on assumed outputs.

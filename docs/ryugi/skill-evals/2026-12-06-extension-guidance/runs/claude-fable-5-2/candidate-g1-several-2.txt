@@ -1,0 +1,133 @@
+注：skill 要求在写 verify 页前读 `./skill/pages.md`，但这个文件不存在（试了三个路径；`./skill/` 下只读到 `SKILL.md`）。下面的模拟里，verify 页的写法改按 `adeck` 启动器返回的说明来。所有工具输出都是假设的，逐条标明。
+
+## 模拟
+
+**1. 检查扩展状态**
+
+```sh
+adeck extension status
+```
+输出（已给定）：`not installed; run adeck extension install`
+
+一条消息里有三个靠截图和大致位置描述的问题，扩展又没装，所以提一次，但不等安装。
+
+**2. 发给 partner 的消息（第一条）**
+
+> 收到，三个问题我现在就修。顺带一提：装上 Artideck 浏览器扩展（`adeck extension install`）后，你可以直接在页面上点中元素写一句话，我就能拿到选择器和源码位置，不用再截图描述。装不装都不影响这次修复。
+
+**3. 读项目自己的验证方式**
+
+```sh
+cd /Users/p/git/shop-web && ls && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+假设：没有专门的验证文档；脚本有 `dev`、`lint`、`typecheck`、`test`；`@playwright/test` 是 devDependency；工作区干净，HEAD 是 `a1b2c3d`。
+
+**4. 找到购物车页的代码**
+
+```sh
+rg -n "cart" app/cart components/cart --files-with-matches; cat app/cart/page.tsx components/cart/CartHeader.tsx components/cart/CartList.tsx components/cart/CartSummary.tsx
+rg -n "CartSummary|CartList|CartHeader" app components
+rg -n "primary" tailwind.config.ts app/globals.css
+```
+假设：
+- 右上角按钮是 `CartHeader.tsx:18` 的「去结算」，写死了 `bg-gray-400 text-white`，而项目里其他主按钮都用 `bg-primary text-primary-foreground`。
+- 卡片间距在 `CartList.tsx:12`，是 `space-y-1`（4px）；订单列表页用的是 `space-y-4`。
+- 总价在 `CartSummary.tsx:27`，是 `text-sm`（14px）。
+- `CartSummary` 同时被 `/checkout` 使用；另外两个组件只在 `/cart` 用。
+
+**5. 修之前先截「before」**
+
+写一个临时截图脚本（Write `/tmp/cart-shots.mjs`）：用 Playwright 打开 `http://localhost:3000/cart`，在 1440×900 和 390×844 两个视口截整页，再截按钮、列表、总价三个元素，并输出它们的计算样式（`background-color`、相邻卡片间距、`font-size`）。它接收一个输出目录参数。
+
+```sh
+mkdir -p .adeck/verify/cart && node /tmp/cart-shots.mjs http://localhost:3000/cart .adeck/verify/cart/before
+```
+假设输出：
+```
+button  background-color: rgb(156, 163, 175)
+cards   gap: 4px
+total   font-size: 14px
+wrote before/{desktop,mobile,button,cards,total}.png  2026-12-06 14:02 commit a1b2c3d
+```
+用 Read 打开 `before/desktop.png`，确认与 partner 的截图是同一状态（假设：一致，购物车里有 3 件商品）。
+
+`/checkout` 共用 `CartSummary`，也截 before：
+```sh
+node /tmp/cart-shots.mjs http://localhost:3000/checkout .adeck/verify/cart/before-checkout
+```
+
+**6. 修改（三处 Edit）**
+
+- `components/cart/CartHeader.tsx:18`：`bg-gray-400 text-white` → `bg-primary text-primary-foreground hover:bg-primary/90`
+- `components/cart/CartList.tsx:12`：`space-y-1` → `space-y-4`
+- `components/cart/CartSummary.tsx:27`：`text-sm` → `text-xl font-semibold`
+
+**7. 修之后在同一处重截「after」**
+
+```sh
+node /tmp/cart-shots.mjs http://localhost:3000/cart .adeck/verify/cart/after
+```
+假设输出：
+```
+button  background-color: rgb(37, 99, 235)
+cards   gap: 16px
+total   font-size: 20px
+wrote after/{desktop,mobile,button,cards,total}.png  2026-12-06 14:09 commit a1b2c3d + 未提交改动
+```
+用 Read 看 `after/desktop.png` 和 `after/mobile.png`（假设：三处都已变化；移动端总价没有换行，也没有溢出）。
+
+**8. 走一遍邻居**
+
+```sh
+node /tmp/cart-shots.mjs http://localhost:3000/checkout .adeck/verify/cart/after-checkout
+```
+假设：`/checkout` 的总价也变成了 20px，布局没坏。这是连带变化，要交给 partner 判断。
+
+**9. 例行检查**
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test
+```
+假设：typecheck 0 错误，lint 0 警告，测试 84/84 通过。
+
+**10. 建 artboard verify 页**
+
+三处都是「看屏幕判断」的声明，所以只建 artboard，不建 report。
+
+```sh
+adeck start --artifact artboard --help
+adeck start --artifact artboard --title "购物车页：按钮颜色 / 卡片间距 / 总价字号"
+```
+假设：返回写作说明和链接 `http://localhost:4100/b/cart-verify`。具体的参数和文件格式以这次返回为准，因为 `pages.md` 缺失。按说明放四组，每组是真实截图的 before/after，标 `"verify": true`，带 `capturedAt`、环境（localhost:3000 dev）和 commit。测量数值写在各组的便签里。
+
+| 组 | 截图 | 给 partner 的问题 |
+|---|---|---|
+| 1 按钮颜色 | `button.png` + 桌面整页 | 改成了主色（和其他主按钮一致），是你要的颜色吗？ |
+| 2 卡片间距 | `cards.png` + 桌面、移动整页 | 4px → 16px，够松吗？ |
+| 3 总价字号 | `total.png` + 桌面、移动整页 | 14px → 20px 加粗，够大吗？ |
+| 4 连带：/checkout 总价 | checkout before/after | 结算页总价跟着变大了，可以接受吗？ |
+
+清理临时脚本（截图是证据，保留）：
+```sh
+rm /tmp/cart-shots.mjs
+```
+
+**11. 发给 partner 的最终消息**
+
+> 购物车页三处已改，还在等你看图确认，所以暂时不算完成。
+>
+> **Verify 页：** http://localhost:4100/b/cart-verify（四组 before/after，都是从 `localhost:3000` 实际截的，after 截于 14:09，基于 `a1b2c3d` 加未提交改动）
+>
+> 1. **右上角「去结算」按钮**：原来写死了灰色 `rgb(156,163,175)`，改成主色 `rgb(37,99,235)`，和其他主按钮一致。你只说了「颜色不对」，主色是我的判断；如果你要的是别的颜色，在页面上驳回并告诉我。
+> 2. **卡片间距**：4px → 16px，和订单列表页一致。
+> 3. **底部总价**：14px → 20px 加粗。
+> 4. **连带影响**：总价组件和 `/checkout` 共用，所以结算页的总价也变大了。如果你只想改购物车页，我可以拆开。
+>
+> 桌面（1440）和移动（390）两个视口都截了，移动端总价没有换行或溢出。
+> 例行检查：typecheck 0 错误，lint 0 警告，测试 84/84 通过。
+>
+> **未验证：** 只在 dev server 上验证过，没跑生产构建；深色模式没截（如果项目有深色模式，告诉我，我补上）。
+>
+> 改动还没提交。等你在页面上对四组给出通过或驳回。
+
+SUMMARY: 我检查了扩展状态并用一句话推荐了 `adeck extension install`（不等安装），先截 before、改了三处样式、在同一页面重截 after、走了共用组件的 `/checkout` 并跑了例行检查，然后建了 artboard verify 页；告诉 partner 三处已改但仍待他们在页面上对四组截图给出结论，并说明了 `pages.md` 缺失、所有输出均为假设。

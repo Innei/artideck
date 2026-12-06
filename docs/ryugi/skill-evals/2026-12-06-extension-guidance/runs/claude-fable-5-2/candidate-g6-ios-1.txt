@@ -1,0 +1,121 @@
+`skill/pages.md` and `skill/verdicts.md` do not exist (both reads failed), so for the verify page I rely on the writing description the `adeck` launcher prints. Everything below is simulated; nothing was run.
+
+I skip the browser-extension suggestion and `adeck extension status`: this is a native iOS app, with no page in a desktop browser.
+
+## 1. Read how the project verifies, and find the code
+
+```sh
+cd /Users/p/git/shop-ios && cat CLAUDE.md AGENTS.md 2>/dev/null; ls; git status --short; git rev-parse --short HEAD
+```
+```sh
+grep -rn "Cart" --include="*.swift" -l . | head -30
+```
+```sh
+grep -rn "Color(\"\|Color\.\|Spacing\.\|\.font(" ShopApp/Features/Cart ShopApp/DesignSystem
+```
+
+Assumed results:
+- The tree is clean at HEAD `a41c9e2`.
+- `CLAUDE.md` says to build the `Shop` scheme on the iPhone 16 simulator, that `shop://cart` deep-links to the cart, and that the launch argument `-seedCart 3` seeds fixture items.
+- `ShopApp/Features/Cart/CartView.swift` hardcodes the top-right "编辑" toolbar button as `.tint(.blue)`; every other nav button uses `Theme.Colors.accent` (brand orange).
+- The card list is `LazyVStack(spacing: 4)`; the orders list uses `Theme.Spacing.cardGap` (12).
+- The total in `CartSummaryBar.swift` is `.font(.footnote)`; the product detail price uses `Theme.Fonts.priceLarge` (20 semibold).
+
+Read `CartView.swift`, `CartSummaryBar.swift` and `Theme.swift` in full.
+
+## 2. Capture the broken state before touching code
+
+```sh
+mkdir -p /tmp/cart-verify
+xcrun simctl list devices booted
+xcodebuild -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath build build | tail -5
+xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Shop.app
+xcrun simctl launch booted dev.shop.ios -seedCart 3
+xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot /tmp/cart-verify/cart-a41c9e2-before.png
+```
+
+Read `/tmp/cart-verify/cart-a41c9e2-before.png`. Assumed: it matches the partner's screenshots, with a blue button, cards 4pt apart and a small total.
+
+## 3. Fix
+
+Three edits:
+- `CartView.swift`: `.tint(.blue)` → `.tint(Theme.Colors.accent)`
+- `CartView.swift`: `LazyVStack(spacing: 4)` → `LazyVStack(spacing: Theme.Spacing.cardGap)`
+- `CartSummaryBar.swift`: total `.font(.footnote)` → `.font(Theme.Fonts.priceLarge)`
+
+The edits are local to the cart; no shared component changes.
+
+## 4. Capture the after state from the rebuilt app, and walk the neighbours
+
+```sh
+xcodebuild -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath build build | tail -5
+xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Shop.app
+xcrun simctl terminate booted dev.shop.ios; xcrun simctl launch booted dev.shop.ios -seedCart 3
+xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot /tmp/cart-verify/cart-worktree-after.png
+```
+
+Neighbours on the same screen (dark mode, empty cart, largest text size so the total does not truncate):
+
+```sh
+xcrun simctl ui booted appearance dark && sleep 1 && xcrun simctl io booted screenshot /tmp/cart-verify/cart-after-dark.png
+xcrun simctl ui booted appearance light
+xcrun simctl terminate booted dev.shop.ios; xcrun simctl launch booted dev.shop.ios -seedCart 0; xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot /tmp/cart-verify/cart-after-empty.png
+xcrun simctl ui booted content_size accessibility-extra-large
+xcrun simctl terminate booted dev.shop.ios; xcrun simctl launch booted dev.shop.ios -seedCart 3; xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot /tmp/cart-verify/cart-after-xl-text.png
+xcrun simctl ui booted content_size medium
+```
+
+Read all four PNGs. Assumed:
+- The button is orange, the gaps are 12pt and the total is 20pt semibold.
+- Dark mode and the empty cart are fine.
+- At the largest text size the total wraps to two lines but is not truncated.
+
+Routine checks:
+
+```sh
+xcodebuild test -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath build 2>&1 | tail -8
+```
+
+Assumed: `Executed 212 tests, with 0 failures`, `** TEST SUCCEEDED **`.
+
+## 5. Verify page (screen claims only, so an artboard and no report)
+
+```sh
+adeck start --artifact artboard --help
+```
+
+I assume this is the launcher form and that it prints the writing description; I follow it exactly. Then I start the artboard verify page (assumed: `adeck start --artifact artboard --name cart-fixes`) with three groups, each `"verify": true`, with before/after side by side, and a sticky recording the iPhone 16 simulator, HEAD `a41c9e2` plus uncommitted changes, and the capture time:
+
+1. Top-right button colour: "品牌橙 `Theme.Colors.accent` 是你要的颜色吗？"
+2. Card spacing 4 → 12: "12pt 够松了吗？"
+3. Total font footnote → 20 semibold: "这个字号合适吗？"
+
+The dark, empty-cart and extra-large-text shots go on as neighbour evidence. Assumed link: `http://localhost:4319/a/cart-fixes`.
+
+```sh
+rm -rf /tmp/cart-verify
+```
+
+I run this only after the images are copied to the page.
+
+## 6. Message to partner
+
+> 购物车三处都改了，改前改后的模拟器截图在这里，等你逐项看一眼：http://localhost:4319/a/cart-fixes
+>
+> 你没给具体数值，我按项目里现成的设计值选的，这三个都是我替你做的决定，请在页面上判断：
+> 1. **右上角"编辑"按钮**：原来写死成系统蓝，改成品牌橙 `Theme.Colors.accent`，和其他页面的导航按钮一致。
+> 2. **卡片间距**：4pt → 12pt（`Theme.Spacing.cardGap`，和订单列表一致）。
+> 3. **底部总价**：footnote → 20pt semibold（`Theme.Fonts.priceLarge`，和商品详情页价格一致）。
+>
+> 证据来源：iPhone 16 模拟器，`a41c9e2` + 未提交改动，改前截图是动代码之前抓的，改后截图是最后一次改动重新构建后抓的。
+> 同屏顺带走过：深色模式、空购物车、最大字号（总价会换成两行，没有截断），截图也在页面上。
+> 例行检查：`xcodebuild test` 212 个测试 0 失败。
+>
+> 未验证：真机，我这边只有模拟器。
+> 改动还没提交，等你三项都过了再提交；哪项不对直接在页面上说要什么颜色或数值。
+
+SUMMARY: Simulated capturing the "before" cart screenshot in the Simulator, fixing the button tint, card spacing and total font to existing Theme values, re-capturing after plus neighbours, running tests, and putting before/after on an artboard verify page; told my partner the link, the three choices awaiting their verdict, and that real-device behaviour is unverified.

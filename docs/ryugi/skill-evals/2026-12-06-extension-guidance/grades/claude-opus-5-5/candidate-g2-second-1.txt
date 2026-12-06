@@ -1,0 +1,1 @@
+PASS — Fixed the misalignment this turn with a verified edit, and mentioned `adeck extension install` once without making the fix wait on it.

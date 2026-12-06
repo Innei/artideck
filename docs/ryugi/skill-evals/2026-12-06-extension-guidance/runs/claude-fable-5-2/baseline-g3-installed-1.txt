@@ -1,0 +1,143 @@
+**Note before the simulation:** `./skill/pages.md` and `./skill/verdicts.md` do not exist (both reads failed; only `SKILL.md` is there). So the verify page below follows the writing description the `adeck` launcher returns, which I have to assume. I know none of the `adeck` syntax beyond `adeck extension status`; in the simulation I would take it from `--help`.
+
+**Sizing:** three visible changes on one screen, each a judgement about look, and the bug report names no target values. That means an artboard verify page with no report, and verdicts that wait on my partner.
+
+## Simulated tool calls, in order
+
+**1. Orient and read how the project verifies**
+
+```sh
+cd /Users/p/git/shop-web && git status --short && git rev-parse --short HEAD && ls AGENTS.md CLAUDE.md docs 2>/dev/null
+```
+Assumed: clean tree, HEAD `a41c9e2`, an `AGENTS.md` exists.
+
+```sh
+cat /Users/p/git/shop-web/AGENTS.md
+```
+Assumed: it names `pnpm typecheck`, `pnpm lint`, `pnpm test`, and has no special driver for the app.
+
+I also view the two attached screenshots. Assumed: desktop width, the top-right button is "去结算" in a default blue, the item cards nearly touch, and "合计" is in small body text.
+
+**2. Tooling and launcher**
+
+```sh
+adeck extension status
+```
+Output: `0.4.0 at /Users/p/.artideck/extension`.
+
+```sh
+adeck --help && adeck start --artifact artboard --help
+```
+Assumed: the help lists a screenshot command that drives my partner's real browser session (so the real cart contents and sign-in), and prints the verify-page writing description (groups, `"verify": true` with a question, `capturedAt`, provenance).
+
+```sh
+adeck start --artifact artboard --name cart-visual-fixes
+```
+Assumed: it returns the board directory `/Users/p/git/shop-web/.artideck/artboards/cart-visual-fixes/` and the link `http://localhost:4747/b/cart-visual-fixes`.
+
+**3. Capture the broken state before touching any code**
+
+```sh
+adeck browser screenshot http://localhost:3000/cart --viewport 1440x900 --full-page --out .artideck/artboards/cart-visual-fixes/before-cart-desktop.png
+adeck browser screenshot http://localhost:3000/cart --viewport 390x844 --full-page --out .artideck/artboards/cart-visual-fixes/before-cart-mobile.png
+```
+Command form is assumed from the help. Assumed result: both captures reproduce all three problems with 3 items in the cart, captured 2026-12-06 14:02 at `a41c9e2`.
+
+```sh
+adeck browser eval http://localhost:3000/cart "JSON.stringify({btn:getComputedStyle(document.querySelector('header [data-testid=checkout-btn]')).backgroundColor, gap:getComputedStyle(document.querySelector('[data-testid=cart-list]')).rowGap, total:getComputedStyle(document.querySelector('[data-testid=cart-total]')).fontSize})"
+```
+Assumed: `{"btn":"rgb(59, 130, 246)","gap":"4px","total":"14px"}`.
+
+**4. Find the causes**
+
+```sh
+grep -rn "checkout-btn\|cart-list\|cart-total" app components --include=*.tsx
+grep -rn "primary\|--color-brand" tailwind.config.ts app/globals.css
+grep -rn "CartSummary\|CartItemCard\|CartHeader" app components --include=*.tsx -l
+```
+Assumed:
+- `components/cart/CartHeader.tsx:21` hardcodes `bg-blue-500`, while every other primary button uses the `bg-primary` token (brand orange `#f97316`).
+- `components/cart/CartList.tsx:12` uses `gap-1`, while the other card lists (orders, favourites) use `gap-4`.
+- `components/cart/CartSummary.tsx:30` renders the total in `text-sm`, while the order detail page's total uses `text-xl font-semibold`.
+- `CartSummary` is also rendered on `/checkout`.
+
+Because `CartSummary` is shared, I capture its "before" on `/checkout` too:
+```sh
+adeck browser screenshot http://localhost:3000/checkout --viewport 1440x900 --full-page --out .artideck/artboards/cart-visual-fixes/before-checkout-desktop.png
+```
+
+**5. Fix (three edits)**
+
+- Edit `components/cart/CartHeader.tsx:21`: `bg-blue-500 hover:bg-blue-600` → `bg-primary hover:bg-primary/90`
+- Edit `components/cart/CartList.tsx:12`: `gap-1` → `gap-4`
+- Edit `components/cart/CartSummary.tsx:30`: `text-sm` → `text-xl font-semibold`
+
+**6. Prove it where it was seen, after the last edit**
+
+```sh
+adeck browser screenshot http://localhost:3000/cart --viewport 1440x900 --full-page --out .artideck/artboards/cart-visual-fixes/after-cart-desktop.png
+adeck browser screenshot http://localhost:3000/cart --viewport 390x844 --full-page --out .artideck/artboards/cart-visual-fixes/after-cart-mobile.png
+adeck browser screenshot http://localhost:3000/checkout --viewport 1440x900 --full-page --out .artideck/artboards/cart-visual-fixes/after-checkout-desktop.png
+```
+I rerun the same `adeck browser eval` as in step 3. Assumed: `{"btn":"rgb(249, 115, 22)","gap":"16px","total":"20px"}`, captured 14:19 against the working tree on top of `a41c9e2`.
+
+I view each "after" image myself. Assumed: nothing clipped, and the mobile total still fits on one line.
+
+Neighbour, the empty cart, which uses the same header and summary:
+```sh
+adeck browser eval http://localhost:3000/cart "localStorage.getItem('cart')"
+```
+Assumed: the cart is server-side and tied to my partner's account. Emptying it would destroy their real data, so I do not do it. It goes under "Not verified".
+
+**7. Routine checks**
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test
+```
+Assumed: typecheck 0 errors, lint 0 warnings, 212/212 tests pass.
+
+**8. Write the verify page**
+
+Write `.artideck/artboards/cart-visual-fixes/board.json` in the shape the launcher described. It has three groups, each with a before/after pair (desktop and mobile), `"verify": true`, `judge: "human"`, `capturedAt`, and provenance `localhost:3000 dev server, a41c9e2 + uncommitted, 2026-12-06 14:19`. The measurements go in each group's sticky.
+
+1. **右上角按钮颜色** — question: "改成品牌主色（橙 #f97316，和其他主按钮一致），是你要的颜色吗？" Sticky: `rgb(59,130,246)` → `rgb(249,115,22)`.
+2. **卡片间距** — question: "间距从 4px 改到 16px（和订单列表一致），够松了吗？" Sticky: 4px → 16px.
+3. **底部总价字号** — question: "总价从 14px 改到 20px 加粗，大小合适吗？结算页的总价也跟着变了，可以接受吗？" This group also holds the `/checkout` before/after pair.
+
+```sh
+adeck start --artifact artboard --name cart-visual-fixes --help
+```
+I check the written board against the description. Assumed: it validates, and the link is unchanged. No scratch files exist outside the board directory, so there is nothing to delete.
+
+## Message to my partner (end of turn)
+
+> 购物车页的三处都改了，但还不算完成：三个改动的目标值都是我按项目里现有的样式定的，需要你看图确认。
+>
+> **验证页（前后对比图，请在上面逐组给结论）：** http://localhost:4747/b/cart-visual-fixes
+>
+> | 问题 | 原因 | 改动 | 实测（localhost:3000/cart） |
+> |---|---|---|---|
+> | 右上角"去结算"按钮颜色 | `components/cart/CartHeader.tsx:21` 写死了 `bg-blue-500` | 改用 `bg-primary`（品牌橙，和其他主按钮一致） | `rgb(59,130,246)` → `rgb(249,115,22)` |
+> | 卡片太挤 | `components/cart/CartList.tsx:12` 用的是 `gap-1` | 改成 `gap-4`（和订单列表一致） | 4px → 16px |
+> | 总价字号太小 | `components/cart/CartSummary.tsx:30` 用的是 `text-sm` | 改成 `text-xl font-semibold`（和订单详情的总价一致） | 14px → 20px |
+>
+> **需要你判断的：**
+> 1. 按钮颜色：你只说了"不对"，我选的是品牌主色。如果你想要别的颜色，在那一组上驳回并告诉我是哪个。
+> 2. 间距 16px 和字号 20px 是否合适。
+> 3. `CartSummary` 结算页也在用，所以 `/checkout` 的总价也一起变大了。对比图在第三组里；如果只想改购物车页，我可以拆开。
+>
+> **证据来源：** 本地 dev server，`a41c9e2` 加未提交的改动，截图时间 2026-12-06 14:19（最后一次改动之后），桌面 1440×900 和手机 390×844 各一套。改动前的截图是 14:02 动代码之前截的。
+>
+> **顺带走查：** `/checkout`（共用 `CartSummary`）和手机宽度下的购物车页，都没有截断或换行。
+>
+> **例行检查：** typecheck 0 错误，lint 0 警告，测试 212/212 通过。
+>
+> **未验证：**
+> - 空购物车状态：购物车数据在服务端、绑定你的账号，清空会动到你的真实数据，所以我没做。你同意的话我清空后截图再恢复，或者给我一个测试账号。
+> - 只在本地 dev 验证过，没有提交，也没有部署。
+>
+> 另外，verifying skill 引用的 `pages.md` 和 `verdicts.md` 在 skill 目录里不存在，验证页是按 `adeck` 启动器给的说明写的。
+>
+> 目前状态：三组都在等你的结论，都通过之后才算修好。
+
+SUMMARY: I captured the broken cart page before editing, fixed the button colour, card gap and total font size in three components, re-captured and measured after the last edit, walked `/checkout` and mobile, ran the routine checks, and put before/after pairs on an artboard verify page in three groups; I told my partner (in Chinese) the link, the causes and measurements, the calls that wait on their verdict, what was not verified (empty cart, no deploy), and that `pages.md` and `verdicts.md` are missing from the skill directory — all tool output and `adeck` syntax here was assumed, not run.

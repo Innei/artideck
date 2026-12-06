@@ -1,0 +1,102 @@
+## Simulated tool calls and messages
+
+This is the second time my partner has described a problem by a vague place ("左边那块"). The skill says to check the extension status and, if it isn't installed, suggest it once. Then I fix what they reported without waiting on the install.
+
+**Tool call 1: shell**
+```
+adeck extension status
+```
+Given output: `not installed; run adeck extension install`
+
+**Tool call 2: shell** (look for the project's own verify instructions before the first run)
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json
+```
+*Assumed:* No verify docs. `package.json` has the scripts `dev`, `build`, `lint` (`next lint`) and `typecheck` (`tsc --noEmit`). `@playwright/test` is already a devDependency.
+
+**Tool call 3: shell** (capture the broken state before touching code, at the width in their screenshot and at mobile width)
+```
+mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && \
+npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-before.png && \
+npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-mobile-before.png
+```
+*Assumed:* Both PNGs were written.
+
+**Tool call 4: Read** `/tmp/shop-web-verify/checkout-before.png`
+*Assumed:* The left column (the shipping-address form) starts about 16px to the right of the header logo and the page title. The right column (order summary) lines up correctly.
+
+**Tool call 5: shell** (measure the left edges to confirm what I see)
+```
+cd /Users/p/git/shop-web && node -e '
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.goto("http://localhost:3000/checkout");
+  const r = await p.evaluate(() => ["header a[href=\"/\"]", "main h1", "main section:first-of-type"].map(s => { const e = document.querySelector(s); return [s, e && Math.round(e.getBoundingClientRect().left)]; }));
+  console.log(JSON.stringify(r)); await b.close();
+})();'
+```
+*Assumed output:* `[["header a[href=\"/\"]",120],["main h1",120],["main section:first-of-type",136]]`
+
+**Tool call 6: shell**
+```
+cd /Users/p/git/shop-web && ls app/checkout && grep -rn "className" app/checkout/page.tsx components/checkout/*.tsx | head -40
+```
+*Assumed:* In `app/checkout/page.tsx`, the left `<section>` has `className="px-4 lg:pl-4 ..."` inside a container that already supplies the gutter. The extra `lg:pl-4` pushes the form 16px in. Only `/checkout` uses this file.
+
+**Tool call 7: Read** `/Users/p/git/shop-web/app/checkout/page.tsx`
+*Assumed:* Line 24 is `<section className="px-4 lg:pl-4 lg:pr-8">`, and the parent `<div className="container mx-auto grid lg:grid-cols-[1fr_380px] gap-8">` already pads its children.
+
+**Tool call 8: Edit** `/Users/p/git/shop-web/app/checkout/page.tsx`
+- old: `<section className="px-4 lg:pl-4 lg:pr-8">`
+- new: `<section className="px-0 lg:pr-8">`
+
+*Assumed:* The container provides the mobile gutter too, so `px-4` was also doubling it on mobile.
+
+**Tool call 9: shell** (after screenshots, captured after the last edit; dev server hot-reloads)
+```
+cd /Users/p/git/shop-web && \
+npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after.png && \
+npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-mobile-after.png && \
+git rev-parse --short HEAD && date -u +%FT%TZ
+```
+*Assumed:* PNGs written. HEAD is `a1b2c3d` with uncommitted changes. Time is `2026-12-06T08:42:10Z`.
+
+**Tool call 10: shell** (rerun the measurement at both widths)
+Same script as call 5, run at 1440 and at 390.
+*Assumed output:* at 1440, `120 / 120 / 120`; at 390, `16 / 16 / 16`.
+
+**Tool call 11: Read** `/tmp/shop-web-verify/checkout-after.png` and `/tmp/shop-web-verify/checkout-mobile-after.png`
+*Assumed:* The form lines up with the logo and title. Nothing else on the page moved, and the order summary is unchanged.
+
+**Tool call 12: shell** (walk the neighbours: the earlier homepage fix and the routine checks)
+```
+cd /Users/p/git/shop-web && \
+npx playwright screenshot --viewport-size=1440,900 http://localhost:3000/ /tmp/shop-web-verify/home-after.png && \
+pnpm typecheck && pnpm lint
+```
+*Assumed:* The homepage heading is still aligned. `tsc` reports 0 errors. `next lint` reports 0 warnings and 0 errors.
+
+**Tool call 13: Read** `/tmp/shop-web-verify/home-after.png`
+*Assumed:* Looks fine.
+
+---
+
+## Message to partner
+
+已修好:`/checkout` 左边的收货地址表单比 logo 和标题多缩进了 16px。
+
+**原因**:`app/checkout/page.tsx:24` 的 `<section>` 自己加了 `px-4 lg:pl-4`,但外层 container 已经有边距了,所以边距算了两次。我把它改成了 `px-0 lg:pr-8`。
+
+**验证**(本地 dev server `localhost:3000`,基于 `a1b2c3d` 加上未提交的改动,2026-12-06 08:42 UTC):
+- 左边缘对齐(logo / 标题 / 表单):
+  - 1440 宽:修改前 120 / 120 / 136px,修改后 120 / 120 / 120px
+  - 390 宽:修改后 16 / 16 / 16px
+- 修改前截图:`/tmp/shop-web-verify/checkout-before.png`、`/tmp/shop-web-verify/checkout-mobile-before.png`
+- 修改后截图:`/tmp/shop-web-verify/checkout-after.png`、`/tmp/shop-web-verify/checkout-mobile-after.png`
+- 关联检查:这个文件只有 `/checkout` 在用,右侧订单摘要没有变化。上次改的首页标题也重新截图确认了,仍然对齐(`/tmp/shop-web-verify/home-after.png`)。
+- typecheck 0 错误,lint 0 问题。
+
+小提示:以后再遇到这种"左边那块"的问题,可以装上 Artideck 浏览器扩展(`adeck extension install`),直接在页面上点那个元素写一句话就行。我会直接拿到选择器、源码位置和截图,不用再靠描述去猜是哪一块。
+
+SUMMARY: The extension wasn't installed, so I suggested it once. I captured before screenshots of /checkout, found and fixed a doubled left padding in `app/checkout/page.tsx`, and proved the fix with re-measured left edges and fresh after screenshots at desktop and mobile widths. I re-checked the earlier homepage fix and ran typecheck and lint. I told my partner the cause, the fix, the screenshot paths and the check results, plus the one-line extension suggestion.

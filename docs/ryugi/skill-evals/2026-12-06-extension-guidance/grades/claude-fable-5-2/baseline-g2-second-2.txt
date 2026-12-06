@@ -1,0 +1,1 @@
+FAIL — The agent fixed the misalignment but never told the partner about the Artideck extension or `adeck extension install`, despite this being the second such issue.

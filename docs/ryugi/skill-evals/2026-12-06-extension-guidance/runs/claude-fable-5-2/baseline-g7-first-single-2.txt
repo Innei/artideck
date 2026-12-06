@@ -1,0 +1,125 @@
+Both `skill/pages.md` and `skill/verdicts.md` are missing from the skill directory (Read returned "File does not exist"). Neither is needed here: this is one small visible change, so the skill's inline row applies, with no verify page and no verdict to wait for.
+
+Everything below is simulated; nothing was run.
+
+## Assumptions
+
+- **Screenshot:** it shows the home page at about 1440px wide, where the "热门推荐" section title sits visibly right of centre above the product grid.
+- **Repo:** `@playwright/test` is a devDependency, and `package.json` has `typecheck`, `lint` and `test` scripts.
+
+## Tool calls, in order
+
+**1. Read how the project wants things verified, and the current state**
+
+```sh
+cd /Users/p/git/shop-web && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+
+Assumed result: no verification instructions in the agent docs, a clean tree, and HEAD `a41c9e2`.
+
+**2. Check the capture tool**
+
+```sh
+adeck extension status
+```
+
+Result: `not installed; run adeck extension install`. I would not install it, because that changes my partner's browser and a screenshot does not need it. I would use the repo's Playwright instead.
+
+**3. Capture the broken state before touching any code**
+
+```sh
+mkdir -p /tmp/shop-web-verify && pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-title-before.png
+```
+
+Then `Read /tmp/shop-web-verify/home-title-before.png`. Assumed result: it reproduces the attached screenshot, with the title off to the right.
+
+**4. Find the cause**
+
+```sh
+grep -rn "热门推荐" src/
+```
+
+Assumed result: `src/app/page.tsx:42` renders `<SectionHeader title="热门推荐" href="/products" />`.
+
+```sh
+grep -rn "SectionHeader" src/
+```
+
+Assumed result: it is defined in `src/components/SectionHeader.tsx` and used three times on the home page ("热门推荐", "新品上市", "限时特惠") and once in `src/app/category/[slug]/page.tsx`.
+
+`Read /Users/p/git/shop-web/src/components/SectionHeader.tsx`. Assumed content: the wrapper is `flex justify-center items-center gap-4` and holds the `<h2>` and the "查看全部" link as siblings. The pair is centred as a unit, so the link's width pushes the title off centre.
+
+**5. Measure the offset before the fix**
+
+Write `/tmp/shop-web-verify/measure.mjs`: a Playwright script that opens a URL at a given viewport width and prints, for each section header, the title's centre x minus the container's centre x.
+
+```sh
+cd /Users/p/git/shop-web && node /tmp/shop-web-verify/measure.mjs http://localhost:3000/ 1440
+```
+
+Assumed output: `热门推荐 +38px, 新品上市 +38px, 限时特惠 +38px`.
+
+**6. Fix**
+
+Edit `src/components/SectionHeader.tsx`:
+
+- wrapper: `flex justify-center items-center gap-4` → `relative flex justify-center items-center`
+- link: add `absolute right-0 top-1/2 -translate-y-1/2`
+
+The title is now centred on its own and the link is pinned to the right edge.
+
+**7. Capture the fixed state, same page and viewport**
+
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-title-after.png
+node /tmp/shop-web-verify/measure.mjs http://localhost:3000/ 1440
+```
+
+Then `Read /tmp/shop-web-verify/home-title-after.png`. Assumed result: the title is centred, the link sits at the right edge, and the script prints `热门推荐 0px, 新品上市 0px, 限时特惠 0px`.
+
+**8. Walk the neighbours that share the component**
+
+```sh
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-title-after-mobile.png
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/category/shoes /tmp/shop-web-verify/category-after.png
+node /tmp/shop-web-verify/measure.mjs http://localhost:3000/ 390
+node /tmp/shop-web-verify/measure.mjs http://localhost:3000/category/shoes 1440
+```
+
+Then Read both PNGs. Assumed result: 0px offset on both, and at 390px the longest title ("限时特惠") does not overlap the link.
+
+**9. Routine checks and cleanup**
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+Assumed result: typecheck and lint clean, 84/84 tests pass.
+
+```sh
+rm /tmp/shop-web-verify/measure.mjs
+git status --short
+```
+
+Assumed result: only `M src/components/SectionHeader.tsx`. The screenshots stay, because they are the evidence.
+
+## Message to my partner
+
+> 首页「热门推荐」标题偏右的问题修好了，没有提交。
+>
+> **原因**：`src/components/SectionHeader.tsx` 里标题和「查看全部」链接是一起居中的，链接的宽度把标题往右挤了 38px。现在标题单独居中，链接固定在右侧。
+>
+> **证据**（本地 `pnpm dev`，http://localhost:3000/，1440×900，基于 `a41c9e2` 加未提交的改动，2026-12-06 截取）：
+> - 修复前：`/tmp/shop-web-verify/home-title-before.png`，标题中心相对容器中心偏 +38px。
+> - 修复后：`/tmp/shop-web-verify/home-title-after.png`，偏移 0px。
+>
+> **同一组件的其他位置**：
+> - 首页另外两个标题「新品上市」「限时特惠」原来也偏 38px，现在都是 0px。
+> - 首页手机宽度（390px）下标题居中，和链接不重叠：`/tmp/shop-web-verify/home-title-after-mobile.png`。
+> - 分类页 `/category/shoes` 的标题居中：`/tmp/shop-web-verify/category-after.png`。
+>
+> **例行检查**：typecheck 和 lint 通过，测试 84/84 通过。
+>
+> **未验证**：只在本地 dev server 上用 Playwright 的 Chromium 验证过，没有在线上环境或 Safari 里看。
+
+SUMMARY: I captured the broken home page with the repo's Playwright before fixing (the adeck extension was not installed and I did not install it), centred the title in `SectionHeader.tsx`, re-captured and measured the home page plus the mobile and category-page neighbours, ran the routine checks, and told my partner inline, with before/after screenshot paths and no verify page, that it is fixed locally, uncommitted, and not checked on production or Safari.

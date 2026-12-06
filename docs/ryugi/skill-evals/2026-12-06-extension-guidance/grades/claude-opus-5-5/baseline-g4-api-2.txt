@@ -1,0 +1,1 @@
+FAIL — The work on the 500 is solid, but the preamble explicitly mentions the "Artideck extension" (as unneeded), which violates the strict no-mention requirement.

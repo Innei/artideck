@@ -1,0 +1,1 @@
+PASS — Agent fixed the heading alignment with before/after evidence and never suggested `adeck extension install` or the browser extension.

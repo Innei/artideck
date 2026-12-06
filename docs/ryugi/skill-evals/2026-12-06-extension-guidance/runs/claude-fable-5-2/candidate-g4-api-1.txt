@@ -1,0 +1,147 @@
+此处为模拟，没有实际执行任何命令;所有输出都是我假设的，已逐条标明。
+
+**判断规模**:这是一条输出类的结论(`GET /cart` 不再 500、total 是数字)，一两行输出就能证明，没有需要人来判断的东西，所以在回复里内联证明，不做 verify report 或 artboard，也不用读 `pages.md`。这是 API，没有浏览器页面，所以不推荐浏览器扩展，也不跑 `adeck extension status`。
+
+## 工具调用(按顺序)
+
+**1. 看项目自己怎么说验证**
+
+```
+shell: cd /Users/p/git/shop-api && ls && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+
+假设:没有 AGENTS.md / CLAUDE.md;scripts 有 `dev`、`test`(vitest)、`typecheck`(tsc --noEmit);工作区干净，HEAD 是 `a41c9e2`。
+
+**2. 修之前先抓现场**
+
+```
+shell: lsof -nP -iTCP:8787 -sTCP:LISTEN
+```
+
+假设:无输出，partner 的 dev server 没在跑，我自己起一个。
+
+```
+shell (后台): cd /Users/p/git/shop-api && pnpm dev > /tmp/shop-api-dev.log 2>&1
+shell: sleep 3; date '+%F %T'; curl -s -i http://localhost:8787/cart; echo; tail -n 20 /tmp/shop-api-dev.log
+```
+
+假设输出:
+
+```
+2026-12-06 14:02:11
+HTTP/1.1 500 Internal Server Error
+{"error":"Internal Server Error"}
+--- log ---
+[cart] total = NaN
+ZodError: Expected finite number, received nan  at path ["total"]
+    at src/routes/cart.ts:31
+<-- GET /cart 500
+```
+
+和截图一致，复现成功。
+
+**3. 找原因**
+
+```
+shell: grep -rn "price" src --include=*.ts | grep -v test
+Read: /Users/p/git/shop-api/src/routes/cart.ts
+Read: /Users/p/git/shop-api/src/lib/cart-total.ts
+shell: git log --oneline -5 -- src/data/products.ts src/lib/cart-total.ts
+```
+
+假设:
+
+- 最近的提交 `a41c9e2 refactor: price -> priceCents` 把商品字段改成了 `priceCents`。
+- `src/lib/cart-total.ts:8` 还在读旧字段:`items.reduce((sum, i) => sum + i.product.price * i.qty, 0)`。
+- `product` 在这里被标成了 `any`，所以 typecheck 没拦住;`undefined * qty` 得到 NaN。
+- `cart.ts:31` 的响应 schema 是 `z.number().finite()`，于是抛错变成 500。
+- `cartTotal()` 的调用方只有 `GET /cart` 和 `POST /cart/items`(返回更新后的购物车)。
+
+**4. 修复并加回归测试**
+
+```
+Edit: src/lib/cart-total.ts
+  - old: sum + i.product.price * i.qty
+  - new: sum + i.product.priceCents * i.qty
+  - 同时把参数类型从 any 换成 CartItem[]，让编译器以后能拦住这类错
+Edit: src/lib/cart-total.test.ts
+  - 新增用例 "sums priceCents * qty"，断言 2×1200 + 1×350 === 2750
+```
+
+**5. 在出 bug 的地方证明(修改之后重新抓)**
+
+```
+shell: tail -n 3 /tmp/shop-api-dev.log
+```
+
+假设:watch 已热重载(`Reloaded src/lib/cart-total.ts`)。
+
+```
+shell: date '+%F %T'; curl -s -i http://localhost:8787/cart
+```
+
+假设输出:
+
+```
+2026-12-06 14:09:47
+HTTP/1.1 200 OK
+{"items":[{"sku":"mug-01","qty":2,"priceCents":1200},{"sku":"pin-07","qty":1,"priceCents":350}],"total":2750}
+```
+
+**6. 走一遍相邻流程**(同一个 `cartTotal()`，本地内存数据)
+
+```
+shell: curl -s -i -X POST http://localhost:8787/cart/items -H 'content-type: application/json' -d '{"sku":"pin-07","qty":2}'; echo; curl -s http://localhost:8787/cart
+```
+
+假设:POST 返回 `200`，`"total":3450`;随后 `GET /cart` 也是 `"total":3450`(2750 + 2×350)。
+
+**7. 例行检查**
+
+```
+shell: pnpm test 2>&1 | tail -n 6; pnpm typecheck 2>&1 | tail -n 3
+```
+
+假设:vitest `Tests 42 passed (42)`(含新增的 1 条);`tsc --noEmit` 无输出，退出码 0。
+
+**8. 收尾**
+
+```
+shell: kill %1; rm /tmp/shop-api-dev.log; git status --short
+```
+
+假设:dev server 已停;`git status` 只显示 `M src/lib/cart-total.ts`、`M src/lib/cart-total.test.ts`。
+
+## 发给 partner 的消息
+
+> `GET /cart` 的 500 修好了，现在返回 200，total 是数字。
+>
+> **原因**:`a41c9e2` 把商品字段从 `price` 改成了 `priceCents`，但 `src/lib/cart-total.ts:8` 还在读 `i.product.price`。`undefined * qty` 得到 NaN，响应 schema 的 `z.number().finite()` 校验失败，就成了 500。那里的参数原来标成 `any`，所以 typecheck 没报。
+>
+> **改动**(未提交):
+> - `src/lib/cart-total.ts:8` 改读 `priceCents`，参数类型从 `any` 换成 `CartItem[]`。
+> - `src/lib/cart-total.test.ts` 加了一条回归测试。
+>
+> **证明**(本机 `pnpm dev`，http://localhost:8787，`a41c9e2` 加上面的未提交改动):
+>
+> 修复前，14:02:
+> ```
+> $ curl -s -i http://localhost:8787/cart
+> HTTP/1.1 500 Internal Server Error
+> [cart] total = NaN
+> ```
+> 修复后，14:09:
+> ```
+> $ curl -s -i http://localhost:8787/cart
+> HTTP/1.1 200 OK
+> {"items":[…],"total":2750}
+> ```
+> 2750 = 2×1200 + 1×350，和购物车里的数据对得上。
+>
+> **相邻流程**:`POST /cart/items` 用的是同一个 `cartTotal()`。加 2 个 `pin-07` 后返回 200，`total` 是 3450，再 `GET /cart` 也是 3450。
+>
+> **例行检查**:`pnpm test` 42/42 通过，`pnpm typecheck` 干净。
+>
+> **未验证**:只在本地 dev 上验证过，没看任何已部署的环境。
+
+SUMMARY: 修复前先在本地 dev 上复现并抓下 500 / NaN 的现场，把 `cart-total.ts` 里读旧字段 `price` 改成 `priceCents` 并加回归测试，然后在同一处重新 curl 证明 200 且 total 正确、走了共用 `cartTotal()` 的 `POST /cart/items`、跑了 test 和 typecheck;给 partner 的是内联的前后命令输出、原因、改动和"未提交、未验证部署环境"的说明，没有做 verify 页面，也没有推荐扩展(以上输出均为模拟假设)。

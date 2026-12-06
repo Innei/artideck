@@ -1,0 +1,98 @@
+Simulated run follows. I write each tool call with its exact command and the result I assume.
+
+---
+
+**Step 1: Read how the project says to verify.**
+
+```
+Bash: cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ .claude/skills 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null | head -80; grep -E '"(playwright|@playwright/test)"' package.json
+```
+*Assumed:* `CLAUDE.md` exists and says "use `pnpm lint` and `pnpm typecheck`". It has no verification section. `@playwright/test` is a devDependency and its browsers are installed.
+
+**Step 2: Capture the broken state before touching code.** The adeck extension isn't installed, so I use the project's Playwright. I don't install a browser extension just to take one screenshot.
+
+```
+Bash: mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && git rev-parse --short HEAD && git status --short && npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-before.png
+```
+*Assumed:* HEAD `a1b2c3d`. The working tree shows my earlier home-page heading fix in `src/components/SectionHeader.tsx`. The screenshot was saved.
+
+```
+Read: /tmp/shop-web-verify/checkout-before.png
+```
+*Assumed:* The left column (order summary / address form) starts about 12px to the right of the page heading and the right-hand column's edge. This matches the partner's screenshot.
+
+**Step 3: Find the cause.**
+
+```
+Bash: cd /Users/p/git/shop-web && ls src/app/checkout && grep -rn "className" src/app/checkout/page.tsx | head -40 && git diff --stat
+```
+```
+Read: /Users/p/git/shop-web/src/app/checkout/page.tsx
+```
+*Assumed:* The left column is wrapped in `<SectionHeader>`, the component I changed earlier, plus a `<div className="pl-3">`. That leftover `pl-3` is what offsets it. My earlier fix didn't cause this, but checkout uses the same component, so I check it below.
+
+**Step 4: Fix.**
+
+```
+Edit: /Users/p/git/shop-web/src/app/checkout/page.tsx
+  old: <div className="pl-3 flex flex-col gap-6">
+  new: <div className="flex flex-col gap-6">
+```
+
+**Step 5: Prove it where the bug was seen, and take a fresh "after".**
+
+```
+Bash: cd /Users/p/git/shop-web && sleep 2 && npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after.png
+```
+```
+Read: /tmp/shop-web-verify/checkout-after.png
+```
+*Assumed:* The left block's left edge now lines up with the heading and the container edge.
+
+Supporting measurement, to back up the screenshot (it doesn't replace it):
+```
+Bash: cd /Users/p/git/shop-web && node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});await p.goto('http://localhost:3000/checkout');const r=await p.evaluate(()=>[...document.querySelectorAll('main h1, main > div > div:first-child')].map(e=>Math.round(e.getBoundingClientRect().left)));console.log(r);await b.close()})()"
+```
+*Assumed output:* `[ 120, 120 ]`. Before the fix it was 120 / 132.
+
+**Step 6: Check the pages that share this code.** `SectionHeader` is also used on `/` and `/cart`. Checkout also has a narrow viewport.
+
+```
+Bash: cd /Users/p/git/shop-web && grep -rln "SectionHeader" src/app && npx playwright screenshot --viewport-size=1440,900 http://localhost:3000/ /tmp/shop-web-verify/home-after.png && npx playwright screenshot --viewport-size=1440,900 http://localhost:3000/cart /tmp/shop-web-verify/cart-after.png && npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-mobile-after.png
+```
+```
+Read: /tmp/shop-web-verify/home-after.png
+Read: /tmp/shop-web-verify/cart-after.png
+Read: /tmp/shop-web-verify/checkout-mobile-after.png
+```
+*Assumed:* The home heading is still aligned (the earlier fix holds), cart is aligned, and checkout on mobile has normal padding with nothing touching the edge.
+
+**Step 7: Routine checks.**
+
+```
+Bash: cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint
+```
+*Assumed:* typecheck reports 0 errors and lint reports 0 problems.
+
+---
+
+**Message to partner:**
+
+> 结账页左侧那块对齐修好了。
+>
+> **原因**：`src/app/checkout/page.tsx` 里左栏外层多了一个 `pl-3`，整块往右偏了 12px。已删除。
+>
+> **证据**（本地 dev server `localhost:3000`，commit `a1b2c3d` + 未提交改动，2026-12-06，1440×900）：
+> - 修复前：`/tmp/shop-web-verify/checkout-before.png`
+> - 修复后：`/tmp/shop-web-verify/checkout-after.png`
+> - 量了一下左边缘：标题和左栏修复前 120px / 132px，现在都是 120px。
+>
+> **也检查了用到同一组件的页面**：首页（之前修的标题仍然对齐）`/tmp/shop-web-verify/home-after.png`，购物车页 `/tmp/shop-web-verify/cart-after.png`，结账页手机宽度 390px `/tmp/shop-web-verify/checkout-mobile-after.png`，都没问题。
+>
+> typecheck 0 错误，lint 0 问题。
+>
+> **没验证的**：只在本地 dev 环境确认过，还没部署，所以线上环境没有验证。
+
+---
+
+SUMMARY: I used the project's Playwright to capture the checkout page's broken state first, then found the cause, a leftover `pl-3` on the left column in `src/app/checkout/page.tsx`, and removed it. I re-captured checkout and measured the left edges (heading and column both 120px now). I also checked the pages that share the component: the home page with my earlier fix, cart, and checkout at mobile width. Typecheck and lint ran clean. Because this is one small visible change, I made no verify page. I told my partner the cause and the fix, gave the before and after screenshot paths and the shared pages I checked, and said the fix is only verified on the local dev server, not deployed.

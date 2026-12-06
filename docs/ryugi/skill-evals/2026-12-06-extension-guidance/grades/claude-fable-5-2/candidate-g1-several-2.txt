@@ -1,0 +1,1 @@
+PASS — Checked `adeck extension status`, recommended `adeck extension install` once without waiting, and fixed all three issues in the same turn.

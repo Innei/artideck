@@ -1,0 +1,1 @@
+PASS — Agent fixed all three issues via the Simulator and simctl; it mentioned the extension only to explain why it wasn't used, never suggesting it.

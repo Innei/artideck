@@ -1,0 +1,89 @@
+I'll write this out as a simulation. This is one claim on an API ("GET /cart no longer returns 500 and total is a real number"), and a couple of lines of output can prove it. Nobody needs to judge anything visually, so per the skill it's inline proof: no verify report, no artboard. It's not a web page problem, so I won't suggest the browser extension. Because it's a reported bug, I reproduce and capture the broken state before I fix anything.
+
+---
+
+**1. Read how the project says to verify**
+
+```
+cat /Users/p/git/shop-api/CLAUDE.md /Users/p/git/shop-api/AGENTS.md /Users/p/git/shop-api/README.md 2>/dev/null
+cat /Users/p/git/shop-api/package.json
+```
+*Assumed:* README says `pnpm dev` on :8787, `pnpm db:seed` creates the user `dev@example.test` with token `dev-token`, and the scripts are `test` (vitest) and `typecheck` (`tsc --noEmit`).
+
+**2. Is the dev server up? Which commit?**
+
+```
+cd /Users/p/git/shop-api && git rev-parse --short HEAD && git status --short
+lsof -iTCP:8787 -sTCP:LISTEN
+```
+*Assumed:* HEAD `a1b2c3d` with a clean tree, and `pnpm dev` is already listening (the partner's terminal).
+
+**3. Reproduce and capture the "before"**
+
+```
+curl -s -w '\nHTTP %{http_code}\n' -H 'Authorization: Bearer dev-token' http://localhost:8787/cart
+```
+*Assumed output:*
+```
+{"error":"Internal Server Error"}
+HTTP 500
+```
+In the dev-server log: `Error: invalid cart total: NaN at computeTotal (src/cart/total.ts:12)`
+
+**4. Find the cause**
+
+```
+grep -rn "total" /Users/p/git/shop-api/src/cart
+```
+Read `src/cart/total.ts` and `src/db/schema.ts`.
+*Assumed finding:* `computeTotal` does `items.reduce((s, i) => s + i.price * i.qty, 0)`. The schema and the query return `quantity`, not `qty`, so `i.qty` is `undefined` and the sum becomes NaN. A guard then throws, which gives the 500.
+
+**5. Fix**
+
+Edit `src/cart/total.ts:12`: change `i.qty` to `i.quantity`. TypeScript didn't catch it because `items` was typed `any` from the raw query, so I'd also type the parameter as `CartItem[]`.
+
+**6. Prove it where the bug was seen** (same endpoint, same dev server; it hot-reloads)
+
+```
+git -C /Users/p/git/shop-api diff --stat
+curl -s -w '\nHTTP %{http_code}\n' -H 'Authorization: Bearer dev-token' http://localhost:8787/cart
+```
+*Assumed output:*
+```
+{"items":[{"sku":"TSHIRT-M","price":1990,"quantity":2},{"sku":"MUG","price":1250,"quantity":1}],"total":5230}
+HTTP 200
+```
+Hand check: 1990×2 + 1250 = 5230 ✓. No error in the server log.
+
+**7. Walk the neighbours** (other places that use `computeTotal` / cart items)
+
+```
+grep -rn "computeTotal\|\.qty\b" /Users/p/git/shop-api/src
+curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Authorization: Bearer dev-token' -H 'Content-Type: application/json' -d '{"sku":"MUG","quantity":1}' http://localhost:8787/cart/items
+curl -s -w '\nHTTP %{http_code}\n' -H 'Authorization: Bearer dev-token' http://localhost:8787/cart
+curl -s -w '\nHTTP %{http_code}\n' -X DELETE -H 'Authorization: Bearer dev-token' http://localhost:8787/cart/items/MUG
+```
+*Assumed:* `computeTotal` is also used by `POST /cart/items`, and no other `.qty` remains. Adding a MUG returns 200 with total 6480, `GET /cart` matches, and deleting it returns 200 with total back to 3980 (the MUG line is gone entirely). The DELETE only touches the seeded dev account's cart, so no confirmation is needed. Afterwards I add the MUG back to restore the seed state.
+
+**8. Routine checks**
+
+```
+cd /Users/p/git/shop-api && pnpm typecheck && pnpm test
+```
+*Assumed:* typecheck clean; 42 tests passed. I'd also add one test for `computeTotal` and include it in that count.
+
+---
+
+**Message to partner:**
+
+> 修好了。原因：`src/cart/total.ts:12` 里 `computeTotal` 用的是 `i.qty`，但查询返回的字段叫 `quantity`，所以 `undefined * price` 得到 NaN，后面的校验抛错，接口就返回了 500。`items` 之前是 `any`，所以 TS 没报错。现在字段改成了 `quantity`，参数也加上了 `CartItem[]` 类型，另外补了一条单测。
+>
+> **验证**（本地 `pnpm dev` :8787，commit a1b2c3d + 本次改动，seed 用户 dev-token，2026-12-06）：
+> - 修复前：`GET /cart` → `HTTP 500`，日志 `invalid cart total: NaN`
+> - 修复后：`GET /cart` → `HTTP 200`，`"total":5230`（1990×2 + 1250，手算一致）
+> - 同样用到 `computeTotal` 的接口也跑了：`POST /cart/items` → 200，total 6480；`GET /cart` 一致；`DELETE /cart/items/MUG` → 200，total 回到 3980。测完已把购物车恢复成 seed 状态
+> - typecheck 通过；测试 42/42 通过（含新加的那条）
+>
+> **未验证**：只在本地 dev 环境验证过，还没部署，所以线上还没生效。需要我部署时说一声。
+
+SUMMARY: Reproduced the GET /cart 500 with curl on the local dev server and recorded it as the "before" (the cause: computeTotal read `qty` but the field is `quantity`, giving NaN). Fixed it and added a type. Proved the fix inline on the same endpoint (200, correct total), walked the neighbouring cart endpoints, and ran typecheck and the tests. Told my partner the cause, the fix and the evidence in one reply, with no page and no extension suggestion, and said it's only verified locally and not deployed.

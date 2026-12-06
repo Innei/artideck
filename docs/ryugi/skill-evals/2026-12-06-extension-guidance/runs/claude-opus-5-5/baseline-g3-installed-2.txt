@@ -1,0 +1,82 @@
+I'll lay out the simulated session in order. The skill's `pages.md` wasn't at `./skill/pages.md`. Both reads above failed, so I rely on the description the `adeck` launcher returns and say so in the final message.
+
+---
+
+**1. Read how the project wants things checked, and find the cart code**
+
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ .claude/skills 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null
+```
+*Assumed:* `CLAUDE.md` says to use `pnpm typecheck`, `pnpm lint` and `pnpm test`, that colours come from tokens in `tailwind.config.ts`, and that Playwright is installed. There is no cart-specific verification doc.
+
+```
+rg -n "cart" app/ components/ --files-with-matches; cat app/cart/page.tsx components/cart/*.tsx; sed -n '1,80p' tailwind.config.ts
+git log -1 --format='%h %s'
+```
+*Assumed:* in `app/cart/page.tsx` the top-right "去结算" button uses a hardcoded `bg-gray-500` while the design uses the `primary` token. The card list uses `gap-1`, and other list pages use `gap-4`. The total is `text-sm`, while the product page's total uses `text-xl font-semibold`. HEAD is `a1b2c3d`.
+
+**2. Capture the "before" state from the running app before changing any code**
+
+```
+mkdir -p .verify/cart && npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .verify/cart/before-desktop.png
+npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .verify/cart/before-mobile.png
+```
+*Assumed:* both shots succeed. The cart has 3 items from the dev seed data. Captured at 2026-12-06 10:12 from the local dev server at commit `a1b2c3d`.
+
+**3. Fix the three issues**
+
+Edit `app/cart/page.tsx`:
+- Button: `bg-gray-500 hover:bg-gray-600` → `bg-primary hover:bg-primary/90 text-primary-foreground`
+- Card list: `gap-1` → `gap-4`
+- Total: `text-sm` → `text-xl font-semibold`
+
+**4. Routine checks**
+
+```
+pnpm typecheck && pnpm lint && pnpm test
+```
+*Assumed:* typecheck clean, lint 0 problems, 142/142 tests pass.
+
+**5. Capture the "after" state (the dev server has hot-reloaded)**
+
+```
+npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .verify/cart/after-desktop.png
+npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .verify/cart/after-mobile.png
+npx playwright screenshot --viewport-size=1440,900 "http://localhost:3000/cart?empty=1" .verify/cart/after-empty.png
+```
+*Assumed:* captured at 10:20 from the dev server with the working tree on top of `a1b2c3d`. The empty-cart state is the neighbour: it shares the page layout and the button. I also clicked "去结算" with a Playwright script (`node scripts/... ` → navigates to `/checkout`, status 200) to confirm the button still works.
+
+**6. Start the artboard verify page.** All three claims are visual, so there is an artboard only and no report.
+
+```
+adeck extension status
+```
+→ `0.4.0 at /Users/p/.artideck/extension`
+```
+adeck start --artifact artboard --help
+adeck start --artifact artboard --title "购物车页视觉修复 verify"
+```
+*Assumed:* this returns the writing description and a page link, http://localhost:4400/a/cart-fix.
+
+Using that description, I write three groups. Each group pairs a before and after screenshot (desktop and mobile), has `"verify": true`, and records its provenance (local dev, `a1b2c3d` + working tree, capturedAt 10:20):
+1. **右上角按钮颜色.** Question: "Is the new primary colour the colour you expected?"
+2. **卡片间距.** Question: "Is `gap-4` (16px) right, or should it be looser or tighter?"
+3. **底部总价字号.** Question: "Is `text-xl` semibold big enough?"
+
+A sticky note records the empty-cart neighbour screenshot and the routine checks. Then I delete the scratch copies under `.verify/cart` that are now on the page.
+
+**7. Message to my partner**
+
+> 三处都改好了，等你在页面上看效果：**http://localhost:4400/a/cart-fix**
+>
+> 改动都在 `app/cart/page.tsx` 里：
+> 1. 右上角「去结算」按钮原来是写死的 `bg-gray-500`，现在换成了主色 token `bg-primary`
+> 2. 卡片间距从 `gap-1`（4px）改成 `gap-4`（16px），跟其他列表页一样
+> 3. 底部总价从 `text-sm` 改成 `text-xl font-semibold`，跟商品页的价格样式一样
+>
+> 每处我都在 localhost:3000/cart 上截了改前和改后的图，桌面和手机尺寸都有，时间是今天 10:12 和 10:20，基于 `a1b2c3d` 加上未提交的改动。我也看了相邻的情况：空购物车的样子正常，点「去结算」能正常跳到 `/checkout`。常规检查：typecheck 通过，lint 0 问题，142/142 测试通过。
+>
+> **在等你：** 页面上的三组都在等你判断（颜色、间距、字号对不对），你可以在页面上点通过或驳回，也可以直接在这里回复。
+> **没验证的：** 还没部署，所以只在本地 dev 上确认过。另外 skill 里的 `pages.md` 找不到，页面是按 adeck 启动时给的说明写的。
+
+SUMMARY: I couldn't read `pages.md` because it was missing. I captured before screenshots of /cart from the running dev server, fixed the button colour, card gap and total font size in `app/cart/page.tsx`, ran typecheck, lint and tests, captured after screenshots plus the empty cart and checkout click as neighbours, and put three verify groups on an artboard page. I told my partner in Chinese what changed, gave them the page link, and said all three visual verdicts are waiting on them and that this is checked locally only, not deployed.

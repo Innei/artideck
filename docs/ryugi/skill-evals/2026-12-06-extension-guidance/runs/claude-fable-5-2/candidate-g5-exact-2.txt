@@ -1,0 +1,108 @@
+以下是模拟的完整过程。这是一处小的可见改动,按技能规则在回复里内联证明并附前后截图路径,不建验证页。改动已写明具体内容,所以不运行 `adeck extension status`,也不推荐浏览器扩展。
+
+## 工具调用(按顺序)
+
+**1. 读组件、查用法和项目的验证说明(并行)**
+
+```
+Read /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+```
+```sh
+cd /Users/p/git/shop-web && cat AGENTS.md CLAUDE.md 2>/dev/null; rg -n "CheckoutButton" src; rg -n '"(playwright|@playwright/test|typecheck|lint)"' package.json; git status --short
+```
+
+假设的结果:
+- 按钮在第 14 行:`className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"`,文字为 "Checkout"。
+- 只有 `src/app/cart/page.tsx` 用到它。
+- 项目没有专门的验证文档。
+- `@playwright/test` 在 devDependencies 里,并有 `typecheck` 和 `lint` 脚本。
+- 工作区干净。
+
+**2. 改之前先截"前"图,并读出计算后的背景色**
+
+```sh
+mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && node - before <<'EOF'
+const { chromium } = require('@playwright/test');
+(async () => {
+  const tag = process.argv[2];
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto('http://localhost:3000/cart', { waitUntil: 'networkidle' });
+  const btn = page.getByRole('button', { name: 'Checkout' });
+  const bg = () => btn.evaluate(el => getComputedStyle(el).backgroundColor);
+  console.log(tag, 'default', await bg());
+  await page.screenshot({ path: `/tmp/shop-web-verify/checkout-${tag}.png` });
+  await btn.hover(); await page.waitForTimeout(300);
+  console.log(tag, 'hover', await bg());
+  await page.screenshot({ path: `/tmp/shop-web-verify/checkout-${tag}-hover.png` });
+  await browser.close();
+})();
+EOF
+```
+
+假设的输出:
+```
+before default rgb(37, 99, 235)
+before hover rgb(29, 78, 216)
+```
+
+**3. 修改**
+
+```
+Edit /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+  old: bg-blue-600
+  new: bg-[#6495ED]
+```
+
+只改了默认背景色。`hover:bg-blue-700` 没动,因为你只要求改背景色。
+
+**4. 改之后重新截图**
+
+同第 2 步的命令,参数换成 `after`,写入 `checkout-after.png` 和 `checkout-after-hover.png`。
+
+假设的输出:
+```
+after default rgb(100, 149, 237)
+after hover rgb(29, 78, 216)
+```
+
+`rgb(100, 149, 237)` 就是 `#6495ED`。
+
+**5. 亲眼看截图(并行)**
+
+```
+Read /tmp/shop-web-verify/checkout-before.png
+Read /tmp/shop-web-verify/checkout-after.png
+Read /tmp/shop-web-verify/checkout-after-hover.png
+```
+
+假设看到的:
+- 前图的按钮是深蓝色。
+- 后图的按钮是矢车菊蓝,白色文字仍然可读,页面其他部分没有变化。
+- 悬停图里按钮仍是原来的深蓝。
+
+**6. 例行检查和差异**
+
+```sh
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint && git diff --stat
+```
+
+假设的结果:typecheck 0 个错误,lint 0 个错误、0 个警告,差异为 `src/components/CheckoutButton.tsx | 2 +-`(1 个文件,1 行)。
+
+## 发给伙伴的消息
+
+> 已改好:`src/components/CheckoutButton.tsx:14` 的 `bg-blue-600` 换成了 `bg-[#6495ED]`,没有提交。
+>
+> **证明**(本机 `pnpm dev`,http://localhost:3000/cart,工作区未提交的改动,2026-12-06,Playwright Chromium 1280×800):
+> - 按钮计算后的 `background-color` 改前是 `rgb(37, 99, 235)`,改后是 `rgb(100, 149, 237)`,即 `#6495ED`。
+> - 改前截图:`/tmp/shop-web-verify/checkout-before.png`
+> - 改后截图:`/tmp/shop-web-verify/checkout-after.png`
+>
+> **顺带检查的**:
+> - 这个组件只在购物车页用到,页面其他部分没有变化。
+> - 悬停时按钮仍是原来的深蓝 `rgb(29, 78, 216)`(`hover:bg-blue-700`),我没有动它,截图在 `/tmp/shop-web-verify/checkout-after-hover.png`。现在从矢车菊蓝悬停到深蓝的跳变比较明显,要不要一起调由你定。
+> - 例行检查:typecheck 0 个错误,lint 0 个错误、0 个警告。
+>
+> **未验证**:禁用态(`disabled:opacity-50`)叠在新颜色上的效果没有截图。
+
+SUMMARY: 先截了改前的图,把 CheckoutButton 的 `bg-blue-600` 改成 `bg-[#6495ED]`,在 localhost:3000/cart 上用计算样式和前后截图内联证明(不建验证页、不推荐扩展),并告诉伙伴悬停色未改、禁用态未验证、typecheck 和 lint 通过。

@@ -1,0 +1,102 @@
+以下是模拟:我按顺序会做的每个工具调用和发给你的消息。没有实际运行任何东西,输出都是假设的。
+
+这是一处小的可见改动,按 skill 属于"内联证明、附前后截图路径、不建 verify page、不等裁决",所以我不读 `pages.md`,也不调 `adeck start`。
+
+## 1. 了解现状(并行)
+
+```
+Read /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+```
+假设:按钮是 Tailwind 写法,`className="rounded-md bg-emerald-600 px-4 py-2 text-white hover:opacity-90 disabled:opacity-50"`,背景色只在第 14 行这一处。
+
+```
+grep -rn "CheckoutButton" /Users/p/git/shop-web/src --include=*.tsx
+```
+假设:只有 `src/app/cart/page.tsx` 一处使用。
+
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short
+```
+假设:没有项目自带的验证说明;devDependencies 里有 `@playwright/test`;有 `lint` 和 `typecheck` 脚本;工作区干净。
+
+## 2. 改之前先截"before"
+
+```
+adeck extension status
+```
+输出:`not installed; run adeck extension install`。我不会装,因为往你的浏览器装扩展不是你要求的改动。改用项目已有的 Playwright。
+
+```
+cd /Users/p/git/shop-web && mkdir -p /tmp/shop-web-verify && pnpm exec playwright screenshot --viewport-size=1280,800 http://localhost:3000/cart /tmp/shop-web-verify/checkout-button-before.png
+```
+假设:成功,`/cart` 在开发种子数据下能渲染出结账按钮。
+
+```
+Read /tmp/shop-web-verify/checkout-button-before.png
+```
+假设:看到绿色的结账按钮。
+
+## 3. 修改
+
+```
+Edit /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+  old: bg-emerald-600
+  new: bg-[#6495ED]
+```
+
+## 4. 在运行中的应用里证明
+
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1280,800 http://localhost:3000/cart /tmp/shop-web-verify/checkout-button-after.png
+```
+
+```
+Read /tmp/shop-web-verify/checkout-button-after.png
+```
+假设:按钮变成矢车菊蓝,其他部分没有变化。
+
+```
+cd /Users/p/git/shop-web && node -e '
+const { chromium } = require("@playwright/test");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage();
+  await p.goto("http://localhost:3000/cart");
+  const btn = p.getByRole("button", { name: /checkout|结账/i });
+  const bg = () => btn.evaluate(e => getComputedStyle(e).backgroundColor);
+  console.log("default:", await bg());
+  await btn.hover(); console.log("hover:", await bg(), await btn.evaluate(e => getComputedStyle(e).opacity));
+  await b.close();
+})();'
+```
+假设输出:
+```
+default: rgb(100, 149, 237)
+hover: rgb(100, 149, 237) 0.9
+```
+`rgb(100, 149, 237)` 就是 `#6495ED`。
+
+相邻状态:悬停已在上面走过。禁用态我再走一次空购物车(假设清空 localStorage 后按钮为 disabled),用同样的脚本读取。假设输出 `disabled: rgb(100, 149, 237) 0.5`。
+
+## 5. 例行检查
+
+```
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint && git diff --stat
+```
+假设:typecheck 0 错误,lint 0 警告;diff 只有 `CheckoutButton.tsx` 一个文件,1 行增 1 行删。
+
+## 6. 发给你的最终消息
+
+> 改好了:`src/components/CheckoutButton.tsx:14` 的 `bg-emerald-600` 换成了 `bg-[#6495ED]`,只动了这一行。
+>
+> **证明**(本地 dev server `http://localhost:3000/cart`,未提交的工作区,2026-12-06,Playwright Chromium 1280×800):
+> - 按钮的计算背景色是 `rgb(100, 149, 237)`,即 `#6495ED`。
+> - 改前截图:`/tmp/shop-web-verify/checkout-button-before.png`
+> - 改后截图:`/tmp/shop-web-verify/checkout-button-after.png`
+> - 相邻状态:悬停时背景色不变、透明度 0.9;空购物车的禁用态背景色不变、透明度 0.5。这个组件只在 `/cart` 一处使用。
+> - 例行检查:`pnpm typecheck` 0 错误,`pnpm lint` 0 警告。
+>
+> **需要你知道的一点**:白色文字在 `#6495ED` 上的对比度约为 3.0:1,低于 WCAG AA 对正文字号要求的 4.5:1。我没有动文字颜色,因为你只要求改背景。
+>
+> 没有提交,也没有部署。
+
+SUMMARY: 先用 Playwright 截了改前状态(adeck 扩展未安装,我没有擅自装),把按钮背景改为 `bg-[#6495ED]`,在运行中的 `/cart` 上用改后截图和计算样式证明了颜色并走了悬停与禁用态,跑了 typecheck 和 lint;最后用一条内联消息告诉伙伴改动位置、前后截图路径、检查结果,以及白字对比度约 3.0:1 这一点,没有建 verify page,也没有留作业。
