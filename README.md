@@ -45,7 +45,7 @@ Having your agent install it? Paste this so it asks before choosing for you:
 Install Artideck from https://github.com/Innei/artideck. Follow "Installing with an AI agent" in its README, and ask me which install I want before you run anything.
 ```
 
-<p align="center"><sub>Works with Claude Code · Codex · Cursor · Gemini CLI · OpenCode · Copilot CLI · Pi · Antigravity · Kimi Code · Qwen Code · Devin · Droid</sub></p>
+<p align="center"><sub>Works with Claude Code · Codex · Cursor · Gemini CLI · OpenCode · Copilot CLI · Pi · Antigravity · Kimi Code · Qwen Code · Devin · Droid · Grok Build</sub></p>
 
 Free and local-first: artifacts live in your project and open from a local server, no account
 needed. In Claude Code, a comment you pin reaches the agent on its own — it edits, replies under
@@ -262,6 +262,7 @@ That is the only flag Artideck needs; leave the rest of your Claude Code setting
 | Hermes Agent  | `hermes plugins install Innei/artideck --enable`                                                         |
 | Muse          | `muse plugins install ./` then `muse plugins approve adeck`                                           |
 | DeepSeek Harness | `dsh plugin --profile <profile> add github:Innei/artideck#path:.dsh` ([detail](docs/README.dsh.md))       |
+| Grok Build    | `grok plugin install Innei/artideck --trust`                                              |
 
 Updates and caveats: [docs/install.md](docs/install.md).
 
@@ -302,9 +303,9 @@ This section is for the agent doing the install.
    `~/.claude/settings.json` ([why](#claude-code-settings)); change that file only if they agree,
    and keep their other settings.
 
-Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse and DeepSeek Harness are not installer
-targets. Their plugin commands in [Other harnesses](#work-with-your-harness) install the full
-workflow, with no Artifacts-only option; say so and let them choose before you run one.
+Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse, DeepSeek Harness and Grok Build are not
+installer targets. Their plugin commands in [Other harnesses](#work-with-your-harness) install the
+full workflow, with no Artifacts-only option; say so and let them choose before you run one.
 
 ## Credits
 

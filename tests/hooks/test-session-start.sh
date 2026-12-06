@@ -114,6 +114,14 @@ if (shape === "nested") {
     fail("sdk output included additional_context");
   }
   context = payload.additionalContext;
+} else if (shape === "grok") {
+  if (hasOwn(payload, "hookSpecificOutput") || hasOwn(payload, "additionalContext") || hasOwn(payload, "additional_context") || hasOwn(payload, "injectSteps")) {
+    fail("grok output included a foreign context field");
+  }
+  if (typeof payload.systemMessage !== "string") {
+    fail("grok output missing systemMessage");
+  }
+  context = payload.systemMessage;
 } else if (shape === "antigravity") {
   if (hasOwn(payload, "hookSpecificOutput") || hasOwn(payload, "additionalContext") || hasOwn(payload, "additional_context")) {
     fail("antigravity output included foreign context fields");
@@ -167,6 +175,11 @@ echo "SessionStart hook output tests"
 if node -e '
 const hooks = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
 const failures = [];
+const sessionStart = hooks.hooks.SessionStart || [];
+const matchers = sessionStart.map((group) => group.matcher).filter(Boolean);
+if (!matchers.some((matcher) => matcher.split("|").includes("startup") && matcher.split("|").includes("clear") && matcher.split("|").includes("compact") && matcher.split("|").includes("new") && matcher.split("|").includes("load"))) {
+  failures.push(`SessionStart matcher is ${JSON.stringify(matchers)}, expected startup, clear, compact, new, and load`);
+}
 for (const [event, groups] of Object.entries(hooks.hooks)) {
   for (const group of groups) {
     for (const entry of group.hooks ?? []) {
@@ -227,6 +240,28 @@ assert_command_output \
   CURSOR_PLUGIN_ROOT="$REPO_ROOT" \
   CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
   bash "$HOOK_UNDER_TEST"
+
+grok_home="$(make_home grok)"
+assert_command_output \
+  "Grok emits top-level systemMessage when both plugin roots are set" \
+  "grok" \
+  "Skill" \
+  "read its SKILL.md" \
+  "$grok_home" \
+  GROK_PLUGIN_ROOT="$REPO_ROOT" \
+  CLAUDE_PLUGIN_ROOT="$REPO_ROOT" \
+  bash "$HOOK_UNDER_TEST"
+
+grok_lite_home="$(make_home grok-lite)"
+grok_lite_rc=0
+grok_lite_out="$(env -i PATH="${PATH:-}" HOME="$grok_lite_home" GROK_PLUGIN_ROOT="$REPO_ROOT" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" CLAUDE_PLUGIN_DATA="$grok_lite_home/adeck-lite" bash "$HOOK_UNDER_TEST" 2>&1)" || grok_lite_rc=$?
+if [[ "$grok_lite_rc" -eq 0 && -z "$grok_lite_out" ]]; then
+  pass "Grok artifacts-only install emits no SessionStart context"
+else
+  fail "Grok artifacts-only install emits no SessionStart context"
+  echo "    exit $grok_lite_rc"
+  printf '%s\n' "$grok_lite_out" | sed 's/^/      /'
+fi
 
 copilot_home="$(make_home copilot-cli)"
 assert_command_output \

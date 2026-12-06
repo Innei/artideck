@@ -252,6 +252,24 @@ gemini extensions install https://github.com/Innei/artideck
 gemini extensions update adeck # update later; an install from before the rename is still named ryugi
 ```
 
+## Grok Build
+
+```bash
+grok plugin install Innei/artideck --trust
+```
+
+A local checkout installs the same plugin:
+
+```bash
+grok plugin install /path/to/artideck --trust
+```
+
+Grok 2.0.13 does not list this repository from `grok plugin marketplace add`. Its marketplace scanner rejects a plugin whose `source` is `./`, which is how `adeck` and `adeck-lite` are published for Claude Code. `grok plugin install` of the repository itself is the install that loads the skills and hooks.
+
+`SessionStart` runs for a new session and for resume. Its reply is a top-level `systemMessage`, the only field Grok reads for that event. On Grok 2.0.13 that text is not added to the model prompt; the installed `route` skill is what the model follows at the start of a task. On the daemon route a `--plugin-dir` directory loads hooks only, and only when that daemon reports `grok_session_plugin_dir_hooks.v1`. Skills come from the installed plugin.
+
+Grok discards context from a `UserPromptSubmit` hook that allows the prompt. A comment on an Artboard or document is read when you open the page. It does not arrive in the session on its own. `Stop` still flushes artifacts, and the tool hooks still report agent activity.
+
 ## Kimi Code
 
 ```text

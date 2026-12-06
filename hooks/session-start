@@ -153,7 +153,11 @@ if [ -n "$legacy_id" ]; then
   done
 fi
 
-if [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
+if [ -n "${GROK_PLUGIN_ROOT:-}" ]; then
+  # Grok sets GROK_PLUGIN_ROOT and also the CLAUDE_PLUGIN_ROOT alias.
+  # SessionStart reads only a top-level systemMessage.
+  emit_json '{\n  "systemMessage": "%s"\n}\n' "$session_context"
+elif [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
   # Cursor sets CURSOR_PLUGIN_ROOT (may also set CLAUDE_PLUGIN_ROOT)
   emit_json '{\n  "additional_context": "%s"\n}\n' "$session_context"
 elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -z "${COPILOT_CLI:-}" ] && [ -z "${MUSE_PLUGIN_ROOT:-}" ]; then
