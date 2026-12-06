@@ -19,6 +19,7 @@ public final class LibraryStore {
   public private(set) var items: [LibraryItem] = []
   public var project: ProjectFilter? { didSet { onChange?() } }
   public var query = "" { didSet { onChange?() } }
+  public var typeName: (ArtifactType) -> String = { $0.rawValue }
   public var onChange: (() -> Void)?
   public var onSignedOut: (() -> Void)?
 
@@ -35,7 +36,7 @@ public final class LibraryStore {
 
   public var layout: LibraryLayout? {
     guard state == .loaded, let space else { return nil }
-    return LibraryLayout(items: items, space: space, project: project, query: query)
+    return LibraryLayout(items: items, space: space, project: project, query: query, typeName: typeName)
   }
 
   public func load() async {
@@ -47,7 +48,7 @@ public final class LibraryStore {
       guard let chosen = choose(from: spaces) else { throw CloudError.unreadable }
       let items = try await client.library(space: chosen.kind == .personal ? nil : chosen.id)
       guard run == generation else { return }
-      self.spaces = spaces
+      self.spaces = Self.ordered(spaces)
       if space?.id != chosen.id { project = nil }
       space = chosen
       self.items = items
@@ -78,6 +79,12 @@ public final class LibraryStore {
       onChange?()
     } catch {
       fail(error, run: run)
+    }
+  }
+
+  private static func ordered(_ spaces: [Space]) -> [Space] {
+    spaces.filter { $0.kind == .personal } + spaces.filter { $0.kind != .personal }.sorted {
+      ($0.name ?? $0.slug ?? $0.id).localizedStandardCompare($1.name ?? $1.slug ?? $1.id) == .orderedAscending
     }
   }
 

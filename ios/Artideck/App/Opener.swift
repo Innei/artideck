@@ -7,6 +7,7 @@ final class Opener {
   private let session: AppSession
   private var current: Task<Void, Never>?
   private var base: [UIViewController] = []
+  private weak var waiting: LoadingViewController?
 
   init(navigation: UINavigationController, session: AppSession = .shared) {
     self.navigation = navigation
@@ -17,7 +18,7 @@ final class Opener {
     current?.cancel()
     base = origin.flatMap { origin in navigation.viewControllers.firstIndex(of: origin).map { Array(navigation.viewControllers[...$0]) } }
       ?? Array(navigation.viewControllers.prefix(1))
-    show(LoadingViewController(), replacing: true)
+    showLoading(replacing: true)
     current = Task { await load(link, afterSignIn: false) }
   }
 
@@ -50,6 +51,7 @@ final class Opener {
     )
     await web
     guard !Task.isCancelled else { return }
+    if let waiting, waiting.appeared, !navigation.viewControllers.contains(waiting) { return }
     let step = OpeningRouter.step(after: outcome.map(\.type), signedIn: session.account != nil, afterSignIn: afterSignIn)
     switch (step, outcome) {
     case (.open, .success(let artifact)):
@@ -69,7 +71,7 @@ final class Opener {
   }
 
   private func screen(for artifact: Artifact, link: ArtifactLink) -> UIViewController {
-    switch OpeningRouter.screen(for: artifact.type) {
+    switch OpeningRouter.screen(for: artifact.type, published: artifact.published) {
     case .document:
       DocumentViewController(artifact: artifact, link: link) { [weak self] url, origin in self?.follow(url, from: origin) }
     case .verify:
@@ -95,7 +97,7 @@ final class Opener {
         Task {
           do {
             try await self.session.signIn(from: window)
-            self.show(LoadingViewController())
+            self.showLoading()
             await self.load(link, afterSignIn: true)
           } catch {
             page.busy = false
@@ -140,6 +142,12 @@ final class Opener {
     MessageAction(title: String(localized: "access.openInSafari")) {
       UIApplication.shared.open(link.webURL)
     }
+  }
+
+  private func showLoading(replacing: Bool = false) {
+    let loading = LoadingViewController()
+    waiting = loading
+    show(loading, replacing: replacing)
   }
 
   private func show(_ controller: UIViewController, replacing: Bool = false) {

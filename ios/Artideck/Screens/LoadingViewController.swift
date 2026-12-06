@@ -1,6 +1,13 @@
 import UIKit
 
 final class LoadingViewController: UIViewController {
+  private(set) var appeared = false
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    appeared = true
+  }
+
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = Palette.background

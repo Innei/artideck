@@ -97,18 +97,21 @@ final class DashboardUITests: XCTestCase {
     shot("u2-unpublished-capsule")
   }
 
-  func testAnUnpublishedVerifyReportIsNotListed() throws {
+  func testAnUnpublishedVerifyReportOpensInTheWebViewer() throws {
     let env = ProcessInfo.processInfo.environment
-    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"], let draft = env["E2E_DRAFT"], let verify = env["E2E_DRAFT_VERIFY"] else {
-      throw XCTSkip("needs E2E_ORIGIN, E2E_TOKEN, E2E_DRAFT and E2E_DRAFT_VERIFY from ios/scripts/seed-dashboard.ts")
+    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"], let verify = env["E2E_DRAFT_VERIFY"] else {
+      throw XCTSkip("needs E2E_ORIGIN, E2E_TOKEN and E2E_DRAFT_VERIFY from ios/scripts/seed-dashboard.ts")
     }
     app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-dashboard.space.debug", ""]
     app.launchEnvironment = ["ARTIDECK_ORIGIN": origin, "ARTIDECK_TOKEN": token]
     app.launch()
 
-    XCTAssertTrue(app.descendants(matching: .any)["library.row.\(draft)"].waitForExistence(timeout: 20))
-    XCTAssertFalse(app.descendants(matching: .any)["library.row.\(verify)"].exists, "only unpublished documents can be opened from the phone")
+    let row = app.descendants(matching: .any)["library.row.\(verify)"]
+    XCTAssertTrue(row.waitForExistence(timeout: 20), "a paid personal space lists unpublished artifacts of every type")
+    row.tap()
+    XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30), "an unpublished verify report opens in the web viewer, not the native report")
+    XCTAssertFalse(app.staticTexts["This report cannot be shown yet"].exists)
   }
 
   private func shot(_ name: String) {

@@ -26,19 +26,19 @@ struct LibraryLayoutTests {
     #expect(layout.recent.map(\.id) == ["doc-new", "board", "verify", "loose", "doc-old"])
   }
 
-  @Test func onlyUnpublishedDocumentsAreListedSinceTheyAreTheOnesTheAppCanOpen() {
-    #expect(!LibraryLayout(items: items, space: paidPersonal).recent.contains { $0.id == "draft-board" })
+  @Test func unpublishedItemsOfEveryTypeAreListedInAPaidPersonalSpace() {
+    #expect(LibraryLayout(items: items, space: paidPersonal).recent.contains { $0.id == "draft-board" })
   }
 
   @Test func unpublishedItemsShowOnlyInAPaidPersonalSpace() {
     #expect(!LibraryLayout(items: items, space: freePersonal).recent.contains { $0.id == "draft" })
     #expect(!LibraryLayout(items: items, space: paidTeam).recent.contains { $0.id == "draft" })
-    #expect(LibraryLayout(items: items, space: paidPersonal).recent.map(\.id) == ["draft", "doc-new", "board", "verify", "loose", "doc-old"])
+    #expect(LibraryLayout(items: items, space: paidPersonal).recent.map(\.id) == ["draft-board", "draft", "doc-new", "board", "verify", "loose", "doc-old"])
   }
 
   @Test func projectCountsCoverWhatIsShownNewestProjectFirstAndLooseLast() {
     #expect(LibraryLayout(items: items, space: paidPersonal).projects == [
-      ProjectCount(project: .named("innei/artideck"), count: 2),
+      ProjectCount(project: .named("innei/artideck"), count: 3),
       ProjectCount(project: .named("innei/ryugi-cloud"), count: 3),
       ProjectCount(project: .unassigned, count: 1),
     ])
@@ -90,6 +90,12 @@ struct LibraryLayoutTests {
   @Test(arguments: ["a/b testing", "https://example.com/a/0uy4BS7RShR94jJjyFc2g", "artideck.dev/a/short"])
   func ordinaryTextIsNotALink(text: String) {
     #expect(LibraryLayout(items: items, space: freePersonal, query: text).link == nil)
+  }
+
+  @Test func anUntitledItemIsFoundByTheNameItShows() {
+    let untitled = item("0uy4BS7RShR94jJjyFc2g", nil, at: "2026-12-06T00:00:00.000Z")
+    let layout = LibraryLayout(items: items + [untitled], space: freePersonal, query: "document 0uy4", typeName: { _ in "Document" })
+    #expect(layout.recent.map(\.id) == ["0uy4BS7RShR94jJjyFc2g"])
   }
 
   @Test func anUntitledItemIsNamedByItsTypeAndId() {

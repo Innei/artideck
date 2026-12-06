@@ -25,10 +25,16 @@ public struct LibraryLayout: Sendable {
   public let searching: Bool
   public let link: ArtifactLink?
 
-  public init(items: [LibraryItem], space: Space, project: ProjectFilter? = nil, query: String = "") {
+  public init(
+    items: [LibraryItem],
+    space: Space,
+    project: ProjectFilter? = nil,
+    query: String = "",
+    typeName: (ArtifactType) -> String = { $0.rawValue }
+  ) {
     let showsUnpublished = space.kind == .personal && space.paid
     let visible = items
-      .filter { $0.published || (showsUnpublished && $0.type == .document) }
+      .filter { $0.published || showsUnpublished }
       .sorted { $0.updatedAt > $1.updatedAt }
     projects = Self.counts(visible)
     let scoped = project.map { filter in visible.filter { ProjectFilter($0.project) == filter } } ?? visible
@@ -38,7 +44,7 @@ public struct LibraryLayout: Sendable {
     if !searching {
       recent = scoped
     } else if link == nil {
-      recent = scoped.filter { ($0.title ?? "").localizedCaseInsensitiveContains(text) }
+      recent = scoped.filter { $0.displayTitle(typeName: typeName($0.type)).localizedCaseInsensitiveContains(text) }
     } else {
       recent = []
     }

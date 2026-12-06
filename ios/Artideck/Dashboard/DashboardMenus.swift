@@ -16,21 +16,29 @@ enum DashboardMenus {
       }
     }
     var config = UIButton.Configuration.plain()
-    config.title = name(of: current, login: login)
-    config.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
-    config.imagePlacement = .trailing
-    config.imagePadding = 4
+    config.attributedTitle = spaceTitle(name(of: current, login: login))
+    config.image = UIImage(
+      systemName: current.kind == .personal ? "person.crop.circle.fill" : "person.2.circle.fill",
+      withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .regular)
+    )
+    config.imagePadding = 6
     config.baseForegroundColor = Palette.text
-    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-      var next = attributes
-      next.font = .systemFont(ofSize: 15, weight: .semibold)
-      return next
-    }
     let button = UIButton(configuration: config)
     button.menu = UIMenu(children: actions)
     button.showsMenuAsPrimaryAction = true
     button.accessibilityIdentifier = "library.space"
     return UIBarButtonItem(customView: button)
+  }
+
+  private static func spaceTitle(_ name: String) -> AttributedString {
+    var title = AttributedString(name + " ")
+    title.font = .systemFont(ofSize: 15, weight: .semibold)
+    let chevron = NSTextAttachment(image: UIImage(
+      systemName: "chevron.down",
+      withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+    )!.withTintColor(Palette.textSecondary, renderingMode: .alwaysOriginal))
+    title.append(AttributedString(NSAttributedString(attachment: chevron)))
+    return title
   }
 
   static func name(of space: Space, login: String?) -> String {
@@ -84,6 +92,20 @@ enum DashboardMenus {
     config.image = UIImage(systemName: "square.stack")
     config.text = String(localized: "dashboard.empty.title")
     config.secondaryText = String(localized: "dashboard.empty.body")
+    return config
+  }
+
+  static func emptyProject(showAll: @escaping () -> Void) -> UIContentUnavailableConfiguration {
+    var config = UIContentUnavailableConfiguration.empty()
+    config.image = UIImage(systemName: "line.3.horizontal.decrease.circle")
+    config.text = String(localized: "dashboard.emptyProject.title")
+    var button = UIButton.Configuration.filled()
+    button.title = String(localized: "dashboard.showAllProjects")
+    button.baseBackgroundColor = Palette.text
+    button.baseForegroundColor = Palette.background
+    button.cornerStyle = .capsule
+    config.button = button
+    config.buttonProperties.primaryAction = UIAction { _ in showAll() }
     return config
   }
 

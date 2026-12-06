@@ -2746,6 +2746,40 @@
           }
         }
       }
+    },
+    "dashboard.emptyProject.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No artifacts in this project"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个项目里没有 artifact"
+          }
+        }
+      }
+    },
+    "dashboard.showAllProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all projects"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示全部项目"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

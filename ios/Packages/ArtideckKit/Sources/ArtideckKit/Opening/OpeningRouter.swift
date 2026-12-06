@@ -56,6 +56,11 @@ public enum OpeningRouter {
     return .failure(refusal)
   }
 
+  public static func screen(for type: ArtifactType, published: Bool) -> ArtifactScreen {
+    if type == .verify, !published { return .web }
+    return screen(for: type)
+  }
+
   public static func screen(for type: ArtifactType) -> ArtifactScreen {
     switch type {
     case .document: .document

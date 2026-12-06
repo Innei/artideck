@@ -32,6 +32,22 @@ struct LibraryStoreTests {
     ])
   }
 
+  @Test func thePersonalSpaceComesFirstAndTeamsFollowByName() async throws {
+    let json = #"{"spaces":[{"id":"t-zeta","kind":"team","slug":"zeta","name":"Zeta","role":"member","plan":"team"},{"id":"t-acme","kind":"team","slug":"acme","name":"acme","role":"member","plan":"team"},{"id":"u1","kind":"personal","slug":null,"name":null,"role":"owner","plan":"free"},{"id":"t-beta","kind":"team","slug":"beta","name":"Beta","role":"owner","plan":"team"}]}"#
+    let store = LibraryStore(client: CloudClient(transport: StubTransport([ok(json), ok(personalJSON)]), token: { "t" }), login: "innei", memory: MemoryStub())
+    await store.load()
+    #expect(store.spaces.map(\.id) == ["u1", "t-acme", "t-beta", "t-zeta"])
+  }
+
+  @Test func searchUsesTheShownNameOfUntitledItems() async throws {
+    let untitled = #"{"artifacts":[{"id":"0uy4BS7RShR94jJjyFc2g","url":"https://artideck.dev/a/0uy4BS7RShR94jJjyFc2g","type":"document","title":null,"project":null,"updatedAt":"2026-12-06T08:00:00.000Z","version":1}]}"#
+    let store = LibraryStore(client: CloudClient(transport: StubTransport([ok(spacesJSON), ok(untitled)]), token: { "t" }), login: "innei", memory: MemoryStub())
+    store.typeName = { _ in "文档" }
+    await store.load()
+    store.query = "文档 0uy4"
+    #expect(store.layout?.recent.count == 1)
+  }
+
   @Test func theRememberedTeamOpensAgain() async throws {
     let memory = MemoryStub()
     memory.saved["innei"] = "team-acme"

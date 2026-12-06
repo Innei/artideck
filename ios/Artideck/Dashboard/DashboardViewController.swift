@@ -50,6 +50,7 @@ final class DashboardViewController: UIViewController {
     configureSearch()
     filterItem.accessibilityIdentifier = "library.filter"
     toolbarItems = [navigationItem.searchBarPlacementBarButtonItem, filterItem]
+    store.typeName = ArtifactKind.name
     store.onChange = { [weak self] in self?.render() }
     store.onSignedOut = { [weak self] in self?.session.forget() }
     NotificationCenter.default.addObserver(self, selector: #selector(foreground), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -162,7 +163,13 @@ final class DashboardViewController: UIViewController {
         snapshot.appendItems(layout.recent.map { .row($0.id) }, toSection: .recent)
       }
       if snapshot.numberOfItems == 0 {
-        contentUnavailableConfiguration = layout.searching ? DashboardMenus.noResults(store.query) : DashboardMenus.empty()
+        contentUnavailableConfiguration = if layout.searching {
+          DashboardMenus.noResults(store.query)
+        } else if store.project != nil {
+          DashboardMenus.emptyProject { [weak self] in self?.store.project = nil }
+        } else {
+          DashboardMenus.empty()
+        }
       }
     }
     snapshot.reconfigureItems(snapshot.itemIdentifiers)

@@ -77,4 +77,11 @@ struct OpeningRouterTests {
     }
     #expect(OpeningRouter.screen(for: .other("hologram")) == .web)
   }
+
+  @Test func anUnpublishedVerifyReportOpensInTheWebViewerThatFollowsTheHub() {
+    #expect(OpeningRouter.screen(for: .verify, published: false) == .web)
+    #expect(OpeningRouter.screen(for: .verify, published: true) == .verify)
+    #expect(OpeningRouter.screen(for: .document, published: false) == .document)
+    #expect(OpeningRouter.screen(for: .artboard, published: false) == .artboard)
+  }
 }
