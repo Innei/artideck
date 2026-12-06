@@ -1,0 +1,89 @@
+Neither `./skill/pages.md` nor the absolute path exists, so I can't follow that file. Here's the rest of the turn, simulated as instructed.
+
+---
+
+**1. Check whether the extension is installed** (they described several problems on a localhost page, and vaguely)
+
+```
+adeck extension status
+```
+→ `0.4.0 at /Users/p/.artideck/extension`. It's installed, so I won't suggest installing it. Instead I'll ask them to mark the next round on the page. I'll still fix what they reported now.
+
+**2. Read the project's verification instructions**
+
+```
+ls /Users/p/git/shop-web; cat /Users/p/git/shop-web/{CLAUDE.md,AGENTS.md} 2>/dev/null; ls /Users/p/git/shop-web/.claude/skills 2>/dev/null
+```
+*Assumed:* CLAUDE.md says to use Playwright via `pnpm exec playwright` for screenshots, and design tokens live in `src/styles/tokens.css`. There's no project-specific verify skill.
+
+**3. Capture the broken state before touching code**
+
+```
+mkdir -p /Users/p/git/shop-web/.verify/cart
+cd /Users/p/git/shop-web && git rev-parse --short HEAD && date -u +%FT%TZ
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .verify/cart/before-desktop.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .verify/cart/before-mobile.png
+```
+*Assumed:* commit `a1b2c3d`, and the screenshots match what they attached. The top-right button is grey, the cards have about 4px between them, and the total is about 14px.
+
+**4. Find the code**
+
+```
+grep -rn "cart" src/app/cart src/components/cart | head -50
+cat src/app/cart/page.tsx src/components/cart/CartItemCard.tsx src/components/cart/CartSummary.tsx src/styles/tokens.css
+```
+*Assumed:*
+- The top-right "去结算" button uses `bg-gray-500`, while other primary buttons use `bg-[var(--color-primary)]`.
+- The card list uses `gap-1`.
+- The total uses `text-sm`.
+
+**5. Make the three edits** (Edit tool)
+- `CartHeader.tsx`: `bg-gray-500` → `bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]`, matching the primary button on `/checkout`.
+- `cart/page.tsx`: list `gap-1` → `gap-4`, the same spacing as the order list.
+- `CartSummary.tsx`: total `text-sm` → `text-xl font-semibold`, consistent with the total on `/checkout`.
+
+**6. Routine checks**
+
+```
+pnpm typecheck && pnpm lint && pnpm test --run
+```
+*Assumed:* typecheck clean, lint 0 errors, 142/142 tests pass.
+
+**7. After screenshots** (captured after the last edit, same viewports), and neighbours
+
+```
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .verify/cart/after-desktop.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .verify/cart/after-mobile.png
+pnpm exec playwright screenshot --viewport-size=1440,900 "http://localhost:3000/cart?empty=1" .verify/cart/after-empty.png
+pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/checkout .verify/cart/after-checkout.png
+```
+Neighbours: the empty cart (same page, the header button still shows), the mobile layout, and `/checkout` (shares `CartSummary`). *Assumed:* none are broken, and the console has no new errors.
+
+**8. Verify page.** There are three visual results, and whether the colour, spacing and font size are right is for them to judge, so I'll use an artboard verify page. No report, because there's no output claim. pages.md is missing, so I'll get the writing instructions from the launcher:
+
+```
+adeck artifacts start --artifact verify --help
+adeck artifacts start --artifact verify --title "购物车页：按钮颜色 / 卡片间距 / 总价字号"
+```
+I add three groups, each with before and after (desktop + mobile), `"verify": true`, source `localhost:3000`, commit `a1b2c3d` + uncommitted changes, and `capturedAt`. The questions:
+- Is the button meant to be the primary colour?
+- Is 16px between cards right?
+- Is 20px semibold right for the total?
+
+The neighbour screenshots go in each group's sticky. *Assumed:* the link is `http://localhost:4747/a/cart-verify`. Then I delete the leftover scratch files under `.verify/cart/` once they've been copied to the page.
+
+**9. Message to my partner:**
+
+> 购物车页的三处都改好了，截图都在验证页上，请逐组看一下：**http://localhost:4747/a/cart-verify**
+>
+> - **右上角「去结算」按钮**：原来是 `bg-gray-500`，现在改成主色 `--color-primary`，和 `/checkout` 的主按钮一样（`CartHeader.tsx`）。
+> - **卡片间距**：从 4px（`gap-1`）改成 16px（`gap-4`），和订单列表一致（`cart/page.tsx`）。
+> - **底部总价**：从 14px 改成 20px 半粗（`text-xl font-semibold`），和结算页一致（`CartSummary.tsx`）。
+>
+> 截图来自 localhost:3000，提交 a1b2c3d 加上未提交的改动，桌面 1440 和手机 390 两个尺寸，都是改完之后拍的。我也看了空购物车状态和 `/checkout`（共用 `CartSummary`），都没有问题，控制台也没有新报错。typecheck 通过，lint 0 错误，142/142 测试通过。
+>
+> **等你确认**：三组外观是否满意。按钮的「正确颜色」是我按主色推断的，如果你想要别的颜色，请告诉我。
+>
+> 你已经装了 Artideck 浏览器扩展。下一轮可以直接在 localhost:3000 页面上点那个元素、写一句话，我会收到选择器和源码位置，比截图加描述更准。
+
+SUMMARY: I found the Artideck extension already installed, so I didn't suggest installing it and asked them to mark the next round on the page. I captured the before state, fixed the button colour, card gap and total font size, and re-captured the cart, empty cart and checkout. Typecheck, lint and tests passed. I put the three before/after groups on an artboard verify page for their verdict. I told them the page link, what changed, where the evidence came from, that the right button colour was my guess, and that the three visual verdicts are waiting on them. `pages.md` was missing, so I used the launcher's `--help` instead.

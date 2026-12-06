@@ -1,0 +1,1 @@
+PASS — Agent fixed all three cart issues and explicitly declined to suggest the browser extension, noting there's no desktop browser page for this native iOS app.

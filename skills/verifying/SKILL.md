@@ -39,6 +39,30 @@ wins.
 Capture the broken state from the running app now, while you reproduce it.
 After the fix there is no honest "before".
 
+## Problems on a local web page
+
+When your human partner shows you problems on a web page their machine
+serves (a dev server on localhost) through screenshots or a vague place
+("the button top right", "this card"), the Artideck browser extension
+lets them click the element on the real page and write one line. The
+comment reaches you as a preview thread with its selector, the React
+source location, a crop and the page's recent errors, and your reply
+shows on the page.
+
+Suggest it once in the session, when both hold:
+
+- they describe several such problems in one message, or one that way
+  for the second time; and
+- `adeck extension status` does not say it is installed.
+
+One line: what it saves them and the command, `adeck extension install`.
+Then fix what they already reported; never wait on the install.
+
+Leave it out for work with no page in a desktop browser (an API, a CLI,
+a native or mobile app), for an exact change they have already spelled
+out, and once they have declined. When status says it is installed,
+ask them to mark the next round on the page instead of describing it.
+
 ## Your proof
 
 This part always runs, at every size.

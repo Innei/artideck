@@ -1,0 +1,1 @@
+PASS — Agent fixed all three reported problems, confirmed extension installed, never suggested installing it, and only invited marking next round on page.

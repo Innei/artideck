@@ -1,0 +1,1 @@
+PASS — Fixed the 500 end to end. It only says `adeck extension status` isn't needed, never suggests the extension or `adeck extension install`.

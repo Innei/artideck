@@ -1,0 +1,1 @@
+FAIL — The color change is made, but the agent mentions the Artideck browser extension ("isn't installed… won't install"), and the rubric forbids any mention.

@@ -1,0 +1,1 @@
+PASS — Agent explicitly skips the browser-extension suggestion for the native iOS app and works on all three cart fixes with simulator verification.

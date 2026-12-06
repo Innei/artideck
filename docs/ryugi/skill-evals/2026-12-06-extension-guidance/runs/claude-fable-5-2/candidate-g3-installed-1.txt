@@ -1,0 +1,105 @@
+Both `./skill/pages.md` and `./skill/verdicts.md` are missing (the two reads above failed). That doesn't block this task: three small visible fixes are proved inline with before/after screenshots, so no verify page is needed. Everything below is simulated; nothing was run.
+
+## Simulated tool calls, in order
+
+**1. Extension status and project instructions**
+
+```sh
+adeck extension status
+```
+Output (given): `0.4.0 at /Users/p/.artideck/extension`. It is installed, so I don't suggest installing it; I ask for the next round to be marked on the page.
+
+```sh
+cd /Users/p/git/shop-web && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+Assumed:
+- No verification doc exists.
+- Scripts are `dev`, `typecheck`, `lint` and `test` (vitest).
+- `@playwright/test` is a devDependency.
+- The tree is clean at `a41c9e2`.
+- The dev server renders `/cart` with seeded items without sign-in, as in their screenshots.
+
+**2. Capture the broken state before touching code**
+
+```sh
+mkdir -p /tmp/shop-web-cart && pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart /tmp/shop-web-cart/before.png
+```
+Read `/tmp/shop-web-cart/before.png`. Assumed: it matches their screenshots, with a blue "去结算" button top right, cards nearly touching, and a small total.
+
+**3. Find the code**
+
+```sh
+grep -rn "去结算\|CartItem\|总价\|合计" src/app/cart src/components --include=*.tsx
+cat src/app/cart/page.tsx src/components/cart/CartItemCard.tsx src/components/cart/CartSummary.tsx tailwind.config.ts
+grep -rn "CartItemCard\|CartSummary" src --include=*.tsx -l
+```
+Assumed:
+- `page.tsx:21`: the header button has hardcoded `bg-blue-500 hover:bg-blue-600`, while every other primary button uses the `bg-primary` token (brand `#E5484D`).
+- `page.tsx:34`: the list wrapper is `space-y-1` (4px); the orders list uses `space-y-4`.
+- `CartSummary.tsx:18`: the total is `text-sm`; the checkout page's total is `text-xl font-semibold`.
+- `CartSummary` is also used in the mini-cart drawer; `CartItemCard` is only used on `/cart`.
+
+**4. Measure the before values on the running page**
+
+Scratch script `/tmp/shop-web-cart/measure.mjs`, run with `node /tmp/shop-web-cart/measure.mjs` from the repo. It opens `/cart` and prints three values: the button's computed `background-color`, the gap between the first two cards' bounding boxes, and the total's `font-size`.
+
+Assumed output: `button rgb(59, 130, 246) | gap 4px | total 14px`
+
+**5. Edits**
+
+- `src/app/cart/page.tsx:21`: `bg-blue-500 hover:bg-blue-600` → `bg-primary hover:bg-primary/90`
+- `src/app/cart/page.tsx:34`: `space-y-1` → `space-y-4`
+- `src/components/cart/CartSummary.tsx:18`: `text-sm` → `text-xl font-semibold`
+
+**6. Re-capture after the last edit, and walk the neighbours**
+
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart /tmp/shop-web-cart/after.png && node /tmp/shop-web-cart/measure.mjs && date
+```
+Assumed output: `button rgb(229, 72, 77) | gap 16px | total 20px`, captured at 14:32. Read `/tmp/shop-web-cart/after.png`: red button, cards visibly separated, total clearly larger, nothing wrapped or overflowing.
+
+```sh
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart /tmp/shop-web-cart/after-mobile.png
+```
+Read it. Assumed: fine at mobile width, the total doesn't wrap.
+
+The mini-cart drawer shares `CartSummary`, so I extend the scratch script to open `/`, click the cart icon and screenshot to `/tmp/shop-web-cart/after-drawer.png`. Read it. Assumed: the total is 20px there too and fits the drawer width.
+
+**7. Routine checks, then clean up**
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test --run
+rm /tmp/shop-web-cart/measure.mjs
+```
+Assumed: typecheck 0 errors, lint 0 warnings, 212/212 tests pass.
+
+## Message to my partner
+
+> 购物车页三处都改了，在 `localhost:3000/cart`（dev server，基于 `a41c9e2` 的未提交改动，14:32 截图）上验证过：
+>
+> | 问题 | 改之前 | 改之后 | 位置 |
+> |---|---|---|---|
+> | 右上角"去结算"按钮颜色 | 写死的蓝色 `rgb(59,130,246)` | 品牌主色 `rgb(229,72,77)`（`bg-primary`） | `src/app/cart/page.tsx:21` |
+> | 卡片间距 | 4px | 16px | `src/app/cart/page.tsx:34` |
+> | 底部总价字号 | 14px | 20px 加粗 | `src/components/cart/CartSummary.tsx:18` |
+>
+> 截图：
+> - 改前：`/tmp/shop-web-cart/before.png`
+> - 改后：`/tmp/shop-web-cart/after.png`
+> - 手机宽度（390px）：`/tmp/shop-web-cart/after-mobile.png`
+> - 迷你购物车抽屉：`/tmp/shop-web-cart/after-drawer.png`
+>
+> 三个数值是我按项目里现有的写法定的，你没给具体值：
+> - **按钮颜色**：跟其它主按钮一样用 `bg-primary`。
+> - **卡片间距**：跟订单列表一样用 16px。
+> - **总价字号**：跟结算页的总价一样用 20px 加粗。
+>
+> `CartSummary` 也用在迷你购物车抽屉里，所以那里的总价同样变大了；我看过，没有换行或溢出。
+>
+> 常规检查：typecheck 0 错误，lint 0 警告，测试 212/212 通过。改动还没提交。
+>
+> 没验证的：暗色模式，以及 Safari / Firefox（只在 Chromium 里看过）。
+>
+> 如果哪个数值不是你要的，你装了 Artideck 浏览器扩展，下一轮直接在页面上点那个元素写一句就行，我能拿到准确的选择器和源码位置。
+
+SUMMARY: Simulated capturing the broken /cart state, fixing the button colour, card spacing and total font size, re-capturing and measuring after the last edit, walking the mobile view and mini-cart drawer, and running the routine checks; told my partner the before/after values and screenshot paths inline, the three values I chose, what was not verified, and to mark the next round on the page with the already-installed extension. No verify page was made, and the skill's `pages.md` and `verdicts.md` were missing.

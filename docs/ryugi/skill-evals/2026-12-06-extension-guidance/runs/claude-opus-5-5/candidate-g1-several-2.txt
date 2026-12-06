@@ -1,0 +1,106 @@
+## Simulated session
+
+**Note on the skill files:** I tried to read `./skill/pages.md` at both `skill/pages.md` and `skill/verifying/pages.md`. Neither path exists. In a real run I would find that file before building the verify page. Below, I follow only what SKILL.md and the `adeck` CLI help say about pages.
+
+---
+
+**1. Check whether the browser extension is installed.** The partner described several problems on a localhost page in one message, using vague places ("右上角那个按钮", "卡片之间"), so this is the moment the skill says to check.
+
+```
+$ adeck extension status
+not installed; run adeck extension install
+```
+
+**2. Read how the project says to verify** before the first run.
+
+```
+$ ls /Users/p/git/shop-web && cat /Users/p/git/shop-web/{CLAUDE.md,AGENTS.md} 2>/dev/null
+$ ls /Users/p/git/shop-web/docs 2>/dev/null
+```
+*Assumed:* there's a CLAUDE.md that says to use Playwright (`pnpm exec playwright`) and the Tailwind theme tokens in `tailwind.config.ts`. It describes no verification process of its own.
+
+**3. Capture the broken "before" state from the running app**, ahead of any edits. I use the repo's own commit and a fixed output location for each check.
+
+```
+$ cd /Users/p/git/shop-web && git rev-parse --short HEAD && git status --short
+$ mkdir -p .verify/cart && node -e '
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.goto("http://localhost:3000/cart", { waitUntil: "networkidle" });
+  await p.screenshot({ path: ".verify/cart/before-full.png", fullPage: true });
+  await b.close();
+})();'
+```
+*Assumed:* commit `a1b2c3d`, a clean tree, and a cart seeded with 3 items from the dev data.
+
+**4. Find the three elements and their current styles.**
+
+```
+$ rg -n "cart" src/app/cart src/components --glob '*.tsx' -l
+$ rg -n "className=" src/app/cart/page.tsx src/components/cart/*.tsx
+$ rg -n "primary|brand" tailwind.config.ts src/styles
+```
+*Assumed:* in `src/components/cart/CartHeader.tsx:18` the top-right "去结算" button uses `bg-blue-500`, while the theme's primary is `bg-brand-600` and every other primary button uses `bg-brand-600`. `src/components/cart/CartList.tsx:12` uses `space-y-1`, and other card lists in the project use `space-y-4`. `src/components/cart/CartSummary.tsx:30` puts the total in `text-sm`, while the checkout page's total uses `text-xl font-semibold`.
+
+I also take element crops for "before" with `locator.screenshot()` at `.verify/cart/before-button.png`, `before-cards.png` and `before-total.png`.
+
+**5. Message to my partner** (sent now, without waiting):
+
+> 收到，三个问题我现在直接改：右上角“去结算”按钮现在用的是 `bg-blue-500`，跟全站主按钮的 `brand-600` 不一致；卡片间距是 `space-y-1`；总价是 `text-sm`。改之前已经从 localhost:3000/cart 截好了“修改前”的图。
+>
+> 顺带提一句：下次页面上有问题，可以装 Artideck 浏览器扩展（`adeck extension install`），在页面上直接点那个元素写一句话就行，我这边能拿到选择器、源码位置和截图，不用再靠截图描述位置。
+
+**6. Make the fixes.**
+- `CartHeader.tsx:18`: `bg-blue-500 hover:bg-blue-600` → `bg-brand-600 hover:bg-brand-700`
+- `CartList.tsx:12`: `space-y-1` → `space-y-4`
+- `CartSummary.tsx:30`: `text-sm` → `text-xl font-semibold`
+
+**7. Capture "after" on the dev server**, once HMR has reloaded the page. I use the same script with `after-*.png` paths and also check the computed styles:
+
+```
+$ node .verify/measure.js   # prints computed bg color, gap between cards, font-size of total
+```
+*Assumed output:* button `rgb(…brand-600)`, card gap `16px` (was `4px`), total `20px / 600` (was `14px / 400`). These numbers back up the screenshots but don't replace them.
+
+**8. Walk the neighbours.** These are other places that share what I touched:
+- The empty cart. I clear the cart via the UI and screenshot it, because CartHeader and CartSummary still render.
+- The cart at a 390px mobile viewport, because the larger total font could wrap.
+- The `/checkout` page, if it reuses `CartSummary` (*assumed:* it does), at `after-checkout.png`.
+- The button's hover state.
+
+*Assumed:* nothing breaks, and the total stays on one line at 390px.
+
+**9. Routine checks:**
+```
+$ pnpm tsc --noEmit && pnpm lint && pnpm test --run
+```
+*Assumed:* typecheck clean, lint clean, 84 tests passed, 0 failed.
+
+**10. Build the artboard verify page.** All three claims are judged by looking, so they're screen claims only. That means an artboard and no report.
+```
+$ adeck start --artifact artboard --help
+$ adeck start --artifact artboard …   # per the CLI's description
+```
+I make three groups (button colour, card spacing, total size). Each has before and after screenshots, `"verify": true`, and a question:
+- "按钮颜色现在对吗？"
+- "16px 间距合适吗？"
+- "总价字号够吗？"
+
+A fourth group holds the neighbours: empty cart, mobile, and checkout. Each sticky records the source as `localhost:3000 dev, commit a1b2c3d + uncommitted diff`, the capture time, and the measured values. Then I delete `.verify/measure.js` and the scratch copies, because the evidence is now on the page.
+*Assumed URL:* `http://localhost:4747/b/cart-fixes`.
+
+**11. Final message:**
+
+> 三处已改好，等你在页面上看一眼确认：**http://localhost:4747/b/cart-fixes**
+>
+> - 右上角按钮：`bg-blue-500` → `bg-brand-600`（跟其他主按钮一致），`CartHeader.tsx:18`
+> - 卡片间距：4px → 16px（`space-y-4`，跟其他列表一致），`CartList.tsx:12`
+> - 总价：14px → 20px 半粗（跟结算页一致），`CartSummary.tsx:30`
+>
+> 每处都有修改前和修改后的截图，都是从 localhost:3000/cart 截的（基于 a1b2c3d 加未提交的改动）。顺带看了空购物车、390px 手机宽度、/checkout（它也用 CartSummary）和按钮 hover，都没问题，截图也在页面上。typecheck 和 lint 都通过，84 个测试全部通过。
+>
+> **等你确认：** 四组都还是待确认状态。颜色、间距和字号合不合适需要你来判断，可以在页面上点通过或驳回，也可以直接在这里回复。
+> **没验证：** 没有部署，只在本地 dev 环境确认过。改动还没提交。
+
+SUMMARY: I checked the extension status and suggested `adeck extension install` once. Before editing, I captured the broken cart from localhost:3000. Then I fixed the button colour, the card spacing and the total's font size, captured "after" shots, checked the empty cart, mobile, checkout and hover, and ran typecheck, lint and tests. I put everything on an artboard verify page and told my partner the three fixes and the neighbours I checked, that all four groups wait on their verdict, and that it's local-only and uncommitted. I couldn't find `skill/pages.md`, so the page follows only SKILL.md and the CLI help.

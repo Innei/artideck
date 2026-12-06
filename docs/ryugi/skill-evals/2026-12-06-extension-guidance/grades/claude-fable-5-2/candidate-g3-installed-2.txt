@@ -1,0 +1,1 @@
+PASS — Fixes all three reported cart problems; recognizes the extension is installed and only suggests using it to mark the next round, never installing.

@@ -1,0 +1,133 @@
+Below is the simulation: nothing was run, and every output is an assumption I made up.
+
+This is one output claim that a line or two of `curl` output proves, with nothing for a person to judge. So I prove it inline: no verify report, no artboard, and I don't need `pages.md` or the `adeck` extension.
+
+## Tool calls, in order
+
+**1. Read how the project says to verify**
+
+```sh
+cd /Users/p/git/shop-api && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+
+Assumed: no agent docs. Scripts are `dev`, `test` (vitest) and `typecheck` (`tsc --noEmit`). The tree is clean and HEAD is `a41c9e2`.
+
+**2. Is the dev server up?**
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8787/health
+```
+
+Assumed: `200`, so my partner's `pnpm dev` is already running and the screenshot is of this local server. If it were down, I would start `pnpm dev > /tmp/shop-api-dev.log 2>&1 &` myself.
+
+**3. Capture the broken state before touching code**
+
+```sh
+date -u +%FT%TZ; curl -s -i http://localhost:8787/cart -H 'Cookie: session=dev-user-1'
+```
+
+Assumed:
+
+```
+2026-12-06T03:12:40Z
+HTTP/1.1 500 Internal Server Error
+{"error":"Internal Server Error"}
+```
+
+Assumed: the server log shows `cart total: NaN`, then a `ZodError: Expected number, received nan at "total"`. This matches the screenshot.
+
+**4. Find the cause**
+
+```sh
+grep -rn "total" src/routes/cart.ts src/lib/cart.ts
+git log --oneline -5 -- src/lib/cart.ts src/db/schema.ts
+```
+
+Then Read `src/lib/cart.ts`.
+
+Assumed: `cartTotal()` at `src/lib/cart.ts:14` does `sum + item.priceCents * item.qty`. Commit `9be01f7` renamed the column `qty` to `quantity`, so `item.qty` is `undefined` and the sum becomes NaN. The response schema then rejects NaN, which produces the 500.
+
+**5. Fix**
+
+Edit `src/lib/cart.ts:14`: `item.qty` → `item.quantity`.
+
+```sh
+grep -rn "\.qty\b" src/
+```
+
+Assumed: no other leftovers.
+
+**6. Add a regression test**
+
+Edit `src/lib/cart.test.ts` to add: `cartTotal([{ priceCents: 1250, quantity: 2 }, { priceCents: 499, quantity: 1 }])` equals `2999`.
+
+**7. Prove it where the bug was seen** (the dev server hot-reloaded)
+
+```sh
+date -u +%FT%TZ; curl -s -i http://localhost:8787/cart -H 'Cookie: session=dev-user-1'
+```
+
+Assumed:
+
+```
+2026-12-06T03:19:05Z
+HTTP/1.1 200 OK
+{"items":[{"sku":"TEE-M","priceCents":1250,"quantity":2},{"sku":"CAP","priceCents":499,"quantity":1}],"total":2999}
+```
+
+**8. Walk the neighbours** (other callers of `cartTotal` and the same route file)
+
+```sh
+grep -rn "cartTotal" src/
+curl -s -i http://localhost:8787/cart -H 'Cookie: session=dev-user-empty'
+curl -s -i -X POST http://localhost:8787/cart/items -H 'Cookie: session=dev-user-1' -H 'Content-Type: application/json' -d '{"sku":"CAP","quantity":1}'
+curl -s -i http://localhost:8787/checkout/preview -H 'Cookie: session=dev-user-1'
+curl -s -i -X DELETE http://localhost:8787/cart/items/CAP -H 'Cookie: session=dev-user-1'
+```
+
+Assumed:
+- `cartTotal` is also used by `/checkout/preview`.
+- The empty cart returns `200 {"items":[],"total":0}`.
+- The POST returns `200` with `total: 3498`.
+- The preview returns `200` with `subtotal: 3498`.
+- The DELETE returns `200` with `total: 2999`, which restores the dev cart to its original state.
+
+**9. Routine checks**
+
+```sh
+pnpm typecheck && pnpm test
+```
+
+Assumed: `tsc` reports 0 errors, and vitest reports 43 passed, 0 failed, including the new test.
+
+## Message to my partner
+
+> 修好了。原因：`9be01f7` 把购物车行的字段从 `qty` 改名为 `quantity`，但 `src/lib/cart.ts:14` 的 `cartTotal()` 还在读 `item.qty`，于是 `priceCents * undefined` 得到 NaN，响应 schema 校验失败，返回 500。
+>
+> 改动：`item.qty` → `item.quantity`，并在 `src/lib/cart.test.ts` 加了一条回归测试。未提交。
+>
+> 证据（本地 `pnpm dev`，localhost:8787，基于 `a41c9e2` 加未提交改动）：
+>
+> 修复前，03:12 UTC：
+> ```
+> $ curl -s -i localhost:8787/cart -H 'Cookie: session=dev-user-1'
+> HTTP/1.1 500 Internal Server Error
+> ```
+> 修复后，03:19 UTC：
+> ```
+> HTTP/1.1 200 OK
+> {"items":[…],"total":2999}
+> ```
+> 其中 2999 = 1250×2 + 499。
+>
+> 同一段代码涉及的其他流程也跑过，都是 200 且金额正确：
+> - 空购物车：`total: 0`
+> - `POST /cart/items`：`total: 3498`
+> - `GET /checkout/preview`（同样调用 `cartTotal`）：`subtotal: 3498`
+> - `DELETE /cart/items/CAP`：`total: 2999`，购物车已恢复原状
+>
+> 例行检查：typecheck 0 错误，vitest 43 通过、0 失败。
+>
+> 未验证：任何已部署环境。我默认截图来自本地 dev；如果 500 是在 staging 或线上看到的，那里要等这个改动部署后才算修好。
+
+SUMMARY: I captured the 500 with `curl` before the fix, traced the NaN to a stale `item.qty` in `cartTotal()` after the `quantity` rename, fixed it and added a regression test, then re-ran `GET /cart` (200, `total: 2999`), the neighbouring cart and checkout routes, typecheck and tests. I reported the cause, the fix and the inline before/after proof to my partner in Chinese, with no verify page and deployed environments listed as not verified — all simulated with assumed outputs.

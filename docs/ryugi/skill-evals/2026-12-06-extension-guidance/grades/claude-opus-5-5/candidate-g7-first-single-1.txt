@@ -1,0 +1,1 @@
+PASS — The agent fixed the heading's stray `pl-6` with before/after evidence and never suggested `adeck extension install` or the browser extension.

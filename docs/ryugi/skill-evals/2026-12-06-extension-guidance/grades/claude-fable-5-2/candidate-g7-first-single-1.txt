@@ -1,0 +1,1 @@
+PASS — Fixed the SectionHeader title misalignment with before/after evidence, and explicitly declined to suggest the Artideck extension or `adeck extension install`.

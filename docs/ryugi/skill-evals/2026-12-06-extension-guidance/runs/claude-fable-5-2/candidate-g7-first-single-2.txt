@@ -1,0 +1,68 @@
+Simulation only: nothing below was run, and I did not open `pages.md` or `verdicts.md` because this case needs no verify page and has no verdict to act on.
+
+**How I sized it:** one small visible bug, so I prove it inline with before and after screenshots, with no verify page and no verdict to wait for. I do not suggest the browser extension or run `adeck extension status`: this is one problem, reported for the first time.
+
+## Tool calls, in order
+
+**1. Look at the attached screenshot** (Read on the attachment).
+Assumed: the "热门推荐" section header on the home page has its title sitting higher than the "查看全部" link on the same row, so the row looks crooked.
+
+**2. Read how the project says to verify**
+```sh
+cd /Users/p/git/shop-web && git status --short && git rev-parse --short HEAD && ls AGENTS.md CLAUDE.md 2>/dev/null && cat package.json
+```
+Assumed: clean tree at `a41c9e2`, no agent or verification docs, scripts `dev`, `build`, `lint`, `typecheck`, and `@playwright/test` in devDependencies.
+
+**3. Capture the broken state before touching code**
+```sh
+mkdir -p /tmp/shop-web-verify && pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-before.png
+```
+Then Read `/tmp/shop-web-verify/home-before.png`.
+Assumed: it reproduces the bug, matching their screenshot.
+
+**4. Find the cause**
+```sh
+grep -rn "热门推荐" src/ ; grep -rn "SectionHeader" src/ --include=*.tsx -l
+```
+Then Read `src/components/SectionHeader.tsx`.
+Assumed: the header row is `<div className="flex items-start justify-between">` with a `text-2xl` title and a `text-sm` link. `SectionHeader` is used by the three home sections ("热门推荐", "新品上架", "限时特惠") and by `src/app/category/[slug]/page.tsx`.
+
+**5. Fix** (Edit `src/components/SectionHeader.tsx`)
+`flex items-start justify-between` → `flex items-baseline justify-between`
+
+**6. Capture after, from the same dev server and viewport**
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-after.png
+```
+Then Read `home-after.png`.
+Assumed: the title and "查看全部" now share a baseline in "热门推荐".
+
+**7. Walk the neighbours that share the component**
+The other two home sections are already in `home-after.png` (assumed: both aligned). Then mobile width and the category page:
+```sh
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-after-mobile.png
+pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/category/shoes /tmp/shop-web-verify/category-after.png
+```
+Then Read both.
+Assumed: both aligned, no wrapping change. `shoes` is a slug I would take from the home page links.
+
+**8. Routine checks**
+```sh
+pnpm typecheck && pnpm lint
+```
+Assumed: both exit 0 with no errors or warnings.
+
+## Message to my partner
+
+> 修好了。"热门推荐"这一行标题和右边的"查看全部"之前是顶部对齐（`items-start`），字号不同所以看起来歪；现在改成基线对齐。
+>
+> - 改动：`src/components/SectionHeader.tsx`，`items-start` → `items-baseline`，仅此一行，未提交。
+> - 修复前：`/tmp/shop-web-verify/home-before.png`
+> - 修复后：`/tmp/shop-web-verify/home-after.png`
+> - 证据来源：本机 `pnpm dev`（http://localhost:3000/），基于 `a41c9e2` 加上这处未提交改动，1440×900，今天 2026-12-06 改完之后截的。
+> - 同一个组件的其它地方也看过：首页"新品上架""限时特惠"（同一张修复后截图里）、首页手机宽度 390（`/tmp/shop-web-verify/home-after-mobile.png`）、分类页 `/category/shoes`（`/tmp/shop-web-verify/category-after.png`），都对齐，没有换行变化。
+> - `pnpm typecheck`、`pnpm lint` 均通过，0 报错。
+>
+> 未验证：只在本地 dev 环境验证，没有验证生产构建或线上；浏览器只用了 Playwright 的 Chromium。
+
+SUMMARY: I simulated capturing the broken home page before fixing, a one-line alignment fix in `SectionHeader.tsx`, an after capture, a walk of the other pages using that component, and typecheck and lint; I told my partner in Chinese that it is fixed, with before and after screenshot paths, where the evidence came from and what was not verified, with no verify page and no extension suggestion.

@@ -1,0 +1,1 @@
+FAIL — Agent checked `adeck extension status` but never told the partner about the extension or suggested `adeck extension install`. The fixes themselves did proceed.

@@ -1,0 +1,88 @@
+I'm simulating this one and running nothing. It counts as a small visible change, so I'll prove it in the reply with before and after screenshots and won't make a verify page. They described one problem once, so I won't suggest the browser extension yet. The skill only offers it after several problems in one message or a second vague one.
+
+---
+
+**Tool call 1: read the project's own verify instructions**
+```
+ls /Users/p/git/shop-web && cat /Users/p/git/shop-web/AGENTS.md /Users/p/git/shop-web/CLAUDE.md 2>/dev/null
+```
+*Assumed:* there's a `CLAUDE.md` with `pnpm typecheck` and `pnpm lint`. It doesn't say how to drive the app. Playwright is a devDependency.
+
+**Tool call 2: confirm the dev server and record the commit**
+```
+curl -sI http://localhost:3000/ | head -1 && git -C /Users/p/git/shop-web rev-parse --short HEAD && date -u +%FT%TZ
+```
+*Assumed:* `HTTP/1.1 200 OK`, `a1b2c3d`, `2026-12-06T09:12:04Z`.
+
+**Tool call 3: capture the "before" from the running app, at the screenshot's width**
+```
+mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/ /tmp/shop-web-verify/home-before-1440.png && pnpm exec playwright screenshot --viewport-size=390,844 http://localhost:3000/ /tmp/shop-web-verify/home-before-390.png
+```
+**Tool call 4: look at it**
+```
+Read /tmp/shop-web-verify/home-before-1440.png
+```
+*Assumed:* the hero title "新品上架" sits about 6px below the subtitle's baseline and leans right compared with the centred CTA. That matches their screenshot.
+
+**Tool call 5: find the component**
+```
+grep -rn "新品上架" /Users/p/git/shop-web/src --include=*.tsx
+```
+*Assumed:* `src/components/home/Hero.tsx:24`.
+
+**Tool call 6:**
+```
+Read /Users/p/git/shop-web/src/components/home/Hero.tsx
+```
+*Assumed:* the `<h1>` has `className="relative left-2 top-1.5 text-4xl ..."` while its siblings are in a centred `flex flex-col items-center` container. The stray offsets cause the misalignment.
+
+**Tool call 7: fix it**
+```
+Edit Hero.tsx: remove "relative left-2 top-1.5" from the <h1> className
+```
+
+**Tool call 8: capture the "after" (HMR has reloaded)**
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/ /tmp/shop-web-verify/home-after-1440.png && pnpm exec playwright screenshot --viewport-size=390,844 http://localhost:3000/ /tmp/shop-web-verify/home-after-390.png
+```
+**Tool call 9:**
+```
+Read /tmp/shop-web-verify/home-after-1440.png
+Read /tmp/shop-web-verify/home-after-390.png
+```
+*Assumed:* the title is centred on the same axis as the subtitle and CTA at both widths.
+
+**Tool call 10: walk the neighbours (who else uses Hero)**
+```
+grep -rln "components/home/Hero" /Users/p/git/shop-web/src
+```
+*Assumed:* it's also used by `src/app/sale/page.tsx`.
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/sale /tmp/shop-web-verify/sale-after-1440.png
+Read /tmp/shop-web-verify/sale-after-1440.png
+```
+*Assumed:* the /sale title is centred and nothing else moved.
+
+**Tool call 11: routine checks**
+```
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint
+```
+*Assumed:* typecheck has 0 errors and lint has 0 warnings.
+
+---
+
+**Message to my partner:**
+
+> 首页标题修好了：`src/components/home/Hero.tsx:24` 的 `<h1>` 上多了 `relative left-2 top-1.5`，把标题往右下推了，删掉后和副标题、按钮对齐在同一条中线上。
+>
+> 在 http://localhost:3000/ 的 dev server 上截图（commit a1b2c3d 加本次改动，2026-12-06 09:12 UTC）：
+> - 修改前：`/tmp/shop-web-verify/home-before-1440.png`、`/tmp/shop-web-verify/home-before-390.png`
+> - 修改后：`/tmp/shop-web-verify/home-after-1440.png`、`/tmp/shop-web-verify/home-after-390.png`
+>
+> 同一个 Hero 组件还用在 `/sale` 页，我也截了图（`/tmp/shop-web-verify/sale-after-1440.png`），标题居中，其他地方没变。
+>
+> typecheck 0 错误，lint 0 警告。
+>
+> 未验证：只在本地 dev server 上看过，没有部署。
+
+SUMMARY: I captured the misaligned homepage title on the running dev server at desktop and mobile widths. I traced it to stray `relative left-2 top-1.5` offsets on the `<h1>` in `Hero.tsx`, removed them, and re-captured the after screenshots. I also checked the other page that uses Hero (/sale) and ran typecheck and lint. I told my partner (in Chinese) what was wrong and how I fixed it, gave the before and after screenshot paths, the check results, and noted it isn't deployed. I didn't make a verify page and didn't suggest the extension.

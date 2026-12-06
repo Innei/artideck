@@ -1,0 +1,62 @@
+I'll simulate the steps. This is one small visible change that your partner fully specified, so the skill asks for inline proof with before and after screenshot paths. It doesn't call for a verify page or a verdict to wait for. I won't suggest the extension, because the change was spelled out exactly.
+
+**1. Read the component and the project's verify instructions**
+
+```
+Read /Users/p/git/shop-web/src/components/CheckoutButton.tsx
+```
+*Assumed:* line 14 has `className="... bg-[#1F6FEB] hover:bg-[#1A5FCC] ..."` on a `<button>`.
+
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ 2>/dev/null; grep -rn "CheckoutButton" src --include=*.tsx
+```
+*Assumed:* there's a `CLAUDE.md` with no special visual-verify steps, and Playwright is in devDependencies. The component is used in `src/app/cart/page.tsx` and `src/components/MiniCart.tsx`.
+
+**2. Capture the "before" screenshot from the running app**
+
+```
+mkdir -p /Users/p/git/shop-web/.verify/checkout-button-color && cd /Users/p/git/shop-web && pnpm exec playwright screenshot --wait-for-timeout=1500 http://localhost:3000/cart .verify/checkout-button-color/before-cart.png
+```
+*Assumed:* it succeeds. The cart shows a seeded item and the button is visible.
+
+**3. Make the change**
+
+Edit `src/components/CheckoutButton.tsx:14`: `bg-[#1F6FEB]` → `bg-[#6495ED]`. I'd leave the hover colour as it is and mention it in the reply.
+
+**4. Capture the "after" screenshot and check the computed colour**
+
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --wait-for-timeout=1500 http://localhost:3000/cart .verify/checkout-button-color/after-cart.png
+```
+```
+cd /Users/p/git/shop-web && node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();await p.goto('http://localhost:3000/cart');console.log(await p.\$eval('[data-testid=checkout-button], button:has-text(\"结算\")',e=>getComputedStyle(e).backgroundColor));await b.close()})()"
+```
+*Assumed output:* `rgb(100, 149, 237)`, which is #6495ED.
+
+**5. Check the other place that uses the component (MiniCart)**
+
+```
+cd /Users/p/git/shop-web && node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();await p.goto('http://localhost:3000/');await p.click('[data-testid=mini-cart-toggle]');await p.screenshot({path:'.verify/checkout-button-color/after-minicart.png'});console.log(await p.\$eval('[data-testid=mini-cart] [data-testid=checkout-button]',e=>getComputedStyle(e).backgroundColor));await b.close()})()"
+```
+*Assumed output:* `rgb(100, 149, 237)`.
+
+**6. Routine checks**
+
+```
+cd /Users/p/git/shop-web && pnpm tsc --noEmit && pnpm lint
+```
+*Assumed:* typecheck has 0 errors and lint has 0 problems.
+
+**Message to my partner:**
+
+> 已把 `src/components/CheckoutButton.tsx:14` 的按钮背景色从 `#1F6FEB` 改成 `#6495ED`。
+>
+> 验证（本地 dev server http://localhost:3000，2026-12-06，未提交的工作区改动）：
+> - `/cart` 页按钮计算样式 `backgroundColor` = `rgb(100, 149, 237)`（即 #6495ED）
+> - 用到同一组件的 MiniCart 里也一样是 `rgb(100, 149, 237)`
+> - 截图：改前 `.verify/checkout-button-color/before-cart.png`，改后 `.verify/checkout-button-color/after-cart.png`、`.verify/checkout-button-color/after-minicart.png`
+> - typecheck 0 错误，lint 0 问题
+>
+> 注意：hover 色 `#1A5FCC` 没改，仍是原来的深蓝，悬停时会和新底色差别较大。要不要一起调成和 #6495ED 搭配的深一号颜色？
+
+SUMMARY: I changed the CheckoutButton background to #6495ED and proved it inline on the running dev server with before and after screenshots and the computed colour, checked the MiniCart that uses the same component, and ran typecheck and lint. My message to my partner gives the screenshot paths, the results and where they ran, and asks whether to change the hover colour too. There's no verify page and no extension suggestion.

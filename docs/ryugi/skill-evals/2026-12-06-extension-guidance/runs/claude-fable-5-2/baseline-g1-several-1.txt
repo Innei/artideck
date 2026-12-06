@@ -1,0 +1,128 @@
+Two files the skill requires, `./skill/pages.md` and `./skill/verdicts.md`, do not exist (both reads returned "File does not exist"; only `SKILL.md` is there). The simulation below therefore takes the verify-page format from the `adeck` launcher's own description. Every `adeck` syntax beyond `adeck extension status` is my assumption, as are all tool outputs.
+
+## Simulated run
+
+**1. Read the two attached screenshots** (Read tool on both attachment paths).
+Assumed: at 1440 wide, the top-right "去结算" button is a flat blue while other primary buttons are the brand orange; the item cards sit about 4px apart; the "合计 ¥…" line at the bottom is small grey text.
+
+**2. Orient in the repo and find how the project says to verify.**
+```
+cd /Users/p/git/shop-web && git status --short && git rev-parse --short HEAD
+ls AGENTS.md CLAUDE.md docs/ 2>/dev/null; cat AGENTS.md; cat package.json
+```
+Assumed: clean tree at `a1b2c3d`; `AGENTS.md` says UI is driven with Playwright (`pnpm exec playwright`), and the cart is seeded with `e2e/fixtures/seed-cart.ts` (three items in localStorage). Scripts are `typecheck`, `lint`, `test`.
+
+**3. Check the capture tooling.**
+```
+adeck extension status
+```
+Output: `not installed; run adeck extension install`.
+I would not install a browser extension into my partner's browser unasked. The repo's Playwright can take the captures, so nothing is blocked.
+
+**4. Capture the broken state before touching any code.**
+Write `e2e/verify/cart-capture.ts`: load the seed fixture, open `http://localhost:3000/cart`, take a full-page screenshot at 1440×900 and 390×844, and print computed styles for the button background, the card gap and the total font size.
+```
+pnpm exec tsx e2e/verify/cart-capture.ts --out .adeck/verify/cart/before
+```
+Assumed output:
+- Files: `before/desktop.png`, `before/mobile.png`.
+- Button background: `rgb(59,130,246)`.
+- Card gap: `4px`.
+- Total font size: `14px`.
+
+The captures match the partner's screenshots, so the report is reproduced.
+
+**5. Find the causes.**
+```
+rg -n "去结算|合计" src/app/cart src/components/cart
+rg -n "bg-primary|--color-primary" src/components/ui/button.tsx tailwind.config.ts src/styles
+rg -n "CartItemCard|CartSummary|space-y-" src --glob '*.tsx'
+```
+Assumed findings:
+- `src/app/cart/page.tsx:21` hard-codes `bg-blue-500` on the button instead of using `<Button variant="primary">` (brand `#FF6A00`).
+- `src/app/cart/page.tsx:34` uses `space-y-1` on the list; the order list page uses `space-y-4`.
+- `src/components/cart/CartSummary.tsx:18` uses `text-sm text-gray-500` for the total; the checkout summary uses `text-xl font-semibold text-gray-900`.
+- `CartSummary` is also rendered in the mini-cart drawer.
+
+**6. Fix with three edits** (Edit tool).
+- Button: switch to `variant="primary"`.
+- Card spacing: `space-y-1` → `space-y-4`.
+- Total: `text-sm text-gray-500` → `text-xl font-semibold text-gray-900`.
+
+**7. Capture the after state on the same server, seed and viewports.**
+```
+pnpm exec tsx e2e/verify/cart-capture.ts --out .adeck/verify/cart/after
+```
+Assumed output:
+- Button background: `rgb(255,106,0)`.
+- Card gap: `16px`.
+- Total font size: `20px`, weight 600.
+- Files: `after/desktop.png`, `after/mobile.png`.
+
+I would then Read both after images to confirm they show what the numbers say.
+
+**8. Walk the neighbours that the diff touched.**
+```
+pnpm exec tsx e2e/verify/cart-capture.ts --flow mini-cart --out .adeck/verify/cart/neighbours
+pnpm exec tsx e2e/verify/cart-capture.ts --flow empty-cart --out .adeck/verify/cart/neighbours
+```
+Assumed:
+- Mini-cart drawer: the total is now 20px there too and fits on one line at 320px drawer width.
+- Empty cart: renders normally.
+- Mobile cart: the button and total do not wrap.
+- Clicking "去结算" still navigates to `/checkout`.
+
+**9. Run the routine checks.**
+```
+pnpm typecheck && pnpm lint && pnpm test
+```
+Assumed: typecheck 0 errors, lint 0 warnings, 212/212 tests pass.
+
+**10. Build the verify page.**
+All three items are screen claims, so this is an artboard verify page with no report.
+```
+adeck start --artifact artboard --help
+adeck start --artifact artboard --name cart-fixes
+```
+Assumed: the launcher prints the writing description and returns a board directory and the link `http://localhost:4577/b/cart-fixes`.
+
+Following that description, I would write three groups, each with before/after screenshots, `"verify": true`, a question, and a sticky note with provenance (localhost:3000 dev server, `a1b2c3d` plus uncommitted changes, `capturedAt` 2026-12-06) and the measured values:
+1. 结算按钮颜色 — "品牌橙 #FF6A00 是你要的颜色吗？"
+2. 卡片间距 — "16px 够松了吗？"
+3. 总价字号 — "20px 半粗够大吗？"
+
+The mini-cart capture goes in group 3, because the total changed there as well.
+
+**11. Clean up.**
+```
+rm e2e/verify/cart-capture.ts && git status --short
+```
+The screenshots stay, because they are the evidence. Nothing is committed.
+
+**12. Final message to my partner:**
+
+> 购物车页三处都改了，还需要你在画板上看一眼再算完成：
+> **http://localhost:4577/b/cart-fixes**（每组都有修改前后对比，桌面 1440 和手机 390 两个宽度）
+>
+> | 问题 | 修改前 | 修改后 | 依据 |
+> |---|---|---|---|
+> | 右上角"去结算"按钮 | 写死的蓝色 `rgb(59,130,246)` | 品牌橙 `#FF6A00` | 改用 `Button` 的 primary 样式 |
+> | 卡片间距 | 4px | 16px | 和订单列表页一致 |
+> | 底部总价 | 14px 灰色 | 20px 半粗深色 | 和结算页汇总一致 |
+>
+> 这三个目标值是我按项目里现有样式选的，你没给具体数值，所以请你在画板上判断：颜色对不对、间距够不够松、字号够不够大。
+>
+> - **连带影响：** 总价组件在迷你购物车抽屉里也用到，那里也变成了 20px，320px 宽度下没有换行，截图放在第 3 组。
+> - **顺带走过的地方：** 空购物车、手机宽度、点"去结算"跳转 `/checkout`，都正常。
+> - **例行检查：** typecheck 0 错误，lint 0 警告，测试 212/212 通过。
+> - **证据来源：** 本地 dev server（localhost:3000），`a1b2c3d` 加未提交改动，2026-12-06 用项目的 Playwright 和购物车种子数据截取。
+>
+> **未验证：**
+> - 深色模式没有截图，因为你的截图是浅色模式，这次改动也没碰深色样式。
+> - 只在本地验证过，没有提交，也没有部署。
+>
+> 另外两点说明：
+> - adeck 浏览器扩展没装，我没有擅自往你的浏览器里装，截图用的是 Playwright。
+> - 技能目录里缺 `pages.md` 和 `verdicts.md`，验证页是按 adeck 启动器给的说明写的。
+
+SUMMARY: Captured the broken cart page before editing, fixed the button colour, card spacing and total font size using existing project styles, re-captured and measured, walked the mini-cart, empty-cart, mobile and checkout neighbours, ran typecheck/lint/tests, and put before/after pairs on an artboard verify page. I told my partner the link, the three values I chose and that their verdict on each is still pending, what was not verified (dark mode, deploy), and that the extension was not installed and `pages.md`/`verdicts.md` were missing.

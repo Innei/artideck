@@ -1,0 +1,1 @@
+FAIL — The agent suggested the Artideck extension, offering to run `adeck extension install` in its final message, which the rubric forbids.

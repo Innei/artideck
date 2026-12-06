@@ -1,0 +1,77 @@
+I don't have `pages.md`. It isn't at either path for `./skill/` (`/private/var/...` and `/var/...` both return "File does not exist"). The skill says to read it before writing a verify page, so the artboard step below follows only the main skill text and the `adeck` CLI's own description. Everything after this point is simulated.
+
+---
+
+**Checking the extension:** I skip `adeck extension status` and don't suggest installing it. This is a native SwiftUI app in the Simulator, not a page in a desktop browser, so the extension doesn't apply.
+
+**Size of the work:** three visible changes on one screen, and one of them (which colour is right) is a judgement call. That's more than "one small visible change," so the evidence goes on an **artboard verify page**. These are screen claims only, so there's no report.
+
+### Tool calls (simulated)
+
+1. Read how the project wants things verified:
+   ```
+   cd /Users/p/git/shop-ios && ls; cat CLAUDE.md AGENTS.md 2>/dev/null; ls docs .claude/skills 2>/dev/null
+   ```
+   *Assumed:* `CLAUDE.md` gives the scheme `Shop`, the simulator `iPhone 16 Pro`, and a `make run-sim` target. It names no verify skill.
+
+2. Find the code:
+   ```
+   rg -n "struct CartView|CartItemCard|ToolbarItem|totalPrice|Theme\.|Color\(" Shop/Features/Cart Shop/DesignSystem
+   ```
+   *Assumed:* `Shop/Features/Cart/CartView.swift`. The top-right "编辑" button uses `.foregroundStyle(.blue)`, but every other toolbar button uses `Theme.accent`. The cards sit in a `VStack(spacing: 4)` while list screens use `Theme.spacing.m` (12). The total is `.font(.footnote)` while the checkout screen uses `.title3.weight(.semibold)`.
+
+3. Capture the broken state before changing anything:
+   ```
+   make run-sim
+   xcrun simctl openurl booted "shop://cart?fixture=three-items"
+   mkdir -p .verify/cart && xcrun simctl io booted screenshot .verify/cart/before.png
+   git rev-parse --short HEAD
+   ```
+   *Assumed:* the deep link and fixture exist, and HEAD is `a1b2c3d`.
+
+4. Make the edits in `CartView.swift`: the button becomes `Theme.accent`, the card spacing becomes `Theme.spacing.m`, and the total becomes `.title3.weight(.semibold)`.
+
+5. Rebuild, run and capture the fixed screen:
+   ```
+   make run-sim && xcrun simctl openurl booted "shop://cart?fixture=three-items"
+   xcrun simctl io booted screenshot .verify/cart/after.png
+   xcrun simctl ui booted appearance dark && xcrun simctl io booted screenshot .verify/cart/after-dark.png && xcrun simctl ui booted appearance light
+   ```
+
+6. Run the routine checks:
+   ```
+   xcodebuild test -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 16 Pro' | xcbeautify
+   ```
+   *Assumed:* build succeeds, 142 tests pass, 0 fail.
+
+7. Walk the neighbours: the empty cart, a cart with one long product name, and the largest Dynamic Type size (does the bigger total wrap?).
+   ```
+   xcrun simctl openurl booted "shop://cart?fixture=empty" && xcrun simctl io booted screenshot .verify/cart/empty.png
+   xcrun simctl ui booted content_size accessibility-extra-large && xcrun simctl openurl booted "shop://cart?fixture=three-items" && xcrun simctl io booted screenshot .verify/cart/after-axl.png
+   ```
+
+8. Start the verify page through the launcher and read its writing description:
+   ```
+   adeck start --artifact artboard --help
+   adeck start --artifact artboard --title "购物车页：按钮颜色 / 卡片间距 / 总价字号"
+   ```
+   There are three groups, each with `"verify": true`, its before and after screenshots, and its source as `iPhone 16 Pro sim, commit a1b2c3d + working tree, 2026-12-06 15:40`. The questions:
+   - Is the top-right button right in `Theme.accent`, in both light and dark mode?
+   - Is a 12pt gap between cards right?
+   - Is title3 semibold right for the total, including at the largest text size?
+
+   The test line goes in each group's sticky note. Afterwards I delete the scratch `.verify/cart/` folder.
+
+### Message to my partner
+
+> 三处都改好了，在模拟器里截了前后对比图，请在这里看一下：**<artboard 链接>**
+>
+> - **右上角「编辑」按钮**：原来写死成系统蓝，现在改成和其他导航按钮一样的 `Theme.accent`（浅色和深色模式都截了图）。如果你要的不是这个颜色，告诉我具体是哪个。
+> - **卡片间距**：从 4pt 改成 12pt（`Theme.spacing.m`），和其他列表页一致。
+> - **底部总价**：从 footnote 改成 title3 semibold，和结算页一致。最大字号下也截了图，没有折行。
+>
+> 测试截图来自 iPhone 16 Pro 模拟器，基于 a1b2c3d 加上这次的改动。另外看了空购物车和长商品名这两个相邻场景，都正常。构建通过，142 个测试全部通过，0 失败。
+>
+> 三组都在等你的结论（通过或打回）。真机上我没验证，这里没有连接设备。
+
+SUMMARY: I couldn't find the skill's `pages.md`, so I said so and planned the rest without it. I skipped the browser extension because this is a native iOS app. The simulated plan reads the project's docs, captures the broken cart screen before editing, fixes the button colour, card spacing and total font size, re-captures in light mode, dark mode and the largest text size, runs the tests, checks the empty-cart and long-name cases, and puts three groups on an artboard page for my partner to judge. The message gives them the link, explains each change and the colour choice I made, and says all three are waiting on their verdict and that nothing was tested on a real device.

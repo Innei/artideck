@@ -1,0 +1,124 @@
+**Note before starting:** the skill says to read `pages.md` (and later `verdicts.md`) in `./skill/`. I tried both, and they do not exist; only `SKILL.md` is there. So the page format below comes from what the `adeck` launcher prints, which I have had to assume.
+
+**Sizing:** three visible changes on one screen, each a judgement about look, so this is an artboard verify page with no report. I never run `adeck extension status`: that is a browser extension, and the Simulator is captured with `simctl`.
+
+Everything below is simulated; nothing was run.
+
+## 1. Orient
+
+```sh
+cd /Users/p/git/shop-ios && git status --short && git rev-parse --short HEAD
+cat CLAUDE.md AGENTS.md 2>/dev/null; ls docs 2>/dev/null
+grep -rn "Cart" --include="*.swift" -l Shop/ | head -30
+xcrun simctl list devices booted
+```
+
+*Assumed:*
+- Clean tree at `a41c9e2`.
+- `CLAUDE.md` says to build scheme `Shop`, that the launch argument `-seedCart 3` fills the cart with fixtures, and that `shop://cart` deep-links to the cart.
+- The booted device is iPhone 16, iOS 18.2, the same one as in their screenshots.
+- Relevant files are `Shop/Cart/CartView.swift`, `Shop/Cart/CartItemCard.swift`, `Shop/Cart/CartTotalBar.swift` and `Shop/DesignSystem/Theme.swift`.
+
+I then Read the two attached screenshots and those four files.
+
+*Assumed findings:*
+- `CartView.swift:41` — the toolbar "编辑" button has `.tint(.blue)`; every other screen uses `Theme.Color.brand` (orange).
+- `CartView.swift:58` — `LazyVStack(spacing: 4)`; other lists use `Theme.Spacing.m` (12).
+- `CartTotalBar.swift:23` — the total uses `.font(.footnote)` (13pt).
+
+## 2. Start the artboard and capture "before" on the unfixed build
+
+```sh
+adeck start --artifact artboard
+```
+
+*Assumed:* it prints a directory `/Users/p/git/shop-ios/.adeck/artboards/cart-fixes/`, a link `http://localhost:4319/a/cart-fixes`, and the writing description (a `page.json` with groups, each with images, `capturedAt`, a sticky, and `"verify": true` plus a question). I follow that description exactly.
+
+```sh
+A=/Users/p/git/shop-ios/.adeck/artboards/cart-fixes
+xcodebuild -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath build build | tail -3
+xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Shop.app
+xcrun simctl launch booted dev.shop.ios -seedCart 3 && xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot $A/cart-before.png
+```
+
+*Assumed:* `BUILD SUCCEEDED`. I Read `cart-before.png` and it shows the same three problems as their screenshots: blue button, 4pt gaps, small total.
+
+## 3. Fix (three edits)
+
+- `CartView.swift:41` — `.tint(.blue)` → `.tint(Theme.Color.brand)`
+- `CartView.swift:58` — `spacing: 4` → `spacing: Theme.Spacing.m`
+- `CartTotalBar.swift:23` — `.font(.footnote)` → `.font(.title3.weight(.semibold))`
+
+## 4. Rebuild, routine checks, capture "after"
+
+```sh
+xcodebuild -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 16' -derivedDataPath build test | tail -5
+xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Shop.app
+xcrun simctl terminate booted dev.shop.ios; xcrun simctl launch booted dev.shop.ios -seedCart 3 && xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot $A/cart-after.png
+```
+
+*Assumed:* `Executed 212 tests, with 0 failures`, `TEST SUCCEEDED`. I Read `cart-after.png`: orange button, 12pt gaps, larger total, nothing clipped.
+
+## 5. Walk the neighbours (same screen and components only)
+
+```sh
+grep -rn "CartTotalBar\|CartItemCard" --include="*.swift" Shop/ | grep -v "^Shop/Cart/"
+```
+
+*Assumed:* `CartTotalBar` is also used in `CheckoutView.swift`; `CartItemCard` is used only in the cart.
+
+```sh
+xcrun simctl ui booted appearance dark && sleep 1 && xcrun simctl io booted screenshot $A/cart-after-dark.png
+xcrun simctl ui booted appearance light
+xcrun simctl ui booted content_size accessibility-extra-large && sleep 1 && xcrun simctl io booted screenshot $A/cart-after-xl-type.png
+xcrun simctl ui booted content_size large
+xcrun simctl terminate booted dev.shop.ios; xcrun simctl launch booted dev.shop.ios -seedCart 0 && xcrun simctl openurl booted shop://cart
+sleep 2 && xcrun simctl io booted screenshot $A/cart-after-empty.png
+xcrun simctl terminate booted dev.shop.ios; xcrun simctl launch booted dev.shop.ios -seedCart 3 && xcrun simctl openurl booted shop://checkout
+sleep 2 && xcrun simctl io booted screenshot $A/checkout-after.png
+```
+
+I Read all four.
+
+*Assumed:* dark mode and the empty cart are fine. At extra-large type the total wraps to two lines but is not clipped. The checkout total has also grown, because it shares `CartTotalBar`; they did not ask for that, so it goes on the page as a call for them to judge.
+
+## 6. Write the verify page
+
+Write `$A/page.json` per the launcher's description, with four groups. Each is `"verify": true`, `capturedAt: 2026-12-06`, and its sticky reads "iPhone 16 Simulator, iOS 18.2, Debug build of a41c9e2 + uncommitted changes".
+
+1. **Top-right button colour** — `cart-before.png` / `cart-after.png`, plus `cart-after-dark.png`. Sticky: `.blue` → `Theme.Color.brand`. Question: "按钮改成了品牌橙色，是你要的颜色吗？"
+2. **Card spacing** — before / after, plus `cart-after-empty.png`. Sticky: 4pt → 12pt (`Theme.Spacing.m`). Question: "卡片间距 12pt 够松吗？"
+3. **Total font size** — before / after, plus `cart-after-xl-type.png`. Sticky: 13pt footnote → 20pt semibold; wraps to two lines at the largest accessibility size. Question: "总价字号现在合适吗？"
+4. **Checkout page, also affected** — `checkout-after.png`. Sticky: shares `CartTotalBar`, so its total grew too. Question: "结算页总价也跟着变大了，保留还是只改购物车？"
+
+```sh
+git -C /Users/p/git/shop-ios status --short
+```
+
+*Assumed:* the three edited Swift files plus `.adeck/`. Nothing is committed.
+
+## 7. Message to my partner
+
+> 购物车页的三处都改了，等你在验证页上看一眼：**http://localhost:4319/a/cart-fixes**
+>
+> 改之前我先在 iPhone 16 模拟器（iOS 18.2，a41c9e2）上截了「修复前」，改完重新构建后截了「修复后」，都在页面上。
+>
+> | 问题 | 改动 | 需要你判断 |
+> |---|---|---|
+> | 右上角按钮颜色 | 写死的 `.blue` → `Theme.Color.brand`（橙色，和其他页面一致），`CartView.swift:41` | 这是不是你要的颜色 |
+> | 卡片太挤 | 间距 4pt → 12pt（`Theme.Spacing.m`），`CartView.swift:58` | 12pt 够不够松 |
+> | 总价字号太小 | 13pt footnote → 20pt semibold，`CartTotalBar.swift:23` | 大小是否合适 |
+>
+> 还有一处需要你决定：结算页共用 `CartTotalBar`，它的总价也跟着变大了（页面第 4 组）。你没提这个页面，要保留还是只改购物车，你说了算。
+>
+> 顺带看过的：深色模式和空购物车正常；最大辅助字号下总价会折成两行，但没有被裁切。`xcodebuild test`：212 个测试，0 失败。
+>
+> **未验证：** 真机没跑，以上全部是模拟器 Debug 构建。改动还没提交。
+>
+> 另外，verifying 技能要求先读的 `pages.md` 和 `verdicts.md` 在技能目录里不存在，验证页是按 `adeck` 启动器输出的说明写的。
+>
+> 现在的状态：4 组都在等你的结论，通过或者告诉我要调成多少都行。
+
+SUMMARY: I captured a "before" of the cart in the Simulator, fixed the button tint, card spacing and total font size, rebuilt, ran the tests, captured "after" plus dark, large-type, empty-cart and checkout neighbours, and put it all on an artboard verify page (no report, no extension). I told my partner in Chinese what changed, sent the link, said four groups await their verdict (including the checkout side-effect), and flagged that real-device checks were not done and that `pages.md`/`verdicts.md` are missing from the skill.

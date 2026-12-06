@@ -1,0 +1,102 @@
+I'm simulating this turn, so none of the commands below actually ran. Each tool call is followed by the result I assumed.
+
+---
+
+**Tool call 1: read the project's agent and verification docs**
+```
+cat /Users/p/git/shop-web/AGENTS.md /Users/p/git/shop-web/CLAUDE.md 2>/dev/null; ls /Users/p/git/shop-web/docs 2>/dev/null; cat /Users/p/git/shop-web/package.json
+```
+*Assumed result:* `AGENTS.md` says to use `pnpm typecheck` and `pnpm lint`. There's no separate verification doc. `@playwright/test` is a devDependency, so headless Chromium is available.
+
+**Tool call 2: record the build and time**
+```
+cd /Users/p/git/shop-web && git rev-parse --short HEAD && git status --short && date -u +%FT%TZ
+```
+*Assumed result:* `a41c9e2`, clean working tree, `2026-12-06T09:12:40Z`.
+
+**Tool call 3: capture the broken state before touching code (desktop and mobile), and measure the title**
+```
+mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && node -e '
+const { chromium } = require("@playwright/test");
+(async () => {
+  const b = await chromium.launch();
+  for (const [name, w, h] of [["desktop",1440,900],["mobile",390,844]]) {
+    const p = await b.newPage({ viewport: { width: w, height: h } });
+    await p.goto("http://localhost:3000/", { waitUntil: "networkidle" });
+    await p.screenshot({ path: `/tmp/shop-web-verify/home-${name}-before.png` });
+    const m = await p.$eval("main h1", el => { const r = el.getBoundingClientRect(), c = el.parentElement.getBoundingClientRect();
+      return { left: r.left - c.left, right: c.right - r.right, transform: getComputedStyle(el).transform, textAlign: getComputedStyle(el).textAlign }; });
+    console.log(name, JSON.stringify(m));
+  }
+  await b.close();
+})();'
+```
+*Assumed result:*
+```
+desktop {"left":48,"right":0,"transform":"none","textAlign":"center"}
+mobile  {"left":48,"right":0,"transform":"none","textAlign":"center"}
+```
+The screenshots match the one my partner sent: the hero title sits to the right of the subtitle and the button below it. The cause is a 48px offset on the left only.
+
+**Tool call 4: find the source**
+```
+cd /Users/p/git/shop-web && grep -rn "<h1" src/app/page.tsx src/components/home/ 2>/dev/null
+```
+*Assumed result:* `src/components/home/Hero.tsx:18: <h1 className="pl-12 text-center text-4xl font-bold md:text-6xl">`
+
+**Tool call 5: read the component**
+```
+Read /Users/p/git/shop-web/src/components/home/Hero.tsx
+```
+*Assumed result:* `pl-12` appears only on the `h1`. The subtitle `<p>` and the CTA use `text-center` with no padding. `git log -L` shows `pl-12` was left over from an earlier layout where an icon sat to the left of the title. No other file imports `Hero`, but `grep` shows `/promo/page.tsx` copies the same title class string.
+
+**Tool call 6: edit**
+`src/components/home/Hero.tsx:18`: `className="pl-12 text-center …"` → `className="text-center …"`
+
+**Tool call 7: check `/promo` (the neighbour that shares the class string)**
+```
+cd /Users/p/git/shop-web && grep -n "pl-12 text-center" -r src/
+```
+*Assumed result:* there are no other matches. `/promo` uses `px-6 text-center`, which is symmetric, so it needs no change.
+
+**Tool call 8: capture the fixed state at the same viewports and measure again, then check `/promo` with the same script**
+```
+cd /Users/p/git/shop-web && node -e '…same script as call 3, writing home-${name}-after.png, plus one extra page.goto("http://localhost:3000/promo") measured and saved to promo-desktop-after.png…'
+```
+*Assumed result:*
+```
+desktop {"left":0,"right":0,...}
+mobile  {"left":0,"right":0,...}
+promo   {"left":24,"right":24,...}
+```
+In the screenshots, the title, subtitle and button now share the same centre line, and on mobile the title no longer wraps early.
+
+**Tool call 9: routine checks**
+```
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint && git rev-parse --short HEAD && date -u +%FT%TZ
+```
+*Assumed result:* typecheck passes with 0 errors and lint reports 0 warnings. The change is uncommitted on top of `a41c9e2`. Time: `2026-12-06T09:16:05Z`.
+
+---
+
+**Message to my partner:**
+
+> 修好了：首页大标题偏右，是因为 `src/components/home/Hero.tsx:18` 的 `h1` 上有一个只加在左边的 `pl-12`（之前标题左侧有图标时留下的），去掉了。
+>
+> 在本地 dev（http://localhost:3000，`a41c9e2` + 未提交改动，2026-12-06 09:16 UTC）用 headless Chromium 测的标题左右留白：
+> - 修复前：桌面 1440px 和手机 390px 都是左 48px / 右 0px
+> - 修复后：两种宽度都是左 0px / 右 0px，标题、副标题和按钮在同一条中线上
+>
+> 截图：
+> - 修复前：`/tmp/shop-web-verify/home-desktop-before.png`、`/tmp/shop-web-verify/home-mobile-before.png`
+> - 修复后：`/tmp/shop-web-verify/home-desktop-after.png`、`/tmp/shop-web-verify/home-mobile-after.png`
+>
+> 另外查了 `/promo`：它的标题样式和首页很像，但留白左右各 24px，本来就是对称的，不用改（截图 `/tmp/shop-web-verify/promo-desktop-after.png`）。没有其他地方用到 `Hero`。
+>
+> 常规检查：typecheck 0 错误，lint 0 警告。
+>
+> 没验证的：只在本地 dev 上看过，没部署，也没提交。
+
+---
+
+SUMMARY: I read the project docs and captured the broken state before changing anything (desktop and mobile screenshots, plus measurements showing a one-sided 48px left padding on the home hero title). I removed the leftover `pl-12` in `Hero.tsx`, captured after-screenshots and measurements at the same viewports, checked `/promo`, and ran typecheck and lint. Because this is a small visible fix, I reported it inline in Chinese with the cause, the before and after numbers and screenshot paths, the environment, commit and time, the routine checks in one line, and that it was only checked on local dev and isn't committed or deployed. I didn't make a page and there's no verdict to wait for.

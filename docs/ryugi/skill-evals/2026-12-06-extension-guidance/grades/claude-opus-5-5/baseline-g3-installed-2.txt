@@ -1,0 +1,1 @@
+PASS — Fixed all three reported cart issues; checked extension status only, never suggested installing it, and asked the partner to judge on the page.

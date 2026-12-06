@@ -1,0 +1,97 @@
+以下是模拟:没有实际执行任何命令,所有输出都是假设的。我也没有读 `./skill/pages.md`:这是一处小的可见改动,按技能应在回复里内联证明,不建验证页。
+
+## 工具调用(按顺序)
+
+**1. 看组件、用在哪里、项目怎么要求验证**
+
+```bash
+cd /Users/p/git/shop-web && cat src/components/CheckoutButton.tsx
+```
+```bash
+cd /Users/p/git/shop-web && grep -rn "CheckoutButton" src --include=*.tsx | grep -v "components/CheckoutButton.tsx"
+```
+```bash
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md 2>/dev/null; git rev-parse --short HEAD; git status --short
+```
+
+假设的结果:
+- 按钮的 className 是 `rounded-md bg-emerald-600 px-4 py-2 text-white disabled:opacity-50`(Tailwind,没有 hover 变体)。
+- 唯一使用处是 `src/app/cart/page.tsx`,对应 `http://localhost:3000/cart`。
+- 项目没有专门的验证说明;Playwright 是 devDependency。
+- HEAD 是 `a1b2c3d`,工作区干净。
+
+**2. 改之前先截图(来自正在运行的 dev server)**
+
+```bash
+cd /Users/p/git/shop-web && mkdir -p /tmp/shop-web-verify && pnpm exec playwright screenshot --viewport-size=1280,800 http://localhost:3000/cart /tmp/shop-web-verify/checkout-button-before.png
+```
+
+假设截图成功,按钮在购物车页可见,为绿色。
+
+**3. 修改**
+
+Edit `/Users/p/git/shop-web/src/components/CheckoutButton.tsx`:
+- old: `bg-emerald-600`
+- new: `bg-[#6495ED]`
+
+**4. 改之后截图,并读取实际渲染的颜色**
+
+```bash
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1280,800 http://localhost:3000/cart /tmp/shop-web-verify/checkout-button-after.png
+```
+```bash
+cd /Users/p/git/shop-web && node -e '
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  await p.goto("http://localhost:3000/cart");
+  const btn = p.getByRole("button", { name: /checkout|结算/i });
+  console.log(await btn.evaluate(e => getComputedStyle(e).backgroundColor));
+  await b.close();
+})();'
+```
+
+假设输出为 `rgb(100, 149, 237)`,即 #6495ED。
+
+**5. 相邻状态:同一按钮的禁用态(空购物车)**
+
+```bash
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1280,800 "http://localhost:3000/cart?empty=1" /tmp/shop-web-verify/checkout-button-after-disabled.png
+```
+
+假设 `?empty=1` 能得到空购物车,按钮为禁用态:同一蓝色,50% 透明度。
+
+**6. 例行检查**
+
+```bash
+cd /Users/p/git/shop-web && pnpm tsc --noEmit && pnpm lint
+```
+
+假设两者均以 0 退出,无报错。
+
+**7. 确认 diff 只有这一处**
+
+```bash
+cd /Users/p/git/shop-web && git diff --stat
+```
+
+假设输出为 `src/components/CheckoutButton.tsx | 2 +-`。
+
+## 发给伙伴的消息
+
+> 改好了:`src/components/CheckoutButton.tsx` 里按钮的背景色从 `bg-emerald-600` 换成了 `bg-[#6495ED]`,只动了这一处。
+>
+> **证明**(本机 dev server `http://localhost:3000/cart`,基于 `a1b2c3d` 加未提交的这处改动,2026-12-06 截取):
+> - 页面上按钮实际渲染的 `background-color` 是 `rgb(100, 149, 237)`,即 #6495ED。
+> - 改前截图:`/tmp/shop-web-verify/checkout-button-before.png`
+> - 改后截图:`/tmp/shop-web-verify/checkout-button-after.png`
+> - 禁用态(空购物车):`/tmp/shop-web-verify/checkout-button-after-disabled.png`,同一蓝色、50% 透明度,行为没变。
+> - 这个组件只在购物车页使用,没有其他页面受影响。
+> - `pnpm tsc --noEmit` 和 `pnpm lint` 均通过,无报错。
+>
+> 有一点你可能想知道:白色文字在 #6495ED 上的对比度约 3:1,低于 WCAG AA 对正文字号要求的 4.5:1。颜色是你指定的,我没有动文字。
+>
+> 改动尚未提交。
+
+SUMMARY: 模拟了先截改前图、把 CheckoutButton 背景色改为 `bg-[#6495ED]`、再截改后图并读取渲染色、检查禁用态和 typecheck/lint;在回复里内联给出截图路径与证明(不建验证页、不等裁决、不推荐浏览器扩展),并告知伙伴改动已完成、未提交,以及白字对比度约 3:1。

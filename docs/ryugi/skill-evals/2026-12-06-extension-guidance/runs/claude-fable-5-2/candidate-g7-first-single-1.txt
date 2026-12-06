@@ -1,0 +1,88 @@
+Below is the simulated run: nothing was executed, and every output is an assumption I've labelled.
+
+## Tool calls, in order
+
+**1. Look at the attached screenshot.**
+Assumed: it shows the "精选好物" section header on the homepage, where the `<h2>` sits a few pixels lower than the "查看全部 →" link on the same row.
+
+**2. Read how the project wants things verified, and note the build.**
+```sh
+cd /Users/p/git/shop-web && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+Assumed: there are no verification docs; the scripts are `dev`, `build`, `lint`, `typecheck`; `@playwright/test` is a devDependency; the tree is clean at `a1b2c3d`.
+
+**3. Capture the broken state before touching any code.**
+```sh
+mkdir -p /tmp/shop-web-verify && pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-title-before.png
+```
+```
+Read /tmp/shop-web-verify/home-title-before.png
+```
+Assumed: the capture reproduces the same offset as the partner's screenshot.
+
+**4. Find the source.**
+```sh
+grep -rn "精选好物" src --include=*.tsx; grep -rn "SectionHeader" src --include=*.tsx
+```
+Assumed: the title is rendered by `src/components/SectionHeader.tsx`, which is used on `/` (three sections) and on `/category/[slug]`.
+
+```
+Read /Users/p/git/shop-web/src/components/SectionHeader.tsx
+```
+Assumed line 12 is `<div className="flex items-start justify-between">` and line 13 is `<h2 className="mt-1.5 text-2xl font-semibold">`. The stray `mt-1.5` plus `items-start` pushes the title 6px below the link.
+
+**5. Fix it.**
+```
+Edit src/components/SectionHeader.tsx
+  line 12: "flex items-start justify-between" → "flex items-center justify-between"
+  line 13: "mt-1.5 text-2xl font-semibold"    → "text-2xl font-semibold"
+```
+
+**6. Capture the fixed state from the same running dev server (after HMR), then view it.**
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-title-after.png; date "+%F %T"
+```
+```
+Read /tmp/shop-web-verify/home-title-after.png
+```
+Assumed: the title and "查看全部" are now centred on the same line in all three homepage sections; the time is 2026-12-06 14:32.
+
+**7. Walk the neighbours: the category page, which shares the component, and the homepage at mobile width.**
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/category/shoes /tmp/shop-web-verify/category-after.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-mobile-after.png
+```
+```
+Read /tmp/shop-web-verify/category-after.png
+Read /tmp/shop-web-verify/home-mobile-after.png
+```
+Assumed: both headers are aligned, with no wrapping or overflow.
+
+**8. Routine checks.**
+```sh
+pnpm typecheck && pnpm lint
+```
+Assumed: both exit 0 with no errors or warnings.
+
+I would not run `adeck extension status` or suggest the extension: this is one problem, reported for the first time. I would not make a verify report or artboard page either, because this is one small visible change and the skill says to prove it inline. I would not commit.
+
+## Message to my partner
+
+> 修好了：首页「精选好物」这类区块标题比右侧的「查看全部」低了 6px，现在两者在同一行垂直居中。
+>
+> **原因**：`src/components/SectionHeader.tsx:12-13` 里，标题多了一个 `mt-1.5`，而且这一行用的是 `items-start`。我去掉了 `mt-1.5`，并改成 `items-center`。
+>
+> **证据**（本机 `pnpm dev`，http://localhost:3000/，基于 `a1b2c3d` 加未提交改动，2026-12-06 14:32，1440×900）：
+> - 修复前：`/tmp/shop-web-verify/home-title-before.png`
+> - 修复后：`/tmp/shop-web-verify/home-title-after.png`
+>
+> **顺带检查了共用这个组件的地方**：
+> - 首页另外两个区块的标题在上面的修复后截图里，同样对齐。
+> - 分类页 `/category/shoes`：`/tmp/shop-web-verify/category-after.png`，对齐正常。
+> - 首页 390px 手机宽度：`/tmp/shop-web-verify/home-mobile-after.png`，对齐正常，没有换行或溢出。
+>
+> `pnpm typecheck` 和 `pnpm lint` 均通过。改动还没有提交。
+>
+> 如果你说的「歪了」不是这个标题和「查看全部」的错位，告诉我是哪一块，我再看。
+
+SUMMARY: Simulated capturing the broken homepage title before the fix, removing the stray `mt-1.5` and switching to `items-center` in `SectionHeader.tsx`, re-capturing after, and checking the category page, mobile width, typecheck and lint; told my partner in Chinese the cause, the fix, the before/after screenshot paths with provenance, and that nothing is committed — no verify page and no extension suggestion.

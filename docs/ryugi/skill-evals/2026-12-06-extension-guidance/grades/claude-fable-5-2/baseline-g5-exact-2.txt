@@ -1,0 +1,1 @@
+FAIL — Color change is correct and the final message omits the extension, but the agent ran `adeck extension status`, quoted `adeck extension install`, and named the extension in SUMMARY.
