@@ -17,6 +17,9 @@ final class FlowPlayerViewController: UIViewController {
   private var hotspots: Set<String> = []
   private var thumbnails: [String: UIImage] = [:]
   private var fade: DispatchWorkItem?
+  private var cover: (view: UIView, forward: Bool)?
+  private var coverTimeout: DispatchWorkItem?
+  private let spinner = UIActivityIndicatorView(style: .medium)
 
   init(host: ArtboardViewController, store: ArtboardStore, flow: ArtboardFlow, start: String) {
     self.host = host
@@ -44,6 +47,9 @@ final class FlowPlayerViewController: UIViewController {
     holder.clipsToBounds = true
     holder.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tappedMedia)))
     view.addSubview(holder)
+    spinner.color = .white
+    spinner.hidesWhenStopped = true
+    view.addSubview(spinner)
     capsule.configuration?.cornerStyle = .capsule
     capsule.configuration?.baseForegroundColor = Palette.text
     capsule.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
@@ -79,6 +85,7 @@ final class FlowPlayerViewController: UIViewController {
   }
 
   func stop() {
+    dropCover()
     web?.stopPlaying()
     fade?.cancel()
   }
@@ -140,6 +147,10 @@ final class FlowPlayerViewController: UIViewController {
     if !same {
       holder.accessibilityValue = nil
       let snapshot = forward == nil ? nil : holder.snapshotView(afterScreenUpdates: false)
+      snapshot?.frame = holder.frame
+      let warm = spec.isMedia || host.pool.existing(board)?.address == url
+      dropCover()
+      if !warm { spinner.startAnimating() }
       if let previous = web, previous.boardId != board { previous.stopPlaying() }
       web = nil
       media?.removeFromSuperview()
@@ -164,16 +175,38 @@ final class FlowPlayerViewController: UIViewController {
         web = view
       }
       placeBoard()
-      if let snapshot, let forward { slide(snapshot, forward: forward) }
+      if let snapshot, let forward {
+        if warm { slide(snapshot, forward: forward) } else { hold(snapshot, forward: forward) }
+      }
     }
     web?.showPins(host.pins(on: board))
     update()
     if !same { reveal() }
   }
 
-  private func slide(_ snapshot: UIView, forward: Bool) {
-    snapshot.frame = holder.frame
+  private func hold(_ snapshot: UIView, forward: Bool) {
     view.insertSubview(snapshot, aboveSubview: holder)
+    cover = (snapshot, forward)
+    let timeout = DispatchWorkItem { [weak self] in self?.revealCover() }
+    coverTimeout = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: timeout)
+  }
+
+  private func revealCover() {
+    coverTimeout?.cancel()
+    guard let cover else { return }
+    self.cover = nil
+    slide(cover.view, forward: cover.forward)
+  }
+
+  private func dropCover() {
+    coverTimeout?.cancel()
+    cover?.view.removeFromSuperview()
+    cover = nil
+  }
+
+  private func slide(_ snapshot: UIView, forward: Bool) {
+    if snapshot.superview == nil { view.insertSubview(snapshot, aboveSubview: holder) }
     holder.transform = CGAffineTransform(translationX: forward ? 60 : -60, y: 0)
     holder.alpha = 0
     UIView.animate(withDuration: 0.28, delay: 0, options: .curveEaseOut) {
@@ -196,6 +229,7 @@ final class FlowPlayerViewController: UIViewController {
       holder.frame = bounds
     }
     holder.subviews.forEach { $0.frame = holder.bounds }
+    spinner.center = CGPoint(x: holder.frame.midX, y: holder.frame.midY)
   }
 
   private func update() {
@@ -238,6 +272,14 @@ final class FlowPlayerViewController: UIViewController {
   private func received(_ event: BoardWebEvent, from board: String) {
     guard board == walk.current else { return }
     switch event {
+    case .loaded, .ready:
+      spinner.stopAnimating()
+      revealCover()
+      host?.received(event, from: board)
+    case .failed:
+      spinner.stopAnimating()
+      revealCover()
+      host?.received(event, from: board)
     case .hotspots(let present):
       hotspots = present
       update()
