@@ -28,7 +28,7 @@ public struct LibraryLayout: Sendable {
   public init(items: [LibraryItem], space: Space, project: ProjectFilter? = nil, query: String = "") {
     let showsUnpublished = space.kind == .personal && space.paid
     let visible = items
-      .filter { $0.published || showsUnpublished }
+      .filter { $0.published || (showsUnpublished && $0.type == .document) }
       .sorted { $0.updatedAt > $1.updatedAt }
     projects = Self.counts(visible)
     let scoped = project.map { filter in visible.filter { ProjectFilter($0.project) == filter } } ?? visible

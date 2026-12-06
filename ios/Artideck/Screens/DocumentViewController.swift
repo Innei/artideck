@@ -64,7 +64,7 @@ final class DocumentViewController: UIViewController {
       navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: ArtifactMenu.make(link: link))
       return
     }
-    let capsule = LiveCapsule(link: link)
+    let capsule = LiveCapsule(link: link, published: artifact.published)
     let live = DocumentLive(link: link, token: token, contentBase: artifact.liveContentBase, documentView: documentView)
     live.onStatus = { [weak self] status in
       capsule.show(status)
@@ -104,8 +104,10 @@ final class DocumentViewController: UIViewController {
       config.button = button
       config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.live?.reconnect() }
       contentUnavailableConfiguration = config
-    case .connecting, .editing:
+    case .editing:
       contentUnavailableConfiguration = nil
+    case .connecting:
+      break
     }
   }
 

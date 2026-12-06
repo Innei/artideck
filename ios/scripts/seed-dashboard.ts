@@ -58,6 +58,7 @@ const ids = {
   hero: await publish(await create('html', { project: 'innei/artideck' }), 'Landing hero', { 'index.html': '<title>Landing hero</title><h1>Hero</h1>' }, { title: 'Landing hero' }),
   dashboard: await document('iOS dashboard', 'innei/ryugi-cloud', 'The signed-in library on the phone.'),
   draft: await create('document', { project: 'innei/artideck' }),
+  draftVerify: await create('verify', { project: 'innei/artideck' }),
   roadmap: await document('Team roadmap', 'acme/web', 'What the team ships next.', team),
 };
 console.log(JSON.stringify(ids));

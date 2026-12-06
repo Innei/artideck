@@ -73,20 +73,42 @@ final class DashboardUITests: XCTestCase {
 
   func testAnUnpublishedArtifactWhileTheComputerIsOffline() throws {
     let env = ProcessInfo.processInfo.environment
-    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"] else {
-      throw XCTSkip("needs E2E_ORIGIN and E2E_TOKEN from ios/scripts/seed-dashboard.ts run against a local Worker with no hub online")
+    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"], let id = env["E2E_DRAFT"] else {
+      throw XCTSkip("needs E2E_ORIGIN, E2E_TOKEN and E2E_DRAFT from ios/scripts/seed-dashboard.ts run against a local Worker with no hub online")
     }
     app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-dashboard.space.debug", ""]
     app.launchEnvironment = ["ARTIDECK_ORIGIN": origin, "ARTIDECK_TOKEN": token]
     app.launch()
 
-    let draft = app.staticTexts["Unpublished"]
+    let draft = app.descendants(matching: .any)["library.row.\(id)"]
     XCTAssertTrue(draft.waitForExistence(timeout: 20))
     draft.tap()
     XCTAssertTrue(app.staticTexts["Not published yet"].waitForExistence(timeout: 30), "an unpublished document says why it is empty")
     XCTAssertTrue(app.buttons["Try again"].exists)
     shot("u1-unpublished-offline")
+    app.buttons["live.capsule"].tap()
+    if !app.buttons["Open in Safari"].waitForExistence(timeout: 3) { app.buttons["live.capsule"].tap() }
+    XCTAssertTrue(app.buttons["Open in Safari"].waitForExistence(timeout: 5))
+    XCTAssertFalse(
+      app.staticTexts["The computer is offline. You are reading the published version."].exists,
+      "the live menu does not promise a published version that does not exist"
+    )
+    shot("u2-unpublished-capsule")
+  }
+
+  func testAnUnpublishedVerifyReportIsNotListed() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"], let draft = env["E2E_DRAFT"], let verify = env["E2E_DRAFT_VERIFY"] else {
+      throw XCTSkip("needs E2E_ORIGIN, E2E_TOKEN, E2E_DRAFT and E2E_DRAFT_VERIFY from ios/scripts/seed-dashboard.ts")
+    }
+    app = XCUIApplication()
+    app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-dashboard.space.debug", ""]
+    app.launchEnvironment = ["ARTIDECK_ORIGIN": origin, "ARTIDECK_TOKEN": token]
+    app.launch()
+
+    XCTAssertTrue(app.descendants(matching: .any)["library.row.\(draft)"].waitForExistence(timeout: 20))
+    XCTAssertFalse(app.descendants(matching: .any)["library.row.\(verify)"].exists, "only unpublished documents can be opened from the phone")
   }
 
   private func shot(_ name: String) {

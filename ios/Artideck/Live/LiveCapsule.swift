@@ -7,9 +7,11 @@ final class LiveCapsule {
   var onReconnect: (() -> Void)?
   private let button = UIButton(type: .system)
   private let link: ArtifactLink
+  private let published: Bool
 
-  init(link: ArtifactLink) {
+  init(link: ArtifactLink, published: Bool = true) {
     self.link = link
+    self.published = published
     button.showsMenuAsPrimaryAction = true
     button.accessibilityIdentifier = "live.capsule"
     item = UIBarButtonItem(customView: button)
@@ -37,7 +39,7 @@ final class LiveCapsule {
       }
       actions.insert(reconnect, at: 0)
     }
-    button.menu = UIMenu(title: Self.detail(status) ?? "", children: actions)
+    button.menu = UIMenu(title: (published ? Self.detail(status) : Self.unpublishedDetail(status)) ?? "", children: actions)
   }
 
   private static func title(_ status: DocumentLive.Status) -> String {
@@ -61,6 +63,14 @@ final class LiveCapsule {
     case .refused(.paused): String(localized: "live.refused.paused")
     case .refused(.subscription): String(localized: "live.refused.subscription")
     default: nil
+    }
+  }
+
+  private static func unpublishedDetail(_ status: DocumentLive.Status) -> String? {
+    switch status {
+    case .offline: String(localized: "document.unpublished.offline")
+    case .readOnly: String(localized: "document.unpublished.unavailable")
+    default: detail(status)
     }
   }
 

@@ -16,6 +16,7 @@ private let items = [
   item("verify", "Check on save", project: "innei/artideck", at: "2026-12-06T04:00:00.000Z", type: .verify),
   item("doc-new", "iOS dashboard", at: "2026-12-06T09:00:00.000Z"),
   item("draft", "Unpublished draft", project: "innei/artideck", at: "2026-12-06T09:30:00.000Z", version: nil),
+  item("draft-board", "Unpublished board", project: "innei/artideck", at: "2026-12-06T09:40:00.000Z", version: nil, type: .artboard),
   item("loose", "Sync diagram", project: nil, at: "2026-12-04T00:00:00.000Z", type: .whiteboard),
 ]
 
@@ -23,6 +24,10 @@ struct LibraryLayoutTests {
   @Test func everythingShownIsOneListNewestFirst() {
     let layout = LibraryLayout(items: items, space: freePersonal)
     #expect(layout.recent.map(\.id) == ["doc-new", "board", "verify", "loose", "doc-old"])
+  }
+
+  @Test func onlyUnpublishedDocumentsAreListedSinceTheyAreTheOnesTheAppCanOpen() {
+    #expect(!LibraryLayout(items: items, space: paidPersonal).recent.contains { $0.id == "draft-board" })
   }
 
   @Test func unpublishedItemsShowOnlyInAPaidPersonalSpace() {
