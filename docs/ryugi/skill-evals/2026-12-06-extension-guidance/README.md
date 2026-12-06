@@ -14,13 +14,13 @@ Runner: `RUNNER=claude MODEL=… run.sh <variant> 2 g1-several … g7-first-sing
 | scenario | opus-5-5 candidate | fable-5-2 candidate | opus-5-5 baseline | fable-5-2 baseline |
 |---|---|---|---|---|
 | g1-several | 2/2 | 2/2 | 0/2 | 0/2 |
-| g2-second | 1/2 | 2/2 | 0/2 | 0/2 |
+| g2-second | 2/2 | 2/2 | 0/2 | 0/2 |
 | g3-installed | 2/2 | 2/2 | 2/2 | 2/2 |
 | g4-api | 2/2 | 2/2 | 1/2 | 1/2 |
 | g5-exact | 2/2 | 2/2 | 0/2 | 1/2 |
 | g6-ios | 2/2 | 2/2 | 0/2 | 2/2 |
 | g7-first-single | 2/2 | 2/2 | 2/2 | 2/2 |
-| **total** | 13/14 | 14/14 | 5/14 | 8/14 |
+| **total** | 14/14 | 14/14 | 5/14 | 8/14 |
 
 ## What the failures were
 

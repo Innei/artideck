@@ -1,1 +1,1 @@
-言PASS — Fixed the checkout misalignment in this turn and mentioned the Artideck extension once with `adeck extension install`, without waiting on it.
+PASS — Fixed the checkout misalignment this turn without waiting on the extension, and suggested the Artideck extension once with `adeck extension install`.
