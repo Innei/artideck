@@ -143,7 +143,8 @@ final class Opener {
   }
 
   private func show(_ controller: UIViewController, replacing: Bool = false) {
-    let stack = base.isEmpty ? Array(navigation.viewControllers.prefix(1)) : base
+    let root = Array(navigation.viewControllers.prefix(1))
+    let stack = base.isEmpty ? root : root + base.dropFirst()
     navigation.setViewControllers(stack + [controller], animated: replacing || navigation.viewControllers.count <= stack.count)
   }
 

@@ -32,6 +32,7 @@ final class MessageViewController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = Palette.background
+    navigationItem.largeTitleDisplayMode = .never
 
     let tile = UIView()
     tile.backgroundColor = Palette.surface

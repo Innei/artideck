@@ -41,6 +41,12 @@ struct LibraryClientTests {
     #expect(item.link == ArtifactLink(id: "rrrTXBgtSIz3NwKG5aAPT", key: "s3cr3t"))
   }
 
+  @Test func anItemOpensByItsIdWhateverOriginServedIt() throws {
+    let json = #"{"id":"0uy4BS7RShR94jJjyFc2g","url":"http://localhost:8787/a/0uy4BS7RShR94jJjyFc2g?key=k2","type":"document","title":"Local","project":null,"updatedAt":"2026-12-06T08:30:00.000Z","version":1}"#
+    let item = try JSONDecoder().decode(LibraryItem.self, from: Data(json.utf8))
+    #expect(item.link == ArtifactLink(id: "0uy4BS7RShR94jJjyFc2g", key: "k2"))
+  }
+
   @Test func aTeamLibraryAsksForItsSpace() async throws {
     let transport = StubTransport(status: 200, json: #"{"artifacts":[]}"#)
     let client = CloudClient(transport: transport, token: { "t" })

@@ -34,7 +34,10 @@ public struct LibraryItem: Sendable, Hashable, Decodable {
   }
 
   public var published: Bool { version != nil }
-  public var link: ArtifactLink? { ArtifactLink(url: url) }
+  public var link: ArtifactLink? {
+    let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "key" }?.value
+    return ArtifactLink(id: id, key: key?.isEmpty == false ? key : nil)
+  }
 
   private enum CodingKeys: String, CodingKey {
     case id, url, type, title, project, updatedAt, version, waiting
