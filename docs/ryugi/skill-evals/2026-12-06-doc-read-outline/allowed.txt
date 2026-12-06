@@ -1,0 +1,26 @@
+Read
+Grep
+Glob
+Skill
+Bash(rg:*)
+Bash(grep:*)
+Bash(ls:*)
+Bash(cat:*)
+Bash(head:*)
+Bash(tail:*)
+Bash(wc:*)
+Bash(find:*)
+Bash(sed -n:*)
+Bash(git log:*)
+Bash(git show:*)
+Bash(git ls-files:*)
+Bash(git grep:*)
+Bash(git status:*)
+Bash(git diff:*)
+Bash(jq:*)
+Bash(adeck get:*)
+Bash(adeck comment list:*)
+Bash(adeck --help)
+Bash(node *adeck.cjs get*)
+Bash(node *adeck.cjs comment list*)
+Bash(node *ryugi.cjs get*)
