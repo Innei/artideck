@@ -26,6 +26,8 @@ enum BoardHostPage {
     const stage = document.getElementById('stage');
     let frame = null;
     let size = { w: 1, h: 1 };
+    let interactive = false;
+    let playing = null;
     const plain = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
     const fit = () => {
       if (!frame) return;
@@ -46,14 +48,28 @@ enum BoardHostPage {
         frame.setAttribute('sandbox', spec.sandbox);
         frame.style.width = spec.w + 'px';
         frame.style.height = spec.h + 'px';
-        frame.style.pointerEvents = spec.interactive ? 'auto' : 'none';
+        interactive = spec.interactive;
+        frame.style.pointerEvents = spec.interactive || playing ? 'auto' : 'none';
         frame.addEventListener('load', () => native.postMessage({ type: 'host:loaded' }));
         frame.src = spec.src;
         stage.appendChild(frame);
         fit();
       },
       interactive(on) {
-        if (frame) frame.style.pointerEvents = on ? 'auto' : 'none';
+        interactive = on;
+        if (frame) frame.style.pointerEvents = on || playing ? 'auto' : 'none';
+      },
+      play(edges) {
+        playing = edges;
+        if (!frame) return;
+        frame.style.pointerEvents = 'auto';
+        if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'ryugi:flow:play', edges }, '*');
+      },
+      stop() {
+        playing = null;
+        if (!frame) return;
+        frame.style.pointerEvents = interactive ? 'auto' : 'none';
+        if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'ryugi:flow:stop' }, '*');
       },
       send(message) {
         if (frame && frame.contentWindow) frame.contentWindow.postMessage(message, '*');
@@ -81,6 +97,22 @@ enum BoardHostPage {
         case 'ryugi:board:interacted':
         case 'ryugi:board:changed':
           native.postMessage({ type: data.type });
+          break;
+        case 'ryugi:flow:ready':
+          if (Array.isArray(data.edges))
+            native.postMessage({ type: data.type, edges: data.edges.filter((edge) => typeof edge === 'string').slice(0, 64) });
+          break;
+        case 'ryugi:flow:hotspot':
+          if (typeof data.edge === 'string' && data.edge.length <= 256) native.postMessage({ type: data.type, edge: data.edge });
+          break;
+        case 'ryugi:flow:miss':
+          native.postMessage({
+            type: data.type,
+            rects: (Array.isArray(data.rects) ? data.rects : [])
+              .filter((r) => plain(r) && typeof r.edge === 'string' && [r.x, r.y, r.w, r.h].every(Number.isFinite))
+              .slice(0, 64)
+              .map((r) => ({ edge: r.edge, x: r.x, y: r.y, w: r.w, h: r.h })),
+          });
           break;
         case 'ryugi:tweaks:ready':
           if (typeof data.session !== 'string' || !data.session || data.session.length > 128) return;

@@ -9,6 +9,14 @@ enum BoardWebEvent {
   case interacted
   case changed
   case tweaks(TweakDeclaration)
+  case hotspots(Set<String>)
+  case hotspot(String)
+  case miss([HotspotRect])
+}
+
+struct HotspotRect: Equatable {
+  var edge: String
+  var rect: CGRect
 }
 
 private final class WeakMessages: NSObject, WKScriptMessageHandler {
@@ -35,6 +43,7 @@ final class BoardWebView: UIView, WKNavigationDelegate {
   private var connection: String?
   private var session: String?
   private var boardSize = CGSize(width: 1, height: 1)
+  private var playing: Set<String>?
   private var pinViews: [(view: UIButton, x: Double, y: Double)] = []
   var onPin: ((String) -> Void)?
 
@@ -129,6 +138,25 @@ final class BoardWebView: UIView, WKNavigationDelegate {
     perform { [weak self] in self?.call("__board.interactive", on) }
   }
 
+  func play(edges: Set<String>) {
+    playing = edges
+    let list = edges.sorted()
+    perform { [weak self] in self?.call("__board.play", list) }
+  }
+
+  func stopPlaying() {
+    guard playing != nil else { return }
+    playing = nil
+    perform { [weak self] in self?.webView.evaluateJavaScript("__board.stop()") }
+  }
+
+  func viewRect(_ rect: CGRect) -> CGRect {
+    guard boardSize.width > 0 else { return .zero }
+    let scroll = webView.scrollView
+    let scale = webView.bounds.width / boardSize.width * scroll.zoomScale
+    return CGRect(x: rect.minX * scale - scroll.contentOffset.x, y: rect.minY * scale - scroll.contentOffset.y, width: rect.width * scale, height: rect.height * scale)
+  }
+
   func sendTweaks(_ values: [String: TweakValue]) {
     guard let connection, let session, let data = try? Tweaks.json(values).data(),
       let values = try? JSONSerialization.jsonObject(with: data)
@@ -146,6 +174,7 @@ final class BoardWebView: UIView, WKNavigationDelegate {
     onEvent = nil
     onZoom = nil
     onPin = nil
+    playing = nil
     showPins([])
     webView.scrollView.setZoomScale(webView.scrollView.minimumZoomScale, animated: false)
     perform { [weak self] in self?.webView.evaluateJavaScript("__board.clear()") }
@@ -180,6 +209,7 @@ final class BoardWebView: UIView, WKNavigationDelegate {
       guard let self, let spec else { return }
       call("__board.load", spec)
       if interactive { call("__board.interactive", true) }
+      if let playing { call("__board.play", playing.sorted()) }
     }
     webView.load(URLRequest(url: BoardHostPage.url))
   }
@@ -199,6 +229,7 @@ final class BoardWebView: UIView, WKNavigationDelegate {
       connection = fresh
       session = nil
       call("__board.send", ["type": "ryugi:tweaks", "action": "connect", "connection": fresh])
+      if let playing { call("__board.play", playing.sorted()) }
       onEvent?(.loaded)
     case "ryugi:board:ready":
       if let runtimeVersion, message["version"]?.string != runtimeVersion { return }
@@ -212,6 +243,21 @@ final class BoardWebView: UIView, WKNavigationDelegate {
       onEvent?(.changed)
     case "ryugi:tweaks:ready":
       readTweaks(message)
+    case "ryugi:flow:ready":
+      guard let playing else { return }
+      onEvent?(.hotspots(Set(message["edges"]?.array?.compactMap(\.string) ?? []).intersection(playing)))
+    case "ryugi:flow:hotspot":
+      guard let playing, let edge = message["edge"]?.string, playing.contains(edge) else { return }
+      onEvent?(.hotspot(edge))
+    case "ryugi:flow:miss":
+      guard let playing else { return }
+      let rects = (message["rects"]?.array ?? []).compactMap { item -> HotspotRect? in
+        guard let edge = item["edge"]?.string, playing.contains(edge), let x = item["x"]?.number, let y = item["y"]?.number,
+          let w = item["w"]?.number, let h = item["h"]?.number
+        else { return nil }
+        return HotspotRect(edge: edge, rect: CGRect(x: x, y: y, width: w, height: h))
+      }
+      onEvent?(.miss(rects))
     default:
       break
     }
