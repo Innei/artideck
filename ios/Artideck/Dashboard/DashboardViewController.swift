@@ -168,6 +168,9 @@ final class DashboardViewController: UIViewController {
     snapshot.reconfigureItems(snapshot.itemIdentifiers)
     dataSource.apply(snapshot, animatingDifferences: false)
     collection.collectionViewLayout.invalidateLayout()
+    for case let view as LibraryHeader in collection.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionHeader) {
+      view.show(title: header ?? "", count: nil)
+    }
   }
 
   private func recentTitle() -> String {
@@ -183,7 +186,10 @@ final class DashboardViewController: UIViewController {
     let sheet = ProjectFilterSheet(projects: layout.projects, selected: store.project) { [weak self] choice in
       self?.store.project = choice
     }
-    present(sheet, animated: true)
+    let navigation = UINavigationController(rootViewController: sheet)
+    navigation.sheetPresentationController?.detents = [.medium(), .large()]
+    navigation.sheetPresentationController?.prefersGrabberVisible = true
+    present(navigation, animated: true)
   }
 
   private func entry(at path: IndexPath) -> (ArtifactLink, ArtideckKit.LibraryItem?)? {
@@ -200,7 +206,8 @@ final class DashboardViewController: UIViewController {
 extension DashboardViewController: UICollectionViewDelegate {
   func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
     collectionView.deselectItem(at: indexPath, animated: true)
-    guard let (link, _) = entry(at: indexPath) else { return }
+    guard let (link, item) = entry(at: indexPath) else { return }
+    if item == nil { endSearch() }
     open(link, self)
   }
 
@@ -226,6 +233,13 @@ extension DashboardViewController: UISearchResultsUpdating, UISearchBarDelegate 
 
   func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
     guard let link = store.layout?.link else { return }
+    endSearch()
     open(link, self)
+  }
+
+  private func endSearch() {
+    search.searchBar.text = nil
+    search.isActive = false
+    store.query = ""
   }
 }

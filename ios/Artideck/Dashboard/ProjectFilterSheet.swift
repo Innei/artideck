@@ -12,9 +12,7 @@ final class ProjectFilterSheet: UITableViewController {
     self.choose = choose
     super.init(style: .insetGrouped)
     title = String(localized: "dashboard.projects")
-    modalPresentationStyle = .pageSheet
-    sheetPresentationController?.detents = [.medium(), .large()]
-    sheetPresentationController?.prefersGrabberVisible = true
+    navigationItem.largeTitleDisplayMode = .never
   }
 
   required init?(coder: NSCoder) { nil }
