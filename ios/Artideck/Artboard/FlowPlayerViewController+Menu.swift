@@ -10,6 +10,7 @@ extension FlowPlayerViewController {
         restart(at: start)
       }.identified("artboard.flow.restart"),
     ]
+    walking.append(UIAction(title: String(localized: "artboard.flow.map"), image: UIImage(systemName: "list.bullet.indent")) { [weak self] _ in self?.showMap() }.identified("artboard.flow.showMap"))
     let starts = flow.starts
     if starts.count > 1 {
       walking.append(UIMenu(title: String(localized: "artboard.flow.starts"), image: UIImage(systemName: "flag"), children: starts.map { board in
@@ -34,6 +35,11 @@ extension FlowPlayerViewController {
       UIMenu(options: .displayInline, children: board),
       UIMenu(options: .displayInline, children: host.moreMenu().children),
     ]
+  }
+
+  func showMap() {
+    let sheet = FlowMapSheet(rows: flow.outline(from: start), current: current, visited: walk.visited, title: { [weak self] node in self?.title(of: node) ?? node }) { [weak self] board in self?.jump(to: board) }
+    FlowMapSheet.present(sheet, from: self)
   }
 
   func startMarking() {

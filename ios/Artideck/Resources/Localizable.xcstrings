@@ -2526,6 +2526,23 @@
         }
       }
     },
+    "artboard.flow.revisit %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "→ back to %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "→ 回到 %@"
+          }
+        }
+      }
+    },
     "dashboard.title": {
       "extractionState": "manual",
       "localizations": {
