@@ -2695,6 +2695,57 @@
           }
         }
       }
+    },
+    "document.unpublished.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not published yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份还没发布"
+          }
+        }
+      }
+    },
+    "document.unpublished.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's only on your computer. Open it again when the computer is online."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它只在你的电脑上。电脑在线时再打开。"
+          }
+        }
+      }
+    },
+    "document.unpublished.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's only on your computer, and live viewing isn't available right now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它只在你的电脑上，现在连不上实时。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

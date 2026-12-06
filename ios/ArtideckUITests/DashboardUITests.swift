@@ -71,6 +71,24 @@ final class DashboardUITests: XCTestCase {
     shot("d7-signed-out")
   }
 
+  func testAnUnpublishedArtifactWhileTheComputerIsOffline() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"] else {
+      throw XCTSkip("needs E2E_ORIGIN and E2E_TOKEN from ios/scripts/seed-dashboard.ts run against a local Worker with no hub online")
+    }
+    app = XCUIApplication()
+    app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-dashboard.space.debug", ""]
+    app.launchEnvironment = ["ARTIDECK_ORIGIN": origin, "ARTIDECK_TOKEN": token]
+    app.launch()
+
+    let draft = app.staticTexts["Unpublished"]
+    XCTAssertTrue(draft.waitForExistence(timeout: 20))
+    draft.tap()
+    XCTAssertTrue(app.staticTexts["Not published yet"].waitForExistence(timeout: 30), "an unpublished document says why it is empty")
+    XCTAssertTrue(app.buttons["Try again"].exists)
+    shot("u1-unpublished-offline")
+  }
+
   private func shot(_ name: String) {
     let attachment = XCTAttachment(screenshot: app.screenshot())
     attachment.name = name

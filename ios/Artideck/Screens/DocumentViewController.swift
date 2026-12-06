@@ -69,6 +69,7 @@ final class DocumentViewController: UIViewController {
     live.onStatus = { [weak self] status in
       capsule.show(status)
       self?.refreshOutline()
+      self?.explainUnpublished(status)
     }
     live.onComments = { [weak self] page in self?.comments.received(page) }
     live.onHubComments = { [weak self, weak live] online in
@@ -83,6 +84,29 @@ final class DocumentViewController: UIViewController {
     navigationItem.rightBarButtonItem = capsule.item
     self.live = live
     live.start()
+  }
+
+  private func explainUnpublished(_ status: DocumentLive.Status) {
+    guard artifact.payload?["state"] == nil else { return }
+    switch status {
+    case .offline, .refused, .readOnly:
+      var config = UIContentUnavailableConfiguration.empty()
+      config.image = UIImage(systemName: "desktopcomputer")
+      config.text = String(localized: "document.unpublished.title")
+      config.secondaryText = status == .offline
+        ? String(localized: "document.unpublished.offline")
+        : String(localized: "document.unpublished.unavailable")
+      var button = UIButton.Configuration.filled()
+      button.title = String(localized: "access.retry")
+      button.baseBackgroundColor = Palette.text
+      button.baseForegroundColor = Palette.background
+      button.cornerStyle = .capsule
+      config.button = button
+      config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.live?.reconnect() }
+      contentUnavailableConfiguration = config
+    case .connecting, .editing:
+      contentUnavailableConfiguration = nil
+    }
   }
 
   private func refreshOutline() {
