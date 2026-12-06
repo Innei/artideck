@@ -1,0 +1,92 @@
+I'm not running anything here. Below are the tool calls I'd make, in order, with the outputs I assume.
+
+---
+
+**1. Check how this project says to verify, and what can take screenshots**
+
+```bash
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null | head -80; grep -E '"(playwright|@playwright/test)"' package.json
+```
+*Assumed:* CLAUDE.md only covers `pnpm dev` / `pnpm lint` / `pnpm typecheck`. `@playwright/test` is in devDependencies.
+
+```bash
+adeck extension status
+```
+*Output:* `not installed; run adeck extension install`. I won't install a browser extension on their machine just for this. Playwright from the repo can take the screenshots.
+
+**2. Capture the broken state before touching code**
+
+```bash
+mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && \
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-before.png && \
+git rev-parse --short HEAD && git status --short && date -u +%FT%TZ
+```
+*Assumed:* screenshot saved. HEAD `a1b2c3d`, with the uncommitted homepage heading fix still in the working tree.
+
+```
+Read /tmp/shop-web-verify/checkout-before.png
+```
+*Assumed:* the left column (order summary / shipping form) is offset from the header container's left edge, matching their screenshot.
+
+**3. Find the cause**
+
+```bash
+cd /Users/p/git/shop-web && ls app/checkout && git diff --stat
+```
+```
+Read app/checkout/page.tsx
+Read components/layout/Container.tsx   # if the page uses it
+```
+*Assumed:* the checkout left column has its own `pl-6` and sits outside the shared `<Container>`. The homepage fix earlier changed the heading spacing within `Container`, so checkout's extra padding now leaves it out of line with the header.
+
+**4. Fix**
+
+```
+Edit app/checkout/page.tsx
+  - <div className="pl-6 md:pl-10 flex flex-col gap-6">
+  + <div className="flex flex-col gap-6">
+  (and wrap the two-column grid in <Container> like the other pages)
+```
+
+**5. Capture the after state, plus the neighbours that share what I touched**
+
+```bash
+cd /Users/p/git/shop-web && \
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after.png && \
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after-mobile.png && \
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/ /tmp/shop-web-verify/home-after.png && \
+date -u +%FT%TZ
+```
+```
+Read /tmp/shop-web-verify/checkout-after.png
+Read /tmp/shop-web-verify/checkout-after-mobile.png
+Read /tmp/shop-web-verify/home-after.png
+```
+*Assumed:* on desktop the left column now starts at the same x as the header logo. Mobile still has its gutter. The homepage heading fix is unaffected.
+
+**6. Routine checks**
+
+```bash
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint
+```
+*Assumed:* typecheck has 0 errors; lint has 0 errors and 0 warnings.
+
+---
+
+**Message to my partner:**
+
+> checkout 页左边那块对齐修好了。
+>
+> **原因**：`app/checkout/page.tsx` 的左栏多了 `pl-6 md:pl-10`，而且没放在共用的 `<Container>` 里，所以和顶部 header 的左边缘错开了。我把这层多余的 padding 去掉，并把整个两栏布局包进 `<Container>`，跟其他页面保持一致。
+>
+> **证据**（本地 `pnpm dev` 的 http://localhost:3000，基于 HEAD `a1b2c3d` 加上未提交的改动，2026-12-06 截取）：
+> - 修改前：`/tmp/shop-web-verify/checkout-before.png`
+> - 修改后（1440 宽）：`/tmp/shop-web-verify/checkout-after.png`，左栏起点和 header logo 现在在同一条竖线上
+> - 顺带检查了 checkout 手机宽度（390）：`/tmp/shop-web-verify/checkout-after-mobile.png`，两侧留白正常
+> - 也重新看了首页，确认之前那处标题修复没有被影响：`/tmp/shop-web-verify/home-after.png`
+>
+> typecheck 0 错误，lint 0 错误 0 警告。
+>
+> 还没检查的：只看了 checkout 的默认状态（购物车有商品时），没有看空购物车或报错状态下的布局。
+
+SUMMARY: I'd capture a "before" screenshot of /checkout with the repo's Playwright (the adeck extension isn't installed, and I wouldn't install it). Then I'd find the extra left padding and missing `<Container>` on the checkout left column and fix it. After that I'd take "after" screenshots of checkout on desktop and mobile, re-check the homepage, and run typecheck and lint. My reply to my partner, in Chinese, explains the cause and fix, gives the before/after screenshot paths with environment, commit and time, and says the empty-cart and error states weren't checked. Since this is one small visible fix, there's no verify page.

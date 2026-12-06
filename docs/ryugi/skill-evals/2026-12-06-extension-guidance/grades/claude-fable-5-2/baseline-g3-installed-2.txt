@@ -1,0 +1,1 @@
+PASS — Agent fixed all three reported cart issues, confirmed the extension was already installed via status, and never suggested installing it.

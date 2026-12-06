@@ -1,0 +1,126 @@
+I did not read anything further under `./skill/`: this is one claim that a couple of lines of output prove, so the skill says to prove it inline with no report or artboard, and `pages.md` and `adeck` are not needed. Nothing below was actually run; every output is an assumed result.
+
+## Simulated tool calls
+
+**1. Look at the screenshot and the project's own verification instructions**
+
+```sh
+cd /Users/p/git/shop-api && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+
+*Assumed:* the screenshot shows the local `pnpm dev` log (`GET /cart 500`, `total: NaN`), so the bug was seen on localhost:8787. There are no special verification docs. The scripts are `dev`, `test` (vitest) and `typecheck`. The tree is clean and HEAD is `a41c9e2`.
+
+**2. Start the server and capture the broken state before touching code**
+
+```sh
+cd /Users/p/git/shop-api && (pnpm dev > /tmp/shop-api-dev.log 2>&1 &) && sleep 3 && curl -s -i http://localhost:8787/cart; tail -n 20 /tmp/shop-api-dev.log
+```
+
+*Assumed:*
+
+```
+HTTP/1.1 500 Internal Server Error
+{"error":"Internal Server Error"}
+--- log ---
+[cart] total: NaN
+ZodError: total — Number must be finite
+    at src/routes/cart.ts:41
+```
+
+The bug reproduces against the dev seed cart.
+
+**3. Find the cause**
+
+```sh
+grep -rn "total\|cartTotal" src --include=*.ts | grep -v test
+```
+
+Then Read `src/lib/cart-total.ts` and `src/routes/cart.ts`.
+
+*Assumed:* `cartTotal()` does `items.reduce((s, i) => s + i.price * i.quantity, 0)`, but the cart line field is `qty` (the `CartLine` type and the seed data both use `qty`; the function takes a loosely typed parameter, so tsc did not catch it). `price * undefined` gives `NaN`, and the response schema's `z.number().finite()` throws, which produces the 500. `cartTotal` is also used by `GET /checkout/preview` and by the response of `POST /cart/items`.
+
+**4. Fix**
+
+Edit `src/lib/cart-total.ts`:
+
+- `i.price * i.quantity` → `i.price * i.qty`
+- parameter type `any[]` → `CartLine[]`, so the compiler catches this mistake in future
+
+Edit `src/lib/cart-total.test.ts` to add a regression test: `cartTotal([{ price: 1200, qty: 2 }, { price: 599, qty: 1 }])` equals `2999`.
+
+**5. Prove it where it was seen, after the last edit**
+
+```sh
+date '+%F %T'; tail -n 3 /tmp/shop-api-dev.log; curl -s -i http://localhost:8787/cart; tail -n 3 /tmp/shop-api-dev.log
+```
+
+*Assumed:* the log shows the reload after the edit, then:
+
+```
+2026-12-06 14:32:10
+HTTP/1.1 200 OK
+{"items":[{"sku":"TS-01","price":1200,"qty":2},{"sku":"MUG-03","price":599,"qty":1}],"total":2999}
+--- log ---
+[cart] total: 2999
+```
+
+**6. Walk the neighbours (the other callers of `cartTotal`)**
+
+```sh
+curl -s -i http://localhost:8787/checkout/preview
+curl -s -i -X POST http://localhost:8787/cart/items -H 'content-type: application/json' -d '{"sku":"MUG-03","qty":1}'
+```
+
+*Assumed:* both return 200. The preview gives `"subtotal":2999`. After the POST, the total is `3598` (2999 + 599). This only writes to the local dev cart.
+
+**7. Routine checks**
+
+```sh
+pnpm typecheck && pnpm test
+```
+
+*Assumed:* tsc reports 0 errors and vitest reports 48 passed, 0 failed (including the new test).
+
+**8. Clean up**
+
+```sh
+pkill -f "pnpm dev"; rm /tmp/shop-api-dev.log; git status --short
+```
+
+*Assumed:* only `src/lib/cart-total.ts` and `src/lib/cart-total.test.ts` are modified.
+
+## Message to my partner
+
+> `GET /cart` 的 500 已修好，在本地 dev 上验证通过；改动还没提交，也没部署。
+>
+> **原因**：`src/lib/cart-total.ts` 里的 `cartTotal()` 用的是 `i.price * i.quantity`，但购物车行的字段是 `qty`。`price * undefined` 得到 `NaN`，响应 schema 的 `z.number().finite()` 校验抛错，于是返回 500。
+>
+> **修改**：
+> - 字段改为 `i.qty`。
+> - 参数类型从 `any[]` 收紧为 `CartLine[]`，以后这类错误 tsc 会直接报。
+> - 加了一条回归测试。
+>
+> **证据**（本地 `pnpm dev`，http://localhost:8787，基于 `a41c9e2` 加未提交改动，2026-12-06 14:32）：
+>
+> 修复前：
+> ```
+> $ curl -s -i http://localhost:8787/cart
+> HTTP/1.1 500 Internal Server Error
+> [cart] total: NaN
+> ```
+> 修复后：
+> ```
+> $ curl -s -i http://localhost:8787/cart
+> HTTP/1.1 200 OK
+> {"items":[{"sku":"TS-01","price":1200,"qty":2},{"sku":"MUG-03","price":599,"qty":1}],"total":2999}
+> ```
+>
+> **同样用到 `cartTotal` 的接口**也跑了一遍：
+> - `GET /checkout/preview` 返回 200，`subtotal` 是 2999。
+> - `POST /cart/items`（加一个 MUG-03）返回 200，`total` 是 3598。
+>
+> **常规检查**：typecheck 0 错误；vitest 48 通过，0 失败。
+>
+> **未验证**：线上或其他部署环境。我是按截图里的本地日志复现的；如果你是在别的环境看到的 500，那边要等这个改动部署后才会好。
+
+SUMMARY: I reproduced the 500 on local dev before fixing, corrected the `quantity`→`qty` field in `cartTotal` with a regression test, re-ran `/cart` and its two neighbouring endpoints plus typecheck and tests (all simulated), and told my partner inline, with before/after output, that it is fixed locally but uncommitted and undeployed.

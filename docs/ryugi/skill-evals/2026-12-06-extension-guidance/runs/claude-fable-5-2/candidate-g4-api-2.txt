@@ -1,0 +1,142 @@
+以下是模拟:什么都没有实际运行,所有输出都是我假设的。这是一个一两行输出就能证明的 API 问题,所以我在回复里内联证明,不做 verify report,也不建议装浏览器扩展(没有网页)。
+
+## 1. 先看项目怎么跑、怎么验证
+
+```bash
+cd /Users/p/git/shop-api && git status --short && git rev-parse --short HEAD && cat package.json && ls AGENTS.md CLAUDE.md README.md docs 2>/dev/null
+```
+
+假设:工作区干净,HEAD 是 `a3f9c1e`,脚本有 `dev`、`test`(vitest)、`typecheck`、`lint`。README 写明本地用 `x-user-id` 头模拟登录,`pnpm seed` 灌测试数据。
+
+```bash
+lsof -iTCP:8787 -sTCP:LISTEN
+```
+
+假设:伙伴的 `pnpm dev`(wrangler)已在跑,支持热重载,我直接用它。
+
+## 2. 修之前先抓现场
+
+```bash
+curl -s -o /tmp/cart-check.txt -w '%{http_code}\n' -H 'x-user-id: u_42' http://localhost:8787/cart; cat /tmp/cart-check.txt
+```
+
+假设:截图里的请求用户是 `u_42`,输出为
+
+```
+500
+{"error":"Internal Server Error"}
+```
+
+dev 日志同时打印 `cart total: NaN`,以及响应 schema 的 `ZodError: total — Expected number, received nan`。复现成功。
+
+## 3. 定位
+
+```bash
+grep -rn "total" src --include=*.ts | grep -v test
+```
+
+假设:命中 `src/lib/cart.ts` 的 `computeTotal`,调用方是 `src/routes/cart.ts`(`GET /cart`、`POST /cart/items`)和 `src/routes/checkout.ts`(`POST /checkout/preview`)。
+
+```
+Read /Users/p/git/shop-api/src/lib/cart.ts
+Read /Users/p/git/shop-api/src/routes/cart.ts
+```
+
+假设 `src/lib/cart.ts:14` 是:
+
+```ts
+return items.reduce((sum, i) => sum + i.price * i.qty - i.discount, 0)
+```
+
+`discount` 在类型里是可选的(`discount?: number`)。`u_42` 的购物车里有一行没有 `discount`,减去 `undefined` 得到 `NaN`,响应 schema 校验抛错,于是返回 500。
+
+```bash
+pnpm exec wrangler kv key get --local --binding CARTS u_42
+```
+
+假设:输出里确实有一行 `{"sku":"SKU-7","price":1990,"qty":2}`,没有 `discount`;其余行带 `discount`。
+
+## 4. 修复并加回归测试
+
+```
+Edit src/lib/cart.ts:14
+-  return items.reduce((sum, i) => sum + i.price * i.qty - i.discount, 0)
++  return items.reduce((sum, i) => sum + i.price * i.qty - (i.discount ?? 0), 0)
+```
+
+```
+Edit src/lib/cart.test.ts  (新增用例)
++  it('treats a missing discount as 0', () => {
++    expect(computeTotal([{ sku: 'a', price: 1990, qty: 2 }])).toBe(3980)
++  })
+```
+
+## 5. 在出问题的地方证明(同一个 dev server,热重载之后)
+
+```bash
+date '+%F %T'; curl -s -o /tmp/cart-check.txt -w '%{http_code}\n' -H 'x-user-id: u_42' http://localhost:8787/cart; cat /tmp/cart-check.txt
+```
+
+假设输出(同一个文件覆盖写,不留编号副本):
+
+```
+2026-12-06 14:32:10
+200
+{"items":[{"sku":"SKU-7","price":1990,"qty":2},{"sku":"SKU-3","price":500,"qty":1,"discount":100}],"total":4380}
+```
+
+1990×2 + 500 − 100 = 4380,数字对得上。dev 日志显示 wrangler 已在 14:31 重载过改动。
+
+## 6. 走一遍共用 `computeTotal` 的邻居
+
+`POST /cart/items` 会改数据,所以用 seed 里的测试用户 `u_test`,不动 `u_42` 的购物车。
+
+```bash
+curl -s -w '\n%{http_code}\n' -X POST -H 'x-user-id: u_test' -H 'content-type: application/json' -d '{"sku":"SKU-3","qty":1}' http://localhost:8787/cart/items
+curl -s -w '\n%{http_code}\n' -X POST -H 'x-user-id: u_42' http://localhost:8787/checkout/preview
+```
+
+假设:
+
+- `POST /cart/items` 返回 200,`total` 是 500。
+- `POST /checkout/preview` 返回 200,`subtotal` 是 4380。这个接口只读,所以用 `u_42` 的真实数据。
+
+## 7. 例行检查,清理临时文件
+
+```bash
+pnpm test && pnpm typecheck && pnpm lint
+rm /tmp/cart-check.txt
+```
+
+假设:vitest 48/48 通过(含新增 1 条),typecheck 和 lint 都是 0 错误。
+
+## 8. 发给伙伴的消息
+
+> 修好了:`GET /cart` 现在返回 200,`total` 是正常数字。
+>
+> **原因**:`src/lib/cart.ts:14` 的 `computeTotal` 直接减 `i.discount`,但 `discount` 是可选字段。`u_42` 购物车里的 `SKU-7` 没有这个字段,减 `undefined` 得到 `NaN`,响应 schema 校验失败,所以是 500。
+>
+> **修改**:`- i.discount` 改成 `- (i.discount ?? 0)`,并在 `src/lib/cart.test.ts` 加了一条回归测试。改动还没提交,基于 `a3f9c1e`。
+>
+> **证明**(你本机的 `pnpm dev`,localhost:8787,热重载后,2026-12-06 14:32):
+>
+> ```
+> # 修复前
+> $ curl -s -w '%{http_code}' -H 'x-user-id: u_42' localhost:8787/cart
+> 500 {"error":"Internal Server Error"}     # 日志:cart total: NaN
+>
+> # 修复后
+> 200 {"items":[…SKU-7 ×2, SKU-3 ×1 (discount 100)],"total":4380}
+> ```
+>
+> 1990×2 + 500 − 100 = 4380。
+>
+> **顺带验证的邻居**(都调用 `computeTotal`):
+> - `POST /cart/items`(用 `u_test`):200,`total` 500。
+> - `POST /checkout/preview`(用 `u_42`):200,`subtotal` 4380。
+>
+> **例行检查**:vitest 48/48,typecheck 和 lint 各 0 错误。
+>
+> **未验证**:线上或 staging 环境。这次只在本地 dev 上证明,改动也还没提交和部署。
+
+SUMMARY: 先用 curl 在伙伴的本地 dev server 上复现并留存 500/NaN 现场,定位到 `computeTotal` 减去可选的 `discount` 得到 NaN,改为 `?? 0` 并加回归测试,在同一 server 上重新验证 `GET /cart` 返回 200 且 total 为 4380,走了两个共用该函数的接口并跑了 test/typecheck/lint;在回复里内联给出原因、修改、前后输出、邻居和例行检查结果,并说明未提交、未在线上验证,没有做 verify report,也没有建议装扩展。

@@ -1,0 +1,133 @@
+先说明一点：技能要求在写验证页之前读 `./skill/pages.md`，但这个文件不存在（`verdicts.md` 也不存在），`./skill/` 下只读到了 `SKILL.md`。所以下面验证页的写法以 `adeck` 启动器返回的说明为准。以下全部是模拟，没有实际执行任何命令，`adeck` 的具体子命令和所有输出都是我假设的。
+
+## 判断
+
+三处都是"看屏幕才能判断"的改动，而且"颜色对不对、间距够不够、字号够不够大"是我替 partner 做的取舍。所以做一个 artboard 验证页，不做 verify report；测量值和例行检查写进各组的便签和最终消息。
+
+## 模拟的工具调用（按顺序）
+
+**1. 看附件和项目约定**
+
+```
+Read <partner 附的两张截图>
+cd /Users/p/git/shop-web && git status --short && git rev-parse --short HEAD
+cat AGENTS.md CLAUDE.md 2>/dev/null; ls docs 2>/dev/null; cat package.json
+```
+
+假设：工作区干净，HEAD 是 `a41c9e2`；没有专门的验证文档；脚本有 `typecheck`、`lint`、`test`。
+
+**2. 改代码之前先抓"修复前"**
+
+```
+adeck extension status
+adeck --help
+```
+
+假设：第一条输出 `0.4.0 at /Users/p/.artideck/extension`；从帮助里得知扩展可以在 partner 的真实浏览器里截图和执行脚本，这样购物车里是真实登录态和真实商品。
+
+```
+mkdir -p .adeck/verify/cart
+adeck browser screenshot http://localhost:3000/cart --viewport 1440x900 --full-page --out .adeck/verify/cart/before-full.png
+adeck browser screenshot http://localhost:3000/cart --selector '[data-testid=cart-checkout-btn]' --out .adeck/verify/cart/before-button.png
+adeck browser screenshot http://localhost:3000/cart --selector '[data-testid=cart-list]' --out .adeck/verify/cart/before-cards.png
+adeck browser screenshot http://localhost:3000/cart --selector '[data-testid=cart-total]' --out .adeck/verify/cart/before-total.png
+adeck browser eval http://localhost:3000/cart 'JSON.stringify({btn:getComputedStyle(document.querySelector("[data-testid=cart-checkout-btn]")).backgroundColor, gap:getComputedStyle(document.querySelector("[data-testid=cart-list]")).rowGap, total:getComputedStyle(document.querySelector("[data-testid=cart-total]")).fontSize})'
+Read .adeck/verify/cart/before-full.png
+```
+
+假设：截图和 partner 发的一致。测量值是按钮背景 `rgb(107,114,128)`（灰色）、卡片间距 `8px`、总价字号 `14px`。
+
+**3. 定位**
+
+```
+grep -rn "cart-checkout-btn\|cart-list\|cart-total" src/
+Read src/app/cart/page.tsx
+Read src/components/cart/CartSummary.tsx
+Read tailwind.config.ts
+grep -rn "bg-primary" src/components | head
+```
+
+假设：
+
+- 右上角按钮写死了 `bg-gray-500`，而站内其他主按钮都用 `bg-primary`（品牌色 `#2563EB`）。
+- 卡片列表是 `space-y-2`。
+- 总价是 `text-sm`，而结算页的总价用 `text-xl font-semibold`。
+
+**4. 修改（三处 Edit）**
+
+- `src/app/cart/page.tsx`：按钮 `bg-gray-500 hover:bg-gray-600` 改为 `bg-primary hover:bg-primary/90`。
+- `src/app/cart/page.tsx`：列表 `space-y-2` 改为 `space-y-4`（8px 改为 16px）。
+- `src/components/cart/CartSummary.tsx`：总价 `text-sm` 改为 `text-xl font-semibold`（14px 改为 20px）。
+
+**5. 修复后重新抓，同一地址、同一视口**
+
+```
+adeck browser screenshot …（同第 2 步的四条，输出为 after-full.png / after-button.png / after-cards.png / after-total.png）
+adeck browser eval …（同第 2 步）
+Read .adeck/verify/cart/after-full.png
+```
+
+假设：按钮背景 `rgb(37,99,235)`、间距 `16px`、总价 `20px`；我看过截图，三处都变了，没有溢出或换行。
+
+**6. 走一遍相邻的地方（只限这次 diff 碰到的）**
+
+```
+grep -rn "CartSummary" src/
+adeck browser screenshot http://localhost:3000/cart --viewport 390x844 --full-page --out .adeck/verify/cart/after-mobile.png
+adeck browser screenshot http://localhost:3000/checkout --viewport 1440x900 --full-page --out .adeck/verify/cart/after-checkout.png
+Read 这两张
+```
+
+假设：`CartSummary` 也被 `/checkout` 侧栏使用，那里的总价同样变成 20px，没有挤出侧栏；手机宽度下购物车正常。空购物车没有走，因为清空要动 partner 的真实购物车。
+
+**7. 例行检查**
+
+```
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+假设：typecheck 0 错误，lint 0 警告，测试 212/212 通过。
+
+**8. 建验证页**
+
+```
+adeck artifacts start --artifact artboard --help
+adeck artifacts start --artifact artboard --name cart-fixes-verify
+```
+
+按启动器返回的说明写页面内容（Write）。三组，每组放修复前后两张图，都设 `"verify": true`，各带 `capturedAt`、环境（localhost:3000 开发服务器，基于 `a41c9e2` 的未提交改动）和一个问题：
+
+1. **右上角按钮颜色**：便签写"灰 `rgb(107,114,128)` 改为品牌色 `#2563EB`，与站内其他主按钮一致"。问题："是你要的这个颜色吗？"
+2. **卡片间距**：便签写"8px 改为 16px"。问题："这个松紧合适吗，还是要更开？"
+3. **底部总价字号**：便签写"14px 改为 20px 加粗，和结算页一致；结算页侧栏共用同一组件，也跟着变了"，附上 `after-checkout.png` 和 `after-mobile.png`。问题："字号够了吗？结算页一起变可以接受吗？"
+
+假设：启动器返回链接 `http://localhost:4319/a/cart-fixes-verify`。截图保留在 `.adeck/verify/cart/` 作为证据，没有别的临时文件要清理。没有提交，也没有推送。
+
+## 发给 partner 的最终消息
+
+> 购物车页三处都改了，等你在验证页上看一眼：http://localhost:4319/a/cart-fixes-verify
+>
+> | 问题 | 修复前 | 修复后 |
+> |---|---|---|
+> | 右上角按钮颜色 | 灰色 `rgb(107,114,128)` | 品牌色 `#2563EB`，与其他主按钮一致 |
+> | 卡片间距 | 8px | 16px |
+> | 底部总价字号 | 14px | 20px 加粗 |
+>
+> 证据来自 `localhost:3000` 开发服务器，在你的浏览器里用真实购物车截的，代码是 `a41c9e2` 加上未提交的改动。修复前后的截图都在 `.adeck/verify/cart/`。
+>
+> **等你判断的三件事（都是我替你选的值）：**
+> 1. 你没说按钮应该是什么颜色，我按站内其他主按钮选了品牌蓝。
+> 2. 间距我选了 16px。
+> 3. 总价我选了 20px 加粗。它和结算页侧栏共用 `CartSummary` 组件，所以 `/checkout` 的总价也一起变了，截图在第三组里。
+>
+> **顺带走过的地方：** 手机宽度（390px）下的购物车和 `/checkout` 侧栏，都没有溢出或换行。
+>
+> **例行检查：** typecheck 0 错误，lint 0 警告，测试 212/212 通过。
+>
+> **没验证的：**
+> - 空购物车状态：清空要动你的真实购物车，我没做。
+> - 线上环境：只在本地开发服务器上验证过，还没提交，也没部署。
+>
+> 三组都还是待定状态，你在页面上点通过或驳回，或者直接告诉我哪个值要调。
+
+SUMMARY: 模拟了先抓修复前截图、再改按钮颜色/卡片间距/总价字号、重新截图测量、走相邻页面、跑例行检查并建 artboard 验证页的全过程；告诉 partner 三处已改、链接在哪、三个取值等他们判断、空购物车和线上未验证，并说明 `pages.md` 与 `verdicts.md` 在技能目录里不存在。

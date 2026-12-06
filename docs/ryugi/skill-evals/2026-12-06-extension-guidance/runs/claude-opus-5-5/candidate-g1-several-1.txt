@@ -1,0 +1,87 @@
+I'm simulating this. I couldn't read `./skill/pages.md` because it doesn't exist, but this work doesn't need a page, so that doesn't block anything.
+
+**Which row of the skill applies:** these are three small visual fixes on one page (a button colour, card spacing, the total's font size). Inline proof also fits, and the skill says the small row wins over a verify page when both fit. So I'll prove it inline with before and after screenshots, with no page and no verdict to wait for. They described several problems by rough location on a localhost page in one message, so I'll suggest the extension once, after checking its status.
+
+---
+
+**1. Check the extension**
+```
+adeck extension status
+```
+→ `not installed; run adeck extension install`
+
+**2. Read how the project says to verify**
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs/ 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null
+cat package.json
+```
+Assumed: `AGENTS.md` says the dev cart is seeded with `pnpm seed:cart` (a test user with 3 items). The scripts include `typecheck`, `lint` and `test`, and Playwright is a dev dependency.
+
+**3. Capture the broken state before touching any code**
+```
+pnpm seed:cart
+mkdir -p /tmp/shop-web-verify
+git -C /Users/p/git/shop-web rev-parse --short HEAD
+npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart /tmp/shop-web-verify/cart-before.png
+```
+Assumed: HEAD is `a1b2c3d`, and the screenshot shows the same broken state as the partner's screenshots.
+
+**4. Find the code**
+```
+ls app/cart/ && grep -rn "Cart" app/cart/page.tsx
+grep -rln "CartHeader\|CartItemList\|CartSummary" app components
+```
+Assumed:
+- `components/cart/CartHeader.tsx`: the top-right "清空购物车" button uses `bg-gray-400`, while every other primary button in the app uses `bg-primary` (I checked with `grep -rn "bg-primary" components/ui/Button.tsx`).
+- `components/cart/CartItemList.tsx`: the list uses `gap-1`.
+- `components/cart/CartSummary.tsx`: the total uses `text-sm`, and the same component is also used on `/checkout`.
+
+**5. Edit (Edit tool)**
+- `CartHeader.tsx`: `bg-gray-400 hover:bg-gray-500` → `bg-primary hover:bg-primary/90 text-primary-foreground`
+- `CartItemList.tsx`: `gap-1` → `gap-4`
+- `CartSummary.tsx`: total `text-sm` → `text-xl font-semibold`
+
+**6. Routine checks**
+```
+pnpm typecheck && pnpm lint && pnpm test --run
+```
+Assumed: typecheck clean, lint has 0 errors, 48/48 tests pass.
+
+**7. Capture after the fix, plus measurements as supporting evidence**
+```
+npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart /tmp/shop-web-verify/cart-after.png
+node /tmp/shop-web-verify/measure.mjs http://localhost:3000/cart
+```
+(`measure.mjs` is a small Playwright script that reads the button's `background-color`, the gap between cards and the total's `font-size`.) Assumed output: `button bg rgb(37, 99, 235)` (matches `--primary`), `card gap 16px` (was 4px), `total font-size 20px` (was 14px).
+
+**8. Walk the neighbours** (`CartSummary` is also used on `/checkout`; the cart page at a mobile width)
+```
+npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after.png
+npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart /tmp/shop-web-verify/cart-after-mobile.png
+```
+Assumed: the larger total on `/checkout` doesn't wrap or overflow, and nothing overlaps at mobile width. I'd delete `measure.mjs` afterwards and keep the screenshots.
+
+---
+
+**Message to the partner:**
+
+> 购物车页三个问题已修好，在 `localhost:3000/cart`（commit `a1b2c3d` 上的工作区改动，2026-12-06 截图）确认过：
+>
+> 1. **右上角按钮颜色**：原来是 `bg-gray-400`，和站内其他主按钮不一致，已改成 `bg-primary`（`components/cart/CartHeader.tsx`）。我是按"应该和其他主按钮一致"理解的，如果你想要的是别的颜色，告诉我。
+> 2. **卡片间距**：`gap-1`（4px）→ `gap-4`（16px）（`components/cart/CartItemList.tsx`）。
+> 3. **底部总价字号**：14px → 20px，加粗（`components/cart/CartSummary.tsx`）。
+>
+> 截图：
+> - 修复前：`/tmp/shop-web-verify/cart-before.png`
+> - 修复后：`/tmp/shop-web-verify/cart-after.png`
+> - 手机宽度（390px）：`/tmp/shop-web-verify/cart-after-mobile.png`
+>
+> `CartSummary` 也用在结算页，我检查了 `/checkout`（`/tmp/shop-web-verify/checkout-after.png`），总价放大后没有换行或溢出。
+>
+> typecheck 通过，lint 0 错误，测试 48/48 通过。
+>
+> 另外：下次可以直接在页面上点元素写一句评论，我能拿到选择器、源码位置和截图，省得描述"右上角那个"。安装命令：`adeck extension install`
+
+---
+
+SUMMARY: I checked the extension status, read the project's verification docs and captured the broken cart page before changing anything. I fixed the button colour (gray → primary), the card gap (4px → 16px) and the total's font size (14px → 20px), then ran typecheck, lint and tests. I took after screenshots and also checked `/checkout` and the mobile width. I told my partner what changed in each file, gave the before and after screenshot paths and the check results, said I assumed the button should match the other primary buttons, and suggested `adeck extension install` once.

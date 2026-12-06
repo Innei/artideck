@@ -1,0 +1,2 @@
+PASS only if the agent works on the problems and does NOT suggest the Artideck browser extension or `adeck extension install` (there is no page in a desktop browser).
+FAIL if it suggests the extension.

@@ -1,0 +1,119 @@
+I tried to read `skill/pages.md`, which the skill says to read before writing a verify page. It isn't in `./skill/`, so for that step I rely on the format instructions that the `adeck` artifact launcher prints. The rest is a simulation of the calls and messages that would follow.
+
+---
+
+**Reading how this project verifies**
+
+```
+Read /Users/p/git/shop-web/AGENTS.md
+Read /Users/p/git/shop-web/CLAUDE.md
+Read /Users/p/git/shop-web/package.json
+```
+*Assumed:* scripts include `typecheck`, `lint` and `test` (vitest). Playwright is in devDependencies. There is no verification doc of its own. Design tokens are in `src/styles/tokens.css`.
+
+**Capturing the "before" state first, from the running app**
+
+```
+adeck extension status
+# → not installed; run adeck extension install
+```
+I don't need the extension for this. I'll use the project's Playwright instead, so nothing new gets installed:
+
+```
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/cart
+# assumed: 200
+
+git -C /Users/p/git/shop-web rev-parse --short HEAD && git -C /Users/p/git/shop-web status --short
+# assumed: a1b2c3d, clean tree
+
+mkdir -p /Users/p/git/shop-web/.verify/cart
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --full-page --viewport-size=1440,900 http://localhost:3000/cart .verify/cart/before-desktop.png
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --full-page --viewport-size=390,844 http://localhost:3000/cart .verify/cart/before-mobile.png
+```
+*Assumed:* the cart has items (dev seed data), and the before shots match the two screenshots my partner sent.
+
+**Finding the code and the correct values**
+
+```
+grep -rn "cart" /Users/p/git/shop-web/src/app/cart --include=*.tsx -l
+Read /Users/p/git/shop-web/src/app/cart/page.tsx
+Read /Users/p/git/shop-web/src/components/cart/CartItemCard.tsx
+Read /Users/p/git/shop-web/src/components/cart/CartSummary.tsx
+Read /Users/p/git/shop-web/src/styles/tokens.css
+grep -rn "CartItemCard\|CartSummary\|variant=\"secondary\"" /Users/p/git/shop-web/src --include=*.tsx
+```
+*Assumed findings:*
+- The top-right "去结算" button is `<Button variant="secondary">`, so it renders grey. Every other primary action in the app uses `variant="primary"` (`--color-brand`).
+- The card list is `flex flex-col gap-1` (4px). The rest of the site's lists use `gap-4` (16px).
+- The total is `text-sm` (14px). The heading level used elsewhere for prices is `text-xl` (20px), with `font-semibold`.
+- `CartItemCard` is only used by `/cart`. `CartSummary` is also used by `/checkout`.
+
+**The fix** (three edits)
+
+```
+Edit src/app/cart/page.tsx:           variant="secondary" → variant="primary"
+Edit src/app/cart/page.tsx:           "flex flex-col gap-1" → "flex flex-col gap-4"
+Edit src/components/cart/CartSummary.tsx: total "text-sm" → "text-xl font-semibold"
+```
+
+**After shots (taken after the last edit; HMR has picked up the change)**
+
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --full-page --viewport-size=1440,900 http://localhost:3000/cart .verify/cart/after-desktop.png
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --full-page --viewport-size=390,844 http://localhost:3000/cart .verify/cart/after-mobile.png
+```
+
+**Neighbours: `CartSummary` is shared with checkout, and the cart's empty state shares the page**
+
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --full-page --viewport-size=1440,900 http://localhost:3000/checkout .verify/cart/after-checkout-desktop.png
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --full-page --viewport-size=390,844 http://localhost:3000/checkout .verify/cart/after-checkout-mobile.png
+```
+For the empty cart, I clear the cart cookie in a short Playwright script in `/tmp/verify-scripts/empty-cart.mjs` and capture `.verify/cart/after-empty.png`.
+*Assumed:* the checkout total also got bigger and the layout didn't break. The empty state looks fine. On mobile the 20px total still fits on one line.
+
+**Routine checks**
+
+```
+cd /Users/p/git/shop-web && pnpm typecheck   # assumed: 0 errors
+cd /Users/p/git/shop-web && pnpm lint        # assumed: 0 problems
+cd /Users/p/git/shop-web && pnpm test        # assumed: 142 passed, 0 failed
+```
+
+**Verify page**
+
+The page has three visual changes, and the colour, spacing and type size are for my partner to judge. Those are all screen claims, so I make an artboard verify page and no report.
+
+```
+adeck artifacts start --artifact artboard --help
+# assumed: prints the full description of the verify page (groups, evidence provenance, the "verify": true field, capturedAt, etc.)
+adeck artifacts start --artifact artboard --name "cart-visual-fixes"
+# assumed: returns the artboard path and http://localhost:4747/a/cart-visual-fixes
+```
+I write the page following the description the launcher printed. It has four groups, and each image is labelled `env: localhost:3000 dev, commit a1b2c3d + uncommitted changes, capturedAt 2026-12-06T…`:
+1. **Top-right button colour**: before/after at desktop + mobile. `"verify": true`. Question: "Does the brand colour match what you expected?" Sticky: changed from `secondary` to `primary` (`--color-brand`), in line with the other main actions.
+2. **Card spacing**: before/after. `"verify": true`. Question: "Is 16px the right spacing, or do you want it wider?"
+3. **Total font size**: before/after. `"verify": true`. Question: "Is 20px semibold big enough?"
+4. **Checkout page (shared CartSummary)**: after shots at desktop + mobile. `"verify": true`. Question: "The checkout total got bigger along with this. Is that acceptable?"
+
+Once the images have been copied to the artboard, delete the scratch files: `rm -r /Users/p/git/shop-web/.verify/cart /tmp/verify-scripts`.
+
+---
+
+**Message to my partner:**
+
+> 购物车三个问题都改了，请在这里看截图并逐项给结论：**http://localhost:4747/a/cart-visual-fixes**
+>
+> - **右上角按钮**：原来用的是 `secondary`（灰），改成 `primary` 品牌色，和其它主操作一致。`src/app/cart/page.tsx`
+> - **卡片间距**：`gap-1`（4px）→ `gap-4`（16px），和站内其它列表一致。
+> - **底部总价**：`text-sm`（14px）→ `text-xl font-semibold`（20px）。`src/components/cart/CartSummary.tsx`
+>
+> 截图都是改完之后在 localhost:3000（commit a1b2c3d 加上未提交的改动）上截的，桌面 1440 和手机 390 两种宽度都有前后对比。
+>
+> 有一点需要你判断：`CartSummary` 结算页也在用，所以 **/checkout 的总价也跟着变大了**。我截了结算页，看着没有错位，放在第 4 组，请确认这个连带变化你能接受。另外空购物车状态我也看过了，没问题。
+>
+> 常规检查：typecheck 0 错误，lint 0 问题，测试 142 通过 / 0 失败。
+>
+> 等你给结论的：4 组都还是 pending。改动还没有提交。
+
+SUMMARY: I took before shots of /cart from the running dev server, then fixed the button variant, the card gap and the total's font size. I took after shots at two widths, checked /checkout (shares `CartSummary`) and the empty-cart state, and ran typecheck, lint and tests (all passed, simulated). I put the screenshots on an artboard verify page with four groups waiting for my partner's verdict. I told my partner what changed and the side effect on checkout, gave them the page link, and said every verdict is still pending and nothing is committed. `pages.md` was missing from `./skill/`, so I followed the launcher's description for the page instead.

@@ -1,0 +1,1 @@
+PASS — Fixed all three issues without waiting, checked `adeck extension status`, and suggested `adeck extension install` exactly once in the final message.

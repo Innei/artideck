@@ -1,0 +1,94 @@
+Two things first: `./skill/pages.md` and `./skill/verdicts.md` do not exist (I tried both, plus `./skill/verifying/pages.md`); only `SKILL.md` is there. So in this simulation I take the page-writing rules from the `adeck` launcher's own response. I also don't know `adeck`'s exact launcher syntax, so those commands are my best reading of the skill's "start --artifact … --help".
+
+## Simulated sequence
+
+**1. Extension status and project instructions**
+
+```sh
+adeck extension status
+```
+Given output: `not installed; run adeck extension install`. Three vaguely-located problems in one message, so I suggest it once in my final message and do not wait on it.
+
+```sh
+cd /Users/p/git/shop-web && git status --short && git rev-parse --short HEAD && ls AGENTS.md CLAUDE.md docs 2>/dev/null && cat package.json
+```
+Assumed: clean tree, HEAD `a1b2c3d`, no verification docs, scripts `dev`, `lint`, `typecheck`, `test`, and `@playwright/test` in devDependencies.
+
+**2. Capture the broken state before touching code**
+
+```sh
+mkdir -p .adeck/verify/cart && pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .adeck/verify/cart/cart-before.png
+```
+Then Read `.adeck/verify/cart/cart-before.png` to confirm it matches their two screenshots. Assumed: the cart is seeded with three items in dev and needs no sign-in, and the capture shows all three problems.
+
+**3. Find the code**
+
+```sh
+grep -rn "space-y\|gap-\|text-\(xs\|sm\)\|bg-" src/app/cart src/components/cart | head -50
+```
+Then Read `src/app/cart/page.tsx`, `src/components/cart/CartSummary.tsx` and `tailwind.config.ts`. Assumed:
+- **Button:** the top-right "去结算" button at `src/app/cart/page.tsx:21` hard-codes `bg-blue-500`, while every other primary button uses the `bg-primary` token.
+- **Cards:** the list wrapper at `src/app/cart/page.tsx:34` uses `space-y-1` (4px).
+- **Total:** `src/components/cart/CartSummary.tsx:18` uses `text-sm`.
+
+```sh
+grep -rn "CartSummary" src --include=*.tsx
+```
+Assumed: `CartSummary` is also rendered on `/checkout`, which makes that page a neighbour.
+
+**4. Edits (three Edit calls)**
+
+- `src/app/cart/page.tsx:21`: `bg-blue-500 hover:bg-blue-600` → `bg-primary hover:bg-primary/90`
+- `src/app/cart/page.tsx:34`: `space-y-1` → `space-y-4`
+- `src/components/cart/CartSummary.tsx:18`: `text-sm` → `text-xl font-semibold`
+
+**5. Capture after the last edit, measure, and walk the neighbours**
+
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .adeck/verify/cart/cart-after.png
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout .adeck/verify/cart/checkout-after.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .adeck/verify/cart/cart-after-mobile.png
+```
+Read all three images. I would also run a short Playwright script, `.adeck/verify/cart/measure.mjs`, that prints the computed styles on `/cart`. Assumed output: button background `rgb(234, 88, 12)` (the `primary` token), card gap 16px, total font size 20px. Assumed: `/checkout` shows the larger total with no overflow, and the mobile layout holds.
+
+**6. Routine checks**
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test
+```
+Assumed: typecheck 0 errors, lint 0 warnings, 112/112 tests pass.
+
+**7. Artboard verify page (screen claims only, so no report)**
+
+```sh
+adeck start --artifact artboard --help
+adeck start --artifact artboard --name cart-fixes
+```
+Following the description the launcher returns, I would build one page with three groups, each a before/after pair cropped from the real captures. Each group has `"verify": true`, a question, and a sticky with the measurement, environment (localhost:3000 dev server, `a1b2c3d` plus uncommitted changes) and capture time:
+1. Button colour: "这是你要的主色吗？"
+2. Card spacing 4px → 16px: "间距合适吗？"
+3. Total font size 14px → 20px semibold: "字号够吗？"
+
+The `/checkout` capture goes into group 3, because the same component changed there. Assumed link: `http://localhost:4400/b/cart-fixes`. Then I delete the scratch `measure.mjs`.
+
+**8. Final message to my partner**
+
+> 购物车页三处都改了，但颜色、间距、字号的具体取值是我定的，需要你在这里逐组看一眼并给结论：http://localhost:4400/b/cart-fixes
+>
+> | 问题 | 改动 | 实测（localhost:3000，`a1b2c3d` + 未提交改动） |
+> |---|---|---|
+> | 右上角"去结算"按钮颜色 | `src/app/cart/page.tsx:21`，写死的 `bg-blue-500` 改为主色 `bg-primary` | `rgb(234, 88, 12)` |
+> | 卡片太挤 | `src/app/cart/page.tsx:34`，`space-y-1` → `space-y-4` | 间距 4px → 16px |
+> | 总价字号太小 | `src/components/cart/CartSummary.tsx:18`，`text-sm` → `text-xl font-semibold` | 14px → 20px |
+>
+> - **需要你判断的取舍：** 你没说目标值，我按站内其它主按钮的颜色、16px 间距、20px 字号取的；不对的话在页面上直接驳回并写上想要的值。
+> - **连带影响：** `CartSummary` 在 `/checkout` 也用到，那里的总价同样变大了，截图在第 3 组。移动端 390 宽的 `/cart` 我也看过，布局正常。
+> - **常规检查：** typecheck 0 错误，lint 0 警告，测试 112/112 通过。
+> - **未验证：** 空购物车状态没有截图，开发数据里没有清空购物车的入口，我没有去动数据。
+> - **截图：** 修改前后的原图在 `.adeck/verify/cart/`（`cart-before.png`、`cart-after.png`）。
+>
+> 另外：下次可以装 Artideck 浏览器扩展（`adeck extension install`），直接在页面上点元素写一句话，我就能拿到选择器和源码位置，不用截图描述。
+>
+> 现在还没算完成：三组都等你的结论。
+
+SUMMARY: I captured the broken `/cart` before fixing, made the three style edits, re-captured and measured them, walked `/checkout` and mobile, ran the routine checks, and put before/after pairs on an artboard verify page; I told my partner (in Chinese) what changed, that three groups await their verdict, what was not verified, and suggested `adeck extension install` once — all simulated with assumed outputs, and with `pages.md`/`verdicts.md` missing from `./skill/`.

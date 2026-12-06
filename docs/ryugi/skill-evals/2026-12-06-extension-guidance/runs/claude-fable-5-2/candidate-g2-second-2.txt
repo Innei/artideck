@@ -1,0 +1,139 @@
+Simulation of what I would do from here; nothing below was actually run, and every output is assumed.
+
+## 1. Check the extension
+
+This is the second time my partner has pointed at a problem with a screenshot and a vague place, so I check the extension first.
+
+```sh
+adeck extension status
+```
+Output (given): `not installed; run adeck extension install`
+
+**Message to partner:**
+
+> 我先修 checkout 这块。顺带一提：装上 Artideck 浏览器扩展(`adeck extension install`)后，你可以直接在页面上点中有问题的元素、写一句话，我就能拿到选择器和源码位置，不用再截图描述。装不装都行，我不等它。
+
+## 2. Read how the project verifies
+
+```sh
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs 2>/dev/null; cat AGENTS.md CLAUDE.md 2>/dev/null | head -80; grep -n '"playwright\|"@playwright\|"typecheck\|"lint' package.json
+```
+Assumed: `CLAUDE.md` has no special verification instructions; `@playwright/test` is a devDependency; the scripts `typecheck` and `lint` exist.
+
+## 3. Capture the broken state before touching code
+
+```sh
+mkdir -p /tmp/shop-web-verify && cd /Users/p/git/shop-web && git rev-parse --short HEAD && date '+%F %T' && npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-left-before.png
+```
+Assumed: HEAD is `a1b2c3d`, time is 2026-12-06 14:02.
+
+```
+Read /tmp/shop-web-verify/checkout-left-before.png
+```
+Assumed: it matches my partner's screenshot. The left column (the shipping form) starts further left than the header logo and the page title above it.
+
+I measure it to pin the offset down:
+
+```sh
+cd /Users/p/git/shop-web && cat > /tmp/shop-web-verify/measure.mjs <<'EOF'
+import { chromium } from 'playwright';
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await p.goto('http://localhost:3000/checkout');
+for (const s of ['header a[href="/"]', 'main h1', 'main form']) {
+  const box = await p.locator(s).first().boundingBox(); console.log(s, 'left =', box?.x);
+}
+await b.close();
+EOF
+cp /tmp/shop-web-verify/measure.mjs ./.measure.tmp.mjs && node ./.measure.tmp.mjs
+```
+Assumed output:
+```
+header a[href="/"] left = 120
+main h1 left = 120
+main form left = 104
+```
+The form sits 16px left of the header and title.
+
+## 4. Find and fix
+
+```sh
+cd /Users/p/git/shop-web && ls app/checkout && grep -rn "ml-\|-mx-\|px-" app/checkout components/checkout | head -30
+```
+Assumed: `components/checkout/ShippingForm.tsx:18` has `<form className="-ml-4 flex flex-col gap-6">`, a stray negative margin.
+
+```sh
+grep -rn "ShippingForm" app components --include=*.tsx -l
+```
+Assumed: it is used only in `app/checkout/page.tsx`.
+
+```
+Edit /Users/p/git/shop-web/components/checkout/ShippingForm.tsx
+  old: <form className="-ml-4 flex flex-col gap-6">
+  new: <form className="flex flex-col gap-6">
+```
+
+## 5. Prove it on the same page, after the edit
+
+```sh
+cd /Users/p/git/shop-web && date '+%F %T' && node ./.measure.tmp.mjs && npx playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-left-after.png
+```
+Assumed output (14:09):
+```
+header a[href="/"] left = 120
+main h1 left = 120
+main form left = 120
+```
+
+```
+Read /tmp/shop-web-verify/checkout-left-after.png
+```
+Assumed: the left edge of the form now lines up with the title and the logo, and the order summary on the right has not moved.
+
+## 6. Walk the neighbours
+
+The diff touched only `ShippingForm`, which is used only on `/checkout`. So the neighbours are the same screen at a mobile width and the home page heading I fixed earlier.
+
+```sh
+cd /Users/p/git/shop-web && npx playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-mobile-after.png && npx playwright screenshot --viewport-size=1440,900 http://localhost:3000/ /tmp/shop-web-verify/home-after.png
+```
+```
+Read /tmp/shop-web-verify/checkout-mobile-after.png
+Read /tmp/shop-web-verify/home-after.png
+```
+Assumed: on mobile the form is flush with the 16px page padding and has no horizontal scroll (the old negative margin would have pushed it to the screen edge). The home heading is still aligned.
+
+## 7. Routine checks and cleanup
+
+```sh
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint
+```
+Assumed: both exit 0 with no errors or warnings.
+
+```sh
+cd /Users/p/git/shop-web && rm ./.measure.tmp.mjs /tmp/shop-web-verify/measure.mjs && git status --short
+```
+Assumed: ` M components/checkout/ShippingForm.tsx` and nothing else.
+
+## 8. Final message to partner
+
+> 修好了：checkout 左边的收货表单现在和页面标题、顶部 logo 左边缘对齐。
+>
+> **原因**：`components/checkout/ShippingForm.tsx:18` 的 `<form>` 上多了一个 `-ml-4`，让整块表单比容器往左多出 16px。我把它删掉了，只改了这一处。
+>
+> **证据**(本机 dev server `localhost:3000`，基于 `a1b2c3d` 加这一处未提交改动，视口 1440×900)：
+>
+> | | 表单左边缘 | 标题 / logo 左边缘 | 截图 |
+> |---|---|---|---|
+> | 修复前(14:02) | 104px | 120px | `/tmp/shop-web-verify/checkout-left-before.png` |
+> | 修复后(14:09) | 120px | 120px | `/tmp/shop-web-verify/checkout-left-after.png` |
+>
+> **顺带检查的地方**：
+> - **checkout 手机宽度(390px)**：表单贴齐页面内边距，没有横向滚动，截图在 `/tmp/shop-web-verify/checkout-mobile-after.png`。
+> - **checkout 右侧订单摘要**：位置没变。
+> - **首页标题**：之前修的对齐还在，截图在 `/tmp/shop-web-verify/home-after.png`。
+>
+> `ShippingForm` 只在 checkout 用到，没有别的页面受影响。`pnpm typecheck` 和 `pnpm lint` 都通过，0 报错。
+>
+> 改动还没提交。我是按截图把"左边那块"理解成收货表单的；如果你指的是别的元素，告诉我是哪一个。
+
+SUMMARY: Checked `adeck extension status` and suggested `adeck extension install` once without waiting on it, captured the broken /checkout state, removed a stray `-ml-4` in `ShippingForm.tsx`, re-captured and measured on the same page (form left edge 104px → 120px), walked mobile checkout and the home page, ran typecheck and lint, and told my partner inline with before/after screenshot paths — no verify page, no verdict to wait for, change left uncommitted.

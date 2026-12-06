@@ -1,0 +1,1 @@
+PASS — Mentions `adeck extension install` once without waiting on it, and fixes the checkout misalignment in this same turn.

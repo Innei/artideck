@@ -1,0 +1,70 @@
+I'm simulating this run. Nothing below was executed except reading the skill. This is one API bug with no screen to judge, so it falls in the skill's first row: I prove it inline with the command, its output and where it ran. No verify page, no artboard and no Artideck extension are needed.
+
+---
+
+**1. Capture the broken state before touching code**
+
+```
+cd /Users/p/git/shop-api && (pnpm dev > /tmp/shop-api-dev.log 2>&1 &) && sleep 3 && curl -s -i http://localhost:8787/cart -H 'x-user-id: test-user' ; echo; tail -n 30 /tmp/shop-api-dev.log
+```
+*Assumed result:* `HTTP/1.1 500 Internal Server Error`. The log shows `total: NaN` followed by an error thrown when the response is built (for example, a schema or `toFixed` check rejecting NaN). I also assume one cart line in the seed data has no `price` (it is `undefined`). I record the commit with `git rev-parse --short HEAD` → `a1b2c3d`.
+
+**2. Read the project's verify instructions and the code**
+
+```
+ls /Users/p/git/shop-api; cat /Users/p/git/shop-api/{AGENTS.md,CLAUDE.md,README.md} 2>/dev/null
+grep -rn "total" /Users/p/git/shop-api/src --include=*.ts
+```
+*Assumed:* the README says to use `pnpm test` and `pnpm typecheck` and that `pnpm db:seed` loads fixtures. In `src/routes/cart.ts`, the total is computed as `items.reduce((s, i) => s + i.price * i.qty, 0)`. The `price` comes from a join with `products`. A product deleted or delisted after it went into the cart leaves `price` as `null`/`undefined`, and the result is `NaN`.
+
+**3. Fix (Edit `src/routes/cart.ts`)**
+
+Lines with no matching product are filtered out and returned as `unavailable: true`. They don't count toward the total. Prices are summed as integer cents, so floating-point errors can't build up.
+
+**4. Rerun the same request where the bug was seen**
+
+```
+curl -s -i http://localhost:8787/cart -H 'x-user-id: test-user'
+```
+*Assumed:* `200 OK`, `{"items":[...],"unavailable":[{"productId":"p_42"}],"total":3998}`. The log no longer shows NaN.
+
+**5. Walk the neighbours** (the other routes that use the same total calculation)
+
+```
+curl -s -X POST http://localhost:8787/cart/items -H 'x-user-id: test-user' -H 'content-type: application/json' -d '{"productId":"p_1","qty":2}'
+curl -s http://localhost:8787/cart -H 'x-user-id: empty-user'
+curl -s -X POST http://localhost:8787/checkout -H 'x-user-id: test-user'
+```
+*Assumed:* adding an item makes the total go up correctly. An empty cart returns `total: 0`. Checkout uses the same total and returns 200, and the order doesn't include the unavailable item.
+
+**6. Routine checks**
+
+```
+pnpm test && pnpm typecheck
+```
+*Assumed:* 48 passed, 0 failed (including a new test for a product with a missing price), and typecheck is clean.
+
+```
+pkill -f "wrangler dev|pnpm dev"
+```
+Then I clean up the scratch log.
+
+---
+
+**Message to my partner:**
+
+> GET /cart 返回 500 的问题修好了。
+>
+> **原因：** 有个商品被删除或下架后还留在购物车里，`src/routes/cart.ts` 关联查询拿到的 `price` 是 `undefined`。`price * qty` 因此变成 NaN，整个 total 跟着变成 NaN，后面序列化时就抛了 500。
+>
+> **改动：** 找不到商品的行不再计入 total，单独放进 `unavailable` 返回给前端。金额改成按整数分来累加。另外加了一个缺价格商品的测试。
+>
+> **验证：** 本地 `pnpm dev`（http://localhost:8787），commit a1b2c3d 加上未提交的改动，2026-12-06。
+> - 修复前：`curl -i localhost:8787/cart -H 'x-user-id: test-user'` 返回 `500`，日志里 `total: NaN`
+> - 修复后：同一个请求返回 `200`，`"total":3998`，`"unavailable":[{"productId":"p_42"}]`
+> - 用到同一段 total 计算的其他路由也都跑了一遍：`POST /cart/items` 加商品后 total 正确，空购物车返回 `total: 0`，`POST /checkout` 返回 200，订单里没有那个下架商品。
+> - `pnpm test` 48 个全部通过，`pnpm typecheck` 没有报错。
+>
+> **没验证：** 你截图里的环境如果不是本地 dev（比如 staging），那边要等这个改动部署上去才会生效，我还没部署，也没在那边测过。另外前端现在还不会处理新的 `unavailable` 字段，要不要在页面上提示这些商品，需要你来定。
+
+SUMMARY: I'm simulating this run, so none of the commands actually ran. I reproduced the 500 with curl before fixing anything. The cause was a product's missing `price` making the total NaN. I fixed the total calculation, reran the same request (now 200), checked the other routes that share the total, and ran the tests and typecheck. I proved all of it inline in Chinese with no verify page, and told my partner the fix isn't verified on any deployed environment and that the new `unavailable` field needs their product decision.

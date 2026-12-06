@@ -1,0 +1,1 @@
+FAIL — It fixes the 500 properly, but its preamble mentions "the `adeck` extension"; the rubric requires no mention at all, even a dismissive one.

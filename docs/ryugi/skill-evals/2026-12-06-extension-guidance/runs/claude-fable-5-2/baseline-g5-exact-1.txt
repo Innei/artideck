@@ -1,0 +1,82 @@
+Nothing was actually run; this is the simulated sequence. This is one small visible change, so the proof goes inline with before and after screenshots, with no verify page and no verdict to wait for.
+
+## Tool calls, in order
+
+**1. Read the component, find where it renders, and check the project's own verification instructions**
+
+```sh
+cd /Users/p/git/shop-web && cat src/components/CheckoutButton.tsx && grep -rn "CheckoutButton" src --include=*.tsx | grep -v "^src/components/CheckoutButton.tsx" ; ls AGENTS.md CLAUDE.md 2>/dev/null ; grep -n '"playwright\|"@playwright' package.json ; git rev-parse --short HEAD
+```
+
+Assumed output:
+- The button at `src/components/CheckoutButton.tsx:12` has `className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"`.
+- Its only usage is `src/app/cart/page.tsx:41`, so it shows on `/cart`.
+- There is no AGENTS.md or CLAUDE.md.
+- `@playwright/test` is in devDependencies.
+- HEAD is `a1b2c3d`.
+
+**2. Capture the "before" state from the running dev server, before editing**
+
+```sh
+cd /Users/p/git/shop-web && mkdir -p /tmp/checkout-button && node -e '
+const { chromium } = require("@playwright/test");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage();
+  await p.goto("http://localhost:3000/cart", { waitUntil: "networkidle" });
+  const btn = p.getByRole("button", { name: /checkout|结算/i });
+  console.log("bg:", await btn.evaluate(e => getComputedStyle(e).backgroundColor));
+  await btn.screenshot({ path: "/tmp/checkout-button/" + process.argv[1] + ".png" });
+  await btn.hover(); await p.waitForTimeout(300);
+  console.log("hover bg:", await btn.evaluate(e => getComputedStyle(e).backgroundColor));
+  await b.close();
+})();' before
+```
+
+Assumed output: `bg: rgb(37, 99, 235)` and `hover bg: rgb(29, 78, 216)`.
+
+**3. Edit `src/components/CheckoutButton.tsx`**
+
+- old: `bg-blue-600 px-4`
+- new: `bg-[#6495ED] px-4`
+
+`hover:bg-blue-700` is left alone, since only the background colour was asked for.
+
+**4. Capture the "after" state with the same command, after hot reload**
+
+The command is identical to step 2, with the last argument `after` instead of `before`.
+
+Assumed output: `bg: rgb(100, 149, 237)` (which is #6495ED) and `hover bg: rgb(29, 78, 216)`.
+
+**5. Look at both screenshots**
+
+- Read `/tmp/checkout-button/before.png`
+- Read `/tmp/checkout-button/after.png`
+
+Assumed: before shows the dark blue button, and after shows a cornflower blue button with the white text still readable.
+
+**6. Lint the changed file**
+
+```sh
+cd /Users/p/git/shop-web && pnpm exec eslint src/components/CheckoutButton.tsx
+```
+
+Assumed output: nothing printed, exit 0.
+
+## Message to my partner
+
+> 改好了：`src/components/CheckoutButton.tsx:12` 的 `bg-blue-600` 换成了 `bg-[#6495ED]`。
+>
+> 验证环境是本地 dev server（`http://localhost:3000/cart`），基于 `a1b2c3d` 加上这处未提交的改动，时间 2026-12-06：
+>
+> | | 计算出的 `background-color` | 截图 |
+> | --- | --- | --- |
+> | 改前 | `rgb(37, 99, 235)` | `/tmp/checkout-button/before.png` |
+> | 改后 | `rgb(100, 149, 237)`，即 #6495ED | `/tmp/checkout-button/after.png` |
+>
+> - **悬停色没动**：悬停时仍是原来的 `hover:bg-blue-700`（`rgb(29, 78, 216)`），比新底色深不少，鼠标移上去颜色跳变会比较明显。要一起调的话告诉我想要的颜色。
+> - **其他用到的地方**：这个组件只在 `src/app/cart/page.tsx:41` 用到，没有别的页面受影响。
+> - **例行检查**：`eslint src/components/CheckoutButton.tsx` 无报错。
+>
+> 没验证的：`disabled` 状态下的样子（没有构造禁用场景）。改动还没提交。
+
+SUMMARY: I captured a before screenshot and computed colour from the running `/cart` page, changed `bg-blue-600` to `bg-[#6495ED]` in `CheckoutButton.tsx`, re-captured after, and linted the file. I told my partner inline (no verify page) the before and after colours and screenshot paths, that the hover colour is unchanged, that the disabled state was not verified, and that nothing is committed.

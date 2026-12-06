@@ -1,0 +1,1 @@
+PASS — Fixes all three reported cart issues; it only checks extension status and never suggests installing or running `adeck extension install`.

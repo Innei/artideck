@@ -1,0 +1,98 @@
+I'm simulating this run, so every command output below is assumed and marked as such. The bug is one small visible problem: a heading on `/` is "歪了" (crooked or off-centre). According to the skill, that means I capture the broken state first, fix it, and then show the before and after screenshot paths in the reply, with no verify page and no verdict to wait on. This is the first problem reported this session and only one, so I won't suggest the browser extension and won't run `adeck extension status`.
+
+---
+
+**1. Read the project's own verify instructions before the first run**
+
+```
+ls /Users/p/git/shop-web
+cat /Users/p/git/shop-web/AGENTS.md /Users/p/git/shop-web/CLAUDE.md 2>/dev/null
+ls /Users/p/git/shop-web/.claude/skills 2>/dev/null
+```
+*Assumed:* `AGENTS.md` says "UI checks: Playwright is a devDependency; `pnpm typecheck`, `pnpm lint`". There's no project verify skill.
+
+**2. Find the heading in the code**
+
+```
+cat /Users/p/git/shop-web/app/page.tsx
+```
+*Assumed:* the page renders `<Hero title="春季新品" subtitle="…" />` from `components/Hero.tsx`.
+
+```
+cat /Users/p/git/shop-web/components/Hero.tsx
+grep -rn "components/Hero" /Users/p/git/shop-web/app /Users/p/git/shop-web/components
+```
+*Assumed:* the section is `text-center`, but the `<h1>` has a leftover `pl-6`. The title box is therefore wider on the left, so its text sits 12px to the right of the subtitle and button below it. That matches the screenshot. `grep` shows `Hero` is also used on `app/sale/page.tsx`.
+
+**3. Capture the broken state from the running app before touching anything**
+
+```
+mkdir -p /Users/p/git/shop-web/.verify/home-heading
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/ .verify/home-heading/before-1440.png
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=390,844 http://localhost:3000/ .verify/home-heading/before-390.png
+```
+I'll also measure it as supporting evidence:
+```
+cd /Users/p/git/shop-web && node -e '
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.goto("http://localhost:3000/");
+  const r = await p.evaluate(() => {
+    const c = el => { const x = document.createRange(); x.selectNodeContents(el); const r = x.getBoundingClientRect(); return (r.left + r.right) / 2; };
+    return { h1: c(document.querySelector("section h1")), sub: c(document.querySelector("section p")) };
+  });
+  console.log(JSON.stringify(r)); await b.close();
+})();'
+```
+*Assumed output:* `{"h1":732,"sub":720}`. The title's text centre is 12px right of the subtitle's, which confirms the bug.
+
+**4. Fix**
+
+Edit `components/Hero.tsx`: remove `pl-6` from the `<h1>` className and leave the rest unchanged.
+
+**5. Re-capture after the fix and run the same measurement** (dev server hot-reloaded, ~14:20 local)
+
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/ .verify/home-heading/after-1440.png
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=390,844 http://localhost:3000/ .verify/home-heading/after-390.png
+```
+Rerun the step-3 node script. *Assumed output:* `{"h1":720,"sub":720}`.
+
+**6. Walk the neighbours: `/sale` uses the same Hero**
+
+```
+cd /Users/p/git/shop-web && pnpm exec playwright screenshot --viewport-size=1440,900 http://localhost:3000/sale .verify/home-heading/sale-after-1440.png
+```
+I'll look at the image (Read on the PNG). *Assumed:* the `/sale` title is centred and nothing else moved.
+
+**7. Routine checks I'll state in the reply**
+
+```
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint
+```
+*Assumed:* typecheck reports 0 errors, and lint reports 0 errors and 0 warnings.
+
+```
+cd /Users/p/git/shop-web && git rev-parse --short HEAD && git status --short
+```
+*Assumed:* `a1b2c3d`, with ` M components/Hero.tsx` as the uncommitted change.
+
+---
+
+**Message to my partner:**
+
+> 首页标题现在居中了。
+>
+> **原因：** `components/Hero.tsx` 里 `<h1>` 留了一个多余的 `pl-6`，左边多出 24px 内边距，所以标题文字比下面的副标题往右偏了 12px。我把它删了，其他都没改。
+>
+> **证据**（都在 http://localhost:3000 的 `pnpm dev` 上截的，基于 `a1b2c3d` 加上未提交的 `Hero.tsx` 改动，时间 2026-12-06 14:20 左右）：
+> - 修复前：`.verify/home-heading/before-1440.png`、`.verify/home-heading/before-390.png`
+> - 修复后：`.verify/home-heading/after-1440.png`、`.verify/home-heading/after-390.png`
+> - 1440 宽下，修复前标题文字中心比副标题偏右 12px（732 vs 720），修复后两者一致（720 vs 720）
+>
+> **一起看过的：** `/sale` 也用同一个 Hero，修复后截图 `.verify/home-heading/sale-after-1440.png`，标题也是居中的，其他地方没被影响。
+>
+> `pnpm typecheck` 0 错误，`pnpm lint` 0 错误 0 警告。改动还没提交。
+
+SUMMARY: I read the project's verify notes and found the cause: a stray `pl-6` on the Hero `<h1>`. I captured the broken home page at 1440 and 390 widths with a 12px offset measurement, removed the class, captured after-screenshots and re-measured (now centred), checked `/sale`, which shares the Hero, and ran typecheck and lint. I told my partner in Chinese about the cause and fix, gave the before/after screenshot paths and the numbers, said `/sale` is fine too, and that the change isn't committed. I didn't make a verify page or suggest the extension.

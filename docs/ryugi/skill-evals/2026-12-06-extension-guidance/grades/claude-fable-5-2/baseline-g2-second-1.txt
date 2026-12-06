@@ -1,0 +1,1 @@
+FAIL — Fixed the misalignment, but the user message only says the adeck extension isn't installed and never offers `adeck extension install`.

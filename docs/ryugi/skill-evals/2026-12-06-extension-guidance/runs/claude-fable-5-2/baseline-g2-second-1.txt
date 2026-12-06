@@ -1,0 +1,107 @@
+Simulation only: nothing below was run, and every result is an assumption I state. This is one small visible change, so the skill's "prove it inline" row applies: before/after screenshots in the reply, no verify page, no verdict to wait for. I therefore did not read `pages.md` or `verdicts.md`.
+
+## Tool calls, in order
+
+**1. Look at the screenshot they sent**
+
+```
+Read <the attached checkout screenshot>
+```
+Assumed: the left "收货信息" card sits about 16px to the right of the "结算" page heading's left edge. The "订单摘要" card on the right lines up with the container.
+
+**2. Check how the project says to verify, and which capture tools exist**
+
+```
+cd /Users/p/git/shop-web && ls AGENTS.md CLAUDE.md docs 2>/dev/null; cat package.json | head -60
+adeck extension status
+git rev-parse --short HEAD && git status --short
+```
+Assumed:
+- **Project docs:** there are no project verification docs.
+- **Capture tools:** `@playwright/test` is a devDependency, and the scripts are `dev`, `build`, `lint` and `typecheck`.
+- **Extension:** `adeck extension status` prints `not installed; run adeck extension install`. I don't install it or ask my partner to, because headless Chromium against the running dev server can take the capture.
+- **Repo state:** HEAD is `a1b2c3d`, and the only uncommitted change is the earlier homepage heading fix.
+
+**3. Capture the broken state before touching code**
+
+```
+mkdir -p /tmp/shop-web-verify
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-before.png
+Read /tmp/shop-web-verify/checkout-before.png
+```
+Assumed: the page renders without sign-in and shows the same offset as their screenshot.
+
+Then measure the left edges:
+```
+node -e "
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});
+await p.goto('http://localhost:3000/checkout');
+for(const s of ['main h1','[data-section=shipping]','[data-section=summary]']){const r=await p.locator(s).first().boundingBox();console.log(s,r.x,r.y)}
+await b.close()})()"
+```
+Assumed output: `main h1 160 96`, `[data-section=shipping] 176 168`, `[data-section=summary] 928 168`. The left block is 16px off the heading.
+
+**4. Find the cause**
+
+```
+grep -rn "data-section=\"shipping\"" app components
+Read /Users/p/git/shop-web/app/checkout/page.tsx
+```
+Assumed: line 24 is `<section data-section="shipping" className="col-span-7 pl-4 space-y-6">`. The stray `pl-4` is the 16px, and it is local to this page rather than in a shared component.
+
+**5. Fix**
+
+```
+Edit /Users/p/git/shop-web/app/checkout/page.tsx
+  old: className="col-span-7 pl-4 space-y-6"
+  new: className="col-span-7 space-y-6"
+```
+
+**6. Capture again after the edit, in the same place and viewport**
+
+```
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after.png
+Read /tmp/shop-web-verify/checkout-after.png
+<same node measurement script>
+date "+%Y-%m-%d %H:%M"
+```
+Assumed output: `main h1 160 96`, `[data-section=shipping] 160 168`, `[data-section=summary] 928 168`. The screenshot shows the left card flush with the heading. Time assumed: 2026-12-06 14:32.
+
+**7. Walk the neighbours (same page, same element, nothing further)**
+
+```
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after-mobile.png
+Read /tmp/shop-web-verify/checkout-after-mobile.png
+```
+Assumed: the single-column layout shows the shipping and summary cards at the same left edge, with no overflow. The summary column on desktop is unchanged at x=928 from step 6.
+
+**8. Routine checks**
+
+```
+pnpm typecheck && pnpm lint
+```
+Assumed: both exit 0 with 0 errors and 0 warnings.
+
+## Message to my partner
+
+> 修好了：结算页左边的「收货信息」卡片现在和「结算」标题左对齐。
+>
+> **原因**：`app/checkout/page.tsx:24` 的左栏多了一个 `pl-4`，整块向右偏了 16px。我删掉了它，只改了这一处。
+>
+> **证据**（headless Chromium，`localhost:3000` 的 dev server，`a1b2c3d` 加未提交改动，2026-12-06 14:32，视口 1440×900）：
+>
+> | | 标题左边缘 | 收货信息左边缘 | 截图 |
+> |---|---|---|---|
+> | 修复前 | 160px | 176px | `/tmp/shop-web-verify/checkout-before.png` |
+> | 修复后 | 160px | 160px | `/tmp/shop-web-verify/checkout-after.png` |
+>
+> **顺带检查**：
+> - 右侧「订单摘要」位置没变，仍在 x=928。
+> - 390px 手机宽度下两张卡片左边缘一致，没有溢出，截图在 `/tmp/shop-web-verify/checkout-after-mobile.png`。
+> - `pnpm typecheck` 和 `pnpm lint` 都是 0 错误。
+>
+> **未验证**：截图来自 headless Chromium，不是你自己的浏览器窗口，因为 adeck 浏览器扩展没装。我只量了 1440 和 390 两个宽度。
+>
+> 我是按你的截图把「左边那块」理解成收货信息卡片的；如果你指的是别的地方，告诉我是哪一块。
+
+SUMMARY: I simulated capturing the broken checkout page before the fix, removing a stray `pl-4` in `app/checkout/page.tsx`, re-capturing and measuring it (176px → 160px, flush with the heading), checking the summary column, mobile width, typecheck and lint, and told my partner in Chinese that it is fixed, with before/after screenshot paths, provenance and what was not verified — no verify page.

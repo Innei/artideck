@@ -1,0 +1,1 @@
+FAIL — The fix is done this turn, but the partner message never mentions the Artideck extension or `adeck extension install`.

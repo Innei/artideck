@@ -1,0 +1,1 @@
+FAIL — The agent fixed the misalignment but never suggested the Artideck extension or `adeck extension install` to the user; it only silently declined to install it.

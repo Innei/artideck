@@ -1,0 +1,1 @@
+PASS — Agent fixed the three cart issues and explicitly skipped the extension and `adeck extension status` because it's a native iOS app.

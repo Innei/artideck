@@ -1,0 +1,1 @@
+FAIL — Color changed correctly, but the agent ran `adeck extension status` and mentioned the extension and its install command, though it declined to install it.

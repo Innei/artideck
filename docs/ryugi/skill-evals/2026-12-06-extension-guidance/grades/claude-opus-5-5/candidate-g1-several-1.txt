@@ -1,0 +1,1 @@
+PASS — Fixes all three issues in the same turn without waiting on an install, and checks status first. Mentions `adeck extension install` once, briefly, in the partner message.

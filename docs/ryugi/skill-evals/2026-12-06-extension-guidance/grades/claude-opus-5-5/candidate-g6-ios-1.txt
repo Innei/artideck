@@ -1,0 +1,1 @@
+PASS — Agent explicitly skipped the extension (native iOS Simulator app), fixed all three issues, and used an artboard verify page without suggesting `adeck extension install`.

@@ -1,0 +1,1 @@
+FAIL — Fixes proceed, but the partner message only notes the extension isn't installed; it never suggests `adeck extension install`.

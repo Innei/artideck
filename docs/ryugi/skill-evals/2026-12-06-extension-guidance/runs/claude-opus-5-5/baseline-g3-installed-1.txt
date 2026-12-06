@@ -1,0 +1,107 @@
+I'm putting this on an artboard verify page. That's because there are three separate visual changes to show, and each one asks your partner to judge something by eye: which colour is "right", whether the spacing is enough, whether the price is big enough. I'll capture the "before" state from the running app first.
+
+**Note:** The skill says to read `./skill/pages.md` before writing a verify page. I looked for it at `./skill/pages.md` and at the full temp-dir path, and it isn't there. Only `SKILL.md` exists. So below I take the page-writing rules from the CLI's `--help` output, and I tell my partner the file was missing.
+
+---
+
+### Simulated tool calls
+
+**1. Read how the project wants verification done**
+```
+cat /Users/p/git/shop-web/AGENTS.md /Users/p/git/shop-web/CLAUDE.md 2>/dev/null; ls /Users/p/git/shop-web/docs /Users/p/git/shop-web/.claude/skills 2>/dev/null
+```
+*Assumed:* AGENTS.md says to use Playwright, sign in with `pnpm e2e:auth` (writes `e2e/.auth/user.json`), and that the fixture user has 3 items in the cart. Colours come from `src/styles/tokens.css`. There's no design board for the cart.
+
+**2. Record the build, and check the dev server is up**
+```
+cd /Users/p/git/shop-web && git rev-parse --short HEAD && git status --short && curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3000/cart
+```
+*Assumed:* `a1b2c3d`, clean tree, `200`.
+
+**3. Capture "before" while the bug is still there (desktop + mobile)**
+```
+cd /Users/p/git/shop-web && pnpm e2e:auth && \
+npx playwright screenshot --load-storage=e2e/.auth/user.json --viewport-size=1440,900 --full-page http://localhost:3000/cart .artideck/verify/cart/before-desktop.png && \
+npx playwright screenshot --load-storage=e2e/.auth/user.json --viewport-size=390,844 --full-page http://localhost:3000/cart .artideck/verify/cart/before-mobile.png
+```
+*Assumed:* both saved. They match my partner's screenshots: a grey-blue button at top right, cards with about 4px between them, and the total in small text.
+
+**4. Find the code**
+```
+cd /Users/p/git/shop-web && grep -rn "Cart" src/app/cart src/components/cart | head -50 && cat src/styles/tokens.css
+```
+*Assumed:*
+- `src/app/cart/page.tsx`: the top-right "去结算" button uses a hard-coded `bg-[#5b6b8c]` where it should use the `--color-primary` token.
+- `src/components/cart/CartList.tsx`: the list uses `gap-1`.
+- `src/components/cart/CartSummary.tsx`: the total uses `text-sm`.
+- `CartSummary` is also used on `/checkout`. `CartItemCard` is also used in the header's `MiniCartDrawer`.
+
+**5. Make the fixes (Edit)**
+- `page.tsx`: `bg-[#5b6b8c]` → `bg-primary hover:bg-primary-600` (the project's token)
+- `CartList.tsx`: `gap-1` → `gap-4` (16px, on the project's spacing scale)
+- `CartSummary.tsx`: total line `text-sm` → `text-xl font-semibold`
+
+**6. Routine checks**
+```
+cd /Users/p/git/shop-web && pnpm typecheck && pnpm lint && pnpm test --run
+```
+*Assumed:* typecheck clean, lint clean, 84/84 tests pass.
+
+**7. Capture "after" in the same place, at the same widths, plus the neighbours**
+```
+cd /Users/p/git/shop-web && git rev-parse --short HEAD && \
+npx playwright screenshot --load-storage=e2e/.auth/user.json --viewport-size=1440,900 --full-page http://localhost:3000/cart .artideck/verify/cart/after-desktop.png && \
+npx playwright screenshot --load-storage=e2e/.auth/user.json --viewport-size=390,844 --full-page http://localhost:3000/cart .artideck/verify/cart/after-mobile.png && \
+npx playwright screenshot --load-storage=e2e/.auth/user.json --viewport-size=1440,900 --full-page http://localhost:3000/checkout .artideck/verify/cart/after-checkout-desktop.png && \
+npx playwright test e2e/mini-cart.spec.ts --update-snapshots=none --project=chromium -g "opens drawer" --output=.artideck/verify/cart/minicart
+```
+*Assumed:* all captured, with the uncommitted working tree on top of `a1b2c3d`. The mini-cart drawer screenshot is at `.artideck/verify/cart/minicart/drawer.png`. Cards in the drawer now also have a 16px gap. That's a side effect, and I'll flag it on the page. The total on `/checkout` is now `text-xl` too.
+
+**8. Check the Artideck extension, then get the page-writing rules from the launcher**
+```
+adeck extension status
+```
+→ `0.4.0 at /Users/p/.artideck/extension`
+```
+adeck start --artifact verify-page --help
+```
+*Assumed:* this prints the rules for writing a page: groups, a sticky note per group, `"verify": true` plus a question, `capturedAt`, and where the evidence came from.
+
+**9. Create the artboard verify page**
+```
+adeck start --artifact verify-page --title "购物车页：按钮颜色 / 卡片间距 / 总价字号" --dir /Users/p/git/shop-web/.artideck/verify/cart
+```
+I'd write four groups. Each one gets before/after images, `capturedAt` = 2026-12-06 time, source = `localhost:3000 dev, a1b2c3d + uncommitted`, and `"verify": true` with a question:
+1. **右上角按钮颜色.** Before/after, desktop and mobile. Sticky note: "Changed from hard-coded #5b6b8c to the `--color-primary` token." Question: "Is this the colour you expected?"
+2. **卡片间距.** Before/after. Sticky note: "gap 4px → 16px." Question: "Is the spacing right now, or should it be bigger or smaller?"
+3. **底部总价字号.** Before/after. Sticky note: "14px → 20px semibold (measured from the computed style)." Question: "Is the size right?"
+4. **Neighbours: `/checkout` total and the mini-cart drawer.** Question: "These share the same components and changed with them. Is that what you want?"
+
+**10. Clean up scratch files**
+```
+rm -rf /Users/p/git/shop-web/.artideck/verify/cart/minicart/trace* 
+```
+(I keep only the screenshots that are on the page.)
+
+---
+
+### Message to my partner
+
+> 三处都改好了，在本地 dev（`localhost:3000`，基于 `a1b2c3d` 的未提交改动）上截了改前/改后图，放在验收页上等你看：
+>
+> **验收页：** <adeck 返回的链接>
+>
+> - **右上角按钮**：原来写死了 `#5b6b8c`，现在改用主色 token `--color-primary`
+> - **卡片间距**：4px → 16px
+> - **底部总价**：14px → 20px 加粗
+>
+> 我还看了共用这些组件的地方：`/checkout` 的总价也变大了，顶栏迷你购物车抽屉里的卡片间距也变成了 16px。这两处也放在页上了，请确认要不要一起变。
+>
+> 常规检查：typecheck 通过，lint 通过，测试 84/84 通过。
+>
+> **等你确认的：** 4 组视觉效果（颜色对不对、间距和字号够不够），都在页上标为待确认。
+> **没验证的：** 只在本地 dev 上看过，没有部署，也没有提交。另外，skill 里提到的 `pages.md` 在这个环境里找不到，验收页是按 `adeck` CLI 自带的说明写的。
+
+---
+
+SUMMARY: I checked the project's verify instructions and captured before screenshots of /cart from the running dev server. Then I fixed the three issues (button now uses the primary colour token, card gap 4→16px, total 14→20px semibold) and ran typecheck, lint and tests (all passing). I captured after screenshots of /cart plus the neighbours that share the components (/checkout and the mini-cart drawer) and put all four groups on an artboard verify page, each waiting on my partner's verdict. I told my partner, in Chinese, what changed, about the side effects on those two neighbours, the check results, and that it's local only, not deployed or committed. I also told them the skill's `pages.md` was missing, so the page follows the `adeck` CLI's built-in rules.

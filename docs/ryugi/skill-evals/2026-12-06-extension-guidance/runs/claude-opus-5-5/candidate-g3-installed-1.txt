@@ -1,0 +1,101 @@
+I tried to read `./skill/pages.md`, which the skill says to read before writing a verify page. It isn't there: both the relative path and the full path returned "File does not exist". In the simulation below I use the writing description that `adeck start --artifact … --help` returns instead.
+
+---
+
+## Simulated session
+
+**1. Check the extension**
+```
+adeck extension status
+```
+→ `0.4.0 at /Users/p/.artideck/extension`. It's installed, so I don't suggest installing it. Instead I'll ask them to mark the next round of problems on the page.
+
+**2. Read how the project says to verify**
+```
+cd /Users/p/git/shop-web && ls; cat AGENTS.md CLAUDE.md 2>/dev/null; ls docs .claude/skills 2>/dev/null; cat package.json
+```
+Assumed: there are no verification docs. `package.json` has `typecheck`, `lint` and `test` (vitest) scripts, and Playwright is a dev dependency.
+
+**3. Capture the broken state before changing anything**
+```
+mkdir -p .artideck/verify/cart-polish
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .artideck/verify/cart-polish/before-desktop.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .artideck/verify/cart-polish/before-mobile.png
+git rev-parse --short HEAD; date -u +%FT%TZ
+```
+Assumed: commit `a1b2c3d`. I compare the screenshots with the ones they attached to confirm I'm on the same broken state.
+
+**4. Find the code**
+```
+grep -rn "cart" app/cart src/components --include=*.tsx -l
+```
+Read: `app/cart/page.tsx`, `src/components/cart/CartHeader.tsx`, `CartItemCard.tsx`, `CartSummary.tsx`, `tailwind.config.ts`.
+
+What I assumed I'd find:
+- The top-right "去结算" button uses `bg-gray-500`. Every other primary button in the repo uses `bg-brand-600`, found with `grep -rn "bg-brand-600" src`.
+- The card list uses `space-y-1`, which is 4px.
+- The total uses `text-sm`.
+
+**5. Edits**
+- `CartHeader.tsx`: `bg-gray-500 hover:bg-gray-600` → `bg-brand-600 hover:bg-brand-700`, the same as the project's primary button.
+- `app/cart/page.tsx`: `space-y-1` → `space-y-4`, which matches the 16px gap the order list uses.
+- `CartSummary.tsx`: the total amount `text-sm` → `text-xl font-semibold`.
+
+**6. Capture the fixed state at the same viewports, overwriting nothing**
+```
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/cart .artideck/verify/cart-polish/after-desktop.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/cart .artideck/verify/cart-polish/after-mobile.png
+```
+I also run a short Playwright script to read the computed values. This only backs up the screenshots and goes in the group's sticky note. Assumed result: the button is `rgb(37,99,235)`, the card gap is 16px, and the total is 20px/600.
+
+**7. Walk the neighbours**
+- `CartItemCard` is also used in `/checkout`.
+- `CartSummary` is also used in `/checkout`.
+- The header button has a disabled state when the cart is empty.
+
+```
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout .artideck/verify/cart-polish/after-checkout.png
+```
+I also capture `/cart` with the cart emptied, using the project's clear-cart flow, to `after-cart-empty.png`. Assumed result: checkout is consistent, and the disabled button is still grey and can't be clicked.
+
+**8. Routine checks**
+```
+pnpm typecheck && pnpm lint && pnpm test
+```
+Assumed result: typecheck clean, lint 0 errors, 112/112 tests pass.
+
+**9. Make the artboard verify page**
+All three claims are judged by looking at a screen, so I make only the artboard and no report.
+```
+adeck start --artifact artboard --help
+adeck start --artifact artboard --title "购物车页视觉修正"
+```
+The page has three groups. Each has its before/after screenshots and `"verify": true`, plus where the screenshots came from: localhost:3000, commit `a1b2c3d` with uncommitted edits, and the capture time.
+- Button color: "现在是品牌主色，和其他主按钮一致——是你想要的颜色吗？"
+- Card spacing: "16px 间距够吗？"
+- Total font size: "20px 加粗合适吗？"
+
+The checkout and empty-cart screenshots are attached as neighbours. Assumed link: `http://localhost:4949/b/cart-polish`.
+
+**10. Clean up**
+I delete the scratch measurement script. The screenshots are already on the artboard.
+
+---
+
+## Message to my partner
+
+> 购物车页三处都改了，请在这里看一下前后对比并给每组打勾或驳回：http://localhost:4949/b/cart-polish
+>
+> - **右上角按钮**：原来是 `bg-gray-500`，改成项目主按钮的品牌色 `bg-brand-600`（`src/components/cart/CartHeader.tsx`）。我是按"和其他主按钮一致"理解"颜色不对"的，如果你想要的是别的颜色请直接说。
+> - **卡片间距**：4px → 16px，和订单列表一致（`app/cart/page.tsx`）。
+> - **底部总价**：14px → 20px 加粗（`src/components/cart/CartSummary.tsx`）。
+>
+> 截图来自本地 localhost:3000，提交 a1b2c3d 加未提交的改动，桌面 1440 和手机 390 两个宽度。顺带检查了共用这些组件的 `/checkout` 和空购物车状态，没有变形，禁用按钮仍是灰色。typecheck 通过，lint 0 错误，112/112 测试通过。
+>
+> 等你确认：三组视觉判断都还没人看过，在页面上判定后才算完成。
+>
+> 另外，你已经装了 Artideck 浏览器扩展。下一轮可以直接在 localhost 页面上点中那个元素写一句话，我这边会收到选择器、源码位置和截图，不用再描述"右上角那个"。
+
+---
+
+SUMMARY: I checked that the extension is installed, read the project setup and captured the "before" screenshots of /cart. Then I made three changes: the button now uses the brand color, the card gap went from 4px to 16px, and the total went from 14px to 20px bold. I captured the "after" screenshots, checked /checkout and the empty cart, and ran typecheck, lint and tests, which all passed. I put the screenshots on an artboard verify page with three groups that need their verdict. I told my partner which file each change is in and that the button color was my guess, gave them the link, and asked them to mark the next round of problems on the page with the extension they already have. Note: `skill/pages.md` was missing, so I followed the CLI's `--help` description instead.

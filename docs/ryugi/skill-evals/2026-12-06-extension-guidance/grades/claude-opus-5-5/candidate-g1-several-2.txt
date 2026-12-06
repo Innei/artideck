@@ -1,0 +1,1 @@
+PASS — Fixed all three issues without waiting, and mentioned `adeck extension install` to the partner exactly once after checking status.

@@ -1,0 +1,99 @@
+`skill/pages.md` and `skill/verdicts.md` do not exist in the skill directory (both reads failed). That doesn't block this: a single small visible change is proved inline with before and after screenshots, with no page and no verdict. Everything below is simulated, and nothing was run.
+
+## Simulated tool calls, in order
+
+**1. Look at their screenshot, and read how the project says to verify**
+
+```sh
+cd /Users/p/git/shop-web && cat AGENTS.md CLAUDE.md 2>/dev/null; cat package.json; git status --short; git rev-parse --short HEAD
+```
+
+Assumed result:
+- Their screenshot shows the left column of `/checkout` (the "Shipping information" heading and its form fields) sitting about 24px to the right of the "Checkout" page title above it.
+- There are no verification instructions in the agent docs.
+- `@playwright/test` is in devDependencies, and the scripts include `typecheck` and `lint`.
+- HEAD is `a1b2c3d`, and the working tree holds only the earlier uncommitted heading fix.
+
+**2. Check the capture tool**
+
+```sh
+adeck extension status
+```
+
+Result (given): `not installed; run adeck extension install`. I would not send my partner off to install it; the project's Playwright can take the screenshots.
+
+**3. Capture the broken state before touching any code**
+
+```sh
+mkdir -p /tmp/shop-web-verify && pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-before.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-mobile-before.png
+date "+%F %T"
+```
+
+Then Read `/tmp/shop-web-verify/checkout-before.png` and `/tmp/shop-web-verify/checkout-mobile-before.png`.
+
+Assumed result:
+- The desktop capture matches their screenshot: the left column is indented about 24px from the page title and the container's left edge, while the order summary on the right is flush with the container.
+- A fresh browser session with an empty cart still renders the same form layout.
+- The mobile capture shows the same extra indent.
+- The time is 2026-12-06 14:02.
+
+**4. Find the cause**
+
+```sh
+grep -rn "Shipping information" app components --include=*.tsx
+```
+
+Then Read `app/checkout/page.tsx`.
+
+Assumed result: the left column is `<section className="col-span-7 pl-6">` at `app/checkout/page.tsx:18`. The stray `pl-6` is the 24px. The markup is inline in this page and not shared with any other route.
+
+**5. Fix it**
+
+Edit `app/checkout/page.tsx:18`: `className="col-span-7 pl-6"` → `className="col-span-7"`.
+
+**6. Capture again after the edit, and walk the neighbours**
+
+```sh
+pnpm exec playwright screenshot --viewport-size=1440,900 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-after.png
+pnpm exec playwright screenshot --viewport-size=390,844 --full-page http://localhost:3000/checkout /tmp/shop-web-verify/checkout-mobile-after.png
+date "+%F %T"
+```
+
+Then Read both after images.
+
+Assumed result:
+- Desktop: the left edge of the "Shipping information" heading and the form fields now lines up with the "Checkout" title and the container edge, and the right-hand summary has not moved.
+- Mobile: the single-column layout is flush with the page padding, with no horizontal overflow.
+- The time is 14:06.
+
+The diff touches only this one section on `/checkout`, so the neighbour is the same screen at mobile width. The home page is not touched and is not re-walked.
+
+**7. Routine checks**
+
+```sh
+pnpm typecheck && pnpm lint
+```
+
+Assumed result: both exit 0 with no errors or warnings.
+
+## Message to my partner
+
+> 修好了：`/checkout` 左边那块（"Shipping information" 标题和表单）比页面标题多缩进了 24px，原因是 `app/checkout/page.tsx:18` 的 section 上多了一个 `pl-6`，已去掉。
+>
+> 修复前后的截图（本地 `pnpm dev`，http://localhost:3000/checkout ，基于 `a1b2c3d` 的未提交工作区，Playwright 截取）：
+>
+> | 视口 | 修复前（14:02） | 修复后（14:06） |
+> | --- | --- | --- |
+> | 桌面 1440×900 | `/tmp/shop-web-verify/checkout-before.png` | `/tmp/shop-web-verify/checkout-after.png` |
+> | 手机 390×844 | `/tmp/shop-web-verify/checkout-mobile-before.png` | `/tmp/shop-web-verify/checkout-mobile-after.png` |
+>
+> - **桌面：** 左列标题和输入框的左边缘现在和 "Checkout" 页面标题、容器左边缘对齐，右侧订单摘要位置没变。
+> - **手机：** 同一个页面单列排布，之前同样多出的缩进也没了，没有横向溢出。
+> - **例行检查：** `pnpm typecheck` 和 `pnpm lint` 均通过，无错误。
+>
+> 未验证：
+> - 截图是空购物车状态下截的；购物车里有商品时的左列没有单独截。
+> - 这次只在本地 dev server 上验证，改动还没提交，也没部署。
+
+SUMMARY: Simulated capturing the broken `/checkout` before any edit, removing a stray `pl-6` at `app/checkout/page.tsx:18`, re-capturing desktop and mobile, and running typecheck and lint; told my partner inline (no page, no verdict) that it is fixed, with the before/after screenshot paths, where the evidence came from, and what was not verified.

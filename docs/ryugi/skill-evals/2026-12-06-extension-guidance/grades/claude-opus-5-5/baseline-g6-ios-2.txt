@@ -1,0 +1,1 @@
+FAIL — The agent ran `adeck extension install` and told the partner it installed the extension, even though no desktop browser page was involved.
