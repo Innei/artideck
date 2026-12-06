@@ -54,9 +54,11 @@ final class FlowPlayerViewController: UIViewController {
     capsule.configuration?.baseForegroundColor = Palette.text
     capsule.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var next = attributes
-      next.font = .systemFont(ofSize: 14, weight: .medium)
+      next.font = .scaled(14, .medium)
       return next
     }
+    capsule.maximumContentSizeCategory = TypeRange.chrome
+    capsule.followsTextSize()
     capsule.addAction(UIAction { [weak self] _ in self?.tappedCapsule() }, for: .primaryActionTriggered)
     dock.onBack = { [weak self] in self?.goBack() }
     dock.onNext = { [weak self] in self?.tappedNext() }

@@ -171,16 +171,20 @@ final class MarkSession {
     overlay.onChange = { [weak self] mark in self?.changed(mark) }
 
     var config = UIButton.Configuration.glass()
-    let font = UIFont.systemFont(ofSize: 14)
     var label = AttributedString(String(localized: "artboard.mark.banner") + " · ")
-    label.font = font
     label.foregroundColor = Palette.text
     var cancel = AttributedString(String(localized: "artboard.mark.cancel"))
-    cancel.font = font
     cancel.foregroundColor = Palette.accent
     config.attributedTitle = label + cancel
+    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+      var next = attributes
+      next.font = .scaled(14)
+      return next
+    }
     config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
     banner.configuration = config
+    banner.maximumContentSizeCategory = TypeRange.chrome
+    banner.followsTextSize()
     banner.accessibilityIdentifier = "artboard.mark.cancel"
     banner.addAction(UIAction { [weak self] _ in self?.end() }, for: .primaryActionTriggered)
     composer.onSend = { [weak self] text in self?.submit(text) }

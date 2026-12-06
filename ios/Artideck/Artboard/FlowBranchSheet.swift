@@ -39,12 +39,14 @@ final class FlowBranchSheet: UIViewController {
     view.accessibilityIdentifier = "artboard.flow.branch"
     let caption = UILabel()
     caption.text = heading
-    caption.font = .systemFont(ofSize: 13)
+    caption.font = .scaled(13)
+    caption.adjustsFontForContentSizeCategory = true
     caption.textColor = Palette.textSecondary
     caption.numberOfLines = 2
     let title = UILabel()
     title.text = question
-    title.font = .systemFont(ofSize: 20, weight: .semibold)
+    title.font = .scaled(20, .semibold)
+    title.adjustsFontForContentSizeCategory = true
     title.textColor = Palette.text
     title.numberOfLines = 0
     title.isHidden = question == nil
@@ -97,11 +99,13 @@ final class FlowBranchSheet: UIViewController {
     }
     let label = UILabel()
     label.text = row.title
-    label.font = .systemFont(ofSize: 16, weight: .semibold)
+    label.font = .scaled(16, .semibold)
+    label.adjustsFontForContentSizeCategory = true
     label.textColor = Palette.text
     let target = UILabel()
     target.text = row.target
-    target.font = .systemFont(ofSize: 13)
+    target.font = .scaled(13)
+    target.adjustsFontForContentSizeCategory = true
     target.textColor = Palette.textSecondary
     let text = UIStackView(arrangedSubviews: [label, target])
     text.axis = .vertical

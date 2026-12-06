@@ -32,7 +32,7 @@ enum DashboardMenus {
 
   private static func spaceTitle(_ name: String) -> AttributedString {
     var title = AttributedString(name + " ")
-    title.font = .systemFont(ofSize: 15, weight: .semibold)
+    title.font = .scaled(15, .semibold)
     let chevron = NSTextAttachment(image: UIImage(
       systemName: "chevron.down",
       withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)

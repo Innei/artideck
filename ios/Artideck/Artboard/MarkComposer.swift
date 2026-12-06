@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 final class MarkComposer: UIView, UITextViewDelegate {
@@ -8,11 +9,12 @@ final class MarkComposer: UIView, UITextViewDelegate {
   private let placeholder = UILabel()
   private let send = UIButton(type: .system)
   private var fieldHeight: NSLayoutConstraint!
-  private static let line: CGFloat = 22
-  private static let minField: CGFloat = 36
+  private let line = CGFloat(22).scaled(withText: 16)
+  private var minField: CGFloat { max(36, line + 14) }
 
   override init(frame: CGRect) {
     super.init(frame: frame)
+    maximumContentSizeCategory = TypeRange.chrome
     glass.layer.cornerRadius = 24
     glass.layer.cornerCurve = .continuous
     glass.clipsToBounds = true
@@ -24,15 +26,16 @@ final class MarkComposer: UIView, UITextViewDelegate {
     thumb.layer.borderColor = Palette.separator.cgColor
     thumb.backgroundColor = Palette.surface
     let style = NSMutableParagraphStyle()
-    style.minimumLineHeight = Self.line
-    style.maximumLineHeight = Self.line
-    field.typingAttributes = [.font: UIFont.systemFont(ofSize: 16), .paragraphStyle: style, .foregroundColor: Palette.text]
+    style.minimumLineHeight = line
+    style.maximumLineHeight = line
+    field.typingAttributes = [.font: UIFont.scaled(16), .paragraphStyle: style, .foregroundColor: Palette.text]
     field.backgroundColor = .clear
     field.textContainerInset = UIEdgeInsets(top: 7, left: 0, bottom: 7, right: 0)
     field.textContainer.lineFragmentPadding = 0
     field.delegate = self
     field.accessibilityIdentifier = "artboard.mark.field"
-    placeholder.font = .systemFont(ofSize: 16)
+    placeholder.font = .scaled(16)
+    placeholder.adjustsFontForContentSizeCategory = true
     placeholder.textColor = Palette.textTertiary
     var config = UIButton.Configuration.filled()
     config.image = UIImage(systemName: "arrow.up", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
@@ -49,7 +52,7 @@ final class MarkComposer: UIView, UITextViewDelegate {
     }
     addSubview(glass)
     for view in [thumb, field, placeholder, send] as [UIView] { glass.contentView.addSubview(view) }
-    fieldHeight = field.heightAnchor.constraint(equalToConstant: Self.minField)
+    fieldHeight = field.heightAnchor.constraint(equalToConstant: minField)
     let content = glass.contentView
     NSLayoutConstraint.activate([
       glass.topAnchor.constraint(equalTo: topAnchor),
@@ -67,7 +70,7 @@ final class MarkComposer: UIView, UITextViewDelegate {
       fieldHeight,
       placeholder.leadingAnchor.constraint(equalTo: field.leadingAnchor),
       placeholder.trailingAnchor.constraint(lessThanOrEqualTo: field.trailingAnchor),
-      placeholder.centerYAnchor.constraint(equalTo: field.topAnchor, constant: Self.minField / 2),
+      placeholder.centerYAnchor.constraint(equalTo: field.topAnchor, constant: minField / 2),
       send.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
       send.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
       send.widthAnchor.constraint(equalToConstant: 36),
@@ -96,7 +99,7 @@ final class MarkComposer: UIView, UITextViewDelegate {
     placeholder.isHidden = !textView.text.isEmpty
     send.isEnabled = !busy && !trimmed.isEmpty
     let fitting = textView.sizeThatFits(CGSize(width: textView.bounds.width, height: .greatestFiniteMagnitude)).height
-    fieldHeight.constant = min(max(Self.minField, fitting), 120)
+    fieldHeight.constant = min(max(minField, fitting), 120)
     textView.isScrollEnabled = fitting > 120
   }
 

@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 struct MessageAction {
@@ -43,15 +44,15 @@ final class MessageViewController: UIViewController {
     for item in [tile, glyph] { item.translatesAutoresizingMaskIntoConstraints = false }
     tile.addSubview(glyph)
 
-    let title = label(content.title, font: .systemFont(ofSize: 22, weight: .bold), color: Palette.text)
-    let body = label(content.body, font: .systemFont(ofSize: 16), color: Palette.textSecondary)
+    let title = label(content.title, font: .scaled(22, .bold), color: Palette.text)
+    let body = label(content.body, font: .scaled(16), color: Palette.textSecondary)
     let stack = UIStackView(arrangedSubviews: [tile, title, body])
     stack.axis = .vertical
     stack.alignment = .center
     stack.setCustomSpacing(22, after: tile)
     stack.setCustomSpacing(10, after: title)
     if let detail = content.detail {
-      let mono = label(detail, font: .monospacedSystemFont(ofSize: 12, weight: .regular), color: Palette.textTertiary)
+      let mono = label(detail, font: .scaled(12, .regular, .monospaced), color: Palette.textTertiary)
       mono.lineBreakMode = .byTruncatingMiddle
       mono.numberOfLines = 1
       stack.setCustomSpacing(6, after: body)
@@ -90,6 +91,7 @@ final class MessageViewController: UIViewController {
     let label = UILabel()
     label.text = text
     label.font = font
+    label.adjustsFontForContentSizeCategory = true
     label.textColor = color
     label.textAlignment = .center
     label.numberOfLines = 0
@@ -101,14 +103,28 @@ final class MessageViewController: UIViewController {
     config.cornerStyle = .capsule
     config.baseBackgroundColor = Palette.text
     config.baseForegroundColor = Palette.background
-    config.attributedTitle = AttributedString(action.title, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 17, weight: .semibold)]))
-    return UIButton(configuration: config, primaryAction: UIAction { _ in action.handler() })
+    config.title = action.title
+    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+      var next = attributes
+      next.font = .scaled(17, .semibold)
+      return next
+    }
+    let button = UIButton(configuration: config, primaryAction: UIAction { _ in action.handler() })
+    button.followsTextSize()
+    return button
   }
 
   private static func plain(_ action: MessageAction) -> UIButton {
     var config = UIButton.Configuration.plain()
     config.baseForegroundColor = Palette.accent
-    config.attributedTitle = AttributedString(action.title, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 16)]))
-    return UIButton(configuration: config, primaryAction: UIAction { _ in action.handler() })
+    config.title = action.title
+    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+      var next = attributes
+      next.font = .scaled(16)
+      return next
+    }
+    let button = UIButton(configuration: config, primaryAction: UIAction { _ in action.handler() })
+    button.followsTextSize()
+    return button
   }
 }

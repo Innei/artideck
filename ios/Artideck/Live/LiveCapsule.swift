@@ -14,6 +14,8 @@ final class LiveCapsule {
     self.published = published
     button.showsMenuAsPrimaryAction = true
     button.accessibilityIdentifier = "live.capsule"
+    button.maximumContentSizeCategory = TypeRange.chrome
+    button.followsTextSize()
     item = UIBarButtonItem(customView: button)
     show(.connecting)
   }
@@ -28,7 +30,7 @@ final class LiveCapsule {
     config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
     config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var attributes = attributes
-      attributes.font = .systemFont(ofSize: 15, weight: .medium)
+      attributes.font = .scaled(15, .medium)
       return attributes
     }
     button.configuration = config

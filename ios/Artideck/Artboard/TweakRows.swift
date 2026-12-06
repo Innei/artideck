@@ -16,7 +16,8 @@ final class RangeRow: UIStackView {
     slider.minimumValue = Float(control.min ?? 0)
     slider.maximumValue = Float(control.max ?? 1)
     slider.value = Float(value)
-    readout.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
+    readout.font = .scaled(15, .regular, .digits)
+    readout.adjustsFontForContentSizeCategory = true
     readout.textColor = Palette.textSecondary
     readout.setContentHuggingPriority(.required, for: .horizontal)
     readout.text = Self.format(value)
@@ -53,7 +54,8 @@ final class NumberRow: UIStackView {
     stepper.maximumValue = control.max ?? 1e9
     stepper.stepValue = control.step ?? 1
     stepper.value = value
-    readout.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
+    readout.font = .scaled(15, .regular, .digits)
+    readout.adjustsFontForContentSizeCategory = true
     readout.text = RangeRow.format(value)
     stepper.addAction(UIAction { [weak self] _ in
       guard let self else { return }

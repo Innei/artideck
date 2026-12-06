@@ -17,11 +17,14 @@ final class LibraryRowCell: UICollectionViewCell {
     glyph.contentMode = .center
     glyph.translatesAutoresizingMaskIntoConstraints = false
     tile.addSubview(glyph)
-    title.font = .systemFont(ofSize: 17)
+    title.font = .scaled(17)
+    title.adjustsFontForContentSizeCategory = true
     title.textColor = Palette.text
-    meta.font = .systemFont(ofSize: 13)
+    meta.font = .scaled(13)
+    meta.adjustsFontForContentSizeCategory = true
     meta.textColor = Palette.textTertiary
-    badge.font = .systemFont(ofSize: 12, weight: .medium)
+    badge.font = .scaled(12, .medium)
+    badge.adjustsFontForContentSizeCategory = true
     badge.layer.cornerRadius = 10
     badge.layer.masksToBounds = true
     badge.setContentHuggingPriority(.required, for: .horizontal)
@@ -72,7 +75,7 @@ final class LibraryRowCell: UICollectionViewCell {
     title.text = String(localized: "dashboard.openLink")
     meta.attributedText = NSAttributedString(
       string: link.webURL.absoluteString.replacingOccurrences(of: "https://", with: ""),
-      attributes: [.font: UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: Palette.textTertiary]
+      attributes: [.font: UIFont.scaled(12, .regular, .monospaced), .foregroundColor: Palette.textTertiary]
     )
     badge.isHidden = true
     accessibilityIdentifier = "library.openLink"
@@ -86,11 +89,11 @@ final class LibraryRowCell: UICollectionViewCell {
 
   static func meta(project: String?, kind: String, when: String?) -> NSAttributedString {
     let result = NSMutableAttributedString()
-    let plain: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: Palette.textTertiary]
+    let plain: [NSAttributedString.Key: Any] = [.font: UIFont.scaled(13), .foregroundColor: Palette.textTertiary]
     if let project {
       result.append(NSAttributedString(
         string: ArtifactKind.repository(project),
-        attributes: [.font: UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), .foregroundColor: Palette.textTertiary]
+        attributes: [.font: UIFont.scaled(12, .regular, .monospaced), .foregroundColor: Palette.textTertiary]
       ))
       result.append(NSAttributedString(string: " · ", attributes: plain))
     }
@@ -139,9 +142,11 @@ final class LibraryHeader: UICollectionReusableView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    title.font = .systemFont(ofSize: 13, weight: .semibold)
+    title.font = .scaled(13, .semibold)
+    title.adjustsFontForContentSizeCategory = true
     title.textColor = Palette.textSecondary
-    count.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+    count.font = .scaled(13, .medium, .digits)
+    count.adjustsFontForContentSizeCategory = true
     count.textColor = Palette.textTertiary
     let row = UIStackView(arrangedSubviews: [title, UIView(), count])
     row.translatesAutoresizingMaskIntoConstraints = false

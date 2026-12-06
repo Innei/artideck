@@ -23,15 +23,20 @@ final class QuestionBar: UIView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
+    maximumContentSizeCategory = TypeRange.chrome
+    rejectButton.followsTextSize()
+    actionButton.followsTextSize()
     glass.layer.cornerRadius = 26
     glass.layer.cornerCurve = .continuous
     glass.clipsToBounds = true
     glass.translatesAutoresizingMaskIntoConstraints = false
     addSubview(glass)
-    caption.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+    caption.font = .scaled(13, .regular, .digits)
+    caption.adjustsFontForContentSizeCategory = true
     caption.textColor = Palette.textSecondary
     caption.accessibilityIdentifier = "artboard.bar.caption"
-    titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+    titleLabel.font = .scaled(17, .semibold)
+    titleLabel.adjustsFontForContentSizeCategory = true
     titleLabel.textColor = Palette.text
     titleLabel.accessibilityIdentifier = "artboard.bar.title"
     icon(questionsButton, "chevron.up", String(localized: "artboard.questions"))
@@ -57,7 +62,8 @@ final class QuestionBar: UIView {
     actionButton.addAction(UIAction { [weak self] _ in self?.onAction?() }, for: .primaryActionTriggered)
     rejectButton.accessibilityIdentifier = "artboard.bar.reject"
     rejectButton.addAction(UIAction { [weak self] _ in self?.onReject?() }, for: .primaryActionTriggered)
-    badge.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+    badge.font = .scaled(10, .bold, .digits)
+    badge.adjustsFontForContentSizeCategory = true
     badge.textColor = .white
     badge.textAlignment = .center
     badge.isUserInteractionEnabled = false

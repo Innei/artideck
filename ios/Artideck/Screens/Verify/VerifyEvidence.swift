@@ -75,15 +75,17 @@ final class VerifyOutputView: UIView {
     configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
     configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var next = attributes
-      next.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+      next.font = .scaled(12, .regular, .monospaced)
       return next
     }
     header.configuration = configuration
+    header.followsTextSize()
     header.contentHorizontalAlignment = .leading
     header.addAction(UIAction { [weak self] _ in self?.flip() }, for: .primaryActionTriggered)
     body.isEditable = false
     body.backgroundColor = .clear
-    body.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
+    body.font = .scaled(12.5, .regular, .monospaced)
+    body.adjustsFontForContentSizeCategory = true
     body.textColor = Palette.text
     body.textContainerInset = UIEdgeInsets(top: 4, left: 8, bottom: 10, right: 8)
     body.isHidden = true
@@ -170,7 +172,8 @@ final class VerifyStatusView: UIStackView {
     }
     let label = VerifyText.label("", size: 14, color: Palette.textSecondary)
     label.attributedText = text
-    label.font = .systemFont(ofSize: 14, weight: .medium)
+    label.font = .scaled(14, .medium)
+    label.adjustsFontForContentSizeCategory = true
     addArrangedSubview(label)
   }
 
@@ -182,7 +185,8 @@ enum VerifyText {
   static func label(_ text: String, size: CGFloat, weight: UIFont.Weight = .regular, color: UIColor) -> UILabel {
     let label = UILabel()
     label.text = text
-    label.font = .systemFont(ofSize: size, weight: weight)
+    label.font = .scaled(size, weight)
+    label.adjustsFontForContentSizeCategory = true
     label.textColor = color
     label.numberOfLines = 0
     return label

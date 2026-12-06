@@ -34,7 +34,8 @@ final class ProjectFilterSheet: UITableViewController {
     case nil: content.text = String(localized: "dashboard.allProjects")
     case .named(let project):
       content.text = project
-      content.textProperties.font = .monospacedSystemFont(ofSize: 15, weight: .regular)
+      content.textProperties.font = .scaled(15, .regular, .monospaced)
+      content.textProperties.adjustsFontForContentSizeCategory = true
     case .unassigned: content.text = String(localized: "dashboard.unassigned")
     }
     content.secondaryText = choice.map { $0.count.formatted() } ?? projects.reduce(0) { $0 + $1.count }.formatted()

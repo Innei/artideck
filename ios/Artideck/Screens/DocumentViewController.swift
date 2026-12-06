@@ -189,12 +189,15 @@ final class DocumentHeader: UIView {
     icon.tintColor = Palette.textSecondary
     let kindLabel = UILabel()
     kindLabel.text = kind
-    kindLabel.font = .systemFont(ofSize: 13)
+    kindLabel.font = .scaled(13)
+    kindLabel.adjustsFontForContentSizeCategory = true
     kindLabel.textColor = Palette.textSecondary
     let metaLabel = UILabel()
     metaLabel.text = meta
-    metaLabel.font = .systemFont(ofSize: 13)
+    metaLabel.font = .scaled(13)
+    metaLabel.adjustsFontForContentSizeCategory = true
     metaLabel.textColor = Palette.textTertiary
+    metaLabel.accessibilityIdentifier = "document.meta"
     let row = UIStackView(arrangedSubviews: [icon, kindLabel, metaLabel])
     row.spacing = 6
     row.alignment = .center

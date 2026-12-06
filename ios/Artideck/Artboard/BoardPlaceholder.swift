@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 final class BoardPlaceholder: UIView {
@@ -12,6 +13,7 @@ final class BoardPlaceholder: UIView {
   init(board: String, title text: String) {
     self.board = board
     super.init(frame: .zero)
+    maximumContentSizeCategory = TypeRange.chrome
     backgroundColor = Palette.background
     layer.cornerRadius = Self.radius
     layer.cornerCurve = .continuous
@@ -24,7 +26,8 @@ final class BoardPlaceholder: UIView {
     accessibilityLabel = text
     accessibilityTraits = .button
     title.text = text
-    title.font = .systemFont(ofSize: 11, weight: .medium)
+    title.font = .scaled(11, .medium)
+    title.adjustsFontForContentSizeCategory = true
     title.textColor = Palette.textSecondary
     title.textAlignment = .center
     title.numberOfLines = 2

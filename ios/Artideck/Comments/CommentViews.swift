@@ -10,10 +10,12 @@ final class ThreadHeaderView: UITableViewHeaderFooterView {
 
   override init(reuseIdentifier: String?) {
     super.init(reuseIdentifier: reuseIdentifier)
-    summary.font = .systemFont(ofSize: 13, weight: .medium)
+    summary.font = .scaled(13, .medium)
+    summary.adjustsFontForContentSizeCategory = true
     summary.textColor = Palette.textSecondary
     summary.lineBreakMode = .byTruncatingTail
-    status.font = .systemFont(ofSize: 12, weight: .medium)
+    status.font = .scaled(12, .medium)
+    status.adjustsFontForContentSizeCategory = true
     status.textColor = Palette.textTertiary
     status.setContentHuggingPriority(.required, for: .horizontal)
     status.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -65,17 +67,21 @@ final class MessageCell: UITableViewCell {
     super.init(style: style, reuseIdentifier: reuseIdentifier)
     selectionStyle = .none
     backgroundColor = Palette.background
-    avatar.font = .systemFont(ofSize: 11, weight: .semibold)
+    avatar.font = .scaled(11, .semibold)
+    avatar.adjustsFontForContentSizeCategory = true
     avatar.textAlignment = .center
     avatar.textColor = Palette.textSecondary
     avatar.backgroundColor = Palette.surface
     avatar.layer.cornerRadius = 12
     avatar.layer.masksToBounds = true
-    name.font = .systemFont(ofSize: 14, weight: .semibold)
+    name.font = .scaled(14, .semibold)
+    name.adjustsFontForContentSizeCategory = true
     name.textColor = Palette.text
-    time.font = .systemFont(ofSize: 12)
+    time.font = .scaled(12)
+    time.adjustsFontForContentSizeCategory = true
     time.textColor = Palette.textTertiary
-    body.font = .systemFont(ofSize: 15)
+    body.font = .scaled(15)
+    body.adjustsFontForContentSizeCategory = true
     body.textColor = Palette.text
     body.numberOfLines = 0
     let meta = UIStackView(arrangedSubviews: [name, time, UIView()])

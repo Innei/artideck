@@ -39,6 +39,7 @@ public final class DocumentView: UIView {
     lexicalView.textView.backgroundColor = .clear
     lexicalView.textView.textContainerInset = UIEdgeInsets(top: 0, left: 20, bottom: 140, right: 20)
     lexicalView.textView.alwaysBounceVertical = true
+    followTextSize()
     lexicalView.translatesAutoresizingMaskIntoConstraints = false
     addSubview(lexicalView)
     NSLayoutConstraint.activate([
@@ -50,6 +51,14 @@ public final class DocumentView: UIView {
   }
 
   required init?(coder: NSCoder) { nil }
+
+  private func followTextSize() {
+    registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+      let editor = self.lexicalView.editor
+      DocumentTheme.apply(to: editor.getTheme(), in: self.traitCollection)
+      try? editor.setEditorState(editor.getEditorState())
+    }
+  }
 
   public var scrollView: UIScrollView { lexicalView.textView }
 

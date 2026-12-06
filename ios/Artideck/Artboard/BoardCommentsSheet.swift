@@ -110,7 +110,8 @@ final class BoardCommentsSheet: UIViewController, UITableViewDataSource, UITable
     let label = UILabel()
     label.text = String(localized: "comments.empty")
     label.textColor = Palette.textTertiary
-    label.font = .systemFont(ofSize: 15)
+    label.font = .scaled(15)
+    label.adjustsFontForContentSizeCategory = true
     label.textAlignment = .center
     return label
   }

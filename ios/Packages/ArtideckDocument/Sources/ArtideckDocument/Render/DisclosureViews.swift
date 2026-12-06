@@ -111,7 +111,8 @@ final class StepsBlockView: UIView, KeptBlockView {
       let circle = KeptViews.label(lines: 1)
       circle.text = "\(index + 1)"
       circle.textAlignment = .center
-      circle.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+      circle.font = .scaled(12, .semibold, .digits)
+      circle.adjustsFontForContentSizeCategory = true
       circle.textColor = DocumentPalette.accent
       circle.backgroundColor = DocumentPalette.accent.withAlphaComponent(0.12)
       circle.layer.cornerRadius = 12
@@ -188,7 +189,7 @@ final class InlineChipView: UIView {
 
   private static func font(_ look: Look, base: UIFont) -> UIFont {
     let size = base.pointSize * look.scale
-    return look.monospaced ? .monospacedSystemFont(ofSize: size, weight: .regular) : .systemFont(ofSize: size, weight: .medium)
+    return look.monospaced ? .scaled(size, .regular, .monospaced) : .scaled(size, .medium)
   }
 
   static func size(_ node: KeptSnapshot, font base: UIFont) -> CGSize {
@@ -203,7 +204,7 @@ final class InlineChipView: UIView {
   func show(_ node: KeptSnapshot, state: BlockState?) {
     let look = Self.look(node)
     self.state = state
-    let base = UIFont.systemFont(ofSize: 17)
+    let base = UIFont.scaled(17)
     label.font = Self.font(look, base: base)
     label.text = look.text
     label.textColor = look.color

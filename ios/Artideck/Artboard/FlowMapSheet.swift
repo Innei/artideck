@@ -34,7 +34,8 @@ final class FlowMapSheet: UIViewController {
     view.accessibilityIdentifier = "artboard.flow.map"
     let heading = UILabel()
     heading.text = String(localized: "artboard.flow.map")
-    heading.font = .systemFont(ofSize: 20, weight: .semibold)
+    heading.font = .scaled(20, .semibold)
+    heading.adjustsFontForContentSizeCategory = true
     heading.textColor = Palette.text
     let list = UIStackView(arrangedSubviews: [heading] + rows.filter { $0.kind != .branch(nil) }.map(line))
     list.axis = .vertical
@@ -66,28 +67,33 @@ final class FlowMapSheet: UIViewController {
     switch row.kind {
     case .board(let board):
       label.text = name(board)
-      label.font = .systemFont(ofSize: 16, weight: board == current ? .semibold : .regular)
+      label.font = .scaled(16, board == current ? .semibold : .regular)
+      label.adjustsFontForContentSizeCategory = true
       label.textColor = board == current ? Palette.accent : Palette.text
       symbol = board == current ? "location.fill" : visited.contains(board) ? "checkmark.circle.fill" : "circle"
       target = board
     case .condition(let condition):
       label.text = name(condition)
-      label.font = .systemFont(ofSize: 15, weight: .medium)
+      label.font = .scaled(15, .medium)
+      label.adjustsFontForContentSizeCategory = true
       label.textColor = Palette.textSecondary
       symbol = "diamond"
     case .branch(let text):
       label.text = text
-      label.font = .systemFont(ofSize: 13, weight: .semibold)
+      label.font = .scaled(13, .semibold)
+      label.adjustsFontForContentSizeCategory = true
       label.textColor = Palette.textSecondary
       symbol = "arrow.turn.down.right"
     case .edge(let text):
       label.text = text
-      label.font = .systemFont(ofSize: 13)
+      label.font = .scaled(13)
+      label.adjustsFontForContentSizeCategory = true
       label.textColor = Palette.textTertiary
       symbol = "arrow.down"
     case .revisit(let node):
       label.text = String(localized: "artboard.flow.revisit \(name(node))")
-      label.font = .systemFont(ofSize: 14)
+      label.font = .scaled(14)
+      label.adjustsFontForContentSizeCategory = true
       label.textColor = Palette.textSecondary
       symbol = "arrow.uturn.up"
     }

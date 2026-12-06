@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 @MainActor
@@ -30,7 +31,8 @@ final class LockBadgeView: UIView {
     icon.tintColor = DocumentPalette.textSecondary
     let label = UILabel()
     label.text = String(localized: "document.locked", bundle: .module)
-    label.font = .systemFont(ofSize: 12)
+    label.font = .scaled(12)
+    label.adjustsFontForContentSizeCategory = true
     label.textColor = DocumentPalette.textSecondary
     let row = UIStackView(arrangedSubviews: [icon, label])
     row.spacing = 4

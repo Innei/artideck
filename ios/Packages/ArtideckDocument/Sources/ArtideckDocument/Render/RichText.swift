@@ -49,7 +49,7 @@ enum RichText {
     let paragraph = NSMutableParagraphStyle()
     paragraph.lineSpacing = 3
     paragraph.paragraphSpacing = 6
-    return [.font: UIFont.systemFont(ofSize: style.size, weight: style.weight), .foregroundColor: style.color, .paragraphStyle: paragraph]
+    return [.font: UIFont.scaled(style.size, style.weight), .foregroundColor: style.color, .paragraphStyle: paragraph]
   }
 
   private static func block(_ node: JSONValue, style: TextStyle, depth: Int) -> NSAttributedString {
@@ -89,7 +89,7 @@ enum RichText {
       return out
     case "code-block":
       return NSAttributedString(string: node["code"]?.string ?? "", attributes: [
-        .font: UIFont.monospacedSystemFont(ofSize: style.size - 2, weight: .regular), .foregroundColor: style.color,
+        .font: UIFont.scaled(style.size - 2, .regular, .monospaced), .foregroundColor: style.color,
       ])
     default:
       return inline(children.isEmpty ? [node] : children, style: style)
@@ -114,7 +114,7 @@ enum RichText {
     case "footnote":
       var mark = base(style)
       mark[.foregroundColor] = DocumentPalette.accent
-      mark[.font] = UIFont.systemFont(ofSize: style.size * 0.75, weight: .medium)
+      mark[.font] = UIFont.scaled(style.size * 0.75, .medium)
       mark[.baselineOffset] = style.size * 0.3
       return NSAttributedString(string: "[\(node["identifier"]?.string ?? "")]", attributes: mark)
     case "ref":
@@ -135,9 +135,9 @@ enum RichText {
     var weight = style.weight
     if format & Format.bold != 0 { weight = .semibold }
     if format & Format.italic != 0 { traits.insert(.traitItalic) }
-    var font = UIFont.systemFont(ofSize: style.size, weight: weight)
+    var font = UIFont.scaled(style.size, weight)
     if format & Format.code != 0 {
-      font = .monospacedSystemFont(ofSize: style.size - 1, weight: weight)
+      font = .scaled(style.size - 1, weight, .monospaced)
       attributes[.backgroundColor] = DocumentPalette.fill
     }
     if !traits.isEmpty, let descriptor = font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(traits)) {

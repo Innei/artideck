@@ -74,7 +74,8 @@ final class ColdLaunchViewController: UIViewController {
 
     let wordmark = UILabel()
     wordmark.text = "Artideck"
-    wordmark.font = .systemFont(ofSize: 17, weight: .bold)
+    wordmark.font = .scaled(17, .bold)
+    wordmark.adjustsFontForContentSizeCategory = true
     wordmark.textColor = Palette.text
 
     let tile = UIView()
@@ -88,32 +89,41 @@ final class ColdLaunchViewController: UIViewController {
 
     let title = UILabel()
     title.text = String(localized: "cold.title")
-    title.font = .systemFont(ofSize: 28, weight: .bold)
+    title.font = .scaled(28, .bold)
     title.textColor = Palette.text
     title.numberOfLines = 0
     title.adjustsFontForContentSizeCategory = true
 
     let body = UILabel()
-    body.attributedText = Self.hint()
+    body.attributedText = Self.hint(in: traitCollection)
+    body.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (label: UILabel, _) in
+      label.attributedText = Self.hint(in: label.traitCollection)
+    }
     body.numberOfLines = 0
 
     pasteNote.text = String(localized: "cold.notALink")
-    pasteNote.font = .systemFont(ofSize: 13)
+    pasteNote.font = .scaled(13)
+    pasteNote.adjustsFontForContentSizeCategory = true
     pasteNote.textColor = Palette.textSecondary
     pasteNote.numberOfLines = 0
     pasteNote.isHidden = true
 
-    accountTitle.font = .systemFont(ofSize: 15)
+    accountTitle.font = .scaled(15)
+    accountTitle.adjustsFontForContentSizeCategory = true
     accountTitle.textColor = Palette.text
-    accountDetail.font = .systemFont(ofSize: 13)
+    accountDetail.font = .scaled(13)
+    accountDetail.adjustsFontForContentSizeCategory = true
     accountDetail.textColor = Palette.textTertiary
     accountDetail.numberOfLines = 0
     var signOut = UIButton.Configuration.plain()
     signOut.contentInsets = .zero
-    signOut.attributedTitle = AttributedString(
-      String(localized: "account.signOut"),
-      attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 15)])
-    )
+    signOut.title = String(localized: "account.signOut")
+    signOut.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+      var next = attributes
+      next.font = .scaled(15)
+      return next
+    }
+    signOutButton.followsTextSize()
     signOutButton.configuration = signOut
     signOutButton.tintColor = Palette.accent
     signOutButton.addAction(UIAction { [weak self] _ in self?.signOut() }, for: .primaryActionTriggered)
@@ -193,12 +203,12 @@ final class ColdLaunchViewController: UIViewController {
     }
   }
 
-  private static func hint() -> NSAttributedString {
+  private static func hint(in traits: UITraitCollection) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle()
-    paragraph.minimumLineHeight = 25
-    paragraph.maximumLineHeight = 25
+    paragraph.minimumLineHeight = CGFloat(25).scaled(withText: 17, in: traits)
+    paragraph.maximumLineHeight = paragraph.minimumLineHeight
     let base: [NSAttributedString.Key: Any] = [
-      .font: UIFont.systemFont(ofSize: 17),
+      .font: UIFont.scaled(17, in: traits),
       .foregroundColor: Palette.textSecondary,
       .paragraphStyle: paragraph,
     ]
@@ -208,7 +218,7 @@ final class ColdLaunchViewController: UIViewController {
     if let range = text.range(of: sample) {
       result.addAttributes(
         [
-          .font: UIFont.monospacedSystemFont(ofSize: 14, weight: .regular),
+          .font: UIFont.scaled(14, .regular, .monospaced, in: traits),
           .foregroundColor: Palette.text,
         ],
         range: NSRange(range, in: text)

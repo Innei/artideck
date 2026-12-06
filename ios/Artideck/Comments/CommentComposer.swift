@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 final class CommentComposer: UIView, UITextViewDelegate {
@@ -15,7 +16,8 @@ final class CommentComposer: UIView, UITextViewDelegate {
     backgroundColor = Palette.background
     let line = UIView()
     line.backgroundColor = Palette.separator
-    target.font = .systemFont(ofSize: 13)
+    target.font = .scaled(13)
+    target.adjustsFontForContentSizeCategory = true
     target.textColor = Palette.textSecondary
     target.lineBreakMode = .byTruncatingTail
     clear.setImage(UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13)), for: .normal)
@@ -27,13 +29,15 @@ final class CommentComposer: UIView, UITextViewDelegate {
     let head = UIStackView(arrangedSubviews: [target, clear])
     head.spacing = 6
     head.alignment = .center
-    field.font = .systemFont(ofSize: 15)
+    field.font = .scaled(15)
+    field.adjustsFontForContentSizeCategory = true
     field.backgroundColor = Palette.surface
     field.layer.cornerRadius = 18
     field.layer.cornerCurve = .continuous
     field.textContainerInset = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
     field.delegate = self
-    placeholder.font = .systemFont(ofSize: 15)
+    placeholder.font = .scaled(15)
+    placeholder.adjustsFontForContentSizeCategory = true
     placeholder.textColor = Palette.textTertiary
     var config = UIButton.Configuration.filled()
     config.image = UIImage(systemName: "arrow.up", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold))

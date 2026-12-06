@@ -90,6 +90,7 @@ final class VerifyViewController: UIViewController {
       self.follow(url, self)
     }
     let title = VerifyText.label(report.title, size: 26, weight: .bold, color: Palette.text)
+    title.accessibilityIdentifier = "verify.title"
     stack.addArrangedSubview(title)
     stack.setCustomSpacing(8, after: title)
     if let intro = payload.richStates(for: "").first {

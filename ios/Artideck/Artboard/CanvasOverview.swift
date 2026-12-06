@@ -69,10 +69,12 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
   private func titleView() -> UIView {
     let name = UILabel()
     name.text = heading
-    name.font = .systemFont(ofSize: 15, weight: .semibold)
+    name.font = .scaled(15, .semibold)
+    name.adjustsFontForContentSizeCategory = true
     name.textColor = Palette.text
     let sub = UILabel()
-    sub.font = .systemFont(ofSize: 12)
+    sub.font = .scaled(12)
+    sub.adjustsFontForContentSizeCategory = true
     sub.textColor = Palette.textSecondary
     if let current, let round = store.model.round(containing: current) {
       sub.text = String(localized: "artboard.subtitle \(round.title) \(round.questions.count)")
@@ -111,7 +113,8 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
     for section in layout.sections {
       let title = UILabel(frame: Self.rect(section.label))
       title.text = section.title
-      title.font = .systemFont(ofSize: 20, weight: .bold)
+      title.font = .scaled(20, .bold)
+      title.adjustsFontForContentSizeCategory = true
       title.textColor = Palette.text
       canvas.addSubview(title)
       for group in section.groups {
@@ -120,7 +123,8 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
         frame.layer.cornerCurve = .continuous
         frame.layer.borderWidth = 1
         let label = UILabel(frame: Self.rect(group.label))
-        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        label.font = .scaled(12, .semibold)
+        label.adjustsFontForContentSizeCategory = true
         canvas.addSubview(frame)
         canvas.addSubview(label)
         groups.append((group, frame, label))
@@ -198,7 +202,8 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
   private func setUpChrome() {
     let text = UILabel()
     text.text = String(localized: "artboard.overview.hint")
-    text.font = .systemFont(ofSize: 12)
+    text.font = .scaled(12)
+    text.adjustsFontForContentSizeCategory = true
     text.textColor = Palette.textSecondary
     hint.layer.cornerRadius = 12
     hint.layer.cornerCurve = .continuous

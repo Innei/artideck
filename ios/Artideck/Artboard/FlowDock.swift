@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 final class FlowDock: UIView {
@@ -10,13 +11,16 @@ final class FlowDock: UIView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
+    maximumContentSizeCategory = TypeRange.chrome
+    nextButton.followsTextSize()
     round(back, "chevron.left", String(localized: "artboard.flow.back"), "artboard.flow.back")
     round(more, "ellipsis", String(localized: "artboard.flow.more"), "artboard.flow.more")
     back.addAction(UIAction { [weak self] _ in self?.onBack?() }, for: .primaryActionTriggered)
     more.showsMenuAsPrimaryAction = true
     nextButton.accessibilityIdentifier = "artboard.flow.next"
     nextButton.addAction(UIAction { [weak self] _ in self?.onNext?() }, for: .primaryActionTriggered)
-    badge.font = .monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+    badge.font = .scaled(10, .bold, .digits)
+    badge.adjustsFontForContentSizeCategory = true
     badge.textColor = .white
     badge.textAlignment = .center
     badge.backgroundColor = Palette.accent

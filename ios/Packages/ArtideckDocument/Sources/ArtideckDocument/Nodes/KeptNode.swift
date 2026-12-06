@@ -49,12 +49,12 @@ public class KeptNode: DecoratorNode {
 
   override public func baselineOffsetForDecoratorView(attributes: [NSAttributedString.Key: Any]) -> CGFloat {
     guard !isBlock, type.rawValue != "footnote" else { return 0 }
-    return (attributes[.font] as? UIFont ?? .systemFont(ofSize: 17)).descender
+    return (attributes[.font] as? UIFont ?? .scaled(17)).descender
   }
 
   override public func sizeForDecoratorView(textViewWidth: CGFloat, attributes: [NSAttributedString.Key: Any]) -> CGSize {
     let snapshot = snapshot
-    let font = attributes[.font] as? UIFont ?? .systemFont(ofSize: 17)
+    let font = attributes[.font] as? UIFont ?? .scaled(17)
     return MainActor.assumeIsolated {
       KeptViews.size(snapshot, width: textViewWidth, font: font, state: getActiveEditor().flatMap(BlockState.of))
     }

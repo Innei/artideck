@@ -10,12 +10,16 @@ final class OverviewFooter: UIView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
+    maximumContentSizeCategory = TypeRange.chrome
+    submit.followsTextSize()
     glass.layer.cornerRadius = 26
     glass.layer.cornerCurve = .continuous
     glass.clipsToBounds = true
-    progress.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
+    progress.font = .scaled(15, .semibold, .digits)
+    progress.adjustsFontForContentSizeCategory = true
     progress.textColor = Palette.text
-    remaining.font = .systemFont(ofSize: 13)
+    remaining.font = .scaled(13)
+    remaining.adjustsFontForContentSizeCategory = true
     remaining.textColor = Palette.textSecondary
     remaining.lineBreakMode = .byTruncatingTail
     submit.accessibilityIdentifier = "artboard.overview.submit"

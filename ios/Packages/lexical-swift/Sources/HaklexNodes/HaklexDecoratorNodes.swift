@@ -109,7 +109,9 @@ public final class CodeBlockNode: DecoratorNode {
     Self(code: code, language: language, key: key)
   }
 
-  private static let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+  private static var font: UIFont {
+    UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .monospacedSystemFont(ofSize: 13, weight: .regular))
+  }
   private static let inset: CGFloat = 8
 
   override public func createView() -> UIView {

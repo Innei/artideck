@@ -27,10 +27,11 @@ final class VerifyClaimView: UIView {
       configuration.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0)
       configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
         var next = attributes
-        next.font = .systemFont(ofSize: 14, weight: .medium)
+        next.font = .scaled(14, .medium)
         return next
       }
       toggle.configuration = configuration
+      toggle.followsTextSize()
       toggle.contentHorizontalAlignment = .leading
       toggle.addAction(UIAction { [weak self] _ in self?.flip() }, for: .primaryActionTriggered)
       column.addArrangedSubview(toggle)

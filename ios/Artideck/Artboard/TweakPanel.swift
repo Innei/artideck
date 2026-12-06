@@ -63,7 +63,8 @@ final class TweakPanel: UITableViewController {
     cell.selectionStyle = .none
     let label = UILabel()
     label.text = control.label
-    label.font = .systemFont(ofSize: 15)
+    label.font = .scaled(15)
+    label.adjustsFontForContentSizeCategory = true
     label.textColor = Palette.text
     label.setContentHuggingPriority(.required, for: .horizontal)
     let field = view(for: control)

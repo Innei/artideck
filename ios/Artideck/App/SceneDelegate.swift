@@ -7,10 +7,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   private var navigation: UINavigationController?
   private var rootLogin: String??
   private let session = AppSession.shared
+  private var textSizeChanges: NSObjectProtocol?
 
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
     guard let windowScene = scene as? UIWindowScene else { return }
     let window = UIWindow(windowScene: windowScene)
+    clampTextSize(in: windowScene)
     let navigation = UINavigationController()
     navigation.navigationBar.prefersLargeTitles = true
     let opener = Opener(navigation: navigation)
@@ -36,6 +38,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
     guard let link = contexts.lazy.compactMap({ ArtifactLink(url: $0.url) }).first else { return }
     opener?.open(link)
+  }
+
+  private func clampTextSize(in scene: UIWindowScene) {
+    Self.clamp(scene)
+    textSizeChanges = NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { [weak scene] _ in
+      MainActor.assumeIsolated { scene.map(Self.clamp) }
+    }
+  }
+
+  private static func clamp(_ scene: UIWindowScene) {
+    scene.traitOverrides.preferredContentSizeCategory = TypeRange.clamp(UIApplication.shared.preferredContentSizeCategory)
   }
 
   private func followAccount() {

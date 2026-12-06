@@ -55,10 +55,11 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     noticeConfig.titleAlignment = .center
     noticeConfig.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var attributes = attributes
-      attributes.font = .systemFont(ofSize: 13)
+      attributes.font = .scaled(13)
       return attributes
     }
     notice.configuration = noticeConfig
+    notice.followsTextSize()
     notice.addAction(UIAction { [weak self] _ in self?.signIn() }, for: .primaryActionTriggered)
     composer.onSend = { [weak self] text in self?.send(text) }
     composer.onClear = { [weak self] in self?.retarget(nil) }
@@ -134,7 +135,8 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     let label = UILabel()
     label.text = String(localized: store.failed ? "comments.failed" : "comments.empty")
     label.textColor = Palette.textTertiary
-    label.font = .systemFont(ofSize: 15)
+    label.font = .scaled(15)
+    label.adjustsFontForContentSizeCategory = true
     label.textAlignment = .center
     return label
   }

@@ -31,12 +31,21 @@ public final class RichContentView: UIView {
     lexicalView.frame = bounds
     lexicalView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     addSubview(lexicalView)
+    followTextSize()
     sizeObservation = textView.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
       MainActor.assumeIsolated { self?.invalidateIntrinsicContentSize() }
     }
   }
 
   required init?(coder: NSCoder) { nil }
+
+  private func followTextSize() {
+    registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+      let editor = self.lexicalView.editor
+      DocumentTheme.apply(to: editor.getTheme(), in: self.traitCollection)
+      try? editor.setEditorState(editor.getEditorState())
+    }
+  }
 
   public func load(_ state: JSONValue, contentBase: URL?) throws {
     try DocumentEditor.load(state, contentBase: contentBase, into: lexicalView.editor)

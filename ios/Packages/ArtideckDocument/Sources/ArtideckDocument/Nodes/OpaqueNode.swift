@@ -82,7 +82,8 @@ final class OpaqueBlockView: UIView {
     layer.cornerRadius = 12
     layer.cornerCurve = .continuous
     icon.tintColor = DocumentPalette.textTertiary
-    label.font = .systemFont(ofSize: 14)
+    label.font = .scaled(14)
+    label.adjustsFontForContentSizeCategory = true
     label.textColor = DocumentPalette.textSecondary
     let row = UIStackView(arrangedSubviews: [icon, label])
     row.spacing = 8

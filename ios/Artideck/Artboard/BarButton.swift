@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 enum BarButton {
@@ -12,7 +13,7 @@ enum BarButton {
     config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 18)
     config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var next = attributes
-      next.font = .systemFont(ofSize: 16, weight: .semibold)
+      next.font = .scaled(16, .semibold)
       return next
     }
     return config

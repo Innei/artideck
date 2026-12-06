@@ -1,4 +1,5 @@
 import Lexical
+import ArtideckKit
 import UIKit
 
 enum DocumentPalette {
@@ -25,36 +26,46 @@ enum DocumentPalette {
 }
 
 enum DocumentTheme {
-  static func make() -> Theme {
+  static func make(in traits: UITraitCollection? = nil) -> Theme {
     let theme = Theme()
+    apply(to: theme, in: traits)
+    return theme
+  }
+
+  static func apply(to theme: Theme, in traits: UITraitCollection?) {
+    func font(_ size: CGFloat, _ weight: UIFont.Weight = .regular, _ design: FontDesign = .standard) -> UIFont {
+      .scaled(size, weight, design, in: traits)
+    }
+    func line(_ height: Double, _ size: CGFloat) -> Double {
+      Double(CGFloat(height).scaled(withText: size, in: traits))
+    }
     theme.indentSize = 22
     theme.root = [
-      .font: UIFont.systemFont(ofSize: 17),
+      .font: font(17),
       .foregroundColor: DocumentPalette.text,
-      .lineHeight: 27.0,
+      .lineHeight: line(27, 17),
     ]
     theme.paragraph = [.paragraphSpacingBefore: 12.0]
     theme.setValue(.heading, forSubtype: "h1", value: [
-      .font: UIFont.systemFont(ofSize: 28, weight: .bold), .lineHeight: 34.0, .paragraphSpacingBefore: 10.0,
+      .font: font(28, .bold), .lineHeight: line(34, 28), .paragraphSpacingBefore: 10.0,
     ])
     theme.setValue(.heading, forSubtype: "h2", value: [
-      .font: UIFont.systemFont(ofSize: 20, weight: .semibold), .lineHeight: 26.0, .paragraphSpacingBefore: 26.0,
+      .font: font(20, .semibold), .lineHeight: line(26, 20), .paragraphSpacingBefore: 26.0,
     ])
     theme.setValue(.heading, forSubtype: "h3", value: [
-      .font: UIFont.systemFont(ofSize: 17, weight: .semibold), .lineHeight: 24.0, .paragraphSpacingBefore: 20.0,
+      .font: font(17, .semibold), .lineHeight: line(24, 17), .paragraphSpacingBefore: 20.0,
     ])
     for level in ["h4", "h5", "h6"] {
       theme.setValue(.heading, forSubtype: level, value: [
-        .font: UIFont.systemFont(ofSize: 15, weight: .semibold), .lineHeight: 22.0, .paragraphSpacingBefore: 16.0,
+        .font: font(15, .semibold), .lineHeight: line(22, 15), .paragraphSpacingBefore: 16.0,
       ])
     }
     theme.quote = [.foregroundColor: DocumentPalette.textSecondary, .paddingHead: 14.0]
     theme.link = [.foregroundColor: DocumentPalette.accent]
     theme.setValue(.text, forSubtype: TextNodeThemeSubtype.code, value: [
-      .font: UIFont.monospacedSystemFont(ofSize: 15, weight: .regular),
+      .font: font(15, .regular, .monospaced),
       .backgroundColor: DocumentPalette.fill,
     ])
-    theme.code = [.font: UIFont.monospacedSystemFont(ofSize: 14, weight: .regular), .lineHeight: 21.0]
-    return theme
+    theme.code = [.font: font(14, .regular, .monospaced), .lineHeight: line(21, 14)]
   }
 }

@@ -19,7 +19,8 @@ final class AlertBlockView: UIView, KeptBlockView {
     addSubview(box)
     [bar, icon, title, body].forEach(box.addSubview)
     icon.contentMode = .center
-    title.font = .systemFont(ofSize: 13, weight: .semibold)
+    title.font = .scaled(13, .semibold)
+    title.adjustsFontForContentSizeCategory = true
   }
 
   required init?(coder: NSCoder) { nil }
@@ -104,7 +105,8 @@ final class PendingBlockView: UIView, KeptBlockView {
     border.lineDashPattern = [4, 3]
     layer.addSublayer(border)
     [icon, title, body].forEach(addSubview)
-    title.font = .systemFont(ofSize: 13, weight: .semibold)
+    title.font = .scaled(13, .semibold)
+    title.adjustsFontForContentSizeCategory = true
     title.textColor = DocumentPalette.textSecondary
     title.text = String(localized: "document.pending", bundle: .module)
   }
@@ -145,7 +147,8 @@ final class FootnotesBlockView: UIView, KeptBlockView {
   override init(frame: CGRect) {
     super.init(frame: frame)
     rule.backgroundColor = .separator
-    caption.font = .systemFont(ofSize: 12, weight: .semibold)
+    caption.font = .scaled(12, .semibold)
+    caption.adjustsFontForContentSizeCategory = true
     caption.textColor = DocumentPalette.textTertiary
     caption.text = String(localized: "document.footnotes", bundle: .module)
     [rule, caption].forEach(addSubview)
@@ -173,7 +176,8 @@ final class FootnotesBlockView: UIView, KeptBlockView {
     rows = Self.entries(node).map { id, text in
       let number = KeptViews.label(lines: 1)
       number.text = id
-      number.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+      number.font = .scaled(13, .medium, .digits)
+      number.adjustsFontForContentSizeCategory = true
       number.textColor = DocumentPalette.accent
       let body = KeptViews.label()
       body.attributedText = text

@@ -11,7 +11,8 @@ final class BoardPageCell: UICollectionViewCell {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    header.font = .systemFont(ofSize: 15, weight: .semibold)
+    header.font = .scaled(15, .semibold)
+    header.adjustsFontForContentSizeCategory = true
     header.textColor = Palette.text
     card.backgroundColor = Palette.background
     card.layer.cornerRadius = 12

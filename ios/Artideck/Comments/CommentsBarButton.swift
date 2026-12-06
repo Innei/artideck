@@ -1,3 +1,4 @@
+import ArtideckKit
 import UIKit
 
 @MainActor
@@ -12,10 +13,12 @@ final class CommentsBarButton {
     config.baseForegroundColor = Palette.text
     config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var attributes = attributes
-      attributes.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
+      attributes.font = .scaled(15, .medium, .digits)
       return attributes
     }
     button.configuration = config
+    button.maximumContentSizeCategory = TypeRange.chrome
+    button.followsTextSize()
     button.accessibilityLabel = String(localized: "comments.title")
     button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
     item = UIBarButtonItem(customView: button)

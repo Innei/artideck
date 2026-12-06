@@ -48,7 +48,9 @@ final class ArtboardViewController: UIViewController {
     pageControl.currentPageIndicatorTintColor = Palette.text
     pageControl.pageIndicatorTintColor = Palette.textTertiary
     swipeHint.translatesAutoresizingMaskIntoConstraints = false
-    swipeHint.font = .systemFont(ofSize: 12)
+    swipeHint.font = .scaled(12)
+    swipeHint.adjustsFontForContentSizeCategory = true
+    swipeHint.maximumContentSizeCategory = TypeRange.chrome
     swipeHint.textColor = Palette.textTertiary
     swipeHint.text = String(localized: "artboard.swipeHint")
     view.addSubview(pager)
@@ -120,14 +122,17 @@ final class ArtboardViewController: UIViewController {
   }
 
   private func setUpTitle() {
-    titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+    titleLabel.font = .scaled(15, .semibold)
+    titleLabel.adjustsFontForContentSizeCategory = true
     titleLabel.textColor = Palette.text
     titleLabel.text = store.payload.canvas.title ?? artifact.title
-    subtitleLabel.font = .systemFont(ofSize: 12)
+    subtitleLabel.font = .scaled(12)
+    subtitleLabel.adjustsFontForContentSizeCategory = true
     subtitleLabel.textColor = Palette.textSecondary
     let stack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
     stack.axis = .vertical
     stack.alignment = .center
+    stack.maximumContentSizeCategory = TypeRange.chrome
     navigationItem.titleView = stack
   }
 
@@ -218,7 +223,7 @@ final class ArtboardViewController: UIViewController {
     let header = NSMutableAttributedString(string: letter + (spec.title ?? page.board))
     if store.model.payload.canvas.groups[page.question]?.recommend.contains(page.board) == true {
       header.append(NSAttributedString(string: "  " + String(localized: "artboard.recommended"), attributes: [
-        .font: UIFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: Palette.accent,
+        .font: UIFont.scaled(12, .medium), .foregroundColor: Palette.accent,
       ]))
     }
     cell.header.attributedText = header
