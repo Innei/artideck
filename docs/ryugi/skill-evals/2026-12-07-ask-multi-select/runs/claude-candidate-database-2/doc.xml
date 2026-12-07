@@ -1,0 +1,72 @@
+<doc>
+  <h1>新服务数据库选型</h1>
+  <p>本文比较新服务的三个候选数据库：<b>PostgreSQL</b>、<b>MySQL</b> 和 <b>SQLite</b>。最终只选一个，由你拍板。我的倾向是 <b>PostgreSQL</b>，理由见下文。</p>
+
+  <alert type="important"><p>需要你决定：新服务使用哪个数据库？<ask id="db-choice-new-service" recommend="postgres"><option value="postgres" hint="功能最全，运维复杂度中等">PostgreSQL</option><option value="mysql" hint="团队熟悉度高时合适，高级查询与类型能力较弱">MySQL</option><option value="sqlite" hint="零运维，但只适合单机、写并发低的场景">SQLite</option></ask></p></alert>
+
+  <h2>背景与约束</h2>
+  <ul>
+    <li>新服务是长期运行的后端服务，预计会有多实例部署和并发写入。</li>
+    <li>数据模型以关系型为主，但会有部分半结构化字段（配置、元数据、事件载荷）。</li>
+    <li>希望尽量少引入额外组件：能在一个数据库里解决的问题，不再单独加中间件。</li>
+    <li>三者只能选其一，后续迁移成本较高，因此本次决策按“至少用 3 年”来考虑。</li>
+  </ul>
+
+  <h2>评估维度</h2>
+  <table>
+    <tr><th>维度</th><th>PostgreSQL</th><th>MySQL</th><th>SQLite</th></tr>
+    <tr><td>部署形态</td><td>独立服务，客户端/服务器</td><td>独立服务，客户端/服务器</td><td>嵌入式，单文件，随进程运行</td></tr>
+    <tr><td>多实例并发写</td><td>好（MVCC，行级锁）</td><td>好（InnoDB，行级锁）</td><td>弱（同一时刻仅一个写者，且不适合多机共享）</td></tr>
+    <tr><td>半结构化数据</td><td><code>jsonb</code> + GIN 索引，查询能力强</td><td><code>JSON</code> 类型，可用生成列建索引</td><td>JSON 函数可用，索引能力有限</td></tr>
+    <tr><td>查询与类型能力</td><td>CTE、窗口函数、数组、范围类型、部分索引、表达式索引齐全</td><td>CTE、窗口函数已支持（8.0+），类型较少</td><td>基础 SQL 完整，类型系统宽松</td></tr>
+    <tr><td>Schema 变更</td><td>事务性 DDL，迁移失败可整体回滚</td><td>DDL 隐式提交，失败需手工收拾</td><td>事务性 DDL，但 <code>ALTER TABLE</code> 能力有限</td></tr>
+    <tr><td>扩展生态</td><td>丰富：pgvector、PostGIS、pg_trgm 等</td><td>一般</td><td>少量可加载扩展</td></tr>
+    <tr><td>托管服务</td><td>主流云均提供</td><td>主流云均提供</td><td>不适用（或依赖 LiteFS / Turso 等方案）</td></tr>
+    <tr><td>运维成本</td><td>中：需关注 VACUUM、连接数（通常配 PgBouncer）</td><td>中：成熟、资料多</td><td>极低：备份即复制文件</td></tr>
+  </table>
+
+  <h2>各候选分析</h2>
+  <h3>PostgreSQL（推荐）</h3>
+  <ul>
+    <li><b>优点：</b>功能最完整；<code>jsonb</code> 让我们不必为半结构化字段另起存储；事务性 DDL 让迁移更安全；扩展生态可覆盖全文检索、向量检索、地理数据等后续需求，减少新增组件。</li>
+    <li><b>代价：</b>每个连接是一个进程，连接数多时需要连接池；需要关注 autovacuum 和表膨胀。这些都有成熟方案，托管服务会处理大部分。</li>
+  </ul>
+  <h3>MySQL</h3>
+  <ul>
+    <li><b>优点：</b>成熟稳定，运维资料和人才多；若团队已有 MySQL 运维经验和现成基础设施，上手最快。</li>
+    <li><b>代价：</b>DDL 不在事务内，迁移出错更难回滚；JSON 和高级索引能力弱于 PostgreSQL；未来要加向量/地理等能力时更可能需要额外组件。</li>
+  </ul>
+  <h3>SQLite</h3>
+  <ul>
+    <li><b>优点：</b>零运维、零网络开销，本地开发和测试极其方便，单机读性能很好。</li>
+    <li><b>代价：</b>单写者模型，且数据文件绑定在一台机器上，与多实例部署的需求冲突。要突破这一点需要引入复制方案，反而增加复杂度。只有在确定服务长期单机部署时才合适。</li>
+  </ul>
+
+  <h2>决策路径</h2>
+  <mermaid><![CDATA[flowchart TD
+  A[新服务数据库选型] --> B{需要多实例部署或并发写?}
+  B -- 否, 长期单机 --> S[SQLite]
+  B -- 是 --> C{团队已有成熟 MySQL 运维体系且短期无高级需求?}
+  C -- 是 --> M[MySQL]
+  C -- 否 --> D{需要 jsonb / 事务性迁移 / 扩展生态?}
+  D -- 是 --> P[PostgreSQL]
+  D -- 不确定 --> P]]></mermaid>
+
+  <h2>建议</h2>
+  <p>选 <b>PostgreSQL</b>。主要理由有三点：</p>
+  <ol>
+    <li>多实例部署排除了 SQLite。</li>
+    <li>半结构化字段和安全迁移是确定的需求，PostgreSQL 在这两点上明显优于 MySQL。</li>
+    <li>扩展生态给未来留了余地，能少引入新组件，符合“尽量少中间件”的约束。</li>
+  </ol>
+  <p>如果团队现有基础设施完全围绕 MySQL 构建，那么迁移到 PostgreSQL 的学习和运维成本可能抵消上述优势，这时选 MySQL 也是合理的。</p>
+
+  <h2>选定后的落地事项</h2>
+  <ul type="check">
+    <li checked="false">确定托管服务或自建方案，以及版本（PostgreSQL 建议 16 或更新）</li>
+    <li checked="false">配置连接池（如 PgBouncer）并确定连接上限</li>
+    <li checked="false">选定迁移工具，所有 schema 变更走版本化迁移</li>
+    <li checked="false">制定备份与恢复演练方案（PITR）</li>
+    <li checked="false">本地开发用 Docker 起同版本实例，保持与线上一致</li>
+  </ul>
+</doc>

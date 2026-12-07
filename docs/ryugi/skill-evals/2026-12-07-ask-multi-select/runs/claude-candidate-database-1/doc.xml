@@ -1,0 +1,84 @@
+<doc>
+  <h1>新服务数据库选型</h1>
+  <p>本文档为新服务选定唯一的主数据库。候选为 <b>PostgreSQL</b>、<b>MySQL</b>、<b>SQLite</b>，三者只能选一个。作者倾向 PostgreSQL，最终由你决定。</p>
+
+  <h2>决策</h2>
+  <p>主数据库选用：<ask id="primary-database" recommend="postgres"><option value="postgres" hint="功能最全、扩展生态强；运维需关注 VACUUM 与连接数">PostgreSQL</option><option value="mysql" hint="运维经验普遍、读多写少场景成熟；类型系统与 SQL 能力较弱">MySQL</option><option value="sqlite" hint="零运维、嵌入式；单写者，难以多实例水平扩展">SQLite</option></ask></p>
+
+  <h2>背景与约束</h2>
+  <ul>
+    <li>服务将以多实例部署，需要多个进程并发读写同一份数据。</li>
+    <li>数据模型以关系型为主，同时存在部分半结构化字段（配置、事件载荷）。</li>
+    <li>需要可靠的事务、在线 schema 变更与托管云服务可用性。</li>
+    <li>团队希望减少未来迁移数据库的可能，选型以 3–5 年为周期考虑。</li>
+  </ul>
+
+  <h2>评估维度</h2>
+  <table>
+    <tr><th>维度</th><th>PostgreSQL</th><th>MySQL</th><th>SQLite</th></tr>
+    <tr><td>并发写入</td><td>MVCC，多写者良好</td><td>InnoDB 行锁，多写者良好</td><td>单写者，WAL 模式下读写可并发</td></tr>
+    <tr><td>多实例部署</td><td>原生支持</td><td>原生支持</td><td>需额外复制层（如 Litestream、LiteFS）</td></tr>
+    <tr><td>SQL 能力</td><td>CTE、窗口函数、部分索引、表达式索引、丰富约束</td><td>8.0 起支持 CTE 与窗口函数，约束与索引类型较少</td><td>支持 CTE 与窗口函数，类型系统宽松</td></tr>
+    <tr><td>半结构化数据</td><td><code>jsonb</code> + GIN 索引</td><td><code>JSON</code> 类型，需生成列建索引</td><td>JSON 函数，无专用索引</td></tr>
+    <tr><td>扩展生态</td><td>pgvector、PostGIS、pg_trgm 等</td><td>有限</td><td>可加载扩展，生态较小</td></tr>
+    <tr><td>事务性 DDL</td><td>支持</td><td>不支持（DDL 隐式提交）</td><td>支持</td></tr>
+    <tr><td>运维成本</td><td>中：需关注 VACUUM、连接池</td><td>中：经验与工具最普及</td><td>低：一个文件</td></tr>
+    <tr><td>托管服务</td><td>RDS、Cloud SQL、Neon、Supabase 等</td><td>RDS、Cloud SQL、PlanetScale 等</td><td>Turso、Cloudflare D1 等（生态较新）</td></tr>
+  </table>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "radar",
+  "title": "候选数据库主观评分（1–5，越高越好）",
+  "note": "评分为作者基于上述约束的主观判断，仅用于直观对比。",
+  "x": "dimension",
+  "series": [
+    {"key": "postgres", "label": "PostgreSQL"},
+    {"key": "mysql", "label": "MySQL"},
+    {"key": "sqlite", "label": "SQLite"}
+  ],
+  "highlight": "postgres",
+  "y": {"min": 0, "max": 5},
+  "data": [
+    {"dimension": "并发写入", "postgres": 5, "mysql": 5, "sqlite": 2},
+    {"dimension": "多实例部署", "postgres": 5, "mysql": 5, "sqlite": 1},
+    {"dimension": "SQL 能力", "postgres": 5, "mysql": 3, "sqlite": 3},
+    {"dimension": "半结构化数据", "postgres": 5, "mysql": 3, "sqlite": 2},
+    {"dimension": "扩展生态", "postgres": 5, "mysql": 2, "sqlite": 2},
+    {"dimension": "运维简单", "postgres": 3, "mysql": 4, "sqlite": 5}
+  ]
+}]]></chart>
+
+  <h2>倾向：PostgreSQL</h2>
+  <p>倾向 PostgreSQL 的理由：</p>
+  <ol>
+    <li><b>满足多实例并发写入</b>，这一点直接排除了 SQLite 作为主库的可行性，除非引入额外的复制层并接受单写者限制。</li>
+    <li><b>半结构化字段有一等支持</b>：<code>jsonb</code> 配合 GIN 索引，可以在不拆表的情况下高效查询配置与事件载荷。</li>
+    <li><b>事务性 DDL</b> 让迁移失败时可以整体回滚，降低上线风险；MySQL 的 DDL 会隐式提交。</li>
+    <li><b>扩展生态降低未来迁移概率</b>：向量检索（pgvector）、模糊搜索（pg_trgm）、地理数据（PostGIS）都可在同一数据库内完成。</li>
+    <li><b>托管选择多</b>，主流云厂商与新兴 serverless 服务均支持。</li>
+  </ol>
+
+  <h2>其他候选何时更合适</h2>
+  <ul>
+    <li><b>MySQL</b>：团队已有成熟的 MySQL 运维体系、监控和 DBA 支持，且业务以简单 OLTP 读写为主时，选择 MySQL 能更快落地。</li>
+    <li><b>SQLite</b>：服务为单实例、数据量小、写入频率低，或需要嵌入式/边缘部署时，SQLite 的零运维优势最明显。</li>
+  </ul>
+
+  <h2>风险与缓解（如选 PostgreSQL）</h2>
+  <table>
+    <tr><th>风险</th><th>缓解</th></tr>
+    <tr><td>每连接一个进程，连接数受限</td><td>使用 PgBouncer 或托管服务自带连接池（transaction 模式）</td></tr>
+    <tr><td>表膨胀与 VACUUM 调优</td><td>保持 autovacuum 开启，监控死元组比例，对高频更新表单独调参</td></tr>
+    <tr><td>大版本升级</td><td>使用托管服务的就地升级或逻辑复制蓝绿切换</td></tr>
+    <tr><td>团队 PostgreSQL 经验不足</td><td>上线前准备运维手册，覆盖备份恢复、慢查询排查与锁等待诊断</td></tr>
+  </table>
+
+  <h2>后续步骤</h2>
+  <steps>
+    <step title="确认选型"><p>在上方“决策”中选定数据库。</p></step>
+    <step title="确定部署形态"><p>选择托管服务与实例规格，配置备份与时间点恢复。</p></step>
+    <step title="搭建迁移工具链"><p>引入 schema 迁移工具并接入 CI，确保每次迁移可在测试环境回放。</p></step>
+    <step title="压测验证"><p>以预期峰值 2 倍流量压测核心读写路径，确认连接池与索引配置。</p></step>
+  </steps>
+</doc>

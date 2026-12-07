@@ -1,0 +1,1 @@
+已写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.JBIgNDA2ha/doc.xml)，列明四项集成的最小范围和取舍，支持多选集成或单选「暂不接入」。

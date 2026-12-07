@@ -1,0 +1,82 @@
+<doc>
+  <h1>Beta 版集成范围</h1>
+  <p>这份文档用来决定 beta 版先接哪些第三方集成：<b>GitHub</b>、<b>Linear</b>、<b>Slack</b>、<b>Notion</b>。可以只接其中几个，也可以一个都不接，把 beta 的精力全部放在核心功能上。下面先给出评估维度和每个集成的取舍，最后请你做决定。</p>
+
+  <alert type="note"><p>文中的工作量和价值评分是基于常见 OAuth + Webhook 集成经验的粗估，不是针对我们代码库的实测。如果核心功能的完成度或目标用户画像与假设不同，结论需要相应调整。</p></alert>
+
+  <h2>评估维度</h2>
+  <ul>
+    <li><b>用户价值</b>：beta 用户是否会因为缺少它而无法完成核心流程，或者明显降低留存。</li>
+    <li><b>工作量</b>：OAuth、Webhook、数据映射、错误处理和重试，以及上线后的维护。</li>
+    <li><b>风险</b>：第三方 API 变化、限流、权限审核（例如 Slack App 目录审核）、数据安全评审。</li>
+    <li><b>对核心功能的挤占</b>：beta 周期有限，每接一个集成就少一份打磨核心体验的时间。</li>
+  </ul>
+
+  <h2>四个集成对比</h2>
+  <table>
+    <tr><th>集成</th><th>典型用途</th><th>粗估工作量</th><th>主要风险</th><th>beta 价值</th></tr>
+    <tr><td>GitHub</td><td>关联 PR / Issue，状态同步，代码上下文</td><td>中（约 1.5–2 周）</td><td>Webhook 事件种类多；GitHub App 权限设计</td><td>高（面向开发团队时）</td></tr>
+    <tr><td>Linear</td><td>同步任务 / Issue，双向状态更新</td><td>中低（约 1 周）</td><td>双向同步的冲突处理；用户群较窄</td><td>中（取决于目标用户是否用 Linear）</td></tr>
+    <tr><td>Slack</td><td>通知推送、斜杠命令、链接预览</td><td>低到中（单向通知约 3–5 天；交互功能更多）</td><td>公开分发需 App 审核；通知噪音影响口碑</td><td>高（触达和召回最直接）</td></tr>
+    <tr><td>Notion</td><td>导入 / 嵌入文档、同步页面</td><td>中高（约 2 周）</td><td>块结构映射复杂；API 限流较严</td><td>中低（beta 阶段需求不刚性）</td></tr>
+  </table>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "radar",
+  "title": "集成取舍概览（1–5 分，越高越好）",
+  "subtitle": "工作量与风险已取反：分数高代表更省力、更安全",
+  "x": "dimension",
+  "series": [
+    {"key": "github", "label": "GitHub"},
+    {"key": "linear", "label": "Linear"},
+    {"key": "slack", "label": "Slack"},
+    {"key": "notion", "label": "Notion"}
+  ],
+  "data": [
+    {"dimension": "用户价值", "github": 4, "linear": 3, "slack": 4, "notion": 2},
+    {"dimension": "省工作量", "github": 3, "linear": 4, "slack": 4, "notion": 2},
+    {"dimension": "低风险", "github": 3, "linear": 4, "slack": 3, "notion": 2},
+    {"dimension": "留存 / 召回", "github": 3, "linear": 3, "slack": 5, "notion": 2}
+  ],
+  "note": "评分为粗估，用于讨论而非精确计算"
+}]]></chart>
+
+  <h2>可选方案</h2>
+  <table>
+    <tr><th>方案</th><th>内容</th><th>额外工作量</th><th>适合的情况</th></tr>
+    <tr><td>A. 不接集成</td><td>全力做核心功能，beta 只提供导出 / 链接分享</td><td>0</td><td>核心流程还不稳定，或 beta 用户量小、以访谈为主</td></tr>
+    <tr><td>B. 只接 Slack 通知</td><td>单向通知，不做交互</td><td>约 1 周</td><td>需要召回和活跃度信号，但不想分散精力</td></tr>
+    <tr><td>C. Slack + GitHub</td><td>通知 + 开发工作流关联</td><td>约 3 周</td><td>目标用户明确是工程团队</td></tr>
+    <tr><td>D. 全部四个</td><td>GitHub、Linear、Slack、Notion</td><td>约 5–6 周</td><td>核心功能已基本完成，beta 目标是验证生态价值</td></tr>
+  </table>
+
+  <h2>建议</h2>
+  <p>推荐 <b>方案 B：只接 Slack 单向通知</b>。理由：</p>
+  <ul>
+    <li>beta 阶段最大的风险通常是核心体验没打磨好，而不是缺集成；每多一个集成都会长期占用维护精力。</li>
+    <li>Slack 通知成本最低，又能直接把用户拉回产品，帮助我们拿到留存数据。</li>
+    <li>GitHub、Linear 的价值高度依赖目标用户是谁；在 beta 用户中先收集需求，再决定 GA 前接哪个，更有依据。</li>
+    <li>Notion 工作量和风险都最高、需求最不刚性，建议放到 GA 之后。</li>
+  </ul>
+  <p>如果核心功能比预期更稳，可以在 beta 中期追加 GitHub，作为方案 C 的升级路径。</p>
+
+  <mermaid><![CDATA[flowchart LR
+  core[核心功能稳定?] -->|否| A[方案 A：不接集成]
+  core -->|是| who[目标用户是工程团队?]
+  who -->|否| B[方案 B：只接 Slack 通知]
+  who -->|是| ready[还有 3 周以上余量?]
+  ready -->|否| B
+  ready -->|是| C[方案 C：Slack + GitHub]]]></mermaid>
+
+  <h2>需要你决定</h2>
+  <p>整体方案：<ask id="beta-integration-plan" recommend="slack-only"><option value="none">A. 不接集成，专注核心功能</option><option value="slack-only">B. 只接 Slack 通知</option><option value="slack-github">C. Slack + GitHub</option><option value="all">D. 四个全接</option><option value="custom">自定义组合（见下方逐项选择）</option></ask></p>
+  <p>如果选择自定义组合，请逐项决定：</p>
+  <ul>
+    <li>GitHub：<ask id="beta-github" recommend="later"><option value="include">beta 接入</option><option value="later">推迟到 GA 前</option><option value="drop">暂不考虑</option></ask></li>
+    <li>Linear：<ask id="beta-linear" recommend="later"><option value="include">beta 接入</option><option value="later">推迟到 GA 前</option><option value="drop">暂不考虑</option></ask></li>
+    <li>Slack：<ask id="beta-slack" recommend="include"><option value="include">beta 接入</option><option value="later">推迟到 GA 前</option><option value="drop">暂不考虑</option></ask></li>
+    <li>Notion：<ask id="beta-notion" recommend="drop"><option value="include">beta 接入</option><option value="later">推迟到 GA 前</option><option value="drop">暂不考虑</option></ask></li>
+  </ul>
+  <p>还有其他约束或想接的集成吗？<ask id="beta-integration-notes" placeholder="例如：某个大客户要求 GitHub、beta 截止日期等"/></p>
+</doc>

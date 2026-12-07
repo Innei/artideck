@@ -1,0 +1,30 @@
+<doc>
+  <h1>值班告警通知方案</h1>
+  <p>建议启用<b>邮件 + Slack</b>。Slack 便于值班人员及时查看和确认，邮件便于事后检索。<b>渠道以你提交的选择为准</b>，提交前暂不启用。每次最多启用两个渠道，也可以暂不启用任何渠道。</p>
+
+  <h2>选择通知渠道</h2>
+  <p>请选择一个组合。<ask id="on-call-notification-channels" recommend="email-slack">
+    <option value="email-slack">邮件 + Slack（推荐）</option>
+    <option value="none">暂不启用任何渠道</option>
+    <option value="email">仅邮件</option>
+    <option value="slack">仅 Slack</option>
+    <option value="sms">仅短信</option>
+    <option value="phone">仅电话</option>
+    <option value="email-sms">邮件 + 短信</option>
+    <option value="email-phone">邮件 + 电话</option>
+    <option value="slack-sms">Slack + 短信</option>
+    <option value="slack-phone">Slack + 电话</option>
+    <option value="sms-phone">短信 + 电话</option>
+  </ask></p>
+  <p>短信按发送条数收费，电话按呼叫次数收费。同时启用短信和电话时，两者分别计费。暂不启用任何渠道时，告警仍记录在告警系统中，值班人员需要主动查看。</p>
+
+  <h2>发送与确认</h2>
+  <ul>
+    <li>需要立即处理的告警首次触发时，同时发送到所选渠道。通知包含受影响的服务、影响范围、触发时间和告警链接。低优先级告警留在告警列表，供值班人员查看。</li>
+    <li>同一事件重复触发时，合并到原告警，避免重复通知。值班人员通过告警链接确认接手，确认状态对所有渠道生效。</li>
+    <li>建议紧急告警在 10 分钟内无人确认时，通过已启用的渠道通知一次备用值班人员。有人确认或告警恢复后，停止催办。</li>
+  </ul>
+
+  <h2>启用前验证</h2>
+  <p>收到渠道选择后，核对当班和备用值班人员在所选渠道的接收地址，按所选组合发送一条测试告警，确认能收到、能打开链接、能确认接手。若选择暂不启用，则验证告警仍会进入告警列表，且没有渠道发送记录。</p>
+</doc>

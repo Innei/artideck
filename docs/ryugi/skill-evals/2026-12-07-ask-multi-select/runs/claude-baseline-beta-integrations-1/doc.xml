@@ -1,0 +1,101 @@
+<doc>
+  <h1>Beta 版集成范围决策</h1>
+  <p>这份文档要回答一个问题：<b>Beta 版要接哪些第三方集成？</b>候选有 GitHub、Linear、Slack、Notion 四个，也可以一个都不接，先把核心功能做扎实。文档末尾有需要你来定的几个问题。</p>
+
+  <alert type="note">
+    <p>文中的工作量和价值是粗略估算，前提是一个 2–3 人的小团队、Beta 周期大约 6–8 周。如果实际产品形态或团队规模不一样，请在评论里说明，我再调整。</p>
+  </alert>
+
+  <h2>结论先行</h2>
+  <p>建议 <b>Beta 只接 1 个集成，首选 Slack</b>，其余三个放到 GA 之前。理由：</p>
+  <ul>
+    <li>Beta 阶段最重要的是验证核心功能，集成越多，排查问题时干扰越多。</li>
+    <li>Slack 以单向通知为主，不需要双向同步，工作量最小，同时最能提高用户回访频率。</li>
+    <li>GitHub、Linear、Notion 都涉及数据映射和双向同步，一旦做了就要长期维护 schema 兼容，最好等核心数据模型稳定后再接。</li>
+  </ul>
+  <p>如果 Beta 的目标用户主要是工程团队，可以把 Slack 换成 GitHub，或者两个都接。</p>
+
+  <h2>候选集成对比</h2>
+  <table>
+    <tr><th>集成</th><th>典型用法</th><th>同步方向</th><th>估算工作量</th><th>主要风险</th></tr>
+    <tr><td>Slack</td><td>事件通知、斜杠命令、链接预览</td><td>单向为主</td><td>约 1–1.5 周</td><td>审核上架 Slack App Directory 需要时间；通知太多会打扰用户</td></tr>
+    <tr><td>GitHub</td><td>关联 PR / Issue、状态回写</td><td>双向</td><td>约 2–3 周</td><td>Webhook 量大、权限模型复杂（GitHub App 和 OAuth App 怎么选）</td></tr>
+    <tr><td>Linear</td><td>任务同步、状态联动</td><td>双向</td><td>约 2 周</td><td>和我们自己的任务模型容易重叠，字段映射有歧义</td></tr>
+    <tr><td>Notion</td><td>导入 / 导出页面、嵌入</td><td>单向导入为主</td><td>约 2–3 周</td><td>块结构转换有损；API 有速率限制，大页面很慢</td></tr>
+  </table>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "radar",
+  "title": "四个集成的相对评估",
+  "subtitle": "1–5 分，分数越高越好（成本类指标已取反）",
+  "x": "dimension",
+  "series": [
+    {"key": "slack", "label": "Slack"},
+    {"key": "github", "label": "GitHub"},
+    {"key": "linear", "label": "Linear"},
+    {"key": "notion", "label": "Notion"}
+  ],
+  "data": [
+    {"dimension": "用户价值", "slack": 4, "github": 4, "linear": 3, "notion": 3},
+    {"dimension": "实现成本低", "slack": 5, "github": 2, "linear": 3, "notion": 2},
+    {"dimension": "维护负担低", "slack": 4, "github": 2, "linear": 3, "notion": 2},
+    {"dimension": "对核心功能干扰小", "slack": 5, "github": 3, "linear": 2, "notion": 3},
+    {"dimension": "获客 / 传播", "slack": 4, "github": 3, "linear": 2, "notion": 3}
+  ],
+  "highlight": "slack",
+  "note": "主观估算，用于排序讨论，不作为承诺"
+}]]></chart>
+
+  <h2>方案选项</h2>
+  <table>
+    <tr><th>方案</th><th>包含</th><th>额外工作量</th><th>适合的情况</th></tr>
+    <tr><td>A. 不接集成</td><td>无</td><td>0</td><td>核心功能还没稳定，或 Beta 用户很少（几十个以内）</td></tr>
+    <tr><td>B. 只接 1 个</td><td>Slack（或 GitHub）</td><td>约 1–3 周</td><td>核心基本可用，想提高留存和回访</td></tr>
+    <tr><td>C. 接 2 个</td><td>Slack + GitHub</td><td>约 3–4.5 周</td><td>目标用户明确是工程团队，且有人力富余</td></tr>
+    <tr><td>D. 全接</td><td>四个都接</td><td>约 7–9.5 周</td><td>不建议：几乎吃掉整个 Beta 周期</td></tr>
+  </table>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各方案的额外工作量（中位估算）",
+  "x": "plan",
+  "series": [{"key": "weeks", "label": "人周"}],
+  "data": [
+    {"plan": "A. 不接", "weeks": 0},
+    {"plan": "B. Slack", "weeks": 1.25},
+    {"plan": "C. Slack + GitHub", "weeks": 3.75},
+    {"plan": "D. 全部", "weeks": 8.25}
+  ],
+  "refs": [{"y": 6, "label": "Beta 周期下限"}],
+  "format": {"unit": " 周", "decimals": 1}
+}]]></chart>
+
+  <h2>不管选哪个，都要先做的事</h2>
+  <p>即使 Beta 一个集成都不接，也建议先把下面这些基础打好，这样以后接集成时不用返工：</p>
+  <ul type="check">
+    <li checked="false">内部事件总线：核心对象的创建、更新、状态变化都发出事件，集成只订阅事件，不直接读写核心表。</li>
+    <li checked="false">OAuth 凭证的统一存储（加密）和刷新机制。</li>
+    <li checked="false">对外 Webhook / API 的幂等键和重试策略。</li>
+    <li checked="false">集成开关（feature flag），可以按工作区单独开启或关闭。</li>
+  </ul>
+
+  <mermaid><![CDATA[flowchart LR
+  core[核心功能] --> bus[内部事件总线]
+  bus --> slack[Slack 通知]
+  bus --> gh[GitHub 同步]
+  bus --> linear[Linear 同步]
+  bus --> notion[Notion 导出]
+  gh -.回写.-> core
+  linear -.回写.-> core]]></mermaid>
+  <p>图中实线是 Beta 就能用的单向链路，虚线是双向同步，建议放到 GA 前再做。</p>
+
+  <h2>需要你决定</h2>
+  <p>1. Beta 整体采用哪个方案？<ask id="beta-integration-plan" recommend="one"><option value="none">A. 不接，专注核心</option><option value="one">B. 只接 1 个</option><option value="two">C. 接 2 个</option><option value="all">D. 四个全接</option></ask></p>
+  <p>2. 如果只接 1 个，选哪个？<ask id="first-integration" recommend="slack"><option value="slack">Slack</option><option value="github">GitHub</option><option value="linear">Linear</option><option value="notion">Notion</option></ask></p>
+  <p>3. Beta 的目标用户主要是谁？（会影响 Slack 和 GitHub 的优先级）<ask id="beta-target-users" recommend="mixed"><option value="engineering">工程团队</option><option value="product">产品 / 设计团队</option><option value="mixed">混合团队</option></ask></p>
+  <p>4. 即使不接集成，是否先做上面的事件总线和凭证存储等基础？<ask id="integration-foundation" recommend="yes"><option value="yes">做，为以后铺路</option><option value="no">不做，到时再说</option></ask></p>
+  <p>5. 有没有 Beta 用户明确提过要哪个集成，或者有其他约束？<ask id="integration-other-input" placeholder="例如：某个种子客户必须要 Linear"/></p>
+</doc>

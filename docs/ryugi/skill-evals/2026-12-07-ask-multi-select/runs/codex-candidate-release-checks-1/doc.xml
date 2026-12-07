@@ -1,0 +1,14 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>这次发布前要补哪些检查？可多选，也可以全选。<ask id="release-1-0-checks" combine="unit-tests e2e-tests lint performance-benchmarks security-scan"><option value="unit-tests">单元测试</option><option value="e2e-tests">端到端测试</option><option value="lint">Lint</option><option value="performance-benchmarks">性能基准</option><option value="security-scan">安全扫描</option></ask></p>
+  <h2>通过标准</h2>
+  <table>
+    <tr><th>检查项</th><th>通过标准</th></tr>
+    <tr><td>单元测试</td><td>覆盖本次变更的关键逻辑、边界条件和错误分支，单元测试套件全部通过。</td></tr>
+    <tr><td>端到端测试</td><td>用 1.0 候选构建在测试环境跑通核心用户流程，确认操作结果和关键状态符合预期。</td></tr>
+    <tr><td>Lint</td><td>按项目配置运行 Lint，修复会导致检查失败的违规，确认命令成功退出。</td></tr>
+    <tr><td>性能基准</td><td>在固定环境和负载下记录关键指标。有历史基线时，确认变化在约定范围内。首次测量时，确认达到发布目标并保存结果作为基线。</td></tr>
+    <tr><td>安全扫描</td><td>扫描候选版本的代码和依赖，确认没有未处理的高危或严重发现。</td></tr>
+  </table>
+  <p>发布前记录每个已选检查对应的候选版本、结果和报告链接。未达标的项目修复后复跑，再确认是否可以发布。</p>
+</doc>

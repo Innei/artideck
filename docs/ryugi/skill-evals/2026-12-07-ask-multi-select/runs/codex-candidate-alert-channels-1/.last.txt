@@ -1,0 +1,1 @@
+已将值班告警通知方案写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.aPEYRsuumN/doc.xml)，推荐邮件和 Slack，最多选两种，也可暂不启用。

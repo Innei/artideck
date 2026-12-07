@@ -1,0 +1,32 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>逐项选择本次要补齐的检查。五项相互独立，可以全选、只选部分，或全部跳过。选好后提交。</p>
+  <table>
+    <tr><th>检查项</th><th>完成标准</th><th>本次安排</th></tr>
+    <tr>
+      <td>单元测试</td>
+      <td>覆盖本次变更的关键逻辑和边界情况，相关单元测试全部通过。</td>
+      <td><p><ask id="release-1-0-unit-tests"><option value="include">本次补齐</option><option value="skip">本次跳过</option></ask></p></td>
+    </tr>
+    <tr>
+      <td>端到端测试</td>
+      <td>在发布候选版本上跑通核心用户流程。</td>
+      <td><p><ask id="release-1-0-e2e-tests"><option value="include">本次补齐</option><option value="skip">本次跳过</option></ask></p></td>
+    </tr>
+    <tr>
+      <td>Lint</td>
+      <td>运行项目配置的 Lint 检查并修复所有报错。</td>
+      <td><p><ask id="release-1-0-lint"><option value="include">本次补齐</option><option value="skip">本次跳过</option></ask></p></td>
+    </tr>
+    <tr>
+      <td>性能基准</td>
+      <td>在固定环境下测量关键场景，记录结果，并与已有基准比较（如有）。</td>
+      <td><p><ask id="release-1-0-performance"><option value="include">本次补齐</option><option value="skip">本次跳过</option></ask></p></td>
+    </tr>
+    <tr>
+      <td>安全扫描</td>
+      <td>扫描代码和依赖，记录发现的问题及处理结果。</td>
+      <td><p><ask id="release-1-0-security-scan"><option value="include">本次补齐</option><option value="skip">本次跳过</option></ask></p></td>
+    </tr>
+  </table>
+</doc>

@@ -1,0 +1,63 @@
+<doc>
+  <h1>新服务数据库选型</h1>
+  <p>本文比较 <b>PostgreSQL</b>、<b>MySQL</b>、<b>SQLite</b> 三个候选，最终只选一个。作者倾向 PostgreSQL，但决定权在你，请在文末做出选择。</p>
+
+  <alert type="important"><p>需要你决定：选定后将据此推进 schema 设计、ORM/迁移工具选型和部署方案。</p></alert>
+
+  <h2>背景与约束</h2>
+  <ul>
+    <li>新服务从零开始，没有历史数据或存量 schema 的迁移包袱。</li>
+    <li>预期以 OLTP 读写为主，同时需要一定的灵活查询能力（报表、筛选、半结构化字段）。</li>
+    <li>服务计划多实例部署，需要支持多个进程并发写入。</li>
+    <li>团队希望运维负担可控，优先使用云厂商托管服务。</li>
+  </ul>
+  <alert type="note"><p>以上约束是作者基于常见新服务场景的假设；如果实际情况不同（例如纯单机、嵌入式或边缘部署），结论可能改变，见下文"何时应选其他方案"。</p></alert>
+
+  <h2>候选对比</h2>
+  <table>
+    <tr><th>维度</th><th>PostgreSQL</th><th>MySQL</th><th>SQLite</th></tr>
+    <tr><td>部署形态</td><td>独立服务进程</td><td>独立服务进程</td><td>嵌入式库，单文件</td></tr>
+    <tr><td>并发写入</td><td>MVCC，多写者并发良好</td><td>InnoDB MVCC，多写者并发良好</td><td>同一时刻仅一个写者（WAL 模式下读写可并发）</td></tr>
+    <tr><td>多实例共享</td><td>支持</td><td>支持</td><td>不适合，需额外方案（如 LiteFS、rqlite）</td></tr>
+    <tr><td>SQL 能力</td><td>最完整：CTE、窗口函数、部分索引、表达式索引、事务性 DDL</td><td>8.0 起支持 CTE、窗口函数；DDL 非事务性</td><td>较完整，但 ALTER TABLE 能力有限</td></tr>
+    <tr><td>JSON / 半结构化</td><td>JSONB + GIN 索引，查询能力强</td><td>JSON 类型，索引需借助生成列</td><td>JSON 函数可用，索引能力弱</td></tr>
+    <tr><td>扩展生态</td><td>丰富：PostGIS、pgvector、pg_trgm 等</td><td>较少</td><td>可加载扩展，但生态小</td></tr>
+    <tr><td>类型严格性</td><td>严格</td><td>取决于 sql_mode，历史上较宽松</td><td>动态类型（STRICT 表可缓解）</td></tr>
+    <tr><td>托管服务</td><td>RDS、Cloud SQL、Neon、Supabase 等</td><td>RDS、Cloud SQL、PlanetScale 等</td><td>基本无需托管；Turso 等边缘方案</td></tr>
+    <tr><td>运维成本</td><td>中（需关注 VACUUM、连接数）</td><td>中（复制与运维经验最普及）</td><td>极低</td></tr>
+  </table>
+
+  <h2>作者倾向：PostgreSQL</h2>
+  <p>理由如下：</p>
+  <ol>
+    <li><b>功能上限最高。</b>事务性 DDL 让迁移失败可整体回滚；JSONB、部分索引、表达式索引覆盖了新服务需求演进中最常见的"后来才发现需要"的能力。</li>
+    <li><b>扩展生态降低未来引入新组件的概率。</b>如需地理查询（PostGIS）、向量检索（pgvector）或模糊搜索（pg_trgm），可在同一数据库内完成，而不必新增系统。</li>
+    <li><b>满足多实例并发写入。</b>这一点直接排除了 SQLite 作为主库的可行性（在当前假设下）。</li>
+    <li><b>托管选择充足。</b>主流云厂商与 Serverless 方案均支持，运维负担可控。</li>
+  </ol>
+
+  <h3>代价与风险</h3>
+  <ul>
+    <li>每个连接对应一个进程，连接数开销较大；多实例部署通常需要 PgBouncer 或托管侧的连接池。</li>
+    <li>需要关注 autovacuum 与表膨胀，高频更新的表要监控。</li>
+    <li>若团队对 MySQL 更熟悉，会有一段学习成本。</li>
+  </ul>
+
+  <h2>何时应选其他方案</h2>
+  <ul>
+    <li><b>选 MySQL：</b>团队或公司已有成熟的 MySQL 运维体系、监控和 DBA 支持，且需求以简单 CRUD 为主，不依赖高级 SQL 或扩展。</li>
+    <li><b>选 SQLite：</b>服务只会单实例运行（或部署在边缘/客户端），写入量低，追求零运维与极简部署。</li>
+  </ul>
+
+  <h2>决策</h2>
+  <p>请选择新服务使用的数据库：<ask id="db-choice" recommend="postgres"><option value="postgres">PostgreSQL</option><option value="mysql">MySQL</option><option value="sqlite">SQLite</option></ask></p>
+  <p>如果上文"背景与约束"中的假设与实际不符，请补充说明：<ask id="constraints-correction" placeholder="例如：只会单机部署 / 公司统一使用 MySQL"/></p>
+
+  <h2>选定后的下一步</h2>
+  <ul type="check">
+    <li checked="false">确定托管服务与规格</li>
+    <li checked="false">选定迁移工具与 ORM / 查询层</li>
+    <li checked="false">完成初版 schema 设计并评审</li>
+    <li checked="false">配置备份、监控与连接池</li>
+  </ul>
+</doc>

@@ -1,0 +1,12 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>这次要补做哪些检查？可任选一项或多项。<ask id="release-1-0-checks" combine="unit-tests e2e-tests lint performance-benchmarks security-scan"><option value="unit-tests">单元测试</option><option value="e2e-tests">端到端测试</option><option value="lint">Lint</option><option value="performance-benchmarks">性能基准</option><option value="security-scan">安全扫描</option></ask></p>
+  <h2>所选项目的验收清单</h2>
+  <ul type="check">
+    <li checked="false"><b>单元测试</b>：关键逻辑和本次变更的边界情况有覆盖，相关测试通过。</li>
+    <li checked="false"><b>端到端测试</b>：在待发布版本上验证核心用户流程，相关测试通过。</li>
+    <li checked="false"><b>Lint</b>：运行项目配置的检查，修复阻断发布的错误。</li>
+    <li checked="false"><b>性能基准</b>：在相同条件下与已有基线比较关键指标。没有基线时，记录本次结果和测试条件。</li>
+    <li checked="false"><b>安全扫描</b>：扫描代码和依赖，确认阻断发布的问题已处理。</li>
+  </ul>
+</doc>

@@ -1,0 +1,69 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>本文定义产品支持的登录方式及其组合规则，并列出需要你拍板的开关项。核心原则只有两条：</p>
+  <ul>
+    <li><b>普通用户</b>（个人账号）可以同时启用<b>密码登录</b>和 <b>Passkey</b>，两者互为备份。</li>
+    <li><b>企业客户</b>走 <b>SSO</b>；一旦某个企业开启了 SSO，该企业下的成员<b>不再</b>使用密码和 Passkey 登录。</li>
+  </ul>
+
+  <h2>登录方式一览</h2>
+  <table>
+    <tr><th>登录方式</th><th>适用对象</th><th>能否与其他方式共存</th><th>凭据归属</th></tr>
+    <tr><td>密码</td><td>普通用户；未开 SSO 的企业成员</td><td>可与 Passkey 共存</td><td>我方存储（哈希）</td></tr>
+    <tr><td>Passkey（WebAuthn）</td><td>普通用户；未开 SSO 的企业成员</td><td>可与密码共存</td><td>用户设备 / 平台钥匙串</td></tr>
+    <tr><td>SSO（SAML / OIDC）</td><td>已开 SSO 的企业成员</td><td>独占：开启后禁用密码与 Passkey</td><td>企业身份提供方（IdP）</td></tr>
+  </table>
+
+  <h2>判定流程</h2>
+  <p>用户输入邮箱后，系统先判断其是否属于已开启 SSO 的企业（按邮箱域名或成员关系），再决定展示哪些登录方式。</p>
+  <mermaid><![CDATA[flowchart TD
+  A[用户输入邮箱] --> B{属于已开启 SSO 的企业?}
+  B -- 是 --> C[跳转企业 IdP 进行 SSO]
+  C --> D[登录成功]
+  B -- 否 --> E{账号已注册 Passkey?}
+  E -- 是 --> F[优先提示 Passkey]
+  E -- 否 --> G[展示密码登录]
+  F -. 也可切换 .-> G
+  F --> D
+  G --> D]]></mermaid>
+
+  <h2>状态规则</h2>
+  <h3>普通用户</h3>
+  <ul>
+    <li>密码和 Passkey 可以任意组合启用，但至少保留一种，避免账号被锁死。</li>
+    <li>已有 Passkey 时登录页优先展示 Passkey，密码作为备用入口。</li>
+    <li>删除最后一个可用凭据时需阻止操作或要求先添加另一种方式。</li>
+  </ul>
+  <h3>企业客户</h3>
+  <ul>
+    <li>企业管理员配置并验证 IdP 后才能开启 SSO；开启前成员按普通用户规则登录。</li>
+    <li>开启 SSO 后：成员的密码登录与 Passkey 登录立即失效，登录页只展示 SSO 入口；已有会话的处理方式见下方决策项。</li>
+    <li>关闭 SSO 后：成员需要通过邮件重置密码或重新注册 Passkey 才能登录。</li>
+  </ul>
+  <mermaid><![CDATA[stateDiagram-v2
+  [*] --> 未开SSO
+  未开SSO --> 已开SSO: 管理员配置并验证 IdP
+  已开SSO --> 未开SSO: 管理员关闭 SSO
+  未开SSO: 成员可用 密码 + Passkey
+  已开SSO: 成员仅可用 SSO]]></mermaid>
+
+  <alert type="warning">
+    <p>SSO 独占意味着 IdP 故障时成员将无法登录。是否给企业管理员保留应急登录通道，是本方案最重要的风险决策。</p>
+  </alert>
+
+  <h2>需要你决定的事项</h2>
+  <h3>普通用户</h3>
+  <ul>
+    <li>普通用户默认开启哪些登录方式：<ask id="consumer-methods" recommend="both"><option value="both">密码 + Passkey 都开</option><option value="password-only">仅密码</option><option value="passkey-only">仅 Passkey</option></ask></li>
+    <li>新用户注册时是否引导创建 Passkey：<ask id="passkey-onboarding" recommend="prompt"><option value="prompt">注册后提示创建，可跳过</option><option value="none">不主动引导</option><option value="required">强制创建</option></ask></li>
+    <li>是否允许用户删除密码、只保留 Passkey：<ask id="passwordless-allowed" recommend="yes"><option value="yes">允许（需至少 1 个 Passkey）</option><option value="no">不允许，密码始终保留</option></ask></li>
+  </ul>
+  <h3>企业客户</h3>
+  <ul>
+    <li>支持的 SSO 协议：<ask id="sso-protocols" recommend="both"><option value="both">SAML + OIDC</option><option value="saml">仅 SAML</option><option value="oidc">仅 OIDC</option></ask></li>
+    <li>开启 SSO 时，成员已有的登录会话：<ask id="sso-existing-sessions" recommend="revoke"><option value="revoke">立即全部失效，要求走 SSO 重新登录</option><option value="keep">保留到自然过期</option></ask></li>
+    <li>IdP 故障时的应急通道：<ask id="sso-breakglass" recommend="admin-only"><option value="admin-only">仅企业所有者可用密码 + Passkey 应急登录</option><option value="none">不保留，完全依赖 IdP</option></ask></li>
+    <li>开启 SSO 后，成员原有的密码和 Passkey 数据：<ask id="sso-credential-cleanup" recommend="disable"><option value="disable">保留但禁用，关闭 SSO 后可恢复</option><option value="delete">直接删除</option></ask></li>
+  </ul>
+  <p>其他补充或特殊客户要求：<ask id="login-other-notes" placeholder="例如：某些企业需要同时开 SSO 和密码"/></p>
+</doc>

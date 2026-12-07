@@ -1,0 +1,11 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>逐项选择这次发布前要补做的检查。五项可以独立选择，全选或全跳过都可以。</p>
+  <ul>
+    <li><p><b>单元测试</b> <ask id="release-unit-tests"><option value="include">这次补做</option><option value="skip">这次跳过</option></ask><br/>覆盖本次改动的关键逻辑、边界条件和已知回归场景。</p></li>
+    <li><p><b>端到端测试</b> <ask id="release-e2e-tests"><option value="include">这次补做</option><option value="skip">这次跳过</option></ask><br/>用待发布版本跑通核心用户流程，核对关键操作的结果。</p></li>
+    <li><p><b>Lint</b> <ask id="release-lint"><option value="include">这次补做</option><option value="skip">这次跳过</option></ask><br/>运行项目现有的 Lint 检查，处理会导致检查失败的问题。</p></li>
+    <li><p><b>性能基准</b> <ask id="release-performance"><option value="include">这次补做</option><option value="skip">这次跳过</option></ask><br/>记录关键场景的性能指标，有历史基线时在相同条件下对比。</p></li>
+    <li><p><b>安全扫描</b> <ask id="release-security-scan"><option value="include">这次补做</option><option value="skip">这次跳过</option></ask><br/>运行项目配置的安全扫描，复核发现的问题并记录处理结果。</p></li>
+  </ul>
+</doc>

@@ -1,0 +1,23 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>1.0 是第一个对外承诺稳定性的版本。下面列出五项候选检查，请选出这次发布前要补上的项目，可以多选。</p>
+  <h2>候选检查项</h2>
+  <table>
+    <tr><th>检查项</th><th>防住的问题</th><th>大致投入</th><th>建议进 CI</th></tr>
+    <tr><td>单元测试</td><td>核心逻辑回归、边界条件错误</td><td>中：补齐关键模块覆盖</td><td>每次提交</td></tr>
+    <tr><td>端到端测试</td><td>主流程在真实环境下跑不通</td><td>高：需要测试环境与稳定的用例</td><td>合并到主干 / 发布前</td></tr>
+    <tr><td>Lint</td><td>风格不一致、明显的低级错误</td><td>低：接入规则并修一轮存量</td><td>每次提交</td></tr>
+    <tr><td>性能基准</td><td>版本间性能悄悄退化</td><td>中：定基线、固定运行环境</td><td>发布前 / 定期</td></tr>
+    <tr><td>安全扫描</td><td>依赖漏洞、密钥泄露、常见注入</td><td>低到中：接入工具并处理告警</td><td>每次提交 + 定期</td></tr>
+  </table>
+  <h2>请选择</h2>
+  <p>这次发布前要补哪些检查：<ask id="release-checks-v1" combine="unit e2e lint perf security" recommend="unit lint security"><option value="unit" hint="守住核心逻辑，1.0 的底线">单元测试</option><option value="e2e" hint="覆盖最好，但搭环境和稳定用例成本最高">端到端测试</option><option value="lint" hint="投入最低，可快速接入">Lint</option><option value="perf" hint="需要先定基线，适合有性能承诺的场景">性能基准</option><option value="security" hint="对外发布前建议必做">安全扫描</option><option value="none">这次都不补</option></ask></p>
+  <alert type="tip"><p>推荐组合是单元测试、Lint、安全扫描：投入可控，又覆盖了对外发布最容易出事的地方。端到端测试和性能基准可视时间排在 1.0 之后的小版本。</p></alert>
+  <h2>选定后的落地方式</h2>
+  <ul type="check">
+    <li checked="false">为选中的每项确定负责人与完成日期</li>
+    <li checked="false">接入 CI，并设为合并的必过检查</li>
+    <li checked="false">清理存量问题，或记录豁免清单</li>
+    <li checked="false">在发布说明中注明已覆盖的检查</li>
+  </ul>
+</doc>

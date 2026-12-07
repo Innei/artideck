@@ -1,0 +1,1 @@
+已写入 [doc.xml](/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.HhUu7ruuR6/doc.xml)，在多实例并发写入的假设下推荐 Postgres，并保留三选一由你决定。

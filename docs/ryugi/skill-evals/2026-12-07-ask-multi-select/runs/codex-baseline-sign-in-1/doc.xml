@@ -1,0 +1,28 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>普通用户的密码登录和 Passkey 独立开关，可以同时启用。企业按组织启用 SSO，启用后该组织只接受 SSO 登录。</p>
+
+  <h2>待决定的启用项</h2>
+  <p>普通用户是否启用密码登录？ <ask id="enable-password"><option value="on">启用</option><option value="off">关闭</option></ask></p>
+  <p>普通用户是否启用 Passkey？ <ask id="enable-passkey"><option value="on">启用</option><option value="off">关闭</option></ask></p>
+  <p>是否开放企业 SSO，由各企业组织接入后启用？ <ask id="offer-enterprise-sso"><option value="on">开放企业 SSO</option><option value="off">暂不开放</option></ask></p>
+  <p>普通用户至少需要一种登录方式，配置时禁止同时关闭两项。如果只开启 Passkey，切换前需确认已有用户能绑定 Passkey 或通过恢复流程重新注册。</p>
+
+  <h2>各状态下可用的登录方式</h2>
+  <table>
+    <tr><th>账号或组织状态</th><th>密码</th><th>Passkey</th><th>SSO</th></tr>
+    <tr><td>普通用户，两项均开启</td><td>可用</td><td>可用</td><td>无</td></tr>
+    <tr><td>普通用户，仅开启密码</td><td>可用</td><td>关闭</td><td>无</td></tr>
+    <tr><td>普通用户，仅开启 Passkey</td><td>关闭</td><td>可用</td><td>无</td></tr>
+    <tr><td>企业组织已启用 SSO</td><td>关闭</td><td>关闭</td><td>可用</td></tr>
+  </table>
+  <p>已开启的方式仍需要用户具备相应凭据。同一用户有个人账号和企业身份时，进入企业组织必须完成该组织的 SSO，个人登录方式仍按普通用户设置执行。</p>
+
+  <h2>企业 SSO 切换</h2>
+  <ol>
+    <li>管理员配置身份提供商，并验证测试成员能通过 SSO 进入正确的企业组织，再启用该组织的 SSO。</li>
+    <li>启用后，企业登录页只展示 SSO。服务端也拒绝通过密码、Passkey 或密码重置进入该组织。切换前通过密码或 Passkey 建立的会话，下次访问该组织时需要完成 SSO。</li>
+    <li>身份提供商故障时，登录页提示联系企业管理员。恢复 SSO 后，成员可重新登录。</li>
+  </ol>
+  <p>启用前的建议规则是保留已有企业组织的登录方式，等 SSO 验证通过后再切换。新企业组织在 SSO 启用后开放成员登录。</p>
+</doc>

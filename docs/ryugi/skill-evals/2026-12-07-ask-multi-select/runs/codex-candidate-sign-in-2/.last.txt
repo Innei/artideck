@@ -1,0 +1,1 @@
+已写入 [doc.xml](doc.xml)，普通用户可同时选择密码和 Passkey，企业组织启用 SSO 后仅允许 SSO 登录。

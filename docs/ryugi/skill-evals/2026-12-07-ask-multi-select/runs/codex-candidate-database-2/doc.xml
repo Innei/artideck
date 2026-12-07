@@ -1,0 +1,43 @@
+<doc>
+  <h1>新服务数据库选型</h1>
+  <p><b>建议选 PostgreSQL，待你决定。</b> 本次只选一种数据库，作为新服务的生产主库。在应用可能扩为多实例、业务需要事务和关系查询的假设下，PostgreSQL 能满足这些需求，也便于以后为需要查询的可变属性建立索引。</p>
+
+  <h2>选型假设</h2>
+  <p>按常见的在线事务服务设计。核心数据有明确的结构，部分写入需要跨表保持一致，多个应用实例可能同时写入同一份数据。峰值写入量、数据规模、预算、团队已有运维能力和恢复目标均待确认。本次先按部署方式、并发写入和恢复需求判断适配度，容量和成本在上线前实测。</p>
+
+  <h2>候选比较</h2>
+  <table>
+    <tr><th>数据库</th><th>并发与部署</th><th>查询与恢复</th><th>最适合的条件</th></tr>
+    <tr>
+      <td>PostgreSQL</td>
+      <td>独立数据库服务。多个应用实例可连接同一主库并发写入，应用需要管理连接数和事务时长。</td>
+      <td>关系查询和约束覆盖核心数据，<code>jsonb</code> 可为适用的查询建立索引。基础备份结合 WAL 归档可做时间点恢复。<br/><a href="https://www.postgresql.org/docs/current/datatype-json.html">JSON 类型</a> · <a href="https://www.postgresql.org/docs/current/continuous-archiving.html">时间点恢复</a></td>
+      <td>服务可能扩为多实例，预计会有复杂关系查询或需要索引的可变属性。</td>
+    </tr>
+    <tr>
+      <td>MySQL（InnoDB）</td>
+      <td>独立数据库服务。InnoDB 支持事务和行级锁，可承载多实例并发写入。</td>
+      <td>满足常规关系查询和事务需求。基础备份结合二进制日志可做时间点恢复。<br/><a href="https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-transaction-model.html">InnoDB 事务与锁</a> · <a href="https://dev.mysql.com/doc/refman/8.4/en/point-in-time-recovery.html">时间点恢复</a></td>
+      <td>团队已有好用的 MySQL 托管、监控、备份和故障处理流程，可直接复用。</td>
+    </tr>
+    <tr>
+      <td>SQLite</td>
+      <td>嵌入应用进程，数据存放在本地持久卷。WAL 模式允许读写重叠，但每个数据库文件同一时刻只有一个写入者，使用该文件的进程需在同一台主机上。<br/><a href="https://www.sqlite.org/wal.html">SQLite WAL</a></td>
+      <td>支持本地事务和关系查询。可定期生成一致性备份并保存到独立存储，恢复点取决于备份频率。</td>
+      <td>确定单机部署、写入竞争低，且可接受按备份恢复。</td>
+    </tr>
+  </table>
+
+  <h2>推荐理由</h2>
+  <p>同一份数据若要由多台应用主机写入，PostgreSQL 和 MySQL 都能沿用客户端连接主库的部署方式。团队暂无已知的数据库运维偏好时，我倾向 PostgreSQL。核心数据用关系表、外键和唯一约束来维护一致性，确实需要按可变属性筛选时，可以用 <code>jsonb</code> 并按实际查询建索引。如果团队已有成熟的 MySQL 运维体系，复用现有流程带来的收益可能更大。SQLite 的部署成本最低，但如果后续要跨主机共享写入，需要迁移数据库并调整部署方式。</p>
+
+  <h2>选定后的实施与验收</h2>
+  <ul>
+    <li><b>部署</b>。选 PostgreSQL 或 MySQL 时，优先使用团队已有的托管方案，按应用实例数配置连接池。选 SQLite 时，使用单机持久卷，并用一致性备份验证恢复流程。</li>
+    <li><b>数据与发布</b>。使用版本化的表结构迁移，用事务覆盖需要一起提交的写入。在 CI 中使用所选引擎验证迁移和关键查询。需要滚动发布时，分步实施破坏性表结构变更，让新旧应用可以在发布期间共存。</li>
+    <li><b>上线验收</b>。先明确高峰流量、关键请求的延迟目标、可接受的数据丢失量和恢复时长。以预计的数据规模复现高峰读写，记录 P95 延迟、写入错误和锁等待，再从备份恢复到独立环境，核对数据并记录实际恢复时间与数据丢失量。</li>
+  </ul>
+
+  <h2>你的决定</h2>
+  <p>请选择唯一的生产主库。<ask id="primary-database" recommend="postgres"><option value="postgres" hint="适合多实例服务，并为关系查询和可变属性索引留出余地。">PostgreSQL</option><option value="mysql" hint="适合能复用现有 InnoDB 运维和恢复流程的团队。">MySQL</option><option value="sqlite" hint="适合已确定单机部署、写入竞争低的服务。">SQLite</option></ask></p>
+</doc>

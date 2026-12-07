@@ -1,0 +1,65 @@
+<doc>
+  <h1>Beta 版集成范围</h1>
+  <p>本文帮助决定 beta 版要先接入哪些第三方集成：<b>GitHub</b>、<b>Linear</b>、<b>Slack</b>、<b>Notion</b>。可以选其中任意几个，也可以一个都不接，把全部精力放在核心功能上。</p>
+  <alert type="note"><p>下面的工作量和收益都是基于常见实现方式的<b>粗略估算</b>，没有针对我们的代码库做过验证。如果团队的实际情况不同（例如已经有 OAuth 基础设施），请按实际情况调整。</p></alert>
+
+  <h2>需要你决定</h2>
+  <p>Beta 版先接哪些集成：<ask id="beta-integrations" combine="github linear slack notion" recommend="github slack"><option value="github" hint="约 2–3 人周；开发者用户最常用的数据源">GitHub</option><option value="linear" hint="约 1.5–2 人周；GraphQL API 干净，但用户群较窄">Linear</option><option value="slack" hint="约 1–2 人周；通知类最便宜，App 上架审核需要排期">Slack</option><option value="notion" hint="约 2–3 人周；块结构复杂，权限模型容易出问题">Notion</option><option value="none" hint="0 成本；beta 用户只能手动导入导出">都不接，先专注核心功能</option></ask></p>
+  <p>Beta 的目标用户主要是谁、他们最常用哪些工具？<ask id="beta-target-users" placeholder="例如：小型研发团队，主要用 GitHub + Slack"/></p>
+
+  <h2>候选集成对比</h2>
+  <table>
+    <tr><th>集成</th><th>典型用途</th><th>估算工作量</th><th>主要风险</th><th>对 beta 反馈的价值</th></tr>
+    <tr><td>GitHub</td><td>同步仓库、Issue、PR，关联提交</td><td>2–3 人周</td><td>Webhook 量大；GitHub App 权限范围要设计好</td><td>高（如果用户是研发团队）</td></tr>
+    <tr><td>Linear</td><td>同步 Issue 与项目状态</td><td>1.5–2 人周</td><td>用户群较窄；与 GitHub Issue 功能重叠</td><td>中</td></tr>
+    <tr><td>Slack</td><td>推送通知、斜杠命令</td><td>1–2 人周</td><td>公开分发需要 Slack 审核；消息噪音</td><td>高（提升留存和曝光）</td></tr>
+    <tr><td>Notion</td><td>导入/同步文档与数据库</td><td>2–3 人周</td><td>块类型多，双向同步难；API 限速较严</td><td>中</td></tr>
+    <tr><td>都不接</td><td>—</td><td>0</td><td>用户觉得“孤岛”，试用后不留存</td><td>核心功能反馈更纯粹</td></tr>
+  </table>
+
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "各集成估算工作量",
+  "subtitle": "取区间中值，单位：人周（粗估）",
+  "x": "integration",
+  "series": [{"key": "effort", "label": "工作量"}],
+  "data": [
+    {"integration": "GitHub", "effort": 2.5},
+    {"integration": "Notion", "effort": 2.5},
+    {"integration": "Linear", "effort": 1.75},
+    {"integration": "Slack", "effort": 1.5}
+  ],
+  "format": {"unit": " 人周", "decimals": 1}
+}]]></chart>
+
+  <h2>共享基础设施</h2>
+  <p>只要接一个集成，就需要先搭好一套公共能力；之后每多接一个，边际成本会明显下降。这部分大约 <b>1–1.5 人周</b>，在上面的单项估算里没有计入。</p>
+  <ul>
+    <li>OAuth 授权流程与令牌的加密存储、刷新</li>
+    <li>Webhook 接收、签名校验与重试队列</li>
+    <li>集成设置页（连接、断开、状态展示）</li>
+    <li>限速处理与错误告警</li>
+  </ul>
+  <mermaid><![CDATA[flowchart LR
+  core[核心功能] --> infra[集成公共层<br/>OAuth / Webhook / 设置页]
+  infra --> gh[GitHub]
+  infra --> sl[Slack]
+  infra --> ln[Linear]
+  infra --> nt[Notion]]]></mermaid>
+
+  <h2>几种方案</h2>
+  <table>
+    <tr><th>方案</th><th>总工作量（含公共层）</th><th>适合的情况</th></tr>
+    <tr><td>都不接</td><td>0</td><td>核心功能还没稳定，或 beta 用户很少、可以手动支持</td></tr>
+    <tr><td>只接 Slack</td><td>约 2.5–3.5 人周</td><td>想用最低成本提高留存与曝光</td></tr>
+    <tr><td>GitHub + Slack（推荐）</td><td>约 4–6.5 人周</td><td>用户以研发团队为主，需要真实数据来验证核心价值</td></tr>
+    <tr><td>三个及以上</td><td>约 6–10 人周</td><td>核心功能已稳定，集成本身就是卖点</td></tr>
+  </table>
+
+  <h2>建议</h2>
+  <p>建议 beta 先接 <b>GitHub + Slack</b>：GitHub 提供真实的工作数据，让用户不用手动录入就能体验核心功能；Slack 成本最低，又能把产品带进团队日常沟通里，提升留存。Linear 和 Notion 放到 beta 之后，根据用户反馈中提到的频率再决定。</p>
+  <p>如果核心功能还在频繁变动，选“都不接”更稳：集成会绑定数据模型，过早接入会让后续重构变贵。</p>
+  <alert type="tip"><p>无论选哪种，都建议在 beta 里加一个“你希望接入哪些工具”的问卷，用来决定下一批集成的优先级。</p></alert>
+</doc>

@@ -1,0 +1,35 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>1.0 是第一个对外承诺稳定性的版本。发布前需要确认质量、性能和安全三方面都有可靠的检查兜底。本文列出候选检查项，请选出这次要补的项目，可以多选。</p>
+
+  <h2>选择本次要补的检查</h2>
+  <p>本次要补哪些检查（可多选）：<ask id="release-1-0-checks" combine="unit e2e lint perf security" recommend="unit e2e security"><option value="unit" hint="覆盖核心逻辑，成本低、反馈快">单元测试</option><option value="e2e" hint="验证关键用户路径，编写和维护成本较高">端到端测试</option><option value="lint" hint="接入成本最低，主要防止风格和低级错误">Lint</option><option value="perf" hint="需要先确定基线和测试环境">性能基准</option><option value="security" hint="依赖漏洞和密钥泄露扫描，1.0 前建议做">安全扫描</option><option value="none">暂不补充</option></ask></p>
+
+  <h2>候选检查项</h2>
+  <table>
+    <tr><th>检查项</th><th>防住的风险</th><th>建议的通过标准</th><th>接入位置</th></tr>
+    <tr><td>单元测试</td><td>核心逻辑回归</td><td>全部通过；核心模块覆盖率不低于 80%</td><td>每次 PR</td></tr>
+    <tr><td>端到端测试</td><td>关键用户路径失效</td><td>安装、登录、核心流程等主路径全部通过</td><td>合并到主分支、发布前</td></tr>
+    <tr><td>Lint</td><td>风格不一致、低级错误</td><td>零 error，warning 不新增</td><td>每次 PR、提交前钩子</td></tr>
+    <tr><td>性能基准</td><td>性能回退</td><td>关键指标相对基线退化不超过 10%</td><td>发布前、定期运行</td></tr>
+    <tr><td>安全扫描</td><td>依赖漏洞、密钥泄露</td><td>无高危及严重漏洞；无明文密钥</td><td>每次 PR、每日定时</td></tr>
+  </table>
+
+  <h2>发布流程中的位置</h2>
+  <mermaid><![CDATA[flowchart LR
+  pr[提交 PR] --> fast[Lint + 单元测试 + 安全扫描]
+  fast --> merge[合并主分支]
+  merge --> e2e[端到端测试]
+  e2e --> perf[性能基准]
+  perf --> release[发布 1.0]]]></mermaid>
+
+  <h2>发布当天核对</h2>
+  <ul type="check">
+    <li checked="false">选中的检查已接入 CI 并全部通过</li>
+    <li checked="false">版本号、更新日志和文档已更新</li>
+    <li checked="false">回滚方案已确认，可在出问题时快速撤回</li>
+    <li checked="false">发布负责人和值班人员已明确</li>
+  </ul>
+
+  <alert type="tip"><p>如果时间紧张，建议优先补单元测试、端到端测试和安全扫描：它们拦截的是发布后最难补救的问题。Lint 成本最低，可以顺手接入。</p></alert>
+</doc>

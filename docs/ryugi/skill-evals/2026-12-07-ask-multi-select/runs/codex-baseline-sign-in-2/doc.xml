@@ -1,0 +1,31 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>普通用户可以同时使用密码和 Passkey。企业工作区启用 SSO 后，成员只能通过该工作区的 SSO 登录，密码和 Passkey 均不能用于访问该工作区。</p>
+
+  <h2>请决定上线时开放哪些方式</h2>
+  <p>普通用户开放哪些登录方式？<ask id="personal-sign-in-methods" recommend="both"><option value="both">密码和 Passkey</option><option value="password">仅密码</option><option value="passkey">仅 Passkey</option></ask></p>
+  <ul>
+    <li><b>密码和 Passkey（建议）</b> 同一账号可同时设置两种凭据，登录时任选一种。已经有密码的用户可以自行添加 Passkey。</li>
+    <li><b>仅密码</b> 用户通过密码登录和找回账号。已注册的 Passkey 在此配置下暂停使用。</li>
+    <li><b>仅 Passkey</b> 用户通过已注册的 Passkey 登录。切换前应让现有用户完成注册，并提供身份核验后的账号恢复流程。</li>
+  </ul>
+  <p>企业 SSO 首次向哪些客户开放？<ask id="enterprise-sso-rollout" recommend="pilot"><option value="pilot">先向指定企业开放</option><option value="all">向全部企业开放</option></ask></p>
+  <p>试点和全面开放采用相同的登录规则。开放后，企业管理员完成配置并验证 SSO 登录，再为工作区启用。</p>
+
+  <h2>各场景的登录行为</h2>
+  <table>
+    <tr><th>访问目标</th><th>登录页与服务端行为</th></tr>
+    <tr><td>个人账号</td><td>只展示并接受获准开放的登录方式。两种都开时，用户可以任选已设置的一种。</td></tr>
+    <tr><td>企业工作区，SSO 未启用</td><td>提示联系企业管理员完成配置。正式成员入口在 SSO 启用后开放，管理员可在配置流程中验证 SSO。</td></tr>
+    <tr><td>企业工作区，SSO 已启用</td><td>只提供企业 SSO 入口。服务端拒绝密码、Passkey 和个人登录会话对该工作区的访问。</td></tr>
+    <tr><td>企业工作区，SSO 暂时不可用</td><td>提示重试或联系企业管理员。管理员通过配置恢复流程处理故障，成员继续通过 SSO 登录。</td></tr>
+  </table>
+  <p>同一用户可以同时拥有个人账号和企业成员身份。个人登录策略适用于个人访问，企业 SSO 策略按工作区生效。用户从企业邀请链接或工作区入口进入时，直接按该工作区的策略登录。</p>
+
+  <h2>启用和验收</h2>
+  <ol>
+    <li>启用前，企业管理员完成一次 SSO 测试，确认测试身份能进入目标工作区。</li>
+    <li>启用后，已有会话在再次访问该工作区时须满足此工作区的 SSO 要求。密码重置或 Passkey 恢复流程只恢复个人访问权限。</li>
+    <li>验收时验证同一个人账号在两种方式都开放时能分别登录。再验证同一用户访问启用 SSO 的工作区时，只有该工作区的 SSO 能授予访问权限，包括直接调用密码或 Passkey 登录接口的情况。</li>
+  </ol>
+</doc>

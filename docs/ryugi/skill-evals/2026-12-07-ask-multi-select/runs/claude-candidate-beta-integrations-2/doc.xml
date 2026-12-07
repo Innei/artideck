@@ -1,0 +1,63 @@
+<doc>
+  <h1>Beta 版集成范围</h1>
+  <p>这份文档用来决定 beta 版本先接入哪些第三方集成。候选有 <b>GitHub</b>、<b>Linear</b>、<b>Slack</b>、<b>Notion</b> 四个，可以选其中几个，也可以一个都不接，先把核心功能做扎实。</p>
+
+  <h2>决策</h2>
+  <p>Beta 版接入哪些集成：<ask id="beta-integrations" combine="github linear slack notion" max="3" recommend="github slack"><option value="github" hint="开发者用户的核心工作流，OAuth 与 Webhook 成熟">GitHub</option><option value="linear" hint="API 干净，但用户群较窄">Linear</option><option value="slack" hint="通知触达面最广，审核上架需要时间">Slack</option><option value="notion" hint="块模型复杂，双向同步成本高">Notion</option><option value="none" hint="不做集成，全部人力投入核心功能">一个都不接，先专注核心功能</option></ask></p>
+  <p>集成的深度：<ask id="beta-integration-depth" recommend="one-way"><option value="one-way" hint="只读取或只推送，故障面小">单向（只读导入或只推送通知）</option><option value="two-way" hint="需要冲突处理与重试，工作量约翻倍">双向同步</option></ask></p>
+  <alert type="tip"><p>建议：beta 最多接 <b>两个</b>，并且只做单向。推荐 GitHub + Slack——一个覆盖“输入”（代码与 issue 事件），一个覆盖“输出”（通知触达），两者组合能验证完整闭环。最多可选三个；四个全接会挤占核心功能的打磨时间，因此不提供该选项。</p></alert>
+
+  <h2>候选对比</h2>
+  <table>
+    <tr><th>集成</th><th>主要价值</th><th>预估工作量</th><th>主要风险</th><th>可延后性</th></tr>
+    <tr><td>GitHub</td><td>关联 PR / commit / issue，开发者用户的默认入口</td><td>中（约 1.5–2 周）</td><td>Webhook 事件量大，需要限流与幂等</td><td>低：目标用户多半期待它</td></tr>
+    <tr><td>Linear</td><td>同步任务状态，适合已用 Linear 的团队</td><td>低（约 1 周）</td><td>用户覆盖面窄，验证价值有限</td><td>高：可按用户反馈再加</td></tr>
+    <tr><td>Slack</td><td>推送通知、斜杠命令，提升留存与触达</td><td>中（约 1.5 周）</td><td>App Directory 审核周期；消息噪音</td><td>中：可先用邮件通知替代</td></tr>
+    <tr><td>Notion</td><td>导出或嵌入文档，便于知识沉淀</td><td>高（约 2–3 周）</td><td>块结构映射复杂，API 限速严格</td><td>高：beta 用户较少依赖</td></tr>
+  </table>
+  <p>工作量为一名工程师在单向集成下的粗略估计，包含 OAuth、错误处理和基础设置页；双向同步通常需要再乘以约 2。</p>
+
+  <h2>评估维度</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "radar",
+  "title": "候选集成评分（1–5，越高越适合进入 beta）",
+  "x": "dimension",
+  "series": [
+    {"key": "github", "label": "GitHub"},
+    {"key": "linear", "label": "Linear"},
+    {"key": "slack", "label": "Slack"},
+    {"key": "notion", "label": "Notion"}
+  ],
+  "data": [
+    {"dimension": "用户需求", "github": 5, "linear": 3, "slack": 4, "notion": 2},
+    {"dimension": "实现成本低", "github": 3, "linear": 4, "slack": 3, "notion": 1},
+    {"dimension": "维护负担低", "github": 3, "linear": 4, "slack": 3, "notion": 2},
+    {"dimension": "对验证核心价值的帮助", "github": 5, "linear": 2, "slack": 4, "notion": 2},
+    {"dimension": "上线时间可控", "github": 4, "linear": 5, "slack": 2, "notion": 3}
+  ],
+  "note": "评分基于常见开发者工具产品的经验判断，需结合 beta 用户访谈校准。"
+}]]></chart>
+
+  <h2>“一个都不接”什么时候合理</h2>
+  <ul>
+    <li>核心流程还没跑通，或 beta 的主要目标是验证核心价值本身。</li>
+    <li>团队人手不足两人，任何集成都会明显推迟发布。</li>
+    <li>可以用低成本替代：手动导入、邮件通知、通用 Webhook 出口，先观察用户真正想连什么。</li>
+  </ul>
+  <p>代价是：如果目标用户的工作流高度依赖 GitHub，没有集成会让 beta 体验割裂，反馈也会集中在“缺集成”而不是核心功能上。</p>
+
+  <h2>不论选哪种，beta 都应具备</h2>
+  <ul type="check">
+    <li checked="false">统一的集成抽象层（认证、事件、重试），避免每个集成各写一套</li>
+    <li checked="false">通用出站 Webhook，作为未接入工具的兜底方案</li>
+    <li checked="false">在产品内收集“希望接入的工具”，用数据决定 GA 前的下一批集成</li>
+  </ul>
+
+  <h2>建议排期</h2>
+  <mermaid><![CDATA[flowchart LR
+  A[Beta: 核心功能 + GitHub + Slack 单向] --> B[收集集成需求数据]
+  B --> C{需求排序}
+  C -->|高| D[GA 前: Linear]
+  C -->|中| E[GA 后: Notion / 双向同步]]]></mermaid>
+</doc>

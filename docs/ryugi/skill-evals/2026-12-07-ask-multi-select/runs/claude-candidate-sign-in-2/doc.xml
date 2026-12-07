@@ -1,0 +1,55 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>本文定义产品支持的三种登录方式及其组合规则，请在下方「决策」一节选择要开启的登录方式。</p>
+
+  <h2>决策</h2>
+  <p>开启哪些登录方式：<ask id="login-methods" combine="password passkey" recommend="password passkey"><option value="password" hint="兼容性最好，但需要配套重置密码与防撞库">密码登录</option><option value="passkey" hint="防钓鱼、免记忆；需要用户设备支持 WebAuthn">Passkey</option><option value="sso" hint="面向企业客户；开启后密码与 Passkey 均停用">企业 SSO</option></ask></p>
+  <alert type="note"><p>密码与 Passkey 可同时勾选；选择 SSO 会替换掉其他选项，因为企业租户开启 SSO 后不再使用密码和 Passkey。</p></alert>
+
+  <h2>组合规则</h2>
+  <ul>
+    <li><b>普通用户</b>：可同时开启密码登录和 Passkey，用户任选其一登录。</li>
+    <li><b>企业客户</b>：走 SSO。开启 SSO 后，该租户下的密码和 Passkey 登录全部关闭，身份完全由企业 IdP 管理。</li>
+    <li>SSO 与密码 / Passkey 互斥，不存在混合状态。</li>
+  </ul>
+  <mermaid><![CDATA[flowchart TD
+  start[用户访问登录页] --> tenant{是否属于开启 SSO 的企业租户?}
+  tenant -- 是 --> sso[跳转企业 IdP 完成 SSO]
+  tenant -- 否 --> choose{选择登录方式}
+  choose --> pwd[密码登录]
+  choose --> pk[Passkey 登录]
+  sso --> done[建立会话]
+  pwd --> done
+  pk --> done]]></mermaid>
+
+  <h2>方式对比</h2>
+  <table>
+    <tr><th>方式</th><th>适用对象</th><th>安全性</th><th>用户体验</th><th>实现与运维成本</th></tr>
+    <tr><td>密码登录</td><td>普通用户</td><td>中：易被钓鱼、撞库，需配合限流与泄露检测</td><td>熟悉，但需记忆与找回</td><td>低；需维护哈希存储、重置流程</td></tr>
+    <tr><td>Passkey</td><td>普通用户</td><td>高：基于公钥、绑定域名，天然防钓鱼</td><td>一次指纹 / 面容即可登录</td><td>中；需 WebAuthn 注册与凭证管理</td></tr>
+    <tr><td>企业 SSO</td><td>企业客户</td><td>高：由企业 IdP 统一管控 MFA 与离职回收</td><td>沿用企业账号，无需额外凭证</td><td>中高；需支持 SAML / OIDC 与租户配置</td></tr>
+  </table>
+
+  <h2>关键设计点</h2>
+  <h3>密码 + Passkey 共存</h3>
+  <ul>
+    <li>账号可同时拥有密码和多个 Passkey；登录页默认优先提示 Passkey（支持条件式 UI 自动填充）。</li>
+    <li>已注册 Passkey 的用户可选择移除密码，但至少保留一种可用凭证。</li>
+    <li>密码登录需要登录限流、泄露密码检测，以及邮箱重置流程。</li>
+  </ul>
+  <h3>开启 SSO 的切换</h3>
+  <ul>
+    <li>企业管理员在租户设置中配置 IdP（SAML 或 OIDC）并验证域名。</li>
+    <li>开启后，该租户成员的密码与 Passkey 凭证停用（保留数据以便回滚），已有会话强制重新登录。</li>
+    <li>账号按已验证邮箱域名关联到 IdP 身份；登录页输入企业邮箱即跳转 IdP。</li>
+    <li>关闭 SSO 时，成员需通过邮箱重置密码或重新注册 Passkey 才能登录。</li>
+  </ul>
+  <alert type="warning"><p>SSO 开启后企业失去本地兜底登录。建议保留一个由平台侧管控的紧急恢复流程，防止 IdP 故障导致整个租户无法登录。</p></alert>
+
+  <h2>后续步骤</h2>
+  <steps>
+    <step title="确认登录方式"><p>在「决策」一节完成选择。</p></step>
+    <step title="实现与灰度"><p>按选定方式实现后端凭证模型和登录页，先对小比例用户灰度。</p></step>
+    <step title="监控与迭代"><p>跟踪各方式登录成功率与 Passkey 采用率，再决定是否推动用户去掉密码。</p></step>
+  </steps>
+</doc>

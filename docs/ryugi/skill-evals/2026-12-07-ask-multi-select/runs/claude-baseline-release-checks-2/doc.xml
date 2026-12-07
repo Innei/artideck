@@ -1,0 +1,45 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>1.0 发布前，下面五项检查可以按需补齐。每一项单独选“补”或“不补”，想补几项都可以；提交后我按你的选择排期和落实。</p>
+  <alert type="tip"><p>每项都是独立的问题，互不影响。不确定的可以先留空，或在下方补充说明。</p></alert>
+
+  <h2>选择本次要补的检查</h2>
+  <table>
+    <tr><th>检查项</th><th>作用</th><th>本次是否补齐</th></tr>
+    <tr>
+      <td><b>单元测试</b></td>
+      <td>覆盖核心模块的函数与边界条件，防止回归</td>
+      <td><p><ask id="check-unit-test"><option value="yes">补</option><option value="no">不补</option></ask></p></td>
+    </tr>
+    <tr>
+      <td><b>端到端测试</b></td>
+      <td>按真实用户路径跑通关键流程（安装、登录、核心操作）</td>
+      <td><p><ask id="check-e2e-test"><option value="yes">补</option><option value="no">不补</option></ask></p></td>
+    </tr>
+    <tr>
+      <td><b>Lint</b></td>
+      <td>统一代码风格，在 CI 中拦截常见错误与不安全写法</td>
+      <td><p><ask id="check-lint"><option value="yes">补</option><option value="no">不补</option></ask></p></td>
+    </tr>
+    <tr>
+      <td><b>性能基准</b></td>
+      <td>为关键路径建立基线，后续版本可对比是否退化</td>
+      <td><p><ask id="check-perf-bench"><option value="yes">补</option><option value="no">不补</option></ask></p></td>
+    </tr>
+    <tr>
+      <td><b>安全扫描</b></td>
+      <td>依赖漏洞审计与静态安全分析，避免带着已知漏洞发布</td>
+      <td><p><ask id="check-security-scan"><option value="yes">补</option><option value="no">不补</option></ask></p></td>
+    </tr>
+  </table>
+
+  <h2>补充说明</h2>
+  <p>还有其他想加的检查，或对范围、时间的要求：<ask id="check-extra-notes" placeholder="例如：只覆盖核心包、发布前一周完成"/></p>
+
+  <h2>下一步</h2>
+  <ol>
+    <li>你提交上面的选择。</li>
+    <li>我为每个选中的检查列出具体任务、负责范围和完成标准。</li>
+    <li>全部选中项通过后，进入 1.0 发布流程。</li>
+  </ol>
+</doc>

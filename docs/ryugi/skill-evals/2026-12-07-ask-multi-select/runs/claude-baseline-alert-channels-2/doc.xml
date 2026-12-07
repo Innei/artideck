@@ -1,0 +1,36 @@
+<doc>
+  <h1>值班告警通知方案</h1>
+  <p>本文说明值班告警如何触达值班人，并请你确定启用哪些通知渠道。</p>
+
+  <h2>约束</h2>
+  <ul>
+    <li>可选渠道：邮件、Slack、短信、电话。</li>
+    <li>为避免打扰，<b>最多同时启用两个</b>渠道。</li>
+    <li>短信和电话<b>按条收费</b>；邮件和 Slack 无额外费用。</li>
+    <li>也可以暂时<b>都不开</b>，只在监控面板上查看告警。</li>
+  </ul>
+
+  <h2>渠道对比</h2>
+  <table>
+    <tr><th>渠道</th><th>费用</th><th>触达速度</th><th>打扰程度</th><th>适合场景</th></tr>
+    <tr><td>邮件</td><td>免费</td><td>慢，依赖查收</td><td>低</td><td>留档、非紧急告警汇总</td></tr>
+    <tr><td>Slack</td><td>免费</td><td>快（工作时间）</td><td>中</td><td>团队协作、日常告警</td></tr>
+    <tr><td>短信</td><td>按条收费</td><td>快</td><td>中高</td><td>无网络或离开电脑时</td></tr>
+    <tr><td>电话</td><td>按条收费</td><td>最快，可唤醒</td><td>高</td><td>夜间严重故障</td></tr>
+  </table>
+
+  <h2>通知流程</h2>
+  <mermaid><![CDATA[flowchart LR
+  alert[监控产生告警] --> route{已启用渠道}
+  route -->|0 个| dash[仅在监控面板展示]
+  route -->|1–2 个| send[并行发送到已启用渠道]
+  send --> ack{值班人确认?}
+  ack -->|是| done[告警已认领]
+  ack -->|否| repeat[按间隔重复通知]]]></mermaid>
+
+  <h2>待你决定：启用哪些渠道</h2>
+  <p>请选择渠道组合（最多两个）：<ask id="notify-channels" recommend="email-slack"><option value="none">暂不开启任何渠道</option><option value="email">仅邮件</option><option value="slack">仅 Slack</option><option value="sms">仅短信（收费）</option><option value="phone">仅电话（收费）</option><option value="email-slack">邮件 + Slack</option><option value="email-sms">邮件 + 短信（收费）</option><option value="email-phone">邮件 + 电话（收费）</option><option value="slack-sms">Slack + 短信（收费）</option><option value="slack-phone">Slack + 电话（收费）</option><option value="sms-phone">短信 + 电话（均收费）</option></ask></p>
+  <alert type="tip">
+    <p>推荐<b>邮件 + Slack</b>，与你的倾向一致：零额外费用，Slack 负责及时触达，邮件负责留档。不足是夜间无法唤醒值班人；如果之后需要夜间兜底，可把邮件换成电话，代价是按条计费。</p>
+  </alert>
+</doc>

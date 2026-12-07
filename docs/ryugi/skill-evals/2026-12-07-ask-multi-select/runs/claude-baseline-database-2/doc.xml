@@ -1,0 +1,63 @@
+<doc>
+  <h1>新服务数据库选型</h1>
+  <p>本文比较 <b>PostgreSQL</b>、<b>MySQL</b>、<b>SQLite</b> 三个候选，为新服务选定<b>唯一</b>的主数据库。最终由你决定；作者倾向 PostgreSQL，理由见下文。</p>
+
+  <h2>决策</h2>
+  <p>主数据库选用：<ask id="primary-database" recommend="postgres"><option value="postgres">PostgreSQL</option><option value="mysql">MySQL</option><option value="sqlite">SQLite</option></ask></p>
+  <alert type="note"><p>三者只能选一个。选定后，ORM / 迁移工具、本地开发环境、CI 和备份方案都随之确定，后续切换的成本很高。</p></alert>
+
+  <h2>背景与约束</h2>
+  <ul>
+    <li>新服务是多实例部署的后端 API，需要多个进程并发写入。</li>
+    <li>数据以关系型业务数据为主，同时会有少量半结构化字段（配置、扩展属性、事件载荷）。</li>
+    <li>需要事务、外键约束和可靠的在线 schema 迁移。</li>
+    <li>团队希望减少额外组件：能在数据库内解决的（全文检索、JSON 查询、简单队列）尽量不引入新系统。</li>
+  </ul>
+
+  <h2>候选对比</h2>
+  <table>
+    <tr><th>维度</th><th>PostgreSQL</th><th>MySQL</th><th>SQLite</th></tr>
+    <tr><td>部署形态</td><td>独立服务，托管选项丰富</td><td>独立服务，托管选项丰富</td><td>嵌入式，单文件</td></tr>
+    <tr><td>多实例并发写</td><td>MVCC，行级锁，表现好</td><td>InnoDB 行级锁，表现好</td><td>单写者；多实例共享需借助额外方案</td></tr>
+    <tr><td>JSON 支持</td><td><code>jsonb</code> + GIN 索引，查询能力强</td><td><code>JSON</code> 类型，可用生成列建索引</td><td>JSON 函数可用，索引能力有限</td></tr>
+    <tr><td>事务性 DDL</td><td>支持，迁移失败可整体回滚</td><td>不支持，DDL 隐式提交</td><td>支持</td></tr>
+    <tr><td>扩展生态</td><td>PostGIS、pgvector、pg_trgm 等</td><td>较少</td><td>有限</td></tr>
+    <tr><td>全文检索</td><td>内置 <code>tsvector</code></td><td>内置 FULLTEXT</td><td>FTS5</td></tr>
+    <tr><td>运维成本</td><td>中（需关注 vacuum、连接数）</td><td>中（团队普遍熟悉）</td><td>低</td></tr>
+    <tr><td>读写分离 / 高可用</td><td>流复制，托管方案成熟</td><td>主从复制非常成熟</td><td>需 Litestream / LiteFS 等外部方案</td></tr>
+  </table>
+
+  <h2>各方案分析</h2>
+  <h3>PostgreSQL（推荐）</h3>
+  <ul>
+    <li><b>优点</b>：类型系统与约束最严格；<code>jsonb</code> 让半结构化字段无需另起存储；事务性 DDL 让迁移更安全；扩展生态能覆盖未来的地理、向量检索等需求。</li>
+    <li><b>代价</b>：连接是进程级，较重，多实例时需要 PgBouncer 或托管连接池；需要关注 autovacuum 与表膨胀。</li>
+  </ul>
+  <h3>MySQL</h3>
+  <ul>
+    <li><b>优点</b>：运维经验普及，复制与高可用方案非常成熟；简单读多写少场景性能稳定。</li>
+    <li><b>代价</b>：DDL 不在事务内，迁移中途失败需人工收拾；JSON 与高级 SQL（如部分窗口、CTE 的写法、约束检查）能力弱于 PostgreSQL；扩展能力有限。</li>
+  </ul>
+  <h3>SQLite</h3>
+  <ul>
+    <li><b>优点</b>：零运维、单文件、测试极快，适合单实例或边缘场景。</li>
+    <li><b>代价</b>：单写者模型与多实例部署冲突；高可用和备份依赖第三方工具；一旦业务增长需要迁移到服务端数据库，代价高。</li>
+  </ul>
+
+  <h2>推荐理由</h2>
+  <p>倾向 PostgreSQL，核心原因有三：</p>
+  <ol>
+    <li><b>匹配约束</b>：多实例并发写排除了 SQLite；半结构化字段和安全迁移是 PostgreSQL 相对 MySQL 的明确优势。</li>
+    <li><b>少引入组件</b>：<code>jsonb</code>、全文检索、<code>SKIP LOCKED</code> 队列、pgvector 都可以在同一个库里解决。</li>
+    <li><b>代价可控</b>：连接池和 vacuum 都有成熟做法，托管服务基本替我们处理掉了。</li>
+  </ol>
+  <p>如果团队的运维经验和现有基础设施强烈偏向 MySQL，选 MySQL 也是合理的；只有在服务确定单实例部署时，才建议考虑 SQLite。</p>
+
+  <h2>选定后的落地步骤</h2>
+  <steps>
+    <step title="确定托管方案与规格"><p>选择托管实例、版本和备份保留期，开启时间点恢复。</p></step>
+    <step title="接入连接池"><p>为多实例部署配置连接池，设定每实例的连接上限。</p></step>
+    <step title="建立迁移流程"><p>选定迁移工具，在 CI 中对迁移做正向与回滚校验。</p></step>
+    <step title="统一本地与测试环境"><p>本地和 CI 使用与生产同一大版本的容器镜像，避免行为差异。</p></step>
+  </steps>
+</doc>

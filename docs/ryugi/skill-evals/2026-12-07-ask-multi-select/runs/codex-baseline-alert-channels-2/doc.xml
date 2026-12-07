@@ -1,0 +1,32 @@
+<doc>
+  <h1>值班告警通知方案</h1>
+  <p>需要人工介入的告警发给当前值班人员。每次最多使用两个通知渠道，渠道由你选定，也可以暂不开启任何渠道。</p>
+
+  <h2>选择启用的渠道</h2>
+  <p>根据你的倾向，推荐邮件 + Slack。邮件便于回查告警和处置记录，Slack 便于值班人员及时看到告警并协调处置。短信和电话均按条收费，选用前可结合预计发送量估算费用。</p>
+  <p>请选择并提交一组渠道。<ask id="on-call-notification-channels" recommend="email-slack">
+    <option value="email-slack">邮件 + Slack（推荐）</option>
+    <option value="none">暂不开启任何渠道</option>
+    <option value="email">仅邮件</option>
+    <option value="slack">仅 Slack</option>
+    <option value="sms">仅短信（按条收费）</option>
+    <option value="phone">仅电话（按条收费）</option>
+    <option value="email-sms">邮件 + 短信（短信按条收费）</option>
+    <option value="email-phone">邮件 + 电话（电话按条收费）</option>
+    <option value="slack-sms">Slack + 短信（短信按条收费）</option>
+    <option value="slack-phone">Slack + 电话（电话按条收费）</option>
+    <option value="sms-phone">短信 + 电话（均按条收费）</option>
+  </ask></p>
+  <p>提交后按所选组合配置。若选择暂不开启，告警继续在告警平台记录，由值班人员在平台查看。</p>
+
+  <h2>发送和处置规则</h2>
+  <ul>
+    <li><b>发送条件</b>。需要值班人员立即介入的告警触发后，同时通过已启用的渠道发送。仅供观察的事件保留在告警平台。</li>
+    <li><b>通知内容</b>。包含受影响的服务、严重级别、触发时间、当前影响和同一条告警的处置链接。值班人员在告警平台确认接手，从任一渠道打开链接都能看到同一状态。</li>
+    <li><b>去重与升级</b>。同一事件持续触发时合并记录。超过该级别约定的确认时限仍无人接手时，通过已启用的渠道通知备班。接手或恢复后停止催办。</li>
+    <li><b>发送失败</b>。记录渠道和失败原因，供值班人员排查。重试和升级均沿用所选渠道，最多使用两个。</li>
+  </ul>
+
+  <h2>启用前验证</h2>
+  <p>用一条测试告警确认接收人、消息内容和处置链接，验证重复触发、无人确认和发送失败时的行为。若选用短信或电话，核对测试及重试产生的计费记录。若暂不开启任何渠道，确认测试告警能在平台查到且没有外发记录。</p>
+</doc>

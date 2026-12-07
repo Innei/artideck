@@ -1,0 +1,55 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>本文定义两类账号的登录方式规则，并把需要你拍板的开关列在「待决策」一节。规则只有两条：</p>
+  <ul>
+    <li><b>普通用户</b>：可以同时启用<b>密码登录</b>和 <b>Passkey</b>，两者互不排斥，用户任选其一登录。</li>
+    <li><b>企业客户</b>：走 <b>SSO</b>。企业一旦开启 SSO，其成员<b>不再能</b>使用密码或 Passkey 登录。</li>
+  </ul>
+
+  <h2>登录方式一览</h2>
+  <table>
+    <tr><th>登录方式</th><th>适用对象</th><th>可与其他方式并存</th><th>说明</th></tr>
+    <tr><td>密码</td><td>普通用户</td><td>是（与 Passkey）</td><td>邮箱 + 密码；需配合找回密码流程</td></tr>
+    <tr><td>Passkey</td><td>普通用户</td><td>是（与密码）</td><td>基于 WebAuthn，设备本地生物识别或 PIN，抗钓鱼</td></tr>
+    <tr><td>SSO</td><td>已开启 SSO 的企业成员</td><td>否（排他）</td><td>由企业 IdP 认证；密码与 Passkey 对该企业成员全部禁用</td></tr>
+  </table>
+
+  <h2>登录决策流程</h2>
+  <p>用户输入邮箱后，系统先判断其是否属于已开启 SSO 的企业，再决定展示哪些登录方式。</p>
+  <mermaid><![CDATA[flowchart TD
+  A[用户输入邮箱] --> B{属于已开启 SSO 的企业?}
+  B -- 是 --> C[跳转企业 IdP 完成 SSO]
+  C --> D[登录成功]
+  B -- 否 --> E{该用户可用的方式}
+  E -- 已注册 Passkey --> F[优先提示 Passkey]
+  E -- 已设置密码 --> G[密码登录]
+  F --> D
+  G --> D
+  F -. 用户选择其他方式 .-> G]]></mermaid>
+
+  <h2>开启 SSO 时的状态变化</h2>
+  <p>SSO 的排他性体现在开启那一刻：企业成员原有的密码和 Passkey 立即失效，而不是并存一段时间。</p>
+  <mermaid><![CDATA[stateDiagram-v2
+  [*] --> 普通模式: 企业创建
+  普通模式: 成员用密码 / Passkey 登录
+  普通模式 --> SSO模式: 管理员开启 SSO 并验证域名
+  SSO模式: 仅允许 SSO
+  SSO模式 --> 普通模式: 管理员关闭 SSO（成员需重设密码或 Passkey）]]></mermaid>
+  <ul>
+    <li>开启 SSO 时：吊销该企业成员现有会话，作废其密码哈希的登录资格，停用已注册的 Passkey。</li>
+    <li>登录页、找回密码、Passkey 注册入口对这些成员一律不可用，统一引导至 SSO。</li>
+    <li>关闭 SSO 时：成员不会自动恢复旧凭据，需要通过邮件链接重新设置密码或注册 Passkey。</li>
+  </ul>
+  <alert type="warning"><p>开启 SSO 后若企业 IdP 故障，成员将无法登录。是否保留管理员应急通道见下方决策项。</p></alert>
+
+  <h2>待决策</h2>
+  <p>请在以下各项中做出选择：</p>
+  <ol>
+    <li>普通用户默认开放的登录方式：<ask id="consumer-methods" recommend="both"><option value="both">密码 + Passkey 同时开放</option><option value="password-only">仅密码</option><option value="passkey-only">仅 Passkey</option></ask></li>
+    <li>普通用户同时拥有两种方式时，登录页默认优先：<ask id="consumer-default" recommend="passkey"><option value="passkey">优先 Passkey，可切换到密码</option><option value="password">优先密码，可切换到 Passkey</option><option value="equal">两者并列展示</option></ask></li>
+    <li>是否允许普通用户在注册 Passkey 后删除密码（纯无密码账号）：<ask id="consumer-passwordless" recommend="allow"><option value="allow">允许</option><option value="deny">不允许，必须保留密码</option></ask></li>
+    <li>企业 SSO 支持的协议：<ask id="sso-protocol" recommend="both"><option value="oidc">仅 OIDC</option><option value="saml">仅 SAML 2.0</option><option value="both">OIDC 与 SAML 2.0 都支持</option></ask></li>
+    <li>开启 SSO 后，是否为企业管理员保留应急登录通道（IdP 故障时使用）：<ask id="sso-break-glass" recommend="none"><option value="none">不保留，严格只走 SSO</option><option value="admin-passkey">仅为管理员保留 Passkey 应急登录</option></ask></li>
+    <li>其他需要补充的登录相关要求：<ask id="login-other" placeholder="例如短信验证码、第三方社交登录等"/></li>
+  </ol>
+</doc>

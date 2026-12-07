@@ -1,0 +1,31 @@
+<doc>
+  <h1>Beta 版集成范围</h1>
+  <p><b>建议首发零集成。</b>先让试用用户独立完成一次核心任务，并观察他们能否在下一次遇到同类任务时再次使用产品。如果已有试用团队反复在同一个外部工具上卡住，就先接能消除这个卡点的一项。只有当每项都对应明确的用户任务和验收场景时，才在首发纳入多项。</p>
+
+  <h2>四个集成各自解决什么</h2>
+  <p>以下是用于做取舍的最小功能设想。由于核心工作流和首批试用团队尚未明确，按实际发生的卡点排序。</p>
+  <table>
+    <tr><th>候选</th><th>什么时候值得先接</th><th>Beta 最小范围</th><th>主要工作量</th></tr>
+    <tr><td>GitHub</td><td>用户做判断时需要看 PR 上下文，反复复制链接和状态。</td><td>连接指定仓库，粘贴 PR 链接后显示标题、状态和原链接。</td><td>仓库访问授权，以及 PR 不可访问时的提示。</td></tr>
+    <tr><td>Linear</td><td>用户在产品里产出行动项，随后每次都要去 Linear 手动建单。</td><td>用户确认标题和描述后，在指定团队创建一条 issue，并返回链接。</td><td>团队选择、写入授权，以及请求重试时防止重复建单。</td></tr>
+    <tr><td>Slack</td><td>产出需要同事及时看到并采取行动，手动转发经常漏掉。</td><td>用户主动将一条摘要和链接发送到已授权的频道。</td><td>频道授权、发送失败反馈，以及发出前确认内容与去向。</td></tr>
+    <tr><td>Notion</td><td>核心任务依赖已有项目资料，用户每次都要手动复制页面内容。</td><td>用户选择一个已授权页面，一次性导入正文。</td><td>页面访问范围、正文转换，以及说明导入内容的时间点。</td></tr>
+  </table>
+
+  <h2>首发接几个</h2>
+  <ul>
+    <li><b>零项。</b>适合用户可以用现有入口完成核心任务的情况。记录每次切到外部工具的原因，区分顺手复制和真正导致放弃的步骤。</li>
+    <li><b>一项。</b>适合同一个交接步骤反复造成中断或返工的情况。选定一条工作流，观察试用用户是否用集成完成了原本需要手动做的步骤。</li>
+    <li><b>多项。</b>适合已有试用团队和可复现流程，且各项分别解决已观察到的阻碍。例如，评审确实需要读 GitHub PR，评审后的行动项也确实需要进 Linear。每项都要能独立验收，并给授权失败或访问撤销留出处理时间。</li>
+  </ul>
+
+  <h2>决定首发范围</h2>
+  <p>每项独立选择，全部选“推迟”即为零集成首发。</p>
+  <ul>
+    <li>GitHub <ask id="beta-github" recommend="defer"><option value="include">纳入首发</option><option value="defer">推迟</option></ask></li>
+    <li>Linear <ask id="beta-linear" recommend="defer"><option value="include">纳入首发</option><option value="defer">推迟</option></ask></li>
+    <li>Slack <ask id="beta-slack" recommend="defer"><option value="include">纳入首发</option><option value="defer">推迟</option></ask></li>
+    <li>Notion <ask id="beta-notion" recommend="defer"><option value="include">纳入首发</option><option value="defer">推迟</option></ask></li>
+  </ul>
+  <p>首轮试用结束后，按实际阻碍重排推迟项。优先补上反复导致任务中断或返工、且能用表中最小范围解决的一项。</p>
+</doc>

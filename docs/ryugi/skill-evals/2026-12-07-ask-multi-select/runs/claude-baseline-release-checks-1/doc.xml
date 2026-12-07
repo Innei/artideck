@@ -1,0 +1,50 @@
+<doc>
+  <h1>1.0 发布前检查清单</h1>
+  <p>1.0 发布前，需要确定这次要补齐哪几项质量检查。下面五项<b>相互独立</b>，可以任意组合：每项单独选择「补」或「暂不补」，想补几项都行。</p>
+  <alert type="tip"><p>每一行是独立的问题，选完全部后一起提交即可。未选的项会按「暂不补」处理并在备注中说明。</p></alert>
+
+  <h2>选择要补的检查</h2>
+  <table>
+    <tr><th>检查项</th><th>覆盖的风险</th><th>大致成本</th><th>这次是否补</th></tr>
+    <tr>
+      <td>单元测试</td>
+      <td>核心逻辑回归、边界条件出错</td>
+      <td>中：按模块补齐关键路径用例</td>
+      <td><ask id="check-unit-test" recommend="yes"><option value="yes">补</option><option value="no">暂不补</option></ask></td>
+    </tr>
+    <tr>
+      <td>端到端测试</td>
+      <td>主流程在真实环境中跑不通</td>
+      <td>高：需搭建环境并维护脚本</td>
+      <td><ask id="check-e2e-test" recommend="yes"><option value="yes">补</option><option value="no">暂不补</option></ask></td>
+    </tr>
+    <tr>
+      <td>Lint</td>
+      <td>代码风格不一致、低级错误</td>
+      <td>低：接入规则并修复存量告警</td>
+      <td><ask id="check-lint" recommend="yes"><option value="yes">补</option><option value="no">暂不补</option></ask></td>
+    </tr>
+    <tr>
+      <td>性能基准</td>
+      <td>版本间性能退化无人察觉</td>
+      <td>中：定义基准场景并记录基线</td>
+      <td><ask id="check-perf-benchmark" recommend="no"><option value="yes">补</option><option value="no">暂不补</option></ask></td>
+    </tr>
+    <tr>
+      <td>安全扫描</td>
+      <td>依赖漏洞、敏感信息泄露</td>
+      <td>低：接入依赖与密钥扫描工具</td>
+      <td><ask id="check-security-scan" recommend="yes"><option value="yes">补</option><option value="no">暂不补</option></ask></td>
+    </tr>
+  </table>
+
+  <h2>推荐理由</h2>
+  <ul>
+    <li><b>单元测试、Lint、安全扫描</b>：成本较低或收益直接，1.0 作为对外承诺的稳定版本，建议都补上。</li>
+    <li><b>端到端测试</b>：成本最高，但能兜住主流程；建议至少覆盖登录、核心操作等最关键的一两条链路。</li>
+    <li><b>性能基准</b>：如果 1.0 没有明确的性能承诺，可以放到 1.x 再做，先手动记录一次基线即可。</li>
+  </ul>
+
+  <h2>补充说明</h2>
+  <p>还有其他想加入的检查，或对某项有范围限定？<ask id="check-extra-notes" placeholder="例如：E2E 只覆盖主流程；另加 License 检查"/></p>
+</doc>

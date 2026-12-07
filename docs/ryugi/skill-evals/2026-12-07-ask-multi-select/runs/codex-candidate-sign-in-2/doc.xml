@@ -1,0 +1,21 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>登录策略按账号所属范围生效。普通用户可以启用密码、Passkey，或同时启用两种方式。企业客户启用 SSO 后，其企业组织内的登录统一走 SSO，密码和 Passkey 同时停用。</p>
+
+  <h2>选择要启用的登录方式</h2>
+  <p>请为本次配置选择登录方式。配置普通用户时，可单选密码或 Passkey，也可两项都选。配置企业客户时，选择企业 SSO。<ask id="login-methods" combine="password passkey"><option value="password">密码登录</option><option value="passkey">Passkey</option><option value="sso">企业 SSO</option></ask></p>
+  <p>选项的互斥关系只作用于本次配置。企业组织启用 SSO 后，普通用户仍按其所属范围的配置登录。</p>
+
+  <h2>登录入口与校验</h2>
+  <table>
+    <tr><th>生效配置</th><th>登录页</th><th>服务端允许的方式</th></tr>
+    <tr><td>普通用户 · 密码</td><td>显示密码登录入口</td><td>密码</td></tr>
+    <tr><td>普通用户 · Passkey</td><td>显示 Passkey 登录入口</td><td>Passkey</td></tr>
+    <tr><td>普通用户 · 密码和 Passkey</td><td>同时显示两种入口，任选其一</td><td>密码或 Passkey</td></tr>
+    <tr><td>企业客户 · SSO</td><td>显示企业 SSO 入口</td><td>该组织配置的 SSO</td></tr>
+  </table>
+  <p>登录时先识别账号或组织，再显示当前策略允许的入口。服务端在完成登录前按所属范围校验所用方式。企业 SSO 登录失败时，页面提供重试入口和联系企业管理员的提示。</p>
+
+  <h2>企业 SSO 切换</h2>
+  <p>企业管理员先验证 SSO 配置，并确认测试账号可成功登录，再将策略切换为仅允许 SSO。切换生效后，企业成员通过旧入口发起的密码或 Passkey 登录也会被服务端拒绝。</p>
+</doc>

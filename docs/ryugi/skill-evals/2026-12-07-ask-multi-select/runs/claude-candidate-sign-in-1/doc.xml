@@ -1,0 +1,53 @@
+<doc>
+  <h1>登录方式设计</h1>
+  <p>本文说明产品支持的三种登录方式及其组合规则，并请你决定默认开启哪些方式。</p>
+
+  <h2>决策</h2>
+  <p>开启哪些登录方式：<ask id="login-methods" combine="password passkey" recommend="password passkey"><option value="password" hint="兼容性最好，但需要承担撞库、钓鱼和找回密码的成本">密码登录</option><option value="passkey" hint="防钓鱼、免记忆；旧设备和部分浏览器不支持">Passkey</option><option value="sso" hint="面向企业客户；开启后密码和 Passkey 一律关闭">企业 SSO</option></ask></p>
+  <p>密码和 Passkey 可以同时开启；选择 SSO 会替换掉前两者，反之亦然。</p>
+
+  <h2>组合规则</h2>
+  <ul>
+    <li><b>普通用户</b>：可以只开密码、只开 Passkey，或两者同时开启。同时开启时，用户可任选其一登录。</li>
+    <li><b>企业客户</b>：走 SSO。一旦开启 SSO，该组织下的账号不再允许密码或 Passkey 登录，身份完全由企业 IdP 管理。</li>
+  </ul>
+  <table>
+    <tr><th>组合</th><th>是否允许</th><th>适用对象</th></tr>
+    <tr><td>仅密码</td><td>允许</td><td>普通用户</td></tr>
+    <tr><td>仅 Passkey</td><td>允许</td><td>普通用户</td></tr>
+    <tr><td>密码 + Passkey</td><td>允许</td><td>普通用户</td></tr>
+    <tr><td>仅 SSO</td><td>允许</td><td>企业客户</td></tr>
+    <tr><td>SSO + 密码 / Passkey</td><td>不允许</td><td>—</td></tr>
+  </table>
+
+  <h2>登录流程</h2>
+  <mermaid><![CDATA[flowchart TD
+  start[用户输入邮箱] --> org{所属组织开启了 SSO?}
+  org -- 是 --> idp[跳转企业 IdP 认证] --> done[登录成功]
+  org -- 否 --> choose{已启用的方式}
+  choose -- 密码 --> pwd[校验密码] --> done
+  choose -- Passkey --> pk[WebAuthn 断言校验] --> done]]></mermaid>
+  <p>先识别邮箱所属组织，再决定展示哪些登录方式。这样企业账号不会看到密码或 Passkey 入口，避免绕过 SSO。</p>
+
+  <h2>各方式要点</h2>
+  <h3>密码登录</h3>
+  <ul>
+    <li>密码使用 Argon2id 或 bcrypt 加盐哈希存储。</li>
+    <li>登录失败需限速，并配合异常登录检测。</li>
+    <li>需要提供邮箱找回密码流程。</li>
+  </ul>
+  <h3>Passkey</h3>
+  <ul>
+    <li>基于 WebAuthn，私钥留在用户设备上，服务端只保存公钥。</li>
+    <li>允许一个账号注册多个 Passkey（例如手机和电脑各一个）。</li>
+    <li>若同时开启了密码，用户丢失全部设备时可回退到密码登录；若只开 Passkey，需要另外设计账号恢复流程。</li>
+  </ul>
+  <h3>企业 SSO</h3>
+  <ul>
+    <li>支持 SAML 2.0 和 OIDC，按邮箱域名把用户路由到对应 IdP。</li>
+    <li>开启 SSO 时，组织内已有账号的密码和 Passkey 凭据应失效，已有会话需要重新认证。</li>
+    <li>建议同时支持 SCIM，让企业离职员工的账号自动停用。</li>
+  </ul>
+
+  <alert type="warning"><p>从密码 / Passkey 切换到 SSO 是破坏性操作：组织成员原有凭据会被禁用。切换前应确认 IdP 配置可用，并保留一个管理员应急入口，防止整个组织被锁在外面。</p></alert>
+</doc>

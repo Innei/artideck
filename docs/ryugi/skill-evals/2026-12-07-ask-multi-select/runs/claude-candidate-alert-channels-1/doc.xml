@@ -1,0 +1,48 @@
+<doc>
+  <h1>值班告警通知方案</h1>
+  <p>本文定义值班告警从触发到送达值班人员的流程，以及启用哪些通知渠道。目标是<b>重要告警不漏</b>，同时<b>不打扰过度</b>。</p>
+
+  <h2>通知渠道选择</h2>
+  <p>为避免同一告警多处重复轰炸，同时启用的渠道<b>最多两个</b>；也可以暂时不开启任何渠道，仅在监控面板查看告警。</p>
+  <p>启用的通知渠道：<ask id="oncall-channels" combine="email slack sms phone" max="2" recommend="email slack"><option value="email" hint="免费，适合留档，但实时性较弱">邮件</option><option value="slack" hint="免费，实时性好，便于团队协同处理">Slack</option><option value="sms" hint="按条收费，适合无网络场景">短信</option><option value="phone" hint="按次收费，打扰最强，适合严重故障">电话</option><option value="none">暂不开启</option></ask></p>
+  <table>
+    <tr><th>渠道</th><th>费用</th><th>实时性</th><th>打扰程度</th><th>适用场景</th></tr>
+    <tr><td>邮件</td><td>免费</td><td>低</td><td>低</td><td>告警留档、日报汇总</td></tr>
+    <tr><td>Slack</td><td>免费</td><td>高</td><td>中</td><td>日常告警、团队协同</td></tr>
+    <tr><td>短信</td><td>按条收费</td><td>高</td><td>中高</td><td>值班人离线或无网络</td></tr>
+    <tr><td>电话</td><td>按次收费</td><td>最高</td><td>高</td><td>P0 严重故障</td></tr>
+  </table>
+  <alert type="tip"><p>推荐「邮件 + Slack」：两者都不产生额外费用，Slack 负责实时触达，邮件负责留档追溯。</p></alert>
+
+  <h2>告警流转</h2>
+  <mermaid><![CDATA[flowchart LR
+  monitor[监控系统] --> rules[告警规则与去重]
+  rules --> router[通知路由]
+  router --> ch1[渠道一]
+  router --> ch2[渠道二]
+  ch1 --> oncall[值班人员]
+  ch2 --> oncall
+  oncall --> ack[确认与处理]]]></mermaid>
+
+  <h2>降噪规则</h2>
+  <ul>
+    <li>同一告警在 10 分钟内只通知一次，后续合并为计数。</li>
+    <li>告警恢复时发送一次恢复通知，不再重复提醒。</li>
+    <li>夜间（22:00–08:00）仅推送 P0/P1 级告警，其余次日汇总。</li>
+  </ul>
+
+  <h2>告警分级</h2>
+  <table>
+    <tr><th>级别</th><th>定义</th><th>响应时限</th></tr>
+    <tr><td>P0</td><td>核心服务不可用</td><td>5 分钟内确认</td></tr>
+    <tr><td>P1</td><td>核心功能降级</td><td>15 分钟内确认</td></tr>
+    <tr><td>P2</td><td>非核心异常</td><td>工作时间内处理</td></tr>
+  </table>
+
+  <h2>后续事项</h2>
+  <ul type="check">
+    <li checked="false">确定通知渠道后，在路由中配置对应集成。</li>
+    <li checked="false">若选用短信或电话，评估月度费用预算。</li>
+    <li checked="false">组织一次告警演练，验证送达与确认流程。</li>
+  </ul>
+</doc>
