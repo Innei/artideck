@@ -7,12 +7,14 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __copyProps = (to, from, except, desc) => {
-	if (from && typeof from === "object" || typeof from === "function") for (var keys = __getOwnPropNames(from), i = 0, n = keys.length, key; i < n; i++) {
-		key = keys[i];
-		if (!__hasOwnProp.call(to, key) && key !== except) __defProp(to, key, {
-			get: ((k) => from[k]).bind(null, key),
-			enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable
-		});
+	if (from && typeof from === "object" || typeof from === "function") {
+		for (let key of __getOwnPropNames(from)) if (!__hasOwnProp.call(to, key) && key !== except) {
+			desc = __getOwnPropDesc(from, key);
+			__defProp(to, key, {
+				get: desc && desc.get && !desc.configurable ? desc.get : () => from[key],
+				enumerable: !desc || desc.enumerable
+			});
+		}
 	}
 	return to;
 };
@@ -255,7 +257,9 @@ function readMeasures(value) {
 const ASK_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // ../shared/src/asks.ts
 const MAX_TEXT = 2e4;
+const MAX_PICKS$1 = 100;
 const isNullableText = (value) => value === null || typeof value === "string" && value.length <= MAX_TEXT;
+const isPickList = (value) => Array.isArray(value) && value.length >= 2 && value.length <= MAX_PICKS$1 && value.every((pick) => typeof pick === "string" && pick.length > 0 && pick.length <= MAX_TEXT) && new Set(value).size === value.length;
 function readAskFields(value) {
 	const fields = {};
 	if (value.ask !== void 0) {
@@ -263,8 +267,8 @@ function readAskFields(value) {
 		fields.ask = value.ask;
 	}
 	if (value.choice !== void 0) {
-		if (!isNullableText(value.choice)) return null;
-		fields.choice = value.choice;
+		if (!isNullableText(value.choice) && !isPickList(value.choice)) return null;
+		fields.choice = Array.isArray(value.choice) ? [...value.choice] : value.choice;
 	}
 	if (value.answer !== void 0) {
 		if (!isNullableText(value.answer)) return null;
