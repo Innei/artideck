@@ -294,6 +294,7 @@ function readAskFields(value) {
 }
 const sameAskFields = (a, b) => JSON.stringify(readAskFields(a)) === JSON.stringify(readAskFields(b));
 // ../shared/src/comments.ts
+const withImages = (images) => images?.length ? { images: [...images] } : {};
 const DIAGRAM_ID_MAX = 200;
 const isDiagramId = (value) => typeof value === "string" && value.length > 0 && value.length <= DIAGRAM_ID_MAX;
 function readDiagramTarget(value) {
@@ -383,12 +384,15 @@ function mergeMessage(base, incoming, origin, now, warnings) {
 		warnings.push(`message ${base.id}: the agent cannot change a human message; kept the original`);
 		return base;
 	}
-	if (deleting) return {
-		...base,
-		text: "",
-		deleted: true,
-		editedAt: now
-	};
+	if (deleting) {
+		const { images: _images, ...rest } = base;
+		return {
+			...rest,
+			text: "",
+			deleted: true,
+			editedAt: now
+		};
+	}
 	return {
 		...base,
 		text: incoming.text,
@@ -492,7 +496,7 @@ const updateHumanMessage = (thread, messageId, update) => ({
 	...thread,
 	messages: thread.messages.map((m) => m.id === messageId && m.author === "human" && !m.deleted ? update(m) : m)
 });
-function openThread(anchor, author, text, now, newId, who) {
+function openThread(anchor, author, text, now, newId, who, images) {
 	return {
 		id: newId(),
 		anchor,
@@ -504,6 +508,7 @@ function openThread(anchor, author, text, now, newId, who) {
 			author,
 			...personOf(who),
 			text,
+			...withImages(images),
 			at: now
 		}]
 	};
@@ -512,7 +517,7 @@ const CLIENT_THREAD_ID = /^[\w-]{10,64}$/;
 const isClientThreadId = (value) => typeof value === "string" && CLIENT_THREAD_ID.test(value);
 function humanThread(threads, anchor, op, now, newId, who) {
 	if (op.threadId && threads.some((thread) => thread.id === op.threadId)) return null;
-	const thread = openThread(anchor, "human", op.text, now, newId, who);
+	const thread = openThread(anchor, "human", op.text, now, newId, who, op.images);
 	return isClientThreadId(op.threadId) ? {
 		...thread,
 		id: op.threadId
@@ -554,6 +559,7 @@ function applyThreadOp(file, op, now, newId, who) {
 				author: "human",
 				...personOf(who),
 				text: op.text,
+				...withImages(op.images),
 				at: now
 			}]
 		}));
@@ -562,7 +568,7 @@ function applyThreadOp(file, op, now, newId, who) {
 			text: op.text,
 			editedAt: now
 		})));
-		case "delete": return updateThread(file, op.threadId, (t) => updateHumanMessage(t, op.messageId, (m) => ({
+		case "delete": return updateThread(file, op.threadId, (t) => updateHumanMessage(t, op.messageId, ({ images: _images, ...m }) => ({
 			...m,
 			text: "",
 			deleted: true,
@@ -595,6 +601,7 @@ function applyAgentThreadOp(file, op, now, newId, name) {
 		author: "agent",
 		...personOf({ name }),
 		text: op.text,
+		...withImages(op.images),
 		at: now
 	};
 	return {
@@ -626,7 +633,7 @@ function createAnchorCommentOps(spec, options) {
 		},
 		applyAgent: (file, op, now, newId, name) => {
 			if (op.op !== "add") return applyAgentThreadOp(file, op, now, newId, name);
-			const thread = openThread(op.anchor, "agent", op.text, now, newId, { name });
+			const thread = openThread(op.anchor, "agent", op.text, now, newId, { name }, op.images);
 			return {
 				file: {
 					...file,
@@ -1462,6 +1469,7 @@ function resolveSelection(argv) {
 		"gap": { "type": "string" },
 		"choice-state": { "type": "string" },
 		"block": { "type": "string" },
+		"image": { "type": "string" },
 		"node": { "type": "string" },
 		"edge": { "type": "string" },
 		"element": { "type": "string" },
@@ -1593,6 +1601,7 @@ function resolveSelection(argv) {
 		"gap": { "type": "string" },
 		"choice-state": { "type": "string" },
 		"block": { "type": "string" },
+		"image": { "type": "string" },
 		"node": { "type": "string" },
 		"edge": { "type": "string" },
 		"element": { "type": "string" },
@@ -1731,6 +1740,7 @@ function reportFailure(argv, error, selection) {
 			"gap": { "type": "string" },
 			"choice-state": { "type": "string" },
 			"block": { "type": "string" },
+			"image": { "type": "string" },
 			"node": { "type": "string" },
 			"edge": { "type": "string" },
 			"element": { "type": "string" },
