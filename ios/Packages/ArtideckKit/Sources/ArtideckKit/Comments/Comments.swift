@@ -88,7 +88,7 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
 public enum CommentPost: Equatable, Sendable {
   case create(blockId: String, quote: String, text: String)
   case reply(threadId: String, text: String)
-  case answer(ask: String, choice: String?, answer: String?)
+  case answer(ask: String, choices: [String], answer: String?)
 
   var body: JSONValue {
     switch self {
@@ -96,8 +96,8 @@ public enum CommentPost: Equatable, Sendable {
       ["op": "create", "anchor": ["blockId": .string(blockId), "quote": .string(quote)], "text": .string(text)]
     case .reply(let threadId, let text):
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
-    case .answer(let ask, let choice, let answer):
-      ["op": "answer", "ask": .string(ask), "choice": choice.map(JSONValue.string) ?? .null, "answer": answer.map(JSONValue.string) ?? .null]
+    case .answer(let ask, let choices, let answer):
+      ["op": "answer", "ask": .string(ask), "choice": Self.choiceValue(choices), "answer": answer.map(JSONValue.string) ?? .null]
     }
   }
 
@@ -109,6 +109,14 @@ public enum CommentPost: Equatable, Sendable {
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
     case .answer:
       nil
+    }
+  }
+
+  static func choiceValue(_ choices: [String]) -> JSONValue {
+    switch choices.count {
+    case 0: .null
+    case 1: .string(choices[0])
+    default: .array(choices.map(JSONValue.string))
     }
   }
 
