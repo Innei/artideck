@@ -1137,6 +1137,11 @@ function pageText(page) {
 	return `${page.returned ? `${offset + 1}–${offset + page.returned}` : "none"}${of}${cursor}`;
 }
 const quote = (value) => /^[\w./:@=+-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+const typed = (argv) => argv[0] === process.execPath && argv[1] === process.argv[1] ? [
+	"npx",
+	"artideck",
+	...argv.slice(2)
+] : argv;
 function actionText(action) {
 	return action.kind === "command" ? action.argv.map(quote).join(" ") : action.url;
 }
@@ -1341,6 +1346,9 @@ function renderText(view, wire, options, collection, requiredFields = [], code =
 	const actions = [...given, ...errorActions.filter((action) => !given.some((other) => actionText(other) === actionText(action)))];
 	for (const omission of omissions) if (omission.count !== void 0) lines.push(`${omission.count} more ${lastSegment(omission.path)}`);
 	else if (omission.reason !== "fields") lines.push(`Preview: ${lastSegment(omission.path)}`);
+	if (wire.error) {
+		for (const action of actions) if (action.kind === "command") lines.push(`${clean(action.label ?? "Next")}: ${typed(action.argv).map(quote).join(" ")}`);
+	}
 	for (const action of actions) if (action.kind === "url" && !links.has(action.url)) {
 		lines.push(`${clean(action.label ?? "Link")}: ${clean(action.url)}`);
 		links.add(action.url);
