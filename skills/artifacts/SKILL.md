@@ -84,7 +84,12 @@ server have mismatched versions, only comment until they match; update, restart
 through the launcher and verify the reported versions before editing.
 
 Your human partner and the server write these files too: browser edits,
-autosave, normalization. How much to read before an edit is your call. Patch only intended content, preserve human edits
+autosave, normalization. After each of your writes the server gives new blocks
+an `id` and re-indents `doc.xml` (table cells go on their own lines, their text
+wrapped in `<p>`), so text you wrote earlier may no longer match: take an anchor
+from the current file, or from text inside one block. How much to read before
+an edit is your call.
+Patch only intended content, preserve human edits
 and stable IDs. Comments and `.state/` are server-owned. Then run
 `check --artifact <type>/<id>` unless hooks already checked it. Fix issues; pending browser evidence or
 merging is incomplete, not a successful check. Module warnings: run `modules`;
