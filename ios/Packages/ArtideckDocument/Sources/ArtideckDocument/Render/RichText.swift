@@ -179,6 +179,15 @@ enum InlineLabels {
     let options = node["options"]?.array ?? []
     let labels = options.compactMap { $0["label"]?.string }
     if labels.isEmpty { return node["placeholder"]?.string ?? String(localized: "document.ask.open", bundle: .module) }
-    return labels.joined(separator: " / ")
+    let recommended = recommendedPicks(node).compactMap { pick in
+      options.first { $0["value"]?.string == pick }?["label"]?.string
+    }
+    return recommended.isEmpty ? labels.joined(separator: " / ") : recommended.joined(separator: " + ")
+  }
+
+  private static func recommendedPicks(_ node: JSONValue) -> [String] {
+    guard let recommend = node["recommend"]?.string, !recommend.isEmpty else { return [] }
+    guard node["combine"]?.array != nil else { return [recommend] }
+    return recommend.split(whereSeparator: \.isWhitespace).map(String.init)
   }
 }
