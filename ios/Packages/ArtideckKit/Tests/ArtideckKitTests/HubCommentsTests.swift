@@ -27,7 +27,7 @@ struct HubCommentsTests {
     #expect(create == ["op": "create", "blockId": "b1", "quote": "Goal", "text": "Tighten"])
     let reply = try #require(CommentPost.reply(threadId: "t1", text: "More").hubOp)
     #expect(reply == ["op": "reply", "threadId": "t1", "text": "More"])
-    #expect(CommentPost.answer(ask: "a", choice: "x", answer: nil).hubOp == nil)
+    #expect(CommentPost.answer(ask: "a", choices: ["x"], answer: nil).hubOp == nil)
     let remove = CommentPost.hubDelete(threadId: "t1", messageId: "m2")
     #expect(remove == ["op": "delete", "threadId": "t1", "messageId": "m2"])
     if let exchange = ProcessInfo.processInfo.environment["HUB_COMMENT_OPS"] {
