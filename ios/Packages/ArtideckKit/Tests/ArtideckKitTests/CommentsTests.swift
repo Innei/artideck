@@ -56,8 +56,23 @@ struct CommentsTests {
   }
 
   @Test func answerSendsTheChoiceOrTheWrittenAnswer() async throws {
-    #expect(try await posted(.answer(ask: "pick-one", choice: "a", answer: nil)) == ["op": "answer", "ask": "pick-one", "choice": "a", "answer": nil])
-    #expect(try await posted(.answer(ask: "pick-one", choice: nil, answer: "Neither")) == ["op": "answer", "ask": "pick-one", "choice": nil, "answer": "Neither"])
+    #expect(try await posted(.answer(ask: "pick-one", choices: ["a"], answer: nil)) == ["op": "answer", "ask": "pick-one", "choice": "a", "answer": nil])
+    #expect(try await posted(.answer(ask: "pick-one", choices: [], answer: "Neither")) == ["op": "answer", "ask": "pick-one", "choice": nil, "answer": "Neither"])
+  }
+
+  @Test func answerSendsSeveralPicksWithANote() async throws {
+    #expect(try await posted(.answer(ask: "notify", choices: ["email", "slack"], answer: "ops only")) == ["op": "answer", "ask": "notify", "choice": ["email", "slack"], "answer": "ops only"])
+  }
+
+  @Test func aThreadAnsweredWithSeveralPicksStillLoads() async throws {
+    let transport = StubTransport(status: 200, json: """
+      {"threads":[
+        {"id":"t1","anchor":{"blockId":"b1","quote":"","ask":"notify","choice":["email","slack"],"answer":"ops","remote":true},"status":"open","statusAt":"2026-12-07T06:00:00.000Z",
+         "messages":[{"id":"m1","author":"human","text":"ops","at":"2026-12-07T06:00:00.000Z"}]}
+      ],"signedIn":true,"canComment":true}
+      """)
+    let page = try await CloudClient(transport: transport, token: { "tok" }).comments(link)
+    #expect(page.threads.map(\.ask) == ["notify"])
   }
 
   @Test func removeEscapesTheIdsAndKeepsTheKey() async throws {
