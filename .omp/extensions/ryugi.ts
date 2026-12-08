@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { ExtensionAPI, ExtensionContext } from '@oh-my-pi/pi-coding-agent';
 
+import { type AgentSession, type HubEventName, reportAgentEvent, type ToolCall } from './agent-status.ts';
+
 // `process.execPath` is only a JavaScript runtime under node/bun. omp.exe embeds bun and reports itself,
 // so spawning it with a script path starts a whole new omp session that loads this extension again.
 export function nodeBin(execPath = process.execPath): string {
@@ -31,6 +33,8 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
   let channel: { close: () => void } | undefined;
   let ownedSessionEnv: string | undefined;
   let session: string | undefined;
+  let current: AgentSession | undefined;
+  const report = (name: HubEventName, tool?: ToolCall) => reportAgentEvent(hookBin(), current, name, tool);
 
   const stopCommentWatch = () => {
     channel?.close();
@@ -51,6 +55,7 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
     if (key !== undefined && key === session) return;
     session = key;
     stopCommentWatch();
+    current = sessionUuid ? { cwd: ctx.cwd, session: sessionUuid } : undefined;
     if (!sessionUuid) return;
 
     const hasOuterHost = Boolean(
@@ -73,8 +78,14 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
   omp.on('session_branch', followSession);
 
   omp.on('session_shutdown', async () => {
+    report('SessionEnd');
     stopCommentWatch();
   });
+
+  omp.on('tool_call', async (event) => report('PreToolUse', event));
+  omp.on('tool_result', async () => report('PostToolUse'));
+  omp.on('tool_approval_requested', async () => report('PermissionRequest'));
+  omp.on('agent_end', async () => report('Stop'));
 
   // Claude Code's SessionStart semantics: the bootstrap is persisted once, right after the first user
   // message, and replayed unchanged by every later request, so the prompt-cache prefix never moves.
@@ -83,6 +94,7 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
   // without it) get a fresh one with the next prompt.
   omp.on('before_agent_start', async (event, ctx) => {
     if (event.reason === 'revive') return;
+    report('UserPromptSubmit');
     if (ctx.sessionManager.buildSessionContext().messages.some(messageContainsBootstrap)) return;
 
     const bootstrap = getBootstrapContent();

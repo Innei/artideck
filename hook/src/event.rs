@@ -112,11 +112,41 @@ pub fn event_from(input: &Value, host: &str, at: u64) -> Option<Value> {
     Some(Value::Object(event))
 }
 
+pub fn agent_pid(lineage: &[crate::subs::Proc]) -> Option<i64> {
+    lineage.iter().find(|p| !crate::subs::is_shell(&p.name)).map(|p| p.pid)
+}
+
+pub fn terminal_of(env: &dyn Fn(&str) -> Option<String>, pid: impl FnOnce() -> Option<i64>) -> Option<(Value, i64)> {
+    let set = |name: &str| env(name).filter(|v| !v.is_empty());
+    let block = set("REX_BLOCK")?;
+    let pid = pid()?;
+    let mut terminal = Map::new();
+    terminal.insert("kind".into(), json!("rex"));
+    terminal.insert("block".into(), json!(block));
+    if let Some(server) = set("REX_SERVER") {
+        terminal.insert("server".into(), json!(server));
+    }
+    Some((Value::Object(terminal), pid))
+}
+
+fn add_terminal(event: &mut Value, host: &str) {
+    let env = |name: &str| std::env::var(name).ok();
+    let pid = || match host {
+        "claude" => crate::watch::claude_pid().and_then(|p| p.parse().ok()),
+        _ => agent_pid(&crate::subs::lineage()),
+    };
+    if let (Some((terminal, pid)), Some(map)) = (terminal_of(&env, pid), event.as_object_mut()) {
+        map.insert("terminal".into(), terminal);
+        map.insert("pid".into(), json!(pid));
+    }
+}
+
 pub fn run(args: &[String]) {
     let at = now_ms();
     let host = match args.first().map(String::as_str) {
         Some("antigravity") => "antigravity",
         Some("claude") => "claude",
+        Some("omp") => "omp",
         _ => "codex",
     };
     let input = read_stdin_json(Duration::from_secs(1));
@@ -129,7 +159,8 @@ pub fn run(args: &[String]) {
             crate::follow::record(&crate::channel::server_home(), &pid, session);
         }
     }
-    let Some(event) = event_from(&input, host, at) else { return };
+    let Some(mut event) = event_from(&input, host, at) else { return };
+    add_terminal(&mut event, host);
     let project = input_cwd(&input)
         .and_then(|c| crate::paths::project_root(Path::new(c)))
         .or_else(|| args.get(1).map(PathBuf::from));
@@ -183,6 +214,35 @@ mod tests {
         let first = json!({"conversationId": "c", "hookEventName": "PreInvocation", "invocationNum": 0});
         assert_eq!(event_from(&first, "codex", 1).unwrap()["event"], "UserPromptSubmit");
         assert_eq!(event_from(&first, "codex", 1).unwrap()["host"], "antigravity");
+    }
+
+    fn proc(pid: i64, name: &str) -> crate::subs::Proc {
+        crate::subs::Proc { pid, parent: 0, started: String::new(), name: name.into() }
+    }
+
+    #[test]
+    fn the_agent_is_the_first_ancestor_that_is_not_a_shell() {
+        assert_eq!(agent_pid(&[proc(9, "bash"), proc(8, "zsh"), proc(7, "codex"), proc(1, "rex")]), Some(7));
+        assert_eq!(agent_pid(&[proc(9, "sh")]), None);
+    }
+
+    #[test]
+    fn a_rex_tab_reports_its_block_server_and_agent_pid() {
+        let env = |name: &str| match name {
+            "REX_BLOCK" => Some("block:abc".to_string()),
+            "REX_SERVER" => Some("/s.sock".to_string()),
+            _ => None,
+        };
+        let (terminal, pid) = terminal_of(&env, || Some(42)).unwrap();
+        assert_eq!(terminal, json!({"kind": "rex", "block": "block:abc", "server": "/s.sock"}));
+        assert_eq!(pid, 42);
+    }
+
+    #[test]
+    fn outside_rex_or_without_a_pid_nothing_is_reported() {
+        assert!(terminal_of(&|_| None, || Some(1)).is_none());
+        assert!(terminal_of(&|_| Some(String::new()), || Some(1)).is_none());
+        assert!(terminal_of(&|n| (n == "REX_BLOCK").then(|| "b".into()), || None).is_none());
     }
 
     #[test]

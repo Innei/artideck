@@ -69,9 +69,10 @@ async function loadOmpExtension() {
 test('omp extension persists the bootstrap once, right after the first user message', async () => {
   const handlers = await loadOmpExtension();
   assert.ok(handlers.has('before_agent_start'));
-  for (const transient of ['context', 'agent_end', 'session_compact']) {
+  for (const transient of ['context', 'session_compact']) {
     assert.equal(handlers.has(transient), false, `no ${transient} handler`);
   }
+  assert.equal(await handlers.get('agent_end')({ type: 'agent_end' }, ompSession().ctx), undefined);
   const beforeAgentStart = handlers.get('before_agent_start');
   const session = ompSession();
 
@@ -246,4 +247,71 @@ test('hookBin resolves ~/.artideck/hook with ~/.ryugi fallback and spawns set wi
   const artideckBin = path.join(artideckDir, binName);
   fs.writeFileSync(artideckBin, 'fake', { mode: 0o755 });
   assert.equal(mod.hookBin(fakeHome), artideckBin);
+});
+
+test('omp reports its turns and tools to the hub through the hook binary', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-omp-status-'));
+  const log = path.join(dir, 'events.log');
+  const bin = path.join(dir, 'adeck-hook');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh\nif [ "$1" = event ]; then { printf '%s %s %s ' "$1" "$2" "$3"; cat; } > "${log}.$$"; mv "${log}.$$" "${log}-$$"; else exec sleep 30; fi\n`,
+    { mode: 0o755 },
+  );
+  const saved = {};
+  for (const key of ['RYUGI_HOOK_BIN', 'PI_SESSION_ID', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'ANTIGRAVITY_CONVERSATION_ID']) {
+    saved[key] = process.env[key];
+    delete process.env[key];
+  }
+  process.env.RYUGI_HOOK_BIN = bin;
+  const handlers = new Map();
+  t.after(async () => {
+    await handlers.get('session_shutdown')?.({});
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const mod = await import(pathToFileURL(path.join(repoRoot, '.omp', 'extensions', 'ryugi.ts')).href);
+  mod.default({ on: (event, fn) => handlers.set(event, fn), sendMessage() {} });
+
+  const id = '01a21376-581e-73b1-ba0f-6ff23cfc2c83';
+  const ctx = {
+    cwd: dir,
+    sessionManager: { getSessionId: () => id, buildSessionContext: () => ({ messages: [] }) },
+    ui: { notify() {} },
+  };
+  await handlers.get('session_start')({}, ctx);
+  await handlers.get('before_agent_start')({ type: 'before_agent_start', reason: 'prompt', prompt: 'hi' }, ctx);
+  await handlers.get('tool_call')({ type: 'tool_call', toolCallId: 'c', toolName: 'edit', input: { path: 'a.html' } }, ctx);
+  await handlers.get('tool_approval_requested')({ type: 'tool_approval_requested', toolCallId: 'c', toolName: 'bash' }, ctx);
+  await handlers.get('tool_result')({ type: 'tool_result', toolCallId: 'c', toolName: 'edit', input: {} }, ctx);
+  await handlers.get('agent_end')({ type: 'agent_end' }, ctx);
+
+  const read = async (count) => {
+    for (let i = 0; i < 100; i++) {
+      const lines = fs
+        .readdirSync(dir)
+        .filter((name) => name.startsWith('events.log-'))
+        .map((name) => fs.readFileSync(path.join(dir, name), 'utf8'));
+      if (lines.length >= count) return lines;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.fail(`expected ${count} events`);
+  };
+  const lines = await read(5);
+  const events = lines.map((line) => {
+    const [cmd, host, cwd, ...rest] = line.split(' ');
+    return { cmd, host, cwd, input: JSON.parse(rest.join(' ')) };
+  });
+  assert.ok(events.every((e) => e.cmd === 'event' && e.host === 'omp' && e.cwd === dir));
+  assert.ok(events.every((e) => e.input.session_id === id && e.input.cwd === dir));
+  assert.deepEqual(
+    events.map((e) => e.input.hook_event_name).sort(),
+    ['PermissionRequest', 'PostToolUse', 'PreToolUse', 'Stop', 'UserPromptSubmit'],
+  );
+  const pre = events.find((e) => e.input.hook_event_name === 'PreToolUse').input;
+  assert.equal(pre.tool_name, 'edit');
+  assert.deepEqual(pre.tool_input, { path: 'a.html' });
 });

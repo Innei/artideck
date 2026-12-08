@@ -89,7 +89,7 @@ pub fn lineage() -> Vec<Proc> {
     result
 }
 
-fn is_shell(name: &str) -> bool {
+pub fn is_shell(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     let n = n.strip_suffix(".exe").unwrap_or(&n);
     matches!(n, "sh" | "bash" | "zsh" | "fish" | "dash" | "cmd" | "powershell" | "pwsh")
