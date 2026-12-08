@@ -116,9 +116,21 @@ pub fn agent_pid(lineage: &[crate::subs::Proc]) -> Option<i64> {
     lineage.iter().find(|p| !crate::subs::is_shell(&p.name)).map(|p| p.pid)
 }
 
-pub fn terminal_of(env: &dyn Fn(&str) -> Option<String>, pid: impl FnOnce() -> Option<i64>) -> Option<(Value, i64)> {
+// A process started from a Rex tab keeps REX_BLOCK after it detaches (a daemon launched there), so the
+// variable alone does not mean this agent runs in that tab.
+fn is_rex(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.strip_suffix(".exe").unwrap_or(&n) == "rex"
+}
+
+pub fn terminal_of(
+    env: &dyn Fn(&str) -> Option<String>,
+    lineage: &[crate::subs::Proc],
+    pid: impl FnOnce() -> Option<i64>,
+) -> Option<(Value, i64)> {
     let set = |name: &str| env(name).filter(|v| !v.is_empty());
     let block = set("REX_BLOCK")?;
+    lineage.iter().any(|p| is_rex(&p.name)).then_some(())?;
     let pid = pid()?;
     let mut terminal = Map::new();
     terminal.insert("kind".into(), json!("rex"));
@@ -131,11 +143,12 @@ pub fn terminal_of(env: &dyn Fn(&str) -> Option<String>, pid: impl FnOnce() -> O
 
 fn add_terminal(event: &mut Value, host: &str) {
     let env = |name: &str| std::env::var(name).ok();
+    let lineage = crate::subs::lineage();
     let pid = || match host {
         "claude" => crate::watch::claude_pid().and_then(|p| p.parse().ok()),
-        _ => agent_pid(&crate::subs::lineage()),
+        _ => agent_pid(&lineage),
     };
-    if let (Some((terminal, pid)), Some(map)) = (terminal_of(&env, pid), event.as_object_mut()) {
+    if let (Some((terminal, pid)), Some(map)) = (terminal_of(&env, &lineage, pid), event.as_object_mut()) {
         map.insert("terminal".into(), terminal);
         map.insert("pid".into(), json!(pid));
     }
@@ -226,23 +239,36 @@ mod tests {
         assert_eq!(agent_pid(&[proc(9, "sh")]), None);
     }
 
-    #[test]
-    fn a_rex_tab_reports_its_block_server_and_agent_pid() {
-        let env = |name: &str| match name {
+    fn rex_env(name: &str) -> Option<String> {
+        match name {
             "REX_BLOCK" => Some("block:abc".to_string()),
             "REX_SERVER" => Some("/s.sock".to_string()),
             _ => None,
-        };
-        let (terminal, pid) = terminal_of(&env, || Some(42)).unwrap();
+        }
+    }
+
+    fn in_rex() -> Vec<crate::subs::Proc> {
+        vec![proc(9, "zsh"), proc(8, "codex"), proc(7, "zsh"), proc(6, "login"), proc(5, "rex")]
+    }
+
+    #[test]
+    fn a_rex_tab_reports_its_block_server_and_agent_pid() {
+        let (terminal, pid) = terminal_of(&rex_env, &in_rex(), || Some(42)).unwrap();
         assert_eq!(terminal, json!({"kind": "rex", "block": "block:abc", "server": "/s.sock"}));
         assert_eq!(pid, 42);
     }
 
     #[test]
     fn outside_rex_or_without_a_pid_nothing_is_reported() {
-        assert!(terminal_of(&|_| None, || Some(1)).is_none());
-        assert!(terminal_of(&|_| Some(String::new()), || Some(1)).is_none());
-        assert!(terminal_of(&|n| (n == "REX_BLOCK").then(|| "b".into()), || None).is_none());
+        assert!(terminal_of(&|_| None, &in_rex(), || Some(1)).is_none());
+        assert!(terminal_of(&|_| Some(String::new()), &in_rex(), || Some(1)).is_none());
+        assert!(terminal_of(&|n| (n == "REX_BLOCK").then(|| "b".into()), &in_rex(), || None).is_none());
+    }
+
+    #[test]
+    fn a_rex_block_inherited_by_a_process_outside_rex_is_not_reported() {
+        let detached = [proc(9, "zsh"), proc(8, "codex")];
+        assert!(terminal_of(&rex_env, &detached, || Some(8)).is_none());
     }
 
     #[test]
