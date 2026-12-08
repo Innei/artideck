@@ -1,0 +1,7 @@
+Chart engine findings (profiling week)
+
+- Every pan re-renders all series; 40k points drop to 9 fps on a 2019 laptop.
+- Axis tick layout runs twice per frame because the legend measures text after ticks.
+- Tooltips use a DOM node per series; 30 series means 30 nodes repositioned per mousemove.
+- The canvas and SVG renderers share no code; fixes land in one and not the other.
+- Users export PNGs through a hidden SVG renderer that ignores the theme.

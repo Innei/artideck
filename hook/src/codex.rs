@@ -130,6 +130,19 @@ fn notice(input: &Value, message: &str) {
     println!("{}", crate::evidence::js_stringify(&out));
 }
 
+fn route_context(input: &Value) -> Option<String> {
+    if input.get("hook_event_name").and_then(Value::as_str) != Some("SessionStart") {
+        return None;
+    }
+    if !matches!(input.get("source").and_then(Value::as_str), Some("startup" | "clear" | "compact")) {
+        return None;
+    }
+    let body = std::fs::read_to_string(Path::new(&env("PLUGIN_ROOT").or_else(|| env("RYUGI_PLUGIN_ROOT"))?).join("skills/route/SKILL.md")).ok()?;
+    Some(format!(
+        "<EXTREMELY_IMPORTANT>\nYou have Artideck.\n\n**Below is the full content of your 'adeck:route' skill - your introduction to using skills. To load another skill, open the SKILL.md that Codex lists for it:**\n\n{body}\n</EXTREMELY_IMPORTANT>"
+    ))
+}
+
 fn run_with_timeout(mut command: Command, input: Option<Vec<u8>>, timeout: Duration, limit: usize) -> Result<(bool, String, String), String> {
     command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|e| e.to_string())?;
@@ -311,28 +324,37 @@ pub fn run(mode: &str) {
         crate::input::read_stdin(Duration::from_secs(30)).and_then(|b| serde_json::from_slice::<Value>(&b).ok())
     };
     let Some(input) = input else { return };
-    let Some(ctx) = context(&input) else { return };
+    let route = if mode == "bind" { route_context(&input) } else { None };
+    let Some(ctx) = context(&input) else {
+        if let Some(route) = route {
+            notice(&input, &route);
+        }
+        return;
+    };
     match mode {
         "stop" => {
             crate::worker::stop_worker(&ctx.file);
             crate::subs::unbind_codex_session(&ctx.session);
         }
-        "bind" => match crate::subs::bind_codex_session(&ctx.session) {
-            Ok(Some(proof)) => {
+        "bind" => {
+            let proof = match crate::subs::bind_codex_session(&ctx.session) {
+                Ok(proof) => proof,
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+            };
+            let bound = proof.map(|proof| {
                 let launcher = crate::evidence::js_stringify(&json!(crate::context::launcher()));
-                notice(
-                    &input,
-                    &format!(
-                        "Ryugi artifact commands for this session must use the bound launcher below. It targets this hook session even when parent session environment variables were inherited. Keep --ryugi-session in follow-up commands.\nnode {launcher} --ryugi-session {proof}"
-                    ),
-                );
+                format!(
+                    "Ryugi artifact commands for this session must use the bound launcher below. It targets this hook session even when parent session environment variables were inherited. Keep --ryugi-session in follow-up commands.\nnode {launcher} --ryugi-session {proof}"
+                )
+            });
+            let message = [route, bound].into_iter().flatten().collect::<Vec<_>>().join("\n\n");
+            if !message.is_empty() {
+                notice(&input, &message);
             }
-            Ok(None) => {}
-            Err(e) => {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        },
+        }
         "watch" => {
             if let Some(failure) = failure {
                 return notice(&input, &failure);
