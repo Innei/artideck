@@ -59,7 +59,7 @@
             "powershell": "& \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" agent-event",
             "shell": "bash",
             "async": true,
-            "timeout": 5
+            "onFailure": "continue"
           }
         ]
       }
