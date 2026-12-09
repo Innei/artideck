@@ -1,0 +1,8 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:transparent;font:15px -apple-system,system-ui,sans-serif;color:CanvasText}
+.box{display:flex;align-items:center;gap:12px;padding:16px}
+button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid #8884;background:transparent;color:inherit}
+</style></head><body><div class="box"><button id="b">+1</button><span id="n">0</span><span>次点击</span></div>
+<script>let n=(window.ryugiProps||{}).start||0;const s=document.getElementById('n');s.textContent=n;document.getElementById('b').onclick=()=>{s.textContent=++n};</script>
+</body></html>

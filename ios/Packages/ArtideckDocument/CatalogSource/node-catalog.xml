@@ -1,0 +1,139 @@
+<doc>
+  <h1 id="o712fqlb">Document 节点目录</h1>
+  <p id="L7rxw3g9">这份文档覆盖 iOS 文档渲染器支持的每一种节点，用来在 UI Catalog 里逐个检查它们的样子。</p>
+  <h2 id="LdZPmKAh">标题 heading</h2>
+  <h3 id="ZYYBOsjz">三级标题</h3>
+  <h4 id="3vu47flr">四级标题</h4>
+  <h5 id="hOzhX-bp">五级标题</h5>
+  <h6 id="njwMXslx">六级标题</h6>
+  <h2 id="rJoLnLba">段落与行内格式 paragraph · text</h2>
+  <p id="llUcLu5Z">普通文字，<b>粗体</b>，<i>斜体</i>，<u>下划线</u>，<s>删除线</s>，<code>inline code</code>，<mark>高亮</mark>，H<sub>2</sub>O，x<sup>2</sup>，<a href="https://artideck.dev">链接</a>。<br />换行之后的第二行。</p>
+  <p id="E8er6sre">行内公式 <math>E = mc^2</math>，脚注引用<footnote ref="1" />。</p>
+  <h2 id="mLOIO2Yl">引用 quote</h2>
+  <blockquote id="9WgDenEu">
+    <p>引用块里的一段话。好的界面让人忘记它的存在。</p>
+  </blockquote>
+  <h2 id="frT7mBHq">列表 list</h2>
+  <ul id="416xbDTS">
+    <li id="SVDM_VBp">无序列表第一项</li>
+    <li id="0eGgS3YZ">
+      第二项
+      <ul>
+        <li id="2DqP7-KR">嵌套的子项</li>
+      </ul>
+    </li>
+  </ul>
+  <ol id="yuT3mbL0" start="3">
+    <li id="YZA-gvNb">从 3 开始的有序列表</li>
+    <li id="z7PVYzIG">第四项</li>
+  </ol>
+  <ul id="x9avAQnp" type="check">
+    <li id="sNtv_HXS" checked="true">已完成的待办</li>
+    <li id="lrEKzDsJ" checked="false">未完成的待办</li>
+  </ul>
+  <h2 id="EaleQT5f">表格 table</h2>
+  <table id="i0HYMpJe">
+    <tr>
+      <th>
+        <p>节点</p>
+      </th>
+      <th>
+        <p>类型</p>
+      </th>
+      <th>
+        <p>行内</p>
+      </th>
+    </tr>
+    <tr>
+      <td>
+        <p>ask</p>
+      </td>
+      <td>
+        <p>问题</p>
+      </td>
+      <td>
+        <p>是</p>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <p>mermaid</p>
+      </td>
+      <td>
+        <p>图表</p>
+      </td>
+      <td>
+        <p>否</p>
+      </td>
+    </tr>
+  </table>
+  <h2 id="cRalD9Lm">分隔线 horizontalrule</h2>
+  <hr id="vLgLHzpb" />
+  <h2 id="jnmi7-At">代码块 code-block</h2>
+  <codeblock id="VWG0LO-F" lang="swift">struct Greeting {
+  let name: String
+  func text() -&gt; String { &quot;Hello, \(name)&quot; }
+}</codeblock>
+  <h2 id="xaEGhzsH">图片 image</h2>
+  <img id="i1HHP90i" src="assets/canvas.png" alt="画布截图" width="900" height="522" caption="图片节点带标题" thumbhash="/PcBBICZYFdndnaYmZm2Hu/0oA==" />
+  <h2 id="pcmbyG_v">提示块 alert-quote</h2>
+  <alert id="4T4d5Sba" type="note">
+    <p>note：补充说明。</p>
+  </alert>
+  <alert id="5oynTewR" type="tip">
+    <p>tip：一个小技巧。</p>
+  </alert>
+  <alert id="LkAPJaWG" type="important">
+    <p>important：必须知道的事。</p>
+  </alert>
+  <alert id="jJkWTtR4" type="warning">
+    <p>warning：可能出问题的地方。</p>
+  </alert>
+  <alert id="bBTzLiCK" type="caution">
+    <p>caution：会造成损失的操作。</p>
+  </alert>
+  <h2 id="MszQaKHk">折叠 details</h2>
+  <details id="90X5a3cX" summary="展开看详情" open="false">
+    <p>折叠块里的内容。</p>
+  </details>
+  <details id="EPnEUBl0" summary="默认展开" open="true">
+    <p>这一块默认是展开的。</p>
+  </details>
+  <h2 id="bjw6TIFn">步骤 steps</h2>
+  <steps id="Yw3Juonk">
+    <step id="s_ga3hmt8p" title="打开链接">
+      <p>在手机上点开 Artideck 链接。</p>
+    </step>
+    <step id="s_xncavtss" title="作答">
+      <p>点文中的问题标签选一个选项。</p>
+    </step>
+    <step id="s_v8fk49h9" title="提交">
+      <p>整轮答完点提交。</p>
+    </step>
+  </steps>
+  <h2 id="tZLzYpFg">流程图 mermaid</h2>
+  <mermaid id="b7eEcXIf">flowchart LR
+  link[链接] --&gt; app[iOS app]
+  app --&gt; doc[文档]
+  app --&gt; board[画板]</mermaid>
+  <h2 id="ozQqQSIm">公式块 katex-block</h2>
+  <math id="o8HFnOk5" display="block">\int_0^1 x^2\,dx = \frac{1}{3}</math>
+  <h2 id="hpz4jeJZ">图表 chart</h2>
+  <chart id="zNArz_Q9"><![CDATA[{"version":1,"type":"bar","title":"每周打开次数","x":"week","series":[{"key":"ios","label":"iOS"},{"key":"web","label":"网页"}],"data":[{"week":"W1","ios":12,"web":30},{"week":"W2","ios":18,"web":28},{"week":"W3","ios":25,"web":31}]}]]></chart>
+  <h2 id="0v2J44d6">动态块 dynamic</h2>
+  <dynamic id="dss9q_3b" url="assets/counter.html" initial-height="80"><![CDATA[{"start":3}]]></dynamic>
+  <h2 id="NTt2nsi_">问题 ask</h2>
+  <p id="wRJjC3uq">单选：<ask id="catalog-single" recommend="sheet"><option value="sheet" hint="放得下说明和补充文字">底部面板</option><option value="menu">弹出菜单</option></ask></p>
+  <p id="othfD_n2">多选：<ask id="catalog-multi" combine="email slack sms" max="2" recommend="email slack"><option value="email">邮件</option><option value="slack">Slack</option><option value="sms" hint="每条约 0.01 美元">短信</option><option value="none">都不要</option></ask></p>
+  <p id="-vmjUYIq">开放题：<ask id="catalog-open" placeholder="写下你的想法" /></p>
+  <h2 id="nPKw9y6j">引用 ref</h2>
+  <p id="cBvv4rWA">文档：<ref document="ios-reader-app" to="I4FUTUOW3A5MJPFEk1bHF" />；本文的一个块：<ref document="node-catalog" to="BpTRQl1mu34NNrDTaDyyi" block="catalog-anchor" />；画板：<ref artboard="ios-e2e" to="uVvbUqZP9skZG4s2VjoTZ" />；验证报告：<ref verify="ios-reader-app" to="eiRs0awdv4jSMcj255IyU" />；幻灯片：<ref slides="editing-playground" to="JD6S1Wddck6uZ8mK6Zw6E" />；页面：<ref html="large-board-navigation" to="KlYKMvyZidaXRwXkmRgM1">大画板导航</ref>。</p>
+  <p id="catalog-anchor">这一段是上面块引用指向的目标。</p>
+  <p id="-XX-gHPx"><ref whiteboard="sync-sketch" to="ePDmrfHNT2qWvqK4iF5qf" embed="true" /></p>
+  <h2 id="v_Zs3d8Z">待补内容 pending</h2>
+  <pending id="OewzGWBK" intent="这里演示 agent 还没写完的部分" />
+  <footnote-section id="z4JyjKnZ">
+    <def ref="1">脚注的正文。</def>
+  </footnote-section>
+</doc>
+

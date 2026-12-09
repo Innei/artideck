@@ -25,7 +25,7 @@ let package = Package(
         .product(name: "ArtideckKit", package: "ArtideckKit"),
         "LoroBinding",
       ],
-      resources: [.process("Resources")]
+      resources: [.process("Resources"), .copy("Catalog")]
     ),
     .target(
       name: "LoroBinding",

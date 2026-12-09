@@ -46,7 +46,7 @@ enum DashboardMenus {
     return space.name ?? space.slug ?? space.id
   }
 
-  static func accountItem(session: AppSession) -> UIBarButtonItem {
+  static func accountItem(session: AppSession, openCatalog: @escaping () -> Void) -> UIBarButtonItem {
     let cloud = UIAction(title: String(localized: "dashboard.openCloud"), image: UIImage(systemName: "safari")) { _ in
       UIApplication.shared.open(Cloud.origin)
     }
@@ -58,7 +58,9 @@ enum DashboardMenus {
       Task { await session.signOut() }
     }
     let title = session.account.map { String(localized: "dashboard.signedIn \($0.login)") } ?? ""
-    let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(title: title, children: [cloud, signOut]))
+    let catalog = UIAction(title: String(localized: "catalog.title"), image: UIImage(systemName: "square.grid.2x2")) { _ in openCatalog() }
+    let children: [UIMenuElement] = Catalog.available ? [cloud, catalog, signOut] : [cloud, signOut]
+    let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(title: title, children: children))
     item.accessibilityIdentifier = "library.account"
     return item
   }
