@@ -25,6 +25,25 @@ public struct PagerBar: Equatable, Sendable {
   public var recommended: Bool
   public var round: String?
   public var chosen = false
+  public var provenance: Provenance?
+}
+
+public struct Provenance: Equatable, Sendable {
+  public var from: String?
+  public var capturedAt: Date?
+
+  init?(from: String?, capturedAt: String?) {
+    let at = capturedAt.flatMap(Self.date)
+    guard from?.isEmpty == false || at != nil else { return nil }
+    self.from = from?.isEmpty == false ? from : nil
+    self.capturedAt = at
+  }
+
+  private static func date(_ text: String) -> Date? {
+    let precise = ISO8601DateFormatter()
+    precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return precise.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+  }
 }
 
 public struct ArtboardModel: Sendable {
@@ -86,6 +105,10 @@ public struct ArtboardModel: Sendable {
     ArtboardRounds.startBoard(rounds, focus: focus)
   }
 
+  public func header(of page: PagerPage, title: String) -> String {
+    canvas.groups[page.question]?.verify == true ? title : page.header(title: title)
+  }
+
   public func bar(at board: String) -> PagerBar {
     let page = ArtboardRounds.pageOf(rounds, board: board)
     let question = question(of: board)
@@ -103,6 +126,7 @@ public struct ArtboardModel: Sendable {
     guard let question, let group = canvas.groups[question.id] else { return bar }
     if group.verify {
       bar.action = .verdict(Verdicts.groupVerdict(threads, group: question.id, stale: stale).state)
+      bar.provenance = Provenance(from: group.from, capturedAt: group.capturedAt)
       return bar
     }
     guard group.choose else { return bar }

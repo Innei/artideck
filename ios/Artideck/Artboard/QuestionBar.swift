@@ -137,6 +137,9 @@ final class QuestionBar: UIView {
   func show(_ bar: PagerBar, comments: Int, tweaks: Bool, canAct: Bool, canUndo: Bool) {
     var parts = [String(localized: "artboard.question \(bar.questionIndex) \(bar.questionTotal)")]
     if let progress = bar.progress { parts.append(String(localized: "artboard.progress \(progress.chosen) \(progress.total)")) }
+    if let at = bar.provenance?.capturedAt {
+      parts.append(String(localized: "artboard.captured \(RelativeDateTimeFormatter().localizedString(for: at, relativeTo: .now))"))
+    }
     caption.text = parts.joined(separator: " · ")
     titleLabel.text = bar.title
     badge.text = comments > 99 ? "99+" : "\(comments)"

@@ -141,4 +141,20 @@ struct ArtboardModelTests {
     #expect(model.bar(at: "design").action == .verdict(.pending))
     #expect(model.undoPass(at: "design") == nil)
   }
+
+  @Test func aVerifyGroupNamesWhereAndWhenItsEvidenceWasCaptured() throws {
+    let model = model()
+    let provenance = try #require(model.bar(at: "design").provenance)
+    #expect(provenance.from == "iPhone 17 Pro 模拟器")
+    #expect(provenance.capturedAt == ISO8601DateFormatter().date(from: "2026-12-05T09:00:00Z"))
+    #expect(model.bar(at: "layout-a").provenance == nil)
+  }
+
+  @Test func evidenceInAVerifyGroupIsNotLetteredLikeOptions() throws {
+    let model = model()
+    let design = try #require(model.pages(around: "design").first { $0.board == "design" })
+    let layout = try #require(model.pages(around: "layout-a").first { $0.board == "layout-a" })
+    #expect(model.header(of: design, title: "设计稿") == "设计稿")
+    #expect(model.header(of: layout, title: "左右分栏") == "A · 左右分栏")
+  }
 }

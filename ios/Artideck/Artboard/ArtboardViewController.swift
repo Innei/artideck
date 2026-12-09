@@ -15,6 +15,7 @@ final class ArtboardViewController: UIViewController {
   let pageControl = UIPageControl()
   let swipeHint = UILabel()
   private lazy var dotsY = pageControl.centerYAnchor.constraint(equalTo: view.topAnchor, constant: 0)
+  private var showsProvenance = false
   var marking: MarkSession?
   var live: ArtboardLive?
   private let titleLabel = UILabel()
@@ -54,6 +55,9 @@ final class ArtboardViewController: UIViewController {
     swipeHint.maximumContentSizeCategory = TypeRange.chrome
     swipeHint.textColor = Palette.textTertiary
     swipeHint.text = String(localized: "artboard.swipeHint")
+    swipeHint.numberOfLines = 2
+    swipeHint.textAlignment = .center
+    swipeHint.lineBreakMode = .byTruncatingMiddle
     view.addSubview(pager)
     view.addSubview(pageControl)
     view.addSubview(swipeHint)
@@ -69,6 +73,7 @@ final class ArtboardViewController: UIViewController {
       pageControl.centerXAnchor.constraint(equalTo: view.centerXAnchor),
       dotsY,
       swipeHint.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      swipeHint.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 32),
       swipeHint.centerYAnchor.constraint(equalTo: pageControl.centerYAnchor, constant: 22),
     ])
     pager.boardSize = { [weak self] id in
@@ -118,9 +123,9 @@ final class ArtboardViewController: UIViewController {
   func placeDots() {
     guard let current, let card = pager.cell(for: current)?.card, card.bounds.height > 0 else { return }
     let below = card.convert(card.bounds, to: view).maxY + 20
-    let room = bar.frame.minY - 48
+    let room = bar.frame.minY - (showsProvenance ? 64 : 48)
     dotsY.constant = min(below, bar.frame.minY - 16)
-    swipeHint.isHidden = below > room || pageControl.numberOfPages < 2 || marking != nil
+    swipeHint.isHidden = below > room || (pageControl.numberOfPages < 2 && !showsProvenance) || marking != nil
   }
 
   private func setUpTitle() {
@@ -208,6 +213,12 @@ final class ArtboardViewController: UIViewController {
     }
     bar.isHidden = marking != nil
     let state = store.model.bar(at: current)
+    showsProvenance = state.provenance?.from != nil
+    if case .verdict = state.action {
+      swipeHint.text = state.provenance?.from.map { String(localized: "artboard.from \($0)") } ?? String(localized: "artboard.swipeHint.verify")
+    } else {
+      swipeHint.text = String(localized: "artboard.swipeHint")
+    }
     bar.show(state, comments: store.openComments, tweaks: declarations[current]?.schema != nil, canAct: store.canAct, canUndo: store.canRemove)
     pageControl.numberOfPages = state.options
     pageControl.currentPage = state.option - 1
@@ -221,7 +232,7 @@ final class ArtboardViewController: UIViewController {
 
   private func configure(_ cell: BoardPageCell, _ page: PagerPage) {
     guard player == nil, let spec = store.payload.canvas.boards[page.board] else { return }
-    let header = NSMutableAttributedString(string: page.header(title: spec.title ?? page.board))
+    let header = NSMutableAttributedString(string: store.model.header(of: page, title: spec.title ?? page.board))
     if store.model.payload.canvas.groups[page.question]?.recommend.contains(page.board) == true {
       header.append(NSAttributedString(string: "  " + String(localized: "artboard.recommended"), attributes: [
         .font: UIFont.scaled(12, .medium), .foregroundColor: Palette.accent,
