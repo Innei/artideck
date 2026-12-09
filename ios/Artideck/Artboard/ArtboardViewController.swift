@@ -227,6 +227,12 @@ final class ArtboardViewController: UIViewController {
         .font: UIFont.scaled(12, .medium), .foregroundColor: Palette.accent,
       ]))
     }
+    if store.model.bar(at: page.board).chosen {
+      let mark = NSTextAttachment(image: UIImage(systemName: "checkmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(font: .scaled(12, .semibold)))!.withTintColor(Palette.text, renderingMode: .alwaysOriginal))
+      header.append(NSAttributedString(string: "  "))
+      header.append(NSAttributedString(attachment: mark))
+      header.append(NSAttributedString(string: " " + String(localized: "artboard.chosen"), attributes: [.font: UIFont.scaled(12, .semibold), .foregroundColor: Palette.text]))
+    }
     cell.header.attributedText = header
     cell.board = page.board
     cell.accessibilityIdentifier = "artboard.page.\(page.board)"

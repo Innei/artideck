@@ -24,6 +24,7 @@ public struct PagerBar: Equatable, Sendable {
   public var action: Action
   public var recommended: Bool
   public var round: String?
+  public var chosen = false
 }
 
 public struct ArtboardModel: Sendable {
@@ -108,12 +109,13 @@ public struct ArtboardModel: Sendable {
     bar.recommended = group.recommend.contains(board)
     guard let info = ArtboardRounds.roundOfGroup(choiceRounds, group: question.id) else { return bar }
     bar.progress = progress(of: info)
+    let found = Choices.groupChoice(threads, group: question.id, recommend: group.recommend)
+    let chosen = !found.byRecommendation && found.choices.contains(board)
+    bar.chosen = chosen
     switch Choices.state(of: info, threads: threads) {
     case .closed: bar.action = .closed
     case .submitted: bar.action = .submitted(round: info.id)
     case .open:
-      let found = Choices.groupChoice(threads, group: question.id, recommend: group.recommend)
-      let chosen = !found.byRecommendation && found.choices.contains(board)
       if chosen, let progress = bar.progress, progress.chosen == progress.total {
         bar.action = .submit(round: info.id)
       } else {

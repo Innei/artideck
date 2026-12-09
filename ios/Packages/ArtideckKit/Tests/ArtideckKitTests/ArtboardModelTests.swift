@@ -44,7 +44,10 @@ struct ArtboardModelTests {
     model.apply(cardC.op, at: "2026-12-05T10:02:00.000Z")
 
     #expect(model.bar(at: "card-c").action == .submit(round: "r2-title"))
+    #expect(model.bar(at: "card-c").chosen)
+    #expect(model.bar(at: "layout-a").chosen)
     #expect(model.bar(at: "layout-b").action == .choose)
+    #expect(!model.bar(at: "layout-b").chosen)
     #expect(model.bar(at: "card-c").progress == RoundProgress(chosen: 2, total: 2))
 
     let submit = try #require(model.submit(at: "card-c"))
@@ -52,6 +55,8 @@ struct ArtboardModelTests {
     model.apply(submit, at: "2026-12-05T10:03:00.000Z")
     #expect(model.bar(at: "card-c").action == .submitted(round: "r2-title"))
     #expect(model.bar(at: "layout-b").action == .submitted(round: "r2-title"))
+    #expect(model.bar(at: "card-c").chosen)
+    #expect(!model.bar(at: "layout-b").chosen)
     #expect(model.choose("layout-b") == nil)
   }
 
