@@ -27,11 +27,37 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
   private var settled = false
   private weak var state: BlockState?
   private let spinner = UIActivityIndicatorView(style: .medium)
+  private let expand = UIButton(configuration: .gray())
+  private static let zoomable: Set<String> = ["mermaid", "chart"]
 
   override init(frame: CGRect) {
     super.init(frame: frame)
     spinner.hidesWhenStopped = true
     addSubview(spinner)
+    expand.configuration?.image = UIImage(systemName: "arrow.up.left.and.arrow.down.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))
+    expand.configuration?.cornerStyle = .capsule
+    expand.accessibilityLabel = String(localized: "document.block.expand", bundle: .module)
+    expand.accessibilityIdentifier = "document.block.expand"
+    expand.isHidden = true
+    expand.addAction(UIAction { [weak self] _ in self?.zoom() }, for: .primaryActionTriggered)
+    addSubview(expand)
+  }
+
+  static func input(_ node: JSONValue, page: BlockPage) -> WKUserScript {
+    let input: JSONValue = .object([
+      "id": .string(page.artifactID),
+      "contentBase": .string(page.contentBase?.absoluteString ?? ""),
+      "node": node,
+    ])
+    let json = (try? input.data()).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+    return WKUserScript(source: "window.__artideckBlock = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+  }
+
+  private func zoom() {
+    guard let loaded, let page = state?.page,
+      let host = sequence(first: next, next: { $0?.next }).lazy.compactMap({ $0 as? UIViewController }).first
+    else { return }
+    host.present(BlockZoomViewController(node: loaded, page: page), animated: true)
   }
 
   required init?(coder: NSCoder) { nil }
@@ -53,6 +79,7 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
   func show(_ node: KeptSnapshot, state: BlockState?) {
     key = node.key
     self.state = state
+    expand.isHidden = !Self.zoomable.contains(node.type)
     let source = node.json
     guard source != loaded, let page = state?.page else { return }
     loaded = source
@@ -64,13 +91,7 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = page.dataStore
     let controller = WKUserContentController()
-    let input: JSONValue = .object([
-      "id": .string(page.artifactID),
-      "contentBase": .string(page.contentBase?.absoluteString ?? ""),
-      "node": node,
-    ])
-    let json = (try? input.data()).map { String(decoding: $0, as: UTF8.self) } ?? "null"
-    controller.addUserScript(WKUserScript(source: "window.__artideckBlock = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    controller.addUserScript(Self.input(node, page: page))
     controller.add(WeakMessageHandler(self), name: Self.handler)
     configuration.userContentController = controller
     let view = WKWebView(frame: bounds.insetBy(dx: 0, dy: KeptViews.margin), configuration: configuration)
@@ -82,6 +103,7 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     view.navigationDelegate = self
     view.uiDelegate = self
     insertSubview(view, belowSubview: spinner)
+    bringSubviewToFront(expand)
     webView = view
     settled = false
     spinner.startAnimating()
@@ -98,6 +120,7 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     super.layoutSubviews()
     webView?.frame = bounds.insetBy(dx: 0, dy: KeptViews.margin)
     spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    expand.frame = CGRect(x: bounds.width - 36, y: bounds.height - KeptViews.margin - 36, width: 32, height: 32)
   }
 
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
