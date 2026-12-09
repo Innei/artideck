@@ -24,6 +24,8 @@ final class DocumentCatalogViewController: UIViewController {
     documentView.setHeader(DocumentHeader(symbol: "doc.text", kind: String(localized: "kind.document"), meta: String(localized: "catalog.title")))
     if let state = try? DocumentCatalog.state() {
       try? documentView.load(state, contentBase: base)
+      documentView.showRefs(DocumentCatalog.refs)
+      documentView.showComments(DocumentCatalog.comments)
     }
     let jump = UIBarButtonItem(image: UIImage(systemName: "list.bullet"), menu: outlineMenu())
     jump.accessibilityLabel = String(localized: "catalog.outline")

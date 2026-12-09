@@ -28,7 +28,21 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
   private weak var state: BlockState?
   private let spinner = UIActivityIndicatorView(style: .medium)
   private let expand = UIButton(configuration: .gray())
+  private let placeholder = UIView()
+  private let failure = UILabel()
+  private let retry = UIButton(configuration: .plain())
+  private let card = UIView()
+  private let footer = UIControl()
+  private let divider = UIView()
+  private let footerIcon = KeptViews.symbol("scribble.variable", size: 13, color: DocumentPalette.textSecondary)
+  private let footerTitle = UILabel()
+  private let chevron = KeptViews.symbol("chevron.right", size: 12, color: DocumentPalette.textTertiary)
+  private var timeout: Task<Void, Never>?
+  private var name = ""
+  private var target: URL?
   private static let zoomable: Set<String> = ["mermaid", "chart"]
+  private static let footerHeight: CGFloat = 44
+  private static let embedStyle = "[data-whiteboard-embed]{margin:0!important;border:0!important;border-radius:0!important}"
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -40,7 +54,38 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     expand.accessibilityIdentifier = "document.block.expand"
     expand.isHidden = true
     expand.addAction(UIAction { [weak self] _ in self?.zoom() }, for: .primaryActionTriggered)
+    placeholder.backgroundColor = DocumentPalette.surface
+    placeholder.layer.cornerRadius = KeptViews.cardRadius
+    placeholder.layer.cornerCurve = .continuous
+    failure.font = .scaled(14)
+    failure.adjustsFontForContentSizeCategory = true
+    failure.textColor = DocumentPalette.textSecondary
+    failure.numberOfLines = 2
+    var again = UIButton.Configuration.plain()
+    again.cornerStyle = .capsule
+    again.background.backgroundColor = DocumentPalette.background
+    again.background.strokeColor = .separator
+    again.background.strokeWidth = 0.5
+    again.baseForegroundColor = DocumentPalette.text
+    again.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+    again.attributedTitle = AttributedString(String(localized: "document.block.retry", bundle: .module), attributes: AttributeContainer([.font: UIFont.scaled(13, .semibold)]))
+    retry.configuration = again
+    retry.accessibilityIdentifier = "document.block.retry"
+    retry.addAction(UIAction { [weak self] _ in self?.reload() }, for: .primaryActionTriggered)
+    card.layer.cornerRadius = KeptViews.cardRadius
+    card.layer.cornerCurve = .continuous
+    card.layer.borderWidth = 0.5
+    card.clipsToBounds = true
+    card.isUserInteractionEnabled = false
+    footerTitle.adjustsFontForContentSizeCategory = true
+    footer.accessibilityIdentifier = "document.whiteboard.open"
+    footer.addAction(UIAction { [weak self] _ in self?.openTarget() }, for: .primaryActionTriggered)
+    divider.backgroundColor = .separator
+    [divider, footerIcon, footerTitle, chevron].forEach(footer.addSubview)
+    [placeholder, card, failure, retry, footer].forEach(addSubview)
+    addSubview(spinner)
     addSubview(expand)
+    showFailure(false)
   }
 
   static func input(_ node: JSONValue, page: BlockPage) -> WKUserScript {
@@ -72,14 +117,31 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     }
   }
 
+  static func isWhiteboard(_ node: KeptSnapshot) -> Bool {
+    node.type == "ref" && node["whiteboard"]?.string != nil
+  }
+
   static func height(_ node: KeptSnapshot, width: CGFloat, state: BlockState?) -> CGFloat {
-    (state?.heights[node.key] ?? estimate(node)) + KeptViews.margin * 2
+    (state?.heights[node.key] ?? estimate(node)) + KeptViews.margin * 2 + (isWhiteboard(node) ? footerHeight : 0)
   }
 
   func show(_ node: KeptSnapshot, state: BlockState?) {
     key = node.key
     self.state = state
     expand.isHidden = !Self.zoomable.contains(node.type)
+    let whiteboard = Self.isWhiteboard(node)
+    let slug = node["whiteboard"]?.string ?? ""
+    name = whiteboard ? String(localized: "document.whiteboard.kind", bundle: .module) : BlockNames.name(for: node.type)
+    card.isHidden = !whiteboard
+    footer.isHidden = !whiteboard
+    target = whiteboard ? InlineLabels.refURL(node.json) : nil
+    if whiteboard {
+      let title = node["to"]?.string.flatMap { state?.refs[$0]?.title } ?? slug
+      let text = NSMutableAttributedString(string: title, attributes: [.font: UIFont.scaled(15, .medium), .foregroundColor: DocumentPalette.text])
+      text.append(NSAttributedString(string: " · \(name)", attributes: [.font: UIFont.scaled(13), .foregroundColor: DocumentPalette.textTertiary]))
+      footerTitle.attributedText = text
+      footer.accessibilityLabel = title
+    }
     let source = node.json
     guard source != loaded, let page = state?.page else { return }
     loaded = source
@@ -92,6 +154,7 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     configuration.websiteDataStore = page.dataStore
     let controller = WKUserContentController()
     controller.addUserScript(Self.input(node, page: page))
+    controller.addUserScript(WKUserScript(source: "document.documentElement.appendChild(Object.assign(document.createElement('style'),{textContent:'\(Self.embedStyle)'}));", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     controller.add(WeakMessageHandler(self), name: Self.handler)
     configuration.userContentController = controller
     let view = WKWebView(frame: bounds.insetBy(dx: 0, dy: KeptViews.margin), configuration: configuration)
@@ -106,20 +169,74 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     bringSubviewToFront(expand)
     webView = view
     settled = false
+    showFailure(false)
+    placeholder.isHidden = false
     spinner.startAnimating()
     view.load(URLRequest(url: page.url))
+    timeout?.cancel()
+    timeout = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(20))
+      guard !Task.isCancelled, let self, self.spinner.isAnimating else { return }
+      self.fail()
+    }
+  }
+
+  private func reload() {
+    guard let loaded, let page = state?.page else { return }
+    load(loaded, page: page)
+  }
+
+  private func fail() {
+    timeout?.cancel()
+    spinner.stopAnimating()
+    webView?.isHidden = true
+    placeholder.isHidden = false
+    showFailure(true)
+  }
+
+  private func showFailure(_ failed: Bool) {
+    failure.isHidden = !failed
+    retry.isHidden = !failed
+    if failed { failure.text = String(localized: "document.block.failed \(name)", bundle: .module) }
+    setNeedsLayout()
+  }
+
+  private func openTarget() {
+    if let target { state?.openURL?(target) }
   }
 
   fileprivate func received(_ body: Any) {
     guard let message = body as? [String: Any], let height = message["height"] as? Double, height > 0, let key else { return }
+    timeout?.cancel()
     spinner.stopAnimating()
+    placeholder.isHidden = true
+    showFailure(false)
+    webView?.isHidden = false
     state?.setHeight(CGFloat(height), for: key)
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    webView?.frame = bounds.insetBy(dx: 0, dy: KeptViews.margin)
-    spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    let footerHeight = footer.isHidden ? 0 : Self.footerHeight
+    let box = bounds.insetBy(dx: 0, dy: KeptViews.margin)
+    let content = CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height - footerHeight)
+    webView?.frame = footer.isHidden ? content : content.insetBy(dx: 0.5, dy: 0.5)
+    webView?.layer.cornerRadius = footer.isHidden ? 0 : KeptViews.cardRadius
+    webView?.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+    webView?.clipsToBounds = !footer.isHidden
+    placeholder.frame = footer.isHidden ? content : content.insetBy(dx: 0.5, dy: 0.5)
+    placeholder.layer.cornerRadius = footer.isHidden ? KeptViews.cardRadius : 0
+    card.frame = box
+    card.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+    footer.frame = CGRect(x: box.minX, y: box.maxY - footerHeight, width: box.width, height: footerHeight)
+    divider.frame = CGRect(x: 0, y: 0, width: box.width, height: 1 / max(1, traitCollection.displayScale))
+    footerIcon.frame = CGRect(x: 14, y: 0, width: 18, height: footerHeight)
+    chevron.frame = CGRect(x: box.width - 30, y: 0, width: 16, height: footerHeight)
+    footerTitle.frame = CGRect(x: 40, y: 0, width: box.width - 76, height: footerHeight)
+    spinner.center = CGPoint(x: content.midX, y: content.midY)
+    let size = retry.sizeThatFits(CGSize(width: 160, height: 40))
+    retry.frame = CGRect(x: content.maxX - 14 - size.width, y: content.midY - size.height / 2, width: size.width, height: size.height)
+    failure.frame = CGRect(x: content.minX + 14, y: content.minY, width: retry.frame.minX - content.minX - 26, height: content.height)
     expand.frame = CGRect(x: bounds.width - 36, y: bounds.height - KeptViews.margin - 36, width: 32, height: 32)
   }
 
@@ -133,6 +250,18 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     settled = true
+  }
+
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+    fail()
+  }
+
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    fail()
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    fail()
   }
 
   private static func samePage(_ url: URL, _ page: URL?) -> Bool {

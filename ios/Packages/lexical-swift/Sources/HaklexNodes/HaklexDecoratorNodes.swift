@@ -70,6 +70,17 @@ public final class MentionNode: DecoratorNode {
   }
 }
 
+@MainActor
+public protocol CodeBlockPresenting: UIView {
+  init()
+  func show(code: String, language: String)
+  static func height(code: String, language: String, width: CGFloat) -> CGFloat
+}
+
+public enum CodeBlockPresentation {
+  nonisolated(unsafe) public static var view: (any CodeBlockPresenting.Type)?
+}
+
 public final class CodeBlockNode: DecoratorNode {
   enum CodingKeys: String, CodingKey {
     case code
@@ -115,6 +126,9 @@ public final class CodeBlockNode: DecoratorNode {
   private static let inset: CGFloat = 8
 
   override public func createView() -> UIView {
+    if let presenter = CodeBlockPresentation.view {
+      return MainActor.assumeIsolated { presenter.init() }
+    }
     let view = UILabel()
     view.font = Self.font
     view.numberOfLines = 0
@@ -123,10 +137,22 @@ public final class CodeBlockNode: DecoratorNode {
   }
 
   override public func decorate(view: UIView) {
+    let code = code
+    let language = language
+    if let presented = view as? any CodeBlockPresenting {
+      MainActor.assumeIsolated { presented.show(code: code, language: language) }
+      return
+    }
     (view as? UILabel)?.text = code
   }
 
   override public func sizeForDecoratorView(textViewWidth: CGFloat, attributes: [NSAttributedString.Key: Any]) -> CGSize {
+    if let presenter = CodeBlockPresentation.view {
+      let code = code
+      let language = language
+      let height = MainActor.assumeIsolated { presenter.height(code: code, language: language, width: textViewWidth) }
+      return CGSize(width: textViewWidth, height: ceil(height))
+    }
     let bounds = (code as NSString).boundingRect(
       with: CGSize(width: max(textViewWidth - 2 * Self.inset, 1), height: .greatestFiniteMagnitude),
       options: .usesLineFragmentOrigin, attributes: [.font: Self.font], context: nil)

@@ -13,6 +13,8 @@ final class BlockState {
   var tables: [NodeKey: (width: CGFloat, source: JSONValue, layout: TableLayout, cells: [[TableCell]])] = [:]
   var openURL: ((URL) -> Void)?
   var asks: [String: AskTagLook] = [:]
+  var refs: [String: RefInfo] = [:]
+  var tableModes: [NodeKey: Bool] = [:]
   weak var askPresenter: AskPresenter?
   var page: BlockPage?
   var editing = false
@@ -42,6 +44,16 @@ final class BlockState {
 
   func isExpanded(_ key: NodeKey, initially open: Bool) -> Bool {
     expanded[key] ?? open
+  }
+
+  func showsTable(_ key: NodeKey) -> Bool {
+    tableModes[key] ?? false
+  }
+
+  func setShowsTable(_ table: Bool, for key: NodeKey) {
+    guard showsTable(key) != table else { return }
+    tableModes[key] = table
+    relayout(key)
   }
 
   func relayoutLocked() {

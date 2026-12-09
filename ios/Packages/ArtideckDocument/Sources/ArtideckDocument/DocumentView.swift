@@ -17,6 +17,10 @@ public final class DocumentView: UIView {
   private var lock: EditLock?
   private var beganEditing: NSObjectProtocol?
   let commentMenu = CommentMenu()
+  var commentAnchors: [DocumentAnchor] = []
+  let commentLayer = CALayer()
+  private var markedWidth: CGFloat = 0
+  private var removeMarkListener: (() -> Void)?
   public private(set) lazy var formatBar = FormatBar(editor: editor)
   public var onBeginEditing: (() -> Void)?
 
@@ -43,6 +47,9 @@ public final class DocumentView: UIView {
     followTextSize()
     lexicalView.translatesAutoresizingMaskIntoConstraints = false
     addSubview(lexicalView)
+    removeMarkListener = lexicalView.editor.registerUpdateListener { [weak self] _, _, _ in
+      DispatchQueue.main.async { self?.markComments() }
+    }
     NSLayoutConstraint.activate([
       lexicalView.topAnchor.constraint(equalTo: topAnchor),
       lexicalView.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -59,6 +66,7 @@ public final class DocumentView: UIView {
       DocumentTheme.apply(to: editor.getTheme(), in: self.traitCollection)
       try? editor.setEditorState(editor.getEditorState())
     }
+    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in self.markComments() }
   }
 
   public var scrollView: UIScrollView { lexicalView.textView }
@@ -94,6 +102,10 @@ public final class DocumentView: UIView {
 
   public override func layoutSubviews() {
     super.layoutSubviews()
+    if bounds.width != markedWidth {
+      markedWidth = bounds.width
+      DispatchQueue.main.async { [weak self] in self?.markComments() }
+    }
     guard let header else { return }
     let textView = lexicalView.textView
     let width = bounds.width - 40
@@ -152,9 +164,33 @@ public final class DocumentView: UIView {
     guard state.asks != looks || state.askPresenter !== presenter else { return }
     state.asks = looks
     state.askPresenter = presenter
+    redraw("ask")
+  }
+
+  public func refTargets() -> [String] {
+    var found: [String] = []
+    try? editor.read {
+      func visit(_ node: Node) {
+        if let kept = node as? KeptNode, kept.type.rawValue == "ref", let to = kept.fields["to"]?.string, !to.isEmpty, !found.contains(to) {
+          found.append(to)
+        }
+        (node as? ElementNode)?.getChildren().forEach(visit)
+      }
+      getRoot().map(visit)
+    }
+    return found
+  }
+
+  public func showRefs(_ refs: [String: RefInfo]) {
+    guard blocks.refs != refs else { return }
+    blocks.refs = refs
+    redraw("ref")
+  }
+
+  private func redraw(_ type: String) {
     try? editor.update {
       func visit(_ node: Node) {
-        if let kept = node as? KeptNode, kept.type.rawValue == "ask" { _ = try? kept.getWritable() }
+        if let kept = node as? KeptNode, kept.type.rawValue == type { _ = try? kept.getWritable() }
         (node as? ElementNode)?.getChildren().forEach(visit)
       }
       getRoot().map(visit)

@@ -40,6 +40,18 @@ struct CloudClientTests {
     #expect(artifact.liveContentBase != nil)
   }
 
+  @Test func blocksLoadTheirAssetsFromTheLiveCopyWhenNothingIsPublished() async throws {
+    let json = #"{"type":"document","title":null,"updatedAt":"2026-12-01T00:00:00Z","visibility":"private","owner":true,"access":"owner","published":false,"contentBase":null,"liveContentBase":"https://content.artideck.dev/live/x/","payload":null}"#
+    let artifact = try await CloudClient(transport: StubTransport(status: 200, json: json), token: { "t" }).artifact(link)
+    #expect(artifact.blockContentBase?.absoluteString == "https://content.artideck.dev/live/x/")
+  }
+
+  @Test func blocksPreferThePublishedAssets() async throws {
+    let json = #"{"type":"document","title":null,"updatedAt":"2026-12-01T00:00:00Z","visibility":"private","owner":true,"access":"owner","published":true,"contentBase":"https://content.artideck.dev/p/x/","liveContentBase":"https://content.artideck.dev/live/x/","payload":null}"#
+    let artifact = try await CloudClient(transport: StubTransport(status: 200, json: json), token: { "t" }).artifact(link)
+    #expect(artifact.blockContentBase?.absoluteString == "https://content.artideck.dev/p/x/")
+  }
+
   @Test func aTypeThisBuildDoesNotKnowIsKeptByName() async throws {
     let json = #"{"type":"hologram","title":"x","updatedAt":"2026-12-01T00:00:00Z","visibility":"public","owner":false,"access":"public","published":true,"contentBase":null,"payload":{}}"#
     let client = CloudClient(transport: StubTransport(status: 200, json: json), token: { nil })

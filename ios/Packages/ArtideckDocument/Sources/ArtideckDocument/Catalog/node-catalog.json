@@ -2098,6 +2098,36 @@
     "intent": "这里演示 agent 还没写完的部分"
    },
    {
+    "children": [
+     {
+      "detail": 0,
+      "format": 0,
+      "mode": "normal",
+      "style": "",
+      "text": "网页才能显示的块 excalidraw",
+      "type": "text",
+      "version": 1
+     }
+    ],
+    "tag": "h2",
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "type": "heading",
+    "version": 1,
+    "$": {
+     "blockId": "opaque-h2"
+    }
+   },
+   {
+    "type": "excalidraw",
+    "version": 1,
+    "$": {
+     "blockId": "opaque-demo"
+    },
+    "snapshot": "{\"type\":\"excalidraw\",\"elements\":[]}"
+   },
+   {
     "type": "footnote-section",
     "version": 1,
     "$": {

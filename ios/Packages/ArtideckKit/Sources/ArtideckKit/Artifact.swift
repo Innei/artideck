@@ -54,4 +54,6 @@ public struct Artifact: Sendable, Decodable {
   public let liveContentBase: URL?
   public let version: Int?
   public let payload: JSONValue?
+
+  public var blockContentBase: URL? { contentBase ?? liveContentBase }
 }

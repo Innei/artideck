@@ -23,7 +23,11 @@ struct TableLayout: Equatable {
       (row["children"]?.array ?? []).map { cell in
         let header = (cell["headerState"]?.number ?? 0) != 0
         var style = TextStyle()
-        if header { style.weight = .semibold }
+        if header {
+          style.weight = .semibold
+          style.size = 13
+          style.color = DocumentPalette.textSecondary
+        }
         return TableCell(text: RichText.blocks(cell["children"]?.array ?? [], style: style), header: header)
       }
     }

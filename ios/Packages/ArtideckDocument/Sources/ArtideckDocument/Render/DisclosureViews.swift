@@ -17,7 +17,7 @@ final class DetailsBlockView: UIView, KeptBlockView {
   override init(frame: CGRect) {
     super.init(frame: frame)
     box.backgroundColor = DocumentPalette.surface
-    box.layer.cornerRadius = 10
+    box.layer.cornerRadius = KeptViews.cardRadius
     box.layer.cornerCurve = .continuous
     addSubview(box)
     [chevron, summary, body].forEach(box.addSubview)
@@ -114,8 +114,8 @@ final class StepsBlockView: UIView, KeptBlockView {
       circle.textAlignment = .center
       circle.font = .scaled(12, .semibold, .digits)
       circle.adjustsFontForContentSizeCategory = true
-      circle.textColor = DocumentPalette.accent
-      circle.backgroundColor = DocumentPalette.accent.withAlphaComponent(0.12)
+      circle.textColor = DocumentPalette.text
+      circle.backgroundColor = DocumentPalette.surface
       circle.layer.cornerRadius = 12
       circle.clipsToBounds = true
       let title = KeptViews.label()
@@ -123,7 +123,7 @@ final class StepsBlockView: UIView, KeptBlockView {
       let body = KeptViews.label()
       body.attributedText = step.1
       let line = UIView()
-      line.backgroundColor = DocumentPalette.fill
+      line.backgroundColor = UIColor.separator
       [line, circle, title, body].forEach(addSubview)
       return (circle, title, body, line)
     }
@@ -156,6 +156,7 @@ final class InlineChipView: UIView {
   private var formula: MTMathUILabel?
   private var askButton: AskButton?
   private var url: URL?
+  private var raised = false
   private weak var state: BlockState?
 
   override init(frame: CGRect) {
@@ -178,6 +179,8 @@ final class InlineChipView: UIView {
     var monospaced = false
     var scale: CGFloat = 1
     var badge: String?
+    var raised = false
+    var iconColor: UIColor?
   }
 
   private static func look(_ node: KeptSnapshot, state: BlockState?) -> Look {
@@ -186,12 +189,27 @@ final class InlineChipView: UIView {
       return Look(text: tag.text, symbol: tag.symbol, color: tag.color, fill: tag.fill, badge: tag.badge)
     }
     switch node.type {
-    case "ref": return Look(text: InlineLabels.ref(json), symbol: "arrow.up.forward.square", color: DocumentPalette.accent, fill: DocumentPalette.accent.withAlphaComponent(0.08))
+    case "ref":
+      let info = node["to"]?.string.flatMap { state?.refs[$0] }
+      var look = Look(text: InlineLabels.ref(json, title: info?.title), symbol: InlineLabels.refSymbol(json), color: DocumentPalette.accent, fill: .clear)
+      if let verify = info?.verify {
+        look.symbol = InlineLabels.verifySymbol(verify)
+        look.iconColor = InlineLabels.verifyColor(verify)
+      }
+      return look
     case "ask": return Look(text: InlineLabels.ask(json), symbol: "questionmark.circle", color: DocumentPalette.textSecondary, fill: DocumentPalette.fill)
-    case "footnote": return Look(text: "[\(node["identifier"]?.string ?? "")]", color: DocumentPalette.accent, fill: .clear, scale: 0.75)
+    case "footnote": return Look(text: node["identifier"]?.string ?? "", color: DocumentPalette.accent, fill: .clear, scale: 0.7, raised: true)
     case "katex-inline": return Look(text: node["equation"]?.string ?? "", color: DocumentPalette.text, fill: DocumentPalette.fill, monospaced: true, scale: 0.9)
     default: return Look(text: node["text"]?.string ?? "…", color: DocumentPalette.textSecondary, fill: .clear)
     }
+  }
+
+  private static func symbol(_ name: String?, base: UIFont) -> UIImage? {
+    name.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: base.pointSize * 0.7, weight: .semibold)) }
+  }
+
+  private static func iconSide(_ image: UIImage, font: UIFont) -> CGFloat {
+    max(font.pointSize + 3, ceil(image.size.width) + 5)
   }
 
   private static func font(_ look: Look, base: UIFont) -> UIFont {
@@ -227,20 +245,21 @@ final class InlineChipView: UIView {
     let look = look(node, state: state)
     let font = font(look, base: base)
     let text = title(look, font: font).size().width
-    let iconWidth = look.symbol == nil ? 0 : font.pointSize + 3
+    let iconWidth = symbol(look.symbol, base: base).map { iconSide($0, font: font) } ?? 0
     let pad = look.fill == .clear ? 1 : Self.pad
     return CGSize(width: ceil(text + iconWidth + pad * 2), height: ceil(base.lineHeight))
   }
 
   func show(_ node: KeptSnapshot, state: BlockState?) {
     let look = Self.look(node, state: state)
+    raised = look.raised
     self.state = state
     let base = UIFont.scaled(17)
     label.font = Self.font(look, base: base)
     label.attributedText = Self.title(look, font: label.font)
     backgroundColor = look.fill
-    icon.image = look.symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: base.pointSize * 0.7, weight: .semibold)) }
-    icon.tintColor = look.color
+    icon.image = Self.symbol(look.symbol, base: base)
+    icon.tintColor = look.iconColor ?? look.color
     icon.isHidden = look.symbol == nil
     formula?.removeFromSuperview()
     formula = Self.typeset(node, base: base)
@@ -286,11 +305,11 @@ final class InlineChipView: UIView {
     let pad = backgroundColor == .clear ? 1 : Self.pad
     var x = pad
     if !icon.isHidden {
-      let side = label.font.pointSize + 3
+      let side = icon.image.map { Self.iconSide($0, font: label.font) } ?? label.font.pointSize + 3
       icon.frame = CGRect(x: x, y: 0, width: side, height: bounds.height)
       x += side
     }
-    label.frame = CGRect(x: x, y: 0, width: bounds.width - x - pad, height: bounds.height)
+    label.frame = CGRect(x: x, y: 0, width: bounds.width - x - pad, height: raised ? bounds.height * 0.6 : bounds.height)
     askButton?.frame = bounds
   }
 }

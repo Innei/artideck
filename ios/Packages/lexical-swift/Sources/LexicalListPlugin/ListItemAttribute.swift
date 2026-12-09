@@ -19,4 +19,12 @@ internal struct ListItemAttribute: Hashable, Equatable {
 
   var listItemCharacter: String
   var characterIndentationPixels: CGFloat
+  var checked: Bool? = nil
+}
+
+public enum ListItemThemeSubtype {
+  public static let nodeType = NodeType.listItem
+  public static let marker = "marker"
+  public static let checked = "checked"
+  public static let checkbox = "checkbox"
 }

@@ -116,7 +116,7 @@ enum RichText {
       mark[.foregroundColor] = DocumentPalette.accent
       mark[.font] = UIFont.scaled(style.size * 0.75, .medium)
       mark[.baselineOffset] = style.size * 0.3
-      return NSAttributedString(string: "[\(node["identifier"]?.string ?? "")]", attributes: mark)
+      return NSAttributedString(string: node["identifier"]?.string ?? "", attributes: mark)
     case "ref":
       var chip = base(style)
       chip[.foregroundColor] = DocumentPalette.accent
@@ -159,11 +159,41 @@ enum InlineLabels {
   static let kinds = ["document", "html", "artboard", "whiteboard", "slides", "verify", "report", "storyboard"]
   static let subTargets = ["block", "group", "board", "frame", "page", "slide"]
 
-  static func ref(_ node: JSONValue) -> String {
+  static func ref(_ node: JSONValue, title: String? = nil) -> String {
     if let label = node["label"]?.string, !label.isEmpty { return label }
-    let slug = kinds.lazy.compactMap { node[$0]?.string }.first ?? ""
+    let slug = title.flatMap { $0.isEmpty ? nil : $0 } ?? kinds.lazy.compactMap { node[$0]?.string }.first ?? ""
     let sub = subTargets.lazy.compactMap { node[$0]?.string }.first
     return [slug, sub].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  static func refSymbol(_ node: JSONValue) -> String {
+    if node["block"]?.string != nil { return "paragraphsign" }
+    switch kinds.first(where: { node[$0]?.string != nil }) {
+    case "html": return "globe"
+    case "artboard": return "rectangle.3.group"
+    case "whiteboard": return "scribble.variable"
+    case "slides": return "play.rectangle"
+    case "verify": return "checkmark.seal"
+    case "report": return "chart.bar"
+    case "storyboard": return "film"
+    default: return "doc.text"
+    }
+  }
+
+  static func verifySymbol(_ verify: RefInfo.Verify) -> String {
+    switch verify {
+    case .pass: "checkmark.circle.fill"
+    case .reject: "xmark.circle.fill"
+    case .pending: "clock"
+    }
+  }
+
+  static func verifyColor(_ verify: RefInfo.Verify) -> UIColor {
+    switch verify {
+    case .pass: AlertBlockView.Kind.tip.color
+    case .reject: AlertBlockView.Kind.caution.color
+    case .pending: DocumentPalette.textTertiary
+    }
   }
 
   static func refURL(_ node: JSONValue) -> URL? {

@@ -13,6 +13,8 @@ final class DocumentViewController: UIViewController {
   private let follow: (URL, UIViewController) -> Void
   private var live: DocumentLive?
   private lazy var asks = AskController(documentView: documentView, comments: comments)
+  private var askedRefs: Set<String> = []
+  private var foundRefs: [String: RefInfo] = [:]
   private let askBar = AskSubmitBar()
 
   init(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
@@ -36,7 +38,7 @@ final class DocumentViewController: UIViewController {
     documentView.blockPage = BlockPage(
       url: Self.blockURL(for: link),
       artifactID: link.id,
-      contentBase: artifact.contentBase,
+      contentBase: artifact.blockContentBase,
       dataStore: WebSessions.shared.dataStore
     )
     documentView.onOpenURL = { [weak self] url in
@@ -49,6 +51,7 @@ final class DocumentViewController: UIViewController {
     }
     outlineButton.preferredMenuElementOrder = .fixed
     refreshOutline()
+    resolveRefs()
     startLive()
     let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
     toolbarItems = [outlineButton, .flexibleSpace(), commentsButton.item, share]
@@ -76,7 +79,10 @@ final class DocumentViewController: UIViewController {
     asks.host = self
     asks.onComment = { [weak self] view in self?.openComments(.block(blockId: view.blockId, quote: "")) }
     asks.onChange = { [weak self] in self?.showAskBar() }
-    documentView.onContentChange = { [weak self] in self?.asks.refresh() }
+    documentView.onContentChange = { [weak self] in
+      self?.asks.refresh()
+      self?.resolveRefs()
+    }
     Task {
       await comments.load()
       setNeedsUpdateProperties()
@@ -135,6 +141,24 @@ final class DocumentViewController: UIViewController {
     }
   }
 
+  private func resolveRefs() {
+    let targets = Set(documentView.refTargets()).subtracting(askedRefs)
+    guard !targets.isEmpty else { return }
+    askedRefs.formUnion(targets)
+    let client = AppSession.shared.client
+    Task { [weak self] in
+      let found = await withTaskGroup(of: (String, RefInfo?).self) { group in
+        for id in targets { group.addTask { (id, try? await client.ref(id)) } }
+        var found: [String: RefInfo] = [:]
+        for await (id, info) in group { if let info { found[id] = info } }
+        return found
+      }
+      guard let self else { return }
+      foundRefs.merge(found) { $1 }
+      documentView.showRefs(foundRefs)
+    }
+  }
+
   private func refreshOutline() {
     outlineButton.menu = outlineMenu()
     outlineButton.isEnabled = !documentView.outline().isEmpty
@@ -143,7 +167,10 @@ final class DocumentViewController: UIViewController {
   override func updateProperties() {
     super.updateProperties()
     commentsButton.show(count: comments.openCount)
-    _ = comments.page
+    documentView.showComments((comments.page?.comments ?? []).compactMap { thread in
+      guard !thread.resolved, let blockId = thread.blockId else { return nil }
+      return DocumentAnchor(blockId: blockId, quote: thread.quote)
+    })
     asks.refresh()
   }
 

@@ -36,6 +36,7 @@ public enum DocumentEditor {
 
 final class ArtideckNodesPlugin: Plugin {
   func setUp(editor: Editor) {
+    CodeBlockPresentation.view = CodeCardView.self
     try? editor.registerNode(nodeType: .artideckOpaque, class: OpaqueNode.self)
     try? editor.registerNode(nodeType: .artideckImage, class: ImageNode.self)
     for kept in KeptNodes.all {

@@ -58,9 +58,13 @@ open class ListPlugin: Plugin {
 
         let isFirstLine = (glyphRange.location == 0)
 
+        let theme = editor?.getTheme()
         var attributes = Self.markerAttributes(
           from: textStorage.attributes(at: characterRange.location, effectiveRange: nil),
-          bodyFont: editor?.getTheme().root?[.font] as? UIFont)
+          bodyFont: theme?.root?[.font] as? UIFont)
+        if let marker = theme?.getValue(.listItem, withSubtype: ListItemThemeSubtype.marker) {
+          attributes.merge(marker) { _, new in new }
+        }
 
         var spacingBefore = 0.0
         if let paragraphStyle = attributes[.paragraphStyle] as? NSParagraphStyle, let mutableParagraphStyle = paragraphStyle.mutableCopy() as? NSMutableParagraphStyle {
@@ -75,6 +79,13 @@ open class ListPlugin: Plugin {
         attributes.removeValue(forKey: .strikethroughStyle)
         let bulletDrawRect = firstLineFragment.inset(by: UIEdgeInsets(top: spacingBefore, left: attributeValue.characterIndentationPixels, bottom: 0, right: 0))
 
+        if let checked = attributeValue.checked {
+          let tint = checked
+            ? theme?.getValue(.listItem, withSubtype: ListItemThemeSubtype.checkbox)?[.foregroundColor] as? UIColor ?? .tintColor
+            : attributes[.foregroundColor] as? UIColor ?? .tertiaryLabel
+          Self.drawCheckbox(checked: checked, tint: tint, font: attributes[.font] as? UIFont, in: bulletDrawRect)
+          return
+        }
         attributeValue.listItemCharacter.draw(in: bulletDrawRect, withAttributes: attributes)
       }
     } catch {
@@ -83,6 +94,16 @@ open class ListPlugin: Plugin {
   }
 
   public func tearDown() {
+  }
+
+  static func drawCheckbox(checked: Bool, tint: UIColor, font: UIFont?, in rect: CGRect) {
+    let font = font ?? .preferredFont(forTextStyle: .body)
+    let configuration = UIImage.SymbolConfiguration(pointSize: font.pointSize * 1.1, weight: checked ? .semibold : .light)
+    guard let image = UIImage(systemName: checked ? "checkmark.circle.fill" : "circle", withConfiguration: configuration)?
+      .withTintColor(tint, renderingMode: .alwaysOriginal)
+    else { return }
+    let lineHeight = min(max(font.lineHeight, rect.height), font.lineHeight * 1.7)
+    image.draw(at: CGPoint(x: rect.minX, y: rect.minY + lineHeight - (font.lineHeight + image.size.height) / 2))
   }
 
   // The marker is drawn with the attributes of the item's first character; inline code or a link there would restyle the bullet.

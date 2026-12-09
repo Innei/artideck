@@ -3,8 +3,8 @@ import Foundation
 import UIKit
 
 final class AlertBlockView: UIView, KeptBlockView {
-  private static let inset: CGFloat = 14
-  private static let titleHeight: CGFloat = 18
+  private static let inset: CGFloat = 17
+  private static var titleHeight: CGFloat { ceil(UIFont.scaled(15, .semibold).lineHeight) }
   private let bar = UIView()
   private let box = UIView()
   private let icon = UIImageView()
@@ -13,13 +13,11 @@ final class AlertBlockView: UIView, KeptBlockView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    box.layer.cornerRadius = 10
-    box.layer.cornerCurve = .continuous
-    box.clipsToBounds = true
+    bar.layer.cornerRadius = 1.5
     addSubview(box)
     [bar, icon, title, body].forEach(box.addSubview)
     icon.contentMode = .center
-    title.font = .scaled(13, .semibold)
+    title.font = .scaled(15, .semibold)
     title.adjustsFontForContentSizeCategory = true
   }
 
@@ -60,19 +58,18 @@ final class AlertBlockView: UIView, KeptBlockView {
   }
 
   private static func content(_ node: KeptSnapshot) -> NSAttributedString {
-    RichText.state(node["content"])
+    RichText.state(node["content"], style: TextStyle(size: 16))
   }
 
   static func height(_ node: KeptSnapshot, width: CGFloat, state: BlockState?) -> CGFloat {
-    let text = KeptViews.textHeight(content(node), width: width - inset * 2)
-    return KeptViews.margin * 2 + 10 + titleHeight + 4 + text + 12
+    let text = KeptViews.textHeight(content(node), width: width - inset)
+    return KeptViews.margin * 2 + 4 + titleHeight + 4 + text + 4
   }
 
   func show(_ node: KeptSnapshot, state: BlockState?) {
     let kind = Kind(rawValue: node["alertType"]?.string ?? "") ?? .note
-    box.backgroundColor = kind.color.withAlphaComponent(0.08)
     bar.backgroundColor = kind.color
-    icon.image = UIImage(systemName: kind.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))
+    icon.image = UIImage(systemName: kind.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
     icon.tintColor = kind.color
     title.text = kind.title
     title.textColor = kind.color
@@ -85,57 +82,44 @@ final class AlertBlockView: UIView, KeptBlockView {
     let inset = Self.inset
     box.frame = bounds.insetBy(dx: 0, dy: KeptViews.margin)
     bar.frame = CGRect(x: 0, y: 0, width: 3, height: box.bounds.height)
-    icon.frame = CGRect(x: inset, y: 10, width: 16, height: Self.titleHeight)
-    title.frame = CGRect(x: inset + 22, y: 10, width: box.bounds.width - inset * 2 - 22, height: Self.titleHeight)
-    let textHeight = KeptViews.textHeight(body.attributedText ?? NSAttributedString(), width: box.bounds.width - inset * 2)
-    body.frame = CGRect(x: inset, y: 10 + Self.titleHeight + 4, width: box.bounds.width - inset * 2, height: textHeight)
+    let titleHeight = Self.titleHeight
+    icon.frame = CGRect(x: inset, y: 4, width: 17, height: titleHeight)
+    title.frame = CGRect(x: inset + 23, y: 4, width: box.bounds.width - inset - 23, height: titleHeight)
+    let textHeight = KeptViews.textHeight(body.attributedText ?? NSAttributedString(), width: box.bounds.width - inset)
+    body.frame = CGRect(x: inset, y: 4 + titleHeight + 4, width: box.bounds.width - inset, height: textHeight)
   }
 }
 
 final class PendingBlockView: UIView, KeptBlockView {
-  private let border = CAShapeLayer()
-  private let icon = KeptViews.symbol("hourglass", size: 12, color: DocumentPalette.textSecondary)
-  private let title = KeptViews.label(lines: 1)
   private let body = KeptViews.label()
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    border.fillColor = nil
-    border.lineWidth = 1
-    border.lineDashPattern = [4, 3]
-    layer.addSublayer(border)
-    [icon, title, body].forEach(addSubview)
-    title.font = .scaled(13, .semibold)
-    title.adjustsFontForContentSizeCategory = true
-    title.textColor = DocumentPalette.textSecondary
-    title.text = String(localized: "document.pending", bundle: .module)
+    addSubview(body)
   }
 
   required init?(coder: NSCoder) { nil }
 
   private static func intent(_ node: KeptSnapshot) -> NSAttributedString {
     var style = TextStyle()
-    style.color = DocumentPalette.textSecondary
-    return RichText.inline([.object(["type": .string("text"), "text": node["intent"] ?? .string("")])], style: style)
+    style.color = DocumentPalette.textTertiary
+    let text = node["intent"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "document.pending", bundle: .module)
+    return RichText.inline([.object(["type": .string("text"), "text": .string(text)])], style: style)
   }
 
   static func height(_ node: KeptSnapshot, width: CGFloat, state: BlockState?) -> CGFloat {
-    KeptViews.margin * 2 + 12 + 18 + 4 + KeptViews.textHeight(intent(node), width: width - 28) + 12
+    KeptViews.margin * 2 + KeptViews.textHeight(intent(node), width: width)
   }
 
   func show(_ node: KeptSnapshot, state: BlockState?) {
     body.attributedText = Self.intent(node)
+    body.accessibilityHint = String(localized: "document.pending", bundle: .module)
     setNeedsLayout()
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    let box = bounds.insetBy(dx: 0.5, dy: KeptViews.margin)
-    border.strokeColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
-    border.path = UIBezierPath(roundedRect: box, cornerRadius: 10).cgPath
-    icon.frame = CGRect(x: 14, y: box.minY + 12, width: 16, height: 18)
-    title.frame = CGRect(x: 36, y: box.minY + 12, width: box.width - 50, height: 18)
-    body.frame = CGRect(x: 14, y: box.minY + 34, width: box.width - 28, height: KeptViews.textHeight(body.attributedText ?? NSAttributedString(), width: box.width - 28))
+    body.frame = CGRect(x: 0, y: KeptViews.margin, width: bounds.width, height: KeptViews.textHeight(body.attributedText ?? NSAttributedString(), width: bounds.width))
   }
 }
 

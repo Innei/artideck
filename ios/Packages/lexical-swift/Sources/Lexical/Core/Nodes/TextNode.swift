@@ -761,7 +761,7 @@ extension TextNode {
       return { attributeKey, attributeValue, textStorage, attributeRunCharacterRange, granularityExpandedCharacterRange, glyphRange, rect, firstLineFragment in
         guard let attributeValue = attributeValue as? UIColor else { return }
         attributeValue.setFill()
-        UIRectFill(rect)
+        UIBezierPath(roundedRect: rect.insetBy(dx: -2, dy: 0), cornerRadius: 4).fill()
       }
     }
   }

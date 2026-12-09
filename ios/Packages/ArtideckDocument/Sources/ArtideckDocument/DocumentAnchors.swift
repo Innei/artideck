@@ -5,6 +5,11 @@ import UIKit
 public struct DocumentAnchor: Equatable, Sendable {
   public let blockId: String
   public let quote: String
+
+  public init(blockId: String, quote: String) {
+    self.blockId = blockId
+    self.quote = quote
+  }
 }
 
 @MainActor

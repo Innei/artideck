@@ -284,6 +284,13 @@ public final class ListItemNode: ElementNode {
     }
 
     var character = ""
+    let isCheck = listNode?.getListType() == .check
+    if isCheck {
+      attributes[.paddingHead] = theme.indentSize + 8
+      if node.getChecked() == true, let done = theme.getValue(.listItem, withSubtype: ListItemThemeSubtype.checked) {
+        attributes.merge(done) { _, new in new }
+      }
+    }
 
     if let listNode {
       let prevItemsCount = getPreviousSiblings()
@@ -305,7 +312,8 @@ public final class ListItemNode: ElementNode {
     attributes[.listItem] = ListItemAttribute(
       itemNodeKey: node.key,
       listItemCharacter: character,
-      characterIndentationPixels: (CGFloat(getIndent() + 1) - 0.8) * theme.indentSize
+      characterIndentationPixels: isCheck ? CGFloat(getIndent()) * theme.indentSize : (CGFloat(getIndent() + 1) - 0.8) * theme.indentSize,
+      checked: isCheck ? node.getChecked() == true : nil
     )
 
     return attributes
