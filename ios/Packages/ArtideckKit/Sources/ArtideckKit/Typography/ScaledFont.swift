@@ -2,7 +2,7 @@
 import UIKit
 
 public enum TypeRange {
-  public static let minimum = UIContentSizeCategory.small
+  public static let minimum = UIContentSizeCategory.extraSmall
   public static let maximum = UIContentSizeCategory.accessibilityLarge
   public static let chrome = UIContentSizeCategory.extraExtraExtraLarge
 

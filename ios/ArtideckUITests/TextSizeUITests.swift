@@ -18,18 +18,17 @@ final class TextSizeUITests: XCTestCase {
       return title.frame.height
     }
     let extraSmall = metaHeight("XS")
-    let small = metaHeight("S")
     let standard = metaHeight("L")
     let largest = metaHeight("AccessibilityL")
     let beyond = metaHeight("AccessibilityXXXL")
-    XCTAssertEqual(extraSmall, small, "text stops shrinking at the app minimum")
-    XCTAssertLessThan(small, standard, "text grows from the minimum to the default")
+    XCTAssertLessThan(extraSmall, metaHeight("S"), "text shrinks down to the system minimum")
+    XCTAssertLessThan(extraSmall, standard, "text grows from the minimum to the default")
     XCTAssertLessThan(standard, largest, "text grows from the default to the maximum")
     XCTAssertEqual(largest, beyond, "text stops growing at the app maximum")
   }
 
   func testScreensAtBothEndsOfTheRange() throws {
-    for category in ["S", "AccessibilityL"] {
+    for category in ["XS", "AccessibilityL"] {
       for fixture in ["document", "artboard", "flow"] {
         let app = launch(category, fixture)
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 15) || app.otherElements["artboard.flow"].exists)
