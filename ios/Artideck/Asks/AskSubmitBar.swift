@@ -37,7 +37,8 @@ final class AskSubmitBar: UIView {
     primary.addAction(UIAction { [weak self] _ in self?.tapPrimary() }, for: .primaryActionTriggered)
     secondary.addAction(UIAction { [weak self] _ in self?.tapSecondary() }, for: .primaryActionTriggered)
     let row = UIStackView(arrangedSubviews: [caption, secondary, primary])
-    row.spacing = 8
+    row.spacing = 4
+    row.setCustomSpacing(10, after: secondary)
     row.alignment = .center
     row.translatesAutoresizingMaskIntoConstraints = false
     glass.contentView.addSubview(row)
@@ -47,7 +48,9 @@ final class AskSubmitBar: UIView {
       glass.leadingAnchor.constraint(equalTo: leadingAnchor),
       glass.trailingAnchor.constraint(equalTo: trailingAnchor),
       glass.heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
-      row.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 18),
+      primary.heightAnchor.constraint(equalToConstant: 36),
+      secondary.heightAnchor.constraint(equalToConstant: 36),
+      row.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 20),
       row.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -8),
       row.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 8),
       row.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -8),
@@ -83,6 +86,11 @@ final class AskSubmitBar: UIView {
 
   private func configure(_ button: UIButton, title: String, busy: Bool, prominent: Bool = true) {
     var config = BarButton.pill(prominent: button === primary ? prominent : false, title: title)
+    if button === secondary, case .draft = state {
+      config.baseBackgroundColor = .clear
+      config.baseForegroundColor = Palette.accent
+      config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
+    }
     config.showsActivityIndicator = busy
     button.configuration = config
   }
