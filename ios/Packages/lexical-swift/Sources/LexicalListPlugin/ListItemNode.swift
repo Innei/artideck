@@ -286,15 +286,7 @@ public final class ListItemNode: ElementNode {
     var character = ""
 
     if let listNode {
-      switch listNode.getListType() {
-      case .bullet:
-        character = "\u{2022}"
-
-      case .number:
-        let start = listNode.getStart()
-
-        // Count previous siblings
-        let prevItemsCount = getPreviousSiblings()
+      let prevItemsCount = getPreviousSiblings()
           .filter {
             if let siblingItem = $0 as? ListItemNode,
               // Don't count sibling items containing nested lists
@@ -306,12 +298,7 @@ public final class ListItemNode: ElementNode {
             }
           }
           .count
-
-        character = String("\(start + prevItemsCount).")
-
-      case .check:
-        break
-      }
+      character = Self.marker(for: listNode.getListType(), number: listNode.getStart() + prevItemsCount, checked: node.getChecked())
     }
 
     // the magic number is to horizontally position the bullet further left than the indent size, but not so far as to hit the previous indent stop.
@@ -322,5 +309,15 @@ public final class ListItemNode: ElementNode {
     )
 
     return attributes
+  }
+}
+
+extension ListItemNode {
+  static func marker(for type: ListType, number: Int, checked: Bool?) -> String {
+    switch type {
+    case .bullet: "\u{2022}"
+    case .number: "\(number)."
+    case .check: checked == true ? "\u{2611}\u{FE0E}" : "\u{2610}"
+    }
   }
 }
