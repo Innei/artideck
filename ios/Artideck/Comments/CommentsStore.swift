@@ -68,6 +68,7 @@ final class CommentsStore {
       guard let op = post.hubOp else { return false }
       return await sendLive(op, through: hub)
     }
+    guard !post.isLiveOnly else { return false }
     do {
       try await session.client.postComment(post, on: link)
     } catch {

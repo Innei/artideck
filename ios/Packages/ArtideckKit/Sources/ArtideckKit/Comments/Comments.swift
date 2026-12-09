@@ -92,7 +92,16 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
 public enum CommentPost: Equatable, Sendable {
   case create(blockId: String, quote: String, text: String)
   case reply(threadId: String, text: String)
-  case answer(ask: String, choices: [String], answer: String?)
+  case answer(ask: String, choices: [String], answer: String?, text: String = "—")
+  case submit
+  case withdraw
+
+  public var isLiveOnly: Bool {
+    switch self {
+    case .submit, .withdraw: true
+    default: false
+    }
+  }
 
   var body: JSONValue {
     switch self {
@@ -100,8 +109,10 @@ public enum CommentPost: Equatable, Sendable {
       ["op": "create", "anchor": ["blockId": .string(blockId), "quote": .string(quote)], "text": .string(text)]
     case .reply(let threadId, let text):
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
-    case .answer(let ask, let choices, let answer):
+    case .answer(let ask, let choices, let answer, _):
       ["op": "answer", "ask": .string(ask), "choice": Self.choiceValue(choices), "answer": answer.map(JSONValue.string) ?? .null]
+    case .submit, .withdraw:
+      hubOp ?? .null
     }
   }
 
@@ -111,8 +122,15 @@ public enum CommentPost: Equatable, Sendable {
       ["op": "create", "blockId": .string(blockId), "quote": .string(quote), "text": .string(text)]
     case .reply(let threadId, let text):
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
-    case .answer:
-      nil
+    case .answer(let ask, let choices, let answer, let text):
+      [
+        "op": "create", "blockId": "*", "quote": "", "ask": .string(ask), "choice": Self.choiceValue(choices),
+        "answer": answer.map(JSONValue.string) ?? .null, "text": .string(text),
+      ]
+    case .submit:
+      ["op": "create", "blockId": "*", "quote": "", "submit": true, "text": "Submitted the answers"]
+    case .withdraw:
+      ["op": "create", "blockId": "*", "quote": "", "submit": false, "text": "Withdrew the submit"]
     }
   }
 

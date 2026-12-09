@@ -27,7 +27,6 @@ struct HubCommentsTests {
     #expect(create == ["op": "create", "blockId": "b1", "quote": "Goal", "text": "Tighten"])
     let reply = try #require(CommentPost.reply(threadId: "t1", text: "More").hubOp)
     #expect(reply == ["op": "reply", "threadId": "t1", "text": "More"])
-    #expect(CommentPost.answer(ask: "a", choices: ["x"], answer: nil).hubOp == nil)
     let remove = CommentPost.hubDelete(threadId: "t1", messageId: "m2")
     #expect(remove == ["op": "delete", "threadId": "t1", "messageId": "m2"])
     if let exchange = ProcessInfo.processInfo.environment["HUB_COMMENT_OPS"] {
@@ -35,4 +34,14 @@ struct HubCommentsTests {
       try ops.data().write(to: URL(fileURLWithPath: exchange))
     }
   }
+
+  @Test func answersSubmitsAndWithdrawsBecomeHubAskOps() throws {
+    let single = try #require(CommentPost.answer(ask: "a", choices: ["x"], answer: nil, text: "X").hubOp)
+    #expect(single == ["op": "create", "blockId": "*", "quote": "", "ask": "a", "choice": "x", "answer": .null, "text": "X"])
+    let several = try #require(CommentPost.answer(ask: "a", choices: ["x", "y"], answer: "only weekdays", text: "only weekdays").hubOp)
+    #expect(several["choice"] == ["x", "y"] && several["answer"] == "only weekdays")
+    let cleared = try #require(CommentPost.answer(ask: "a", choices: [], answer: nil, text: "—").hubOp)
+    #expect(cleared["choice"] == .null && cleared["answer"] == .null)
+    #expect(CommentPost.submit.hubOp == ["op": "create", "blockId": "*", "quote": "", "submit": true, "text": "Submitted the answers"])
+    #expect(CommentPost.withdraw.hubOp == ["op": "create", "blockId": "*", "quote": "", "submit": false, "text": "Withdrew the submit"])  }
 }
