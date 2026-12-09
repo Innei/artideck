@@ -107,6 +107,20 @@ public final class DocumentView: UIView {
     }
   }
 
+  public func showAsks(_ looks: [String: AskTagLook], presenter: AskPresenter?) {
+    guard let state = BlockState.of(editor) else { return }
+    guard state.asks != looks || state.askPresenter !== presenter else { return }
+    state.asks = looks
+    state.askPresenter = presenter
+    try? editor.update {
+      func visit(_ node: Node) {
+        if let kept = node as? KeptNode, kept.type.rawValue == "ask" { _ = try? kept.getWritable() }
+        (node as? ElementNode)?.getChildren().forEach(visit)
+      }
+      getRoot().map(visit)
+    }
+  }
+
   public func outline() -> [OutlineItem] {
     var items: [OutlineItem] = []
     try? editor.read {

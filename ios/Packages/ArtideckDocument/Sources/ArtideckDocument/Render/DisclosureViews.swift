@@ -154,6 +154,7 @@ final class InlineChipView: UIView {
   private let icon = UIImageView()
   private let label = KeptViews.label(lines: 1)
   private var formula: MTMathUILabel?
+  private var askButton: AskButton?
   private var url: URL?
   private weak var state: BlockState?
 
@@ -176,10 +177,14 @@ final class InlineChipView: UIView {
     var fill: UIColor
     var monospaced = false
     var scale: CGFloat = 1
+    var badge: String?
   }
 
-  private static func look(_ node: KeptSnapshot) -> Look {
+  private static func look(_ node: KeptSnapshot, state: BlockState?) -> Look {
     let json = JSONValue.object(node.fields.merging(["type": .string(node.type)]) { a, _ in a })
+    if node.type == "ask", let id = node["askId"]?.string, let tag = state?.asks[id] {
+      return Look(text: tag.text, symbol: tag.symbol, color: tag.color, fill: tag.fill, badge: tag.badge)
+    }
     switch node.type {
     case "ref": return Look(text: InlineLabels.ref(json), symbol: "arrow.up.forward.square", color: DocumentPalette.accent, fill: DocumentPalette.accent.withAlphaComponent(0.08))
     case "ask": return Look(text: InlineLabels.ask(json), symbol: "questionmark.circle", color: DocumentPalette.textSecondary, fill: DocumentPalette.fill)
@@ -194,6 +199,15 @@ final class InlineChipView: UIView {
     return look.monospaced ? .scaled(size, .regular, .monospaced) : .scaled(size, .medium)
   }
 
+  private static func title(_ look: Look, font: UIFont) -> NSAttributedString {
+    let out = NSMutableAttributedString()
+    if let badge = look.badge {
+      out.append(NSAttributedString(string: badge + " ", attributes: [.font: UIFont.scaled(font.pointSize * 0.8, .semibold), .foregroundColor: DocumentPalette.accent]))
+    }
+    out.append(NSAttributedString(string: look.text, attributes: [.font: font, .foregroundColor: look.color]))
+    return out
+  }
+
   private static func typeset(_ node: KeptSnapshot, base: UIFont) -> MTMathUILabel? {
     guard node.type == "katex-inline", let equation = node["equation"]?.string, !equation.isEmpty else { return nil }
     let formula = MTMathUILabel()
@@ -205,26 +219,25 @@ final class InlineChipView: UIView {
     return formula.error == nil ? formula : nil
   }
 
-  static func size(_ node: KeptSnapshot, font base: UIFont) -> CGSize {
+  static func size(_ node: KeptSnapshot, font base: UIFont, state: BlockState? = nil) -> CGSize {
     if let formula = typeset(node, base: base) {
       let size = formula.intrinsicContentSize
       return CGSize(width: ceil(size.width + 2), height: ceil(max(base.lineHeight, size.height)))
     }
-    let look = look(node)
+    let look = look(node, state: state)
     let font = font(look, base: base)
-    let text = (look.text as NSString).size(withAttributes: [.font: font]).width
+    let text = title(look, font: font).size().width
     let iconWidth = look.symbol == nil ? 0 : font.pointSize + 3
     let pad = look.fill == .clear ? 1 : Self.pad
     return CGSize(width: ceil(text + iconWidth + pad * 2), height: ceil(base.lineHeight))
   }
 
   func show(_ node: KeptSnapshot, state: BlockState?) {
-    let look = Self.look(node)
+    let look = Self.look(node, state: state)
     self.state = state
     let base = UIFont.scaled(17)
     label.font = Self.font(look, base: base)
-    label.text = look.text
-    label.textColor = look.color
+    label.attributedText = Self.title(look, font: label.font)
     backgroundColor = look.fill
     icon.image = look.symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: base.pointSize * 0.7, weight: .semibold)) }
     icon.tintColor = look.color
@@ -239,10 +252,23 @@ final class InlineChipView: UIView {
       label.isHidden = false
     }
     url = node.type == "ref" ? InlineLabels.refURL(JSONValue.object(node.fields)) : nil
-    isUserInteractionEnabled = url != nil
-    accessibilityLabel = look.text
+    if node.type == "ask", let id = node["askId"]?.string, let presenter = state?.askPresenter {
+      let button = askButton ?? AskButton()
+      if askButton == nil {
+        addSubview(button)
+        askButton = button
+      }
+      button.arm(id, presenter: presenter)
+      button.accessibilityLabel = [look.badge, look.text].compactMap { $0 }.joined(separator: " ")
+      button.accessibilityIdentifier = "ask.\(id)"
+    } else {
+      askButton?.removeFromSuperview()
+      askButton = nil
+    }
+    isUserInteractionEnabled = url != nil || askButton != nil
+    accessibilityLabel = [look.badge, look.text].compactMap { $0 }.joined(separator: " ")
     accessibilityTraits = url != nil ? .link : .staticText
-    isAccessibilityElement = true
+    isAccessibilityElement = askButton == nil
     setNeedsLayout()
   }
 
@@ -265,5 +291,6 @@ final class InlineChipView: UIView {
       x += side
     }
     label.frame = CGRect(x: x, y: 0, width: bounds.width - x - pad, height: bounds.height)
+    askButton?.frame = bounds
   }
 }

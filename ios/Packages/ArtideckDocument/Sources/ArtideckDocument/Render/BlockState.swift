@@ -12,6 +12,8 @@ final class BlockState {
   var expanded: [NodeKey: Bool] = [:]
   var tables: [NodeKey: (width: CGFloat, source: JSONValue, layout: TableLayout, cells: [[TableCell]])] = [:]
   var openURL: ((URL) -> Void)?
+  var asks: [String: AskTagLook] = [:]
+  weak var askPresenter: AskPresenter?
   var page: BlockPage?
   var editing = false
 
