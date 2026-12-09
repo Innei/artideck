@@ -5,6 +5,7 @@ final class AskSubmitBar: UIView {
   var onSubmit: (() -> Void)?
   var onWithdraw: (() -> Void)?
   var onDecide: ((String) -> Void)?
+  var onJump: (() -> Void)?
 
   private let glass = UIVisualEffectView(effect: UIGlassEffect())
   private let caption = UILabel()
@@ -59,10 +60,11 @@ final class AskSubmitBar: UIView {
     self.state = state
     caption.textColor = failed ? .systemRed : Palette.text
     switch state {
-    case .draft(let answered, let total):
+    case .draft(let answered, let total, let blank):
       caption.text = failed ? String(localized: "ask.bar.failed") : String(localized: "ask.bar.answered \(answered) \(total)")
       configure(primary, title: failed ? String(localized: "ask.bar.retry") : String(localized: "ask.bar.submit"), busy: busy)
-      secondary.isHidden = true
+      configure(secondary, title: String(localized: "ask.bar.blank \(blank.count)"), busy: false)
+      secondary.isHidden = blank.isEmpty || failed
     case .approval:
       caption.text = failed ? String(localized: "ask.bar.failed") : String(localized: "ask.bar.approval")
       configure(secondary, title: String(localized: "ask.bar.revise"), busy: false)
@@ -95,6 +97,10 @@ final class AskSubmitBar: UIView {
   }
 
   private func tapSecondary() {
-    if case .approval = state { onDecide?("revise") }
+    switch state {
+    case .approval: onDecide?("revise")
+    case .draft: onJump?()
+    default: break
+    }
   }
 }

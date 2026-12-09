@@ -13,7 +13,8 @@ final class AskController: AskPresenter {
   private(set) var busy = false
   private(set) var barFailed = false
   private var failed: [String: CommentPost] = [:]
-  private var pending: [String: [String]] = [:]
+  private var session = AskMenuSession()
+  private var sending: Task<Void, Never>?
 
   init(documentView: DocumentView, comments: CommentsStore) {
     self.documentView = documentView
@@ -51,23 +52,28 @@ final class AskController: AskPresenter {
 
   private func presentation(_ id: String) -> AskPresentation? {
     guard let view = view(id) else { return nil }
-    return AskPresentation.make(view, canAct: canAct(view), failed: failed[id] != nil, picks: pending[id])
+    return AskPresentation.make(view, canAct: canAct(view), failed: failed[id] != nil, picks: session.picks(id))
   }
 
   func askMenu(_ id: String) -> UIMenu? {
+    session.opened(id)
     guard case .menu(let model) = presentation(id), let view = view(id) else { return nil }
     return menu(model, for: view)
   }
 
   func askTapped(_ id: String, from source: UIView) {
     guard case .write(let prefill) = presentation(id), let view = view(id) else { return }
-    write(view, prefill: prefill)
+    write(view, prefill: prefill, choices: view.byRecommendation ? [] : view.choices)
   }
 
   func askMenuEnded(_ id: String) {
-    guard let picks = pending.removeValue(forKey: id), let view = view(id) else { return }
-    guard !Asks.samePicks(picks, view.choices) || view.byRecommendation else { return }
-    answer(view, choices: picks, text: view.text)
+    guard let view = view(id), let send = session.ended(view) else { return }
+    answer(view, choices: send.choices, text: send.text)
+  }
+
+  func firstBlank() -> String? {
+    guard case .draft(_, _, let blank) = barState, let id = blank.first else { return nil }
+    return view(id)?.blockId
   }
 
   private func question(_ view: AskView) -> String {
@@ -84,6 +90,7 @@ final class AskController: AskPresenter {
     }
     if model.retry {
       sections.append(UIAction(title: String(localized: "ask.retry"), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in
+        self?.session.discard(view.id)
         self?.retry(view.id)
       })
     }
@@ -92,7 +99,7 @@ final class AskController: AskPresenter {
       var attributes: UIMenuElement.Attributes = row.enabled ? [] : .disabled
       if model.keepsOpen, row.checkbox { attributes.insert(.keepsMenuPresented) }
       let action = UIAction(title: title, subtitle: row.hint, attributes: attributes, state: row.checked ? .on : .off) { [weak self] _ in
-        self?.pick(row.value, in: view, keepsOpen: model.keepsOpen)
+        self?.pick(row.value, checkbox: row.checkbox, in: view, keepsOpen: model.keepsOpen)
       }
       action.accessibilityIdentifier = "ask.option.\(row.value)"
       return action
@@ -101,12 +108,14 @@ final class AskController: AskPresenter {
     var tail: [UIMenuElement] = []
     if model.write {
       tail.append(UIAction(title: model.placeholder ?? String(localized: "ask.write"), image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
-        self?.write(view, prefill: view.text)
+        guard let self else { return }
+        write(view, prefill: view.text, choices: session.writeChoices(view))
       })
     }
     if let restore = model.restore {
       let title = restore == .recommendation ? String(localized: "ask.restore") : String(localized: "ask.clear")
       tail.append(UIAction(title: title, image: UIImage(systemName: "arrow.uturn.backward")) { [weak self] _ in
+        self?.session.discard(view.id)
         self?.answer(view, choices: [], text: nil)
       })
     }
@@ -119,16 +128,16 @@ final class AskController: AskPresenter {
     return UIMenu(title: question(view), children: sections)
   }
 
-  private func pick(_ value: String, in view: AskView, keepsOpen: Bool) {
-    guard keepsOpen else {
-      answer(view, choices: [value], text: view.text)
+  private func pick(_ value: String, checkbox: Bool, in view: AskView, keepsOpen: Bool) {
+    if let send = session.pick(value, checkbox: checkbox, keepsOpen: keepsOpen, in: view) {
+      answer(view, choices: send.choices, text: send.text)
       return
     }
-    pending[view.id] = AskPresentation.picks(after: value, in: view, current: pending[view.id])
-    if let menu = askMenu(view.id) { documentView.updateVisibleAskMenu(view.id, menu) }
+    guard case .menu(let model) = presentation(view.id) else { return }
+    documentView.updateVisibleAskMenu(view.id, menu(model, for: view))
   }
 
-  private func write(_ view: AskView, prefill: String?) {
+  private func write(_ view: AskView, prefill: String?, choices: [String]) {
     let alert = UIAlertController(title: question(view), message: nil, preferredStyle: .alert)
     alert.addTextField { field in
       field.text = prefill
@@ -138,7 +147,7 @@ final class AskController: AskPresenter {
     alert.addAction(UIAlertAction(title: String(localized: "ask.cancel"), style: .cancel))
     alert.addAction(UIAlertAction(title: String(localized: "ask.done"), style: .default) { [weak self, weak alert] _ in
       let text = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      self?.answer(view, choices: view.byRecommendation ? [] : view.choices, text: text.isEmpty ? nil : text)
+      self?.answer(view, choices: choices, text: text.isEmpty ? nil : text)
     })
     host?.present(alert, animated: true)
   }
@@ -153,7 +162,9 @@ final class AskController: AskPresenter {
   }
 
   private func send(_ post: CommentPost, for id: String) {
-    Task {
+    let previous = sending
+    sending = Task {
+      await previous?.value
       let ok = await comments.post(post)
       if ok { failed[id] = nil } else { failed[id] = post }
       refresh()

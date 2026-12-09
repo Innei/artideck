@@ -13,6 +13,7 @@ final class CommentsStore {
   private(set) var failed = false
   @ObservationIgnored private let session: AppSession
   @ObservationIgnored private var hub: ((JSONValue) async throws -> JSONValue)?
+  @ObservationIgnored private var openedLive = false
 
   init(link: ArtifactLink, mode: Mode, session: AppSession = .shared) {
     self.link = link
@@ -30,6 +31,7 @@ final class CommentsStore {
 
   func goLive(_ send: @escaping (JSONValue) async throws -> JSONValue) {
     hub = send
+    openedLive = true
   }
 
   func received(_ live: CommentsPage) {
@@ -64,11 +66,15 @@ final class CommentsStore {
 
   func post(_ post: CommentPost) async -> Bool {
     guard canWrite else { return false }
-    if let hub {
-      guard let op = post.hubOp else { return false }
+    switch post.route(live: hub != nil, openedLive: openedLive) {
+    case .hub:
+      guard let hub, let op = post.hubOp else { return false }
       return await sendLive(op, through: hub)
+    case .refuse:
+      return false
+    case .cloud:
+      break
     }
-    guard !post.isLiveOnly else { return false }
     do {
       try await session.client.postComment(post, on: link)
     } catch {

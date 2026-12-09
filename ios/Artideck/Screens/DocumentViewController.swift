@@ -65,6 +65,10 @@ final class DocumentViewController: UIViewController {
     ])
     askBar.onSubmit = { [weak self] in self?.asks.submit() }
     askBar.onWithdraw = { [weak self] in self?.asks.withdraw() }
+    askBar.onJump = { [weak self] in
+      guard let self, let block = asks.firstBlank() else { return }
+      documentView.scroll(toBlock: block)
+    }
     askBar.onDecide = { [weak self] choice in
       guard let self, case .approval(let id) = asks.barState else { return }
       asks.decide(id, choice: choice)
@@ -147,6 +151,7 @@ final class DocumentViewController: UIViewController {
     let state = asks.barState
     if let state { askBar.show(state, busy: asks.busy, failed: asks.barFailed) }
     let hidden = state == nil
+    documentView.overlayHeight = hidden ? 0 : askBar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + 12
     guard askBar.isHidden != hidden else { return }
     if !hidden {
       askBar.isHidden = false

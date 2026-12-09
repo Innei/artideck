@@ -99,6 +99,15 @@ public enum CommentPost: Equatable, Sendable {
   case submit
   case withdraw
 
+  public enum Route: Equatable, Sendable { case hub, cloud, refuse }
+
+  public func route(live: Bool, openedLive: Bool) -> Route {
+    if live { return .hub }
+    if isLiveOnly { return .refuse }
+    if openedLive, case .answer = self { return .refuse }
+    return .cloud
+  }
+
   public var isLiveOnly: Bool {
     switch self {
     case .submit, .withdraw: true

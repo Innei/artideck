@@ -73,3 +73,52 @@ public enum AskPresentation: Equatable, Sendable {
     ))
   }
 }
+
+public struct AskSend: Equatable, Sendable {
+  public var choices: [String]
+  public var text: String?
+
+  public init(choices: [String], text: String?) {
+    self.choices = choices
+    self.text = text
+  }
+}
+
+public struct AskMenuSession: Sendable {
+  private var pending: [String: [String]] = [:]
+  private var sent: [String: [String]] = [:]
+
+  public init() {}
+
+  public func picks(_ id: String) -> [String]? { pending[id] }
+
+  public mutating func opened(_ id: String) {
+    if pending[id] == nil { sent[id] = nil }
+  }
+
+  public mutating func pick(_ value: String, checkbox: Bool, keepsOpen: Bool, in view: AskView) -> AskSend? {
+    guard keepsOpen, checkbox else {
+      discard(view.id)
+      return AskSend(choices: [value], text: view.text)
+    }
+    pending[view.id] = AskPresentation.picks(after: value, in: view, current: pending[view.id])
+    return nil
+  }
+
+  public mutating func ended(_ view: AskView) -> AskSend? {
+    guard let picks = pending.removeValue(forKey: view.id) else { return nil }
+    sent[view.id] = picks
+    guard !Asks.samePicks(picks, view.choices) || view.byRecommendation else { return nil }
+    return AskSend(choices: picks, text: view.text)
+  }
+
+  public mutating func writeChoices(_ view: AskView) -> [String] {
+    if let picks = pending.removeValue(forKey: view.id) ?? sent.removeValue(forKey: view.id) { return picks }
+    return view.byRecommendation ? [] : view.choices
+  }
+
+  public mutating func discard(_ id: String) {
+    pending[id] = nil
+    sent[id] = nil
+  }
+}

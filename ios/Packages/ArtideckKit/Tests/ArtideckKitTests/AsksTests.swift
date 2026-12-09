@@ -256,13 +256,13 @@ struct AskBarStateTests {
 
   @Test func untouchedQuestionsAlreadyNeedASubmit() {
     let views = Asks.views(asks, threads: [])
-    #expect(AskBarState.make(views: views, canAct: true, canWithdraw: false) == .draft(answered: 1, total: 2))
+    #expect(AskBarState.make(views: views, canAct: true, canWithdraw: false) == .draft(answered: 1, total: 2, blank: ["more"]))
   }
 
   @Test func theApprovalButtonsShowOnlyWhenEverythingElseIsAnswered() {
     let c = Clock()
     let list = asks + [approval]
-    #expect(AskBarState.make(views: Asks.views(list, threads: []), canAct: true, canWithdraw: false) == .draft(answered: 1, total: 3))
+    #expect(AskBarState.make(views: Asks.views(list, threads: []), canAct: true, canWithdraw: false) == .draft(answered: 1, total: 3, blank: ["more", "approve"]))
     let answered = [c.record(["ask": "more", "choice": .null, "answer": "ok"])]
     #expect(AskBarState.make(views: Asks.views(list, threads: answered), canAct: true, canWithdraw: false) == .approval(id: "approve"))
     #expect(Asks.pendingApproval(Asks.views(list, threads: answered))?.id == "approve")

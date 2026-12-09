@@ -54,6 +54,48 @@ struct AskMenuTests {
     #expect(rows["none"]!.enabled && !rows["none"]!.checkbox)
   }
 
+  @Test func writingAfterTogglingKeepsTheToggledPicksAndTheCloseSendsNothing() {
+    let view = Asks.views([combined], threads: [])[0]
+    var session = AskMenuSession()
+    #expect(session.pick("slack", checkbox: true, keepsOpen: true, in: view) == nil)
+    #expect(session.writeChoices(view) == ["email"])
+    #expect(session.ended(view) == nil)
+  }
+
+  @Test func writingAfterTheCloseAlreadySentKeepsWhatItSent() {
+    let view = Asks.views([combined], threads: [])[0]
+    var session = AskMenuSession()
+    _ = session.pick("slack", checkbox: true, keepsOpen: true, in: view)
+    #expect(session.ended(view) == AskSend(choices: ["email"], text: nil))
+    #expect(session.writeChoices(view) == ["email"])
+  }
+
+  @Test func restoringOrRetryingDropsWhatWasToggled() {
+    let view = Asks.views([combined], threads: [])[0]
+    var session = AskMenuSession()
+    _ = session.pick("slack", checkbox: true, keepsOpen: true, in: view)
+    session.discard(view.id)
+    #expect(session.ended(view) == nil)
+    #expect(session.picks(view.id) == nil)
+  }
+
+  @Test func aRowThatClosesTheMenuSendsAtOnceAndForgetsTheToggles() {
+    let view = Asks.views([combined], threads: [])[0]
+    var session = AskMenuSession()
+    _ = session.pick("slack", checkbox: true, keepsOpen: true, in: view)
+    #expect(session.pick("none", checkbox: false, keepsOpen: true, in: view) == AskSend(choices: ["none"], text: nil))
+    #expect(session.ended(view) == nil)
+  }
+
+  @Test func anOpeningMenuForgetsThePreviousClose() {
+    let view = Asks.views([combined], threads: [])[0]
+    var session = AskMenuSession()
+    _ = session.pick("slack", checkbox: true, keepsOpen: true, in: view)
+    _ = session.ended(view)
+    session.opened(view.id)
+    #expect(session.writeChoices(view) == [])
+  }
+
   @Test func aMenuRebuiltFromPendingPicksShowsThemAndFreesTheCap() throws {
     let view = Asks.views([combined], threads: [])[0]
     guard case .menu(let model) = AskPresentation.make(view, canAct: true, failed: false, picks: ["email"]) else { Issue.record("no menu"); return }

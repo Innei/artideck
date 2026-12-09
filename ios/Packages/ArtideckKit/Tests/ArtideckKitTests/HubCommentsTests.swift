@@ -35,6 +35,15 @@ struct HubCommentsTests {
     }
   }
 
+  @Test func answersOnADocumentThatWentOfflineAreRefusedInsteadOfGoingToCloud() {
+    let answer = CommentPost.answer(ask: "owner", choices: ["cloud"], answer: nil)
+    #expect(answer.route(live: true, openedLive: true) == .hub)
+    #expect(answer.route(live: false, openedLive: true) == .refuse)
+    #expect(answer.route(live: false, openedLive: false) == .cloud)
+    #expect(CommentPost.submit.route(live: false, openedLive: false) == .refuse)
+    #expect(CommentPost.create(blockId: "b1", quote: "", text: "hi").route(live: false, openedLive: true) == .cloud)
+  }
+
   @Test func answersSubmitsAndWithdrawsBecomeHubAskOps() throws {
     let single = try #require(CommentPost.answer(ask: "a", choices: ["x"], answer: nil, text: "X").hubOp)
     #expect(single == ["op": "create", "blockId": "*", "quote": "", "ask": "a", "choice": "x", "answer": .null, "text": "X"])

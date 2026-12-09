@@ -134,6 +134,14 @@ public final class DocumentView: UIView {
     return found
   }
 
+  public var overlayHeight: CGFloat = 0 {
+    didSet {
+      let textView = lexicalView.textView
+      textView.contentInset.bottom = overlayHeight
+      textView.verticalScrollIndicatorInsets.bottom = overlayHeight
+    }
+  }
+
   public func updateVisibleAskMenu(_ id: String, _ menu: UIMenu) {
     guard let button = AskButton.showing, button.askId == id else { return }
     button.contextMenuInteraction?.updateVisibleMenu { _ in menu }
