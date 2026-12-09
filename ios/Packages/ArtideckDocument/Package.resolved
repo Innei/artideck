@@ -1,5 +1,5 @@
 {
-  "originHash" : "54a87cbe4fa609c2bc584f8d625f1a4f9bff31398d19af6e5a5649b0b0eb6a3c",
+  "originHash" : "79323906cea5a0e7b8ca710f7c81e2f90d1b836bf09b4de5dd7529d311b167b3",
   "pins" : [
     {
       "identity" : "loro-swift",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "2fd2b646be5eab51d2fd7a8b65cb2bf7b68c93cd",
         "version" : "1.8.1"
+      }
+    },
+    {
+      "identity" : "swiftmath",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/mgriebling/SwiftMath.git",
+      "state" : {
+        "revision" : "cd11ac420d1f064cea4b76378c82a9733d830da0",
+        "version" : "1.8.0"
       }
     }
   ],

@@ -1,6 +1,7 @@
 import ArtideckKit
 import Foundation
 import Lexical
+import SwiftMath
 import UIKit
 
 final class DetailsBlockView: UIView, KeptBlockView {
@@ -152,6 +153,7 @@ final class InlineChipView: UIView {
   private static let pad: CGFloat = 5
   private let icon = UIImageView()
   private let label = KeptViews.label(lines: 1)
+  private var formula: MTMathUILabel?
   private var url: URL?
   private weak var state: BlockState?
 
@@ -192,7 +194,22 @@ final class InlineChipView: UIView {
     return look.monospaced ? .scaled(size, .regular, .monospaced) : .scaled(size, .medium)
   }
 
+  private static func typeset(_ node: KeptSnapshot, base: UIFont) -> MTMathUILabel? {
+    guard node.type == "katex-inline", let equation = node["equation"]?.string, !equation.isEmpty else { return nil }
+    let formula = MTMathUILabel()
+    formula.labelMode = .text
+    formula.fontSize = base.pointSize * 1.05
+    formula.textColor = DocumentPalette.text
+    formula.displayErrorInline = false
+    formula.latex = equation
+    return formula.error == nil ? formula : nil
+  }
+
   static func size(_ node: KeptSnapshot, font base: UIFont) -> CGSize {
+    if let formula = typeset(node, base: base) {
+      let size = formula.intrinsicContentSize
+      return CGSize(width: ceil(size.width + 2), height: ceil(max(base.lineHeight, size.height)))
+    }
     let look = look(node)
     let font = font(look, base: base)
     let text = (look.text as NSString).size(withAttributes: [.font: font]).width
@@ -212,6 +229,15 @@ final class InlineChipView: UIView {
     icon.image = look.symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: base.pointSize * 0.7, weight: .semibold)) }
     icon.tintColor = look.color
     icon.isHidden = look.symbol == nil
+    formula?.removeFromSuperview()
+    formula = Self.typeset(node, base: base)
+    if let formula {
+      backgroundColor = .clear
+      label.isHidden = true
+      addSubview(formula)
+    } else {
+      label.isHidden = false
+    }
     url = node.type == "ref" ? InlineLabels.refURL(JSONValue.object(node.fields)) : nil
     isUserInteractionEnabled = url != nil
     accessibilityLabel = look.text
@@ -227,6 +253,10 @@ final class InlineChipView: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    if let formula {
+      formula.frame = bounds.insetBy(dx: 1, dy: 0)
+      return
+    }
     let pad = backgroundColor == .clear ? 1 : Self.pad
     var x = pad
     if !icon.isHidden {

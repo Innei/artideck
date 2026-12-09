@@ -13,6 +13,7 @@ let package = Package(
     .package(path: "../lexical-swift"),
     .package(path: "../ArtideckKit"),
     .package(url: "https://github.com/loro-dev/loro-swift.git", exact: "1.8.1"),
+    .package(url: "https://github.com/mgriebling/SwiftMath.git", exact: "1.8.0"),
   ],
   targets: [
     .target(
@@ -23,6 +24,7 @@ let package = Package(
         .product(name: "LexicalLinkPlugin", package: "lexical-swift"),
         .product(name: "HaklexNodes", package: "lexical-swift"),
         .product(name: "ArtideckKit", package: "ArtideckKit"),
+        .product(name: "SwiftMath", package: "SwiftMath"),
         "LoroBinding",
       ],
       resources: [.process("Resources"), .copy("Catalog")]
