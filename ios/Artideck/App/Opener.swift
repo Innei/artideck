@@ -16,6 +16,7 @@ final class Opener {
 
   func open(_ link: ArtifactLink, above origin: UIViewController? = nil) {
     current?.cancel()
+    if navigation.presentedViewController != nil { navigation.dismiss(animated: false) }
     base = origin.flatMap { origin in navigation.viewControllers.firstIndex(of: origin).map { Array(navigation.viewControllers[...$0]) } }
       ?? Array(navigation.viewControllers.prefix(1))
     showLoading(replacing: true)

@@ -29,7 +29,8 @@ final class ArtboardViewController: UIViewController {
     self.link = link
     self.follow = follow
     let contentBase = base.hasSuffix("/") ? base : base + "/"
-    store = ArtboardStore(link: link, payload: payload, contentBase: contentBase, client: AppSession.shared.client, page: ArtboardStore.firstPage(payload), otherTitle: String(localized: "artboard.other"))
+    let targetPage = link.target["board"].flatMap { payload.canvas.boards[$0]?.page } ?? link.target["page"].flatMap { page in payload.canvas.pages.contains { $0.id == page } ? page : nil }
+    store = ArtboardStore(link: link, payload: payload, contentBase: contentBase, client: AppSession.shared.client, page: targetPage ?? ArtboardStore.firstPage(payload), otherTitle: String(localized: "artboard.other"))
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -84,7 +85,8 @@ final class ArtboardViewController: UIViewController {
     bar.onTweaks = { [weak self] in self?.showTweaks() }
     bar.onOverview = { [weak self] in self?.showCanvas() }
     store.onChange = { [weak self] in self?.refresh() }
-    rebuild(focus: store.payload.canvas.focus)
+    current = link.target["board"]
+    rebuild(focus: link.target["group"] ?? store.payload.canvas.focus)
     startLive()
     Task { await store.load() }
   }
@@ -219,8 +221,7 @@ final class ArtboardViewController: UIViewController {
 
   private func configure(_ cell: BoardPageCell, _ page: PagerPage) {
     guard player == nil, let spec = store.payload.canvas.boards[page.board] else { return }
-    let letter = page.options > 1 ? "\(Character(UnicodeScalar(UInt8(64 + min(page.option, 26))))) · " : ""
-    let header = NSMutableAttributedString(string: letter + (spec.title ?? page.board))
+    let header = NSMutableAttributedString(string: page.header(title: spec.title ?? page.board))
     if store.model.payload.canvas.groups[page.question]?.recommend.contains(page.board) == true {
       header.append(NSAttributedString(string: "  " + String(localized: "artboard.recommended"), attributes: [
         .font: UIFont.scaled(12, .medium), .foregroundColor: Palette.accent,
@@ -235,6 +236,7 @@ final class ArtboardViewController: UIViewController {
       let view = media[page.board] ?? MediaBoardView()
       media[page.board] = view
       view.show(spec, url: url)
+      view.onZoom = { [weak self] zoomed in self?.pager.setPaging(!zoomed && self?.marking == nil) }
       cell.place(view)
       return
     }
@@ -288,14 +290,18 @@ final class ArtboardViewController: UIViewController {
   private func reject() {
     guard let current else { return }
     let alert = UIAlertController(title: String(localized: "artboard.reject.title"), message: nil, preferredStyle: .alert)
-    alert.addTextField { field in
-      field.placeholder = String(localized: "artboard.reject.placeholder")
-      field.accessibilityIdentifier = "artboard.reject.reason"
-    }
     let send = UIAlertAction(title: String(localized: "artboard.reject"), style: .destructive) { [weak self, weak alert] _ in
       let text = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       guard let self, !text.isEmpty, let op = self.store.model.verdict(.reject, at: current, text: text) else { return }
       Task { if await !self.store.send(op) { self.failed() } }
+    }
+    send.isEnabled = false
+    alert.addTextField { [weak send] field in
+      field.placeholder = String(localized: "artboard.reject.placeholder")
+      field.accessibilityIdentifier = "artboard.reject.reason"
+      field.addAction(UIAction { [weak send, weak field] _ in
+        send?.isEnabled = !(field?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      }, for: .editingChanged)
     }
     alert.addAction(UIAlertAction(title: String(localized: "artboard.cancel"), style: .cancel))
     alert.addAction(send)

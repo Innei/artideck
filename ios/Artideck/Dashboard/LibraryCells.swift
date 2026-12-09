@@ -49,6 +49,8 @@ final class LibraryRowCell: UICollectionViewCell {
       row.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
       row.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
       row.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+      row.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 10),
+      contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.height),
       separator.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 64),
       separator.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
       separator.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),

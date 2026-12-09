@@ -1,19 +1,23 @@
 import Foundation
 
 public struct ArtifactLink: Hashable, Sendable {
+  public static let targetKeys = ["block", "group", "board", "frame", "page", "slide"]
+
   public let id: String
   public let key: String?
+  public let target: [String: String]
 
-  public init(id: String, key: String? = nil) {
+  public init(id: String, key: String? = nil, target: [String: String] = [:]) {
     self.id = id
     self.key = key
+    self.target = target
   }
 
-  public init?(url: URL) {
+  public init?(url: URL, origin: URL = Cloud.origin) {
     guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
     let segments: [String]
     switch parts.scheme?.lowercased() {
-    case "https" where parts.host?.lowercased() == Cloud.host:
+    case origin.scheme?.lowercased() where parts.host?.lowercased() == origin.host()?.lowercased() && parts.port == origin.port:
       segments = parts.path.split(separator: "/").map(String.init)
     case "artideck":
       segments = ([parts.host ?? ""] + parts.path.split(separator: "/").map(String.init))
@@ -21,20 +25,25 @@ public struct ArtifactLink: Hashable, Sendable {
       return nil
     }
     guard segments.count == 2, segments[0] == "a", Self.isAddress(segments[1]) else { return nil }
-    let key = parts.queryItems?.first(where: { $0.name == "key" })?.value
-    self.init(id: segments[1], key: key?.isEmpty == false ? key : nil)
+    let items = parts.queryItems ?? []
+    let key = items.first(where: { $0.name == "key" })?.value
+    var target: [String: String] = [:]
+    for item in items where Self.targetKeys.contains(item.name) {
+      if let value = item.value, !value.isEmpty { target[item.name] = value }
+    }
+    self.init(id: segments[1], key: key?.isEmpty == false ? key : nil, target: target)
   }
 
-  public init?(text: String) {
+  public init?(text: String, origin: URL = Cloud.origin) {
     let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
     let range = NSRange(text.startIndex..., in: text)
-    let found = detector?.matches(in: text, range: range).compactMap { $0.url.flatMap(ArtifactLink.init(url:)) }
+    let found = detector?.matches(in: text, range: range).compactMap { $0.url.flatMap { ArtifactLink(url: $0, origin: origin) } }
     if let first = found?.first {
       self = first
       return
     }
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let url = URL(string: trimmed), let link = ArtifactLink(url: url) else { return nil }
+    guard let url = URL(string: trimmed), let link = ArtifactLink(url: url, origin: origin) else { return nil }
     self = link
   }
 

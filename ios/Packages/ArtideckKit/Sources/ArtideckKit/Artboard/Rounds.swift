@@ -36,6 +36,12 @@ public struct PagerPage: Equatable, Sendable {
   public var questionTitle: String
   public var questionTotal: Int
   public var round: String?
+
+  public func header(title: String) -> String {
+    guard options > 1 else { return title }
+    if title.wholeMatch(of: /[A-Z] · .*/) != nil { return title }
+    return "\(Character(UnicodeScalar(UInt8(64 + min(option, 26))))) · " + title
+  }
 }
 
 public enum ArtboardRounds {

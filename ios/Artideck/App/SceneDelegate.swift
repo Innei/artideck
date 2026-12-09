@@ -24,7 +24,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     window.makeKeyAndVisible()
     self.window = window
     let urls = connectionOptions.userActivities.compactMap(\.webpageURL) + connectionOptions.urlContexts.map(\.url)
-    if let link = urls.lazy.compactMap(ArtifactLink.init(url:)).first { opener.open(link) }
+    if let link = urls.lazy.compactMap { ArtifactLink(url: $0) }.first { opener.open(link) }
     #if DEBUG
     if let fixture = ProcessInfo.processInfo.environment["ARTIDECK_FIXTURE"] { opener.openFixture(at: fixture) }
     #endif

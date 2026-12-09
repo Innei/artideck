@@ -92,4 +92,14 @@ struct ArtboardRoundsTests {
     #expect(rounds.map(\.title) == ["其他"])
     #expect(rounds.first?.id == nil)
   }
+
+  @Test func anOptionHeaderLettersOnlyTitlesThatAreNotLetteredYet() {
+    func page(_ option: Int, of options: Int) -> PagerPage {
+      PagerPage(board: "b", option: option, options: options, question: "q", questionIndex: 1, questionTitle: "", questionTotal: 1, round: nil)
+    }
+    #expect(page(3, of: 3).header(title: "C · 直接展开 Archie 面板") == "C · 直接展开 Archie 面板")
+    #expect(page(2, of: 3).header(title: "一行 logo") == "B · 一行 logo")
+    #expect(page(1, of: 2).header(title: "A 方案") == "A · A 方案")
+    #expect(page(1, of: 1).header(title: "Only") == "Only")
+  }
 }

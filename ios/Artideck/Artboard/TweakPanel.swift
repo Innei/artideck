@@ -27,10 +27,17 @@ final class TweakPanel: UITableViewController {
 
   required init?(coder: NSCoder) { nil }
 
+  private static let fit = UISheetPresentationController.Detent.Identifier("artboard.tweaks.fit")
+  private var fittedHeight: CGFloat?
+
   static func present(_ panel: TweakPanel, from host: UIViewController) {
     let navigation = UINavigationController(rootViewController: panel)
     if let presentation = navigation.sheetPresentationController {
-      presentation.detents = [.medium(), .large()]
+      let fitted = UISheetPresentationController.Detent.custom(identifier: fit) { [weak panel] context in
+        min(panel?.fittedHeight ?? context.maximumDetentValue / 2, context.maximumDetentValue / 2)
+      }
+      presentation.detents = [fitted, .medium(), .large()]
+      presentation.selectedDetentIdentifier = fit
       presentation.largestUndimmedDetentIdentifier = .medium
       presentation.prefersGrabberVisible = true
       presentation.prefersScrollingExpandsWhenScrolledToEdge = false
@@ -51,6 +58,16 @@ final class TweakPanel: UITableViewController {
     navigationItem.rightBarButtonItem?.accessibilityIdentifier = "artboard.tweaks.close"
     tableView.accessibilityIdentifier = "artboard.tweaks"
     tableView.keyboardDismissMode = .interactive
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    let height = ceil(tableView.contentSize.height + tableView.adjustedContentInset.top)
+    guard tableView.contentSize.height > 0, height != fittedHeight else { return }
+    fittedHeight = height
+    navigationController?.sheetPresentationController?.animateChanges {
+      navigationController?.sheetPresentationController?.invalidateDetents()
+    }
   }
 
   override func numberOfSections(in tableView: UITableView) -> Int { sections.count }

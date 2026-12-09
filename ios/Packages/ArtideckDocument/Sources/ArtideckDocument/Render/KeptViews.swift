@@ -43,7 +43,10 @@ enum KeptViews {
   }
 
   static func size(_ node: KeptSnapshot, width: CGFloat, font: UIFont, state: BlockState?) -> CGSize {
-    guard node.block else { return InlineChipView.size(node, font: font) }
+    guard node.block else {
+      let chip = InlineChipView.size(node, font: font)
+      return CGSize(width: min(chip.width, floor(width)), height: chip.height)
+    }
     guard let type = blockView(for: node.type) else { return CGSize(width: width, height: 56) }
     return CGSize(width: width, height: ceil(type.height(node, width: width, state: state)))
   }

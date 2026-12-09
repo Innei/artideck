@@ -65,7 +65,7 @@ public struct LibraryLayout: Sendable {
   private static func link(in text: String) -> ArtifactLink? {
     if let link = ArtifactLink(text: text) { return link }
     guard text.lowercased().hasPrefix("\(Cloud.host)/") else { return nil }
-    return URL(string: "https://\(text)").flatMap(ArtifactLink.init(url:))
+    return URL(string: "https://\(text)").flatMap { ArtifactLink(url: $0) }
   }
 }
 

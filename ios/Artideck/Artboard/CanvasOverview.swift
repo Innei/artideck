@@ -187,6 +187,7 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
       if spec.isMedia {
         let view = media[id] ?? MediaBoardView()
         media[id] = view
+        view.zoomable = false
         view.show(spec, url: url)
         view.resume()
         placeholder.attach(view)

@@ -43,7 +43,7 @@ open class ListPlugin: Plugin {
         })
 
       try editor.registerCustomDrawing(customAttribute: .listItem, layer: .text, granularity: .contiguousParagraphs) {
-        attributeKey, attributeValue, textStorage, characterRange, expandedCharRange, glyphRange, rect, firstLineFragment in
+        [weak editor] attributeKey, attributeValue, textStorage, characterRange, expandedCharRange, glyphRange, rect, firstLineFragment in
 
         guard let attributeValue = attributeValue as? ListItemAttribute, let textStorage = textStorage as? TextStorage else {
           return
@@ -58,7 +58,9 @@ open class ListPlugin: Plugin {
 
         let isFirstLine = (glyphRange.location == 0)
 
-        var attributes = textStorage.attributes(at: characterRange.location, effectiveRange: nil)
+        var attributes = Self.markerAttributes(
+          from: textStorage.attributes(at: characterRange.location, effectiveRange: nil),
+          bodyFont: editor?.getTheme().root?[.font] as? UIFont)
 
         var spacingBefore = 0.0
         if let paragraphStyle = attributes[.paragraphStyle] as? NSParagraphStyle, let mutableParagraphStyle = paragraphStyle.mutableCopy() as? NSMutableParagraphStyle {
@@ -81,5 +83,14 @@ open class ListPlugin: Plugin {
   }
 
   public func tearDown() {
+  }
+
+  // The marker is drawn with the attributes of the item's first character; inline code or a link there would restyle the bullet.
+  static func markerAttributes(from first: [NSAttributedString.Key: Any], bodyFont: UIFont?) -> [NSAttributedString.Key: Any] {
+    var attributes = first
+    attributes.removeValue(forKey: .backgroundColor)
+    attributes.removeValue(forKey: .link)
+    if let bodyFont { attributes[.font] = bodyFont }
+    return attributes
   }
 }

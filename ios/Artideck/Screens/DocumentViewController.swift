@@ -229,7 +229,7 @@ enum ArtifactMeta {
 @MainActor
 enum ArtifactMenu {
   static func make(link: ArtifactLink) -> UIMenu {
-    UIMenu(children: [
+    UIMenu(options: .displayInline, children: [
       UIAction(title: String(localized: "access.openInSafari"), image: UIImage(systemName: "safari")) { _ in
         UIApplication.shared.open(link.webURL)
       },
