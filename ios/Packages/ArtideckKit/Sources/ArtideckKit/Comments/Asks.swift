@@ -89,7 +89,7 @@ public enum Asks {
     }
   }
 
-  static func samePicks(_ a: [String], _ b: [String]) -> Bool {
+  public static func samePicks(_ a: [String], _ b: [String]) -> Bool {
     a.count == b.count && a.allSatisfy(b.contains)
   }
 
@@ -267,26 +267,29 @@ public enum Asks {
     return drafts.allSatisfy { $0.id == approval.id || !unanswered($0) } ? approval : nil
   }
 
+  public static func ask(_ node: JSONValue, blockId: String) -> DocumentAsk? {
+    guard let id = node["askId"]?.string else { return nil }
+    let options = (node["options"]?.array ?? []).compactMap { option -> AskOption? in
+      guard let value = option["value"]?.string else { return nil }
+      let hint = option["hint"]?.string
+      return AskOption(value: value, label: option["label"]?.string ?? value, hint: hint?.isEmpty == false ? hint : nil)
+    }
+    let combine = node["combine"]?.array?.map { ($0.array ?? []).compactMap(\.string) }
+    return DocumentAsk(
+      id: id,
+      blockId: blockId,
+      recommend: node["recommend"]?.string.flatMap { $0.isEmpty ? nil : $0 },
+      placeholder: node["placeholder"]?.string.flatMap { $0.isEmpty ? nil : $0 },
+      combine: combine?.isEmpty == false ? combine : nil,
+      max: node["max"]?.number.map { Int($0) },
+      options: options
+    )
+  }
+
   public static func inDocument(_ state: JSONValue) -> [DocumentAsk] {
     var found: [DocumentAsk] = []
     func visit(_ node: JSONValue, _ blockId: String) {
-      if node["type"]?.string == "ask", let id = node["askId"]?.string {
-        let options = (node["options"]?.array ?? []).compactMap { option -> AskOption? in
-          guard let value = option["value"]?.string else { return nil }
-          let hint = option["hint"]?.string
-          return AskOption(value: value, label: option["label"]?.string ?? value, hint: hint?.isEmpty == false ? hint : nil)
-        }
-        let combine = node["combine"]?.array?.map { ($0.array ?? []).compactMap(\.string) }
-        found.append(DocumentAsk(
-          id: id,
-          blockId: blockId,
-          recommend: node["recommend"]?.string.flatMap { $0.isEmpty ? nil : $0 },
-          placeholder: node["placeholder"]?.string.flatMap { $0.isEmpty ? nil : $0 },
-          combine: combine?.isEmpty == false ? combine : nil,
-          max: node["max"]?.number.map { Int($0) },
-          options: options
-        ))
-      }
+      if node["type"]?.string == "ask", let ask = ask(node, blockId: blockId) { found.append(ask) }
       for child in node["children"]?.array ?? [] { visit(child, blockId) }
     }
     for block in state["root"]?["children"]?.array ?? [] {

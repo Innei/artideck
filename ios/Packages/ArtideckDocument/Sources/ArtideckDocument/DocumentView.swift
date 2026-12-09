@@ -13,6 +13,7 @@ public final class DocumentView: UIView {
   public var editor: Editor { lexicalView.editor }
   private var header: UIView?
   private var blocks: BlockState!
+  private var removeContentListener: (() -> Void)?
   private var lock: EditLock?
   private var beganEditing: NSObjectProtocol?
   let commentMenu = CommentMenu()
@@ -107,8 +108,34 @@ public final class DocumentView: UIView {
     }
   }
 
+  public var onContentChange: (() -> Void)? {
+    didSet {
+      removeContentListener?()
+      removeContentListener = onContentChange.map { change in
+        editor.registerUpdateListener { _, _, _ in DispatchQueue.main.async { change() } }
+      }
+    }
+  }
+
+  public func asks() -> [DocumentAsk] {
+    var found: [DocumentAsk] = []
+    try? editor.read {
+      func visit(_ node: Node, _ blockId: String) {
+        if let kept = node as? KeptNode, kept.type.rawValue == "ask",
+          let ask = Asks.ask(.object(kept.fields), blockId: blockId) {
+          found.append(ask)
+        }
+        (node as? ElementNode)?.getChildren().forEach { visit($0, blockId) }
+      }
+      for block in getRoot()?.getChildren() ?? [] {
+        visit(block, block.getStateString("blockId") ?? "")
+      }
+    }
+    return found
+  }
+
   public func showAsks(_ looks: [String: AskTagLook], presenter: AskPresenter?) {
-    guard let state = BlockState.of(editor) else { return }
+    let state: BlockState = blocks
     guard state.asks != looks || state.askPresenter !== presenter else { return }
     state.asks = looks
     state.askPresenter = presenter

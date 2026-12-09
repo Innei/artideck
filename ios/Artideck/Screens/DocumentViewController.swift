@@ -12,6 +12,7 @@ final class DocumentViewController: UIViewController {
   private lazy var commentsButton = CommentsBarButton { [weak self] in self?.openComments(nil) }
   private let follow: (URL, UIViewController) -> Void
   private var live: DocumentLive?
+  private lazy var asks = AskController(documentView: documentView, comments: comments)
 
   init(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
     self.artifact = artifact
@@ -53,6 +54,10 @@ final class DocumentViewController: UIViewController {
     documentView.enableComments(title: String(localized: "comments.action")) { [weak self] anchor in
       self?.openComments(.block(blockId: anchor.blockId, quote: anchor.quote))
     }
+    asks.host = self
+    asks.onComment = { [weak self] view in self?.openComments(.block(blockId: view.blockId, quote: "")) }
+    asks.onChange = { [weak self] in self?.showAskBar() }
+    documentView.onContentChange = { [weak self] in self?.asks.refresh() }
     Task {
       await comments.load()
       setNeedsUpdateProperties()
@@ -119,7 +124,11 @@ final class DocumentViewController: UIViewController {
   override func updateProperties() {
     super.updateProperties()
     commentsButton.show(count: comments.openCount)
+    _ = comments.page
+    asks.refresh()
   }
+
+  private func showAskBar() {}
 
   private func openComments(_ target: CommentsSheet.Target?) {
     let sheet = CommentsSheet(store: comments, target: target, summary: { [weak self] thread in
