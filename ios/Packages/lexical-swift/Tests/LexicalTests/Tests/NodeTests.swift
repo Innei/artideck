@@ -1363,6 +1363,45 @@ final class NodeTests: XCTestCase {
     }
   }
 
+  func testHighlightAndScriptsAreDrawn() throws {
+    try editor.update {
+      guard let editorState = getActiveEditorState(), let rootNode = editorState.getRootNode() else {
+        XCTFail("should have editor state")
+        return
+      }
+      let plain = TextNode(text: "x")
+      let marked = TextNode(text: "mark")
+      let superscript = TextNode(text: "2")
+      let subscript_ = TextNode(text: "2")
+      let paragraph = ParagraphNode()
+      try paragraph.append([plain, marked, superscript, subscript_])
+      try rootNode.append([paragraph])
+      var format = TextFormat()
+      format.highlight = true
+      try marked.setFormat(format: format)
+      format = TextFormat()
+      format.superScript = true
+      try superscript.setFormat(format: format)
+      format = TextFormat()
+      format.subScript = true
+      try subscript_.setFormat(format: format)
+
+      let theme = editor.getTheme()
+      let body = AttributeUtils.attributedStringStyles(from: plain, state: editorState, theme: theme)
+      let highlighted = AttributeUtils.attributedStringStyles(from: marked, state: editorState, theme: theme)
+      let raised = AttributeUtils.attributedStringStyles(from: superscript, state: editorState, theme: theme)
+      let lowered = AttributeUtils.attributedStringStyles(from: subscript_, state: editorState, theme: theme)
+      let size = try XCTUnwrap(body[.font] as? UIFont).pointSize
+
+      XCTAssertNotNil(highlighted[.backgroundColor])
+      XCTAssertNil(body[.backgroundColor])
+      XCTAssertLessThan(try XCTUnwrap(raised[.font] as? UIFont).pointSize, size)
+      XCTAssertGreaterThan(try XCTUnwrap(raised[.baselineOffset] as? CGFloat), 0)
+      XCTAssertLessThan(try XCTUnwrap(lowered[.font] as? UIFont).pointSize, size)
+      XCTAssertLessThan(try XCTUnwrap(lowered[.baselineOffset] as? CGFloat), 0)
+    }
+  }
+
   func testSetFormatAttributeCheck() throws {
     try editor.update {
       guard let editorState = getActiveEditorState() else {

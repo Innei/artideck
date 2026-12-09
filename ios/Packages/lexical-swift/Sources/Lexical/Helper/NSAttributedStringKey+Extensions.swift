@@ -12,6 +12,7 @@ extension NSAttributedString.Key {
   public static let fontSize: NSAttributedString.Key = .init(rawValue: "fontSize")
   public static let bold: NSAttributedString.Key = .init(rawValue: "bold")
   public static let italic: NSAttributedString.Key = .init(rawValue: "italic")
+  public static let scriptPosition: NSAttributedString.Key = .init(rawValue: "scriptPosition")
   // uppercase or lowercase
   public static let textTransform: NSAttributedString.Key = .init(rawValue: "textTransform")
   public static let paddingHead: NSAttributedString.Key = .init(rawValue: "paddingHead")

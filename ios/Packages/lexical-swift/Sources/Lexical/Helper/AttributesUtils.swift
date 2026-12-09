@@ -83,6 +83,12 @@ enum AttributeUtils {
     fontDescriptor = fontDescriptor.withSymbolicTraits(symbolicTraits) ?? fontDescriptor
     font = UIFont(descriptor: fontDescriptor, size: 0)
 
+    if let position = combinedAttributes[.scriptPosition] as? Int, position != 0 {
+      let size = font.pointSize
+      font = font.withSize(size * 0.75)
+      combinedAttributes[.baselineOffset] = position > 0 ? size * 0.35 : -size * 0.15
+    }
+
     combinedAttributes[.font] = font
 
     if let paragraphStyle = getParagraphStyle(attributes: combinedAttributes, indentSize: CGFloat(theme.indentSize)) {

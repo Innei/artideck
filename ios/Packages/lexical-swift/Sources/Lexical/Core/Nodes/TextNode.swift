@@ -9,6 +9,7 @@ import UIKit
 
 public enum TextNodeThemeSubtype {
   public static let code = "code"
+  public static let highlight = "highlight"
 }
 
 public struct SerializedTextFormat: OptionSet, Codable {
@@ -316,6 +317,18 @@ open class TextNode: Node {
 
     if format.strikethrough {
       attributeDictionary[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+    }
+
+    if format.highlight {
+      attributeDictionary[.backgroundColor] =
+        theme.getValue(.text, withSubtype: TextNodeThemeSubtype.highlight)?[.backgroundColor]
+        ?? UIColor.systemYellow.withAlphaComponent(0.3)
+    }
+
+    if format.superScript {
+      attributeDictionary[.scriptPosition] = 1
+    } else if format.subScript {
+      attributeDictionary[.scriptPosition] = -1
     }
 
     if format.code {
