@@ -142,18 +142,29 @@ public final class HorizontalRuleNode: DecoratorNode {
   }
 
   override public func createView() -> UIView {
-    let view = UIView()
-    let line = UIView()
-    line.backgroundColor = .separator
-    line.autoresizingMask = [.flexibleWidth, .flexibleTopMargin, .flexibleBottomMargin]
-    line.frame = CGRect(x: 0, y: 8, width: 1, height: 1)
-    view.addSubview(line)
-    return view
+    RuleView()
   }
 
   override public func decorate(view: UIView) {}
 
   override public func sizeForDecoratorView(textViewWidth: CGFloat, attributes: [NSAttributedString.Key: Any]) -> CGSize {
     CGSize(width: textViewWidth, height: 17)
+  }
+}
+
+private final class RuleView: UIView {
+  private let line = UIView()
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    line.backgroundColor = .separator
+    addSubview(line)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    line.frame = CGRect(x: 0, y: (bounds.height - 1) / 2, width: bounds.width, height: 1)
   }
 }
