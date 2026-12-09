@@ -15,38 +15,29 @@ enum LockBadge {
     view.addSubview(badge)
     let frame = (view as? UIScrollView)?.frameLayoutGuide
     NSLayoutConstraint.activate([
-      badge.topAnchor.constraint(equalTo: frame?.topAnchor ?? view.topAnchor, constant: 6),
-      badge.trailingAnchor.constraint(equalTo: frame?.trailingAnchor ?? view.trailingAnchor, constant: -6),
+      badge.topAnchor.constraint(equalTo: frame?.topAnchor ?? view.topAnchor, constant: 0),
+      badge.trailingAnchor.constraint(equalTo: frame?.trailingAnchor ?? view.trailingAnchor, constant: 0),
+      badge.widthAnchor.constraint(equalToConstant: 22),
+      badge.heightAnchor.constraint(equalToConstant: 22),
     ])
   }
 }
 
-final class LockBadgeView: UIView {
+final class LockBadgeView: UIButton {
   override init(frame: CGRect) {
     super.init(frame: frame)
-    backgroundColor = DocumentPalette.surface
-    layer.cornerRadius = 10
-    layer.cornerCurve = .continuous
-    let icon = UIImageView(image: UIImage(systemName: "lock", withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold)))
-    icon.tintColor = DocumentPalette.textSecondary
-    let label = UILabel()
-    label.text = String(localized: "document.locked", bundle: .module)
-    label.font = .scaled(12)
-    label.adjustsFontForContentSizeCategory = true
-    label.textColor = DocumentPalette.textSecondary
-    let row = UIStackView(arrangedSubviews: [icon, label])
-    row.spacing = 4
-    row.alignment = .center
-    row.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(row)
-    NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-      row.topAnchor.constraint(equalTo: topAnchor, constant: 3),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3),
-    ])
-    isAccessibilityElement = true
-    accessibilityLabel = label.text
+    let text = String(localized: "document.locked", bundle: .module)
+    var config = UIButton.Configuration.filled()
+    config.image = UIImage(systemName: "lock.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
+    config.baseBackgroundColor = DocumentPalette.surface
+    config.baseForegroundColor = DocumentPalette.textSecondary
+    config.cornerStyle = .capsule
+    config.contentInsets = .zero
+    configuration = config
+    menu = UIMenu(children: [UIAction(title: text, image: UIImage(systemName: "desktopcomputer"), attributes: .disabled) { _ in }])
+    showsMenuAsPrimaryAction = true
+    accessibilityLabel = text
+    accessibilityIdentifier = "document.locked"
   }
 
   required init?(coder: NSCoder) { nil }
