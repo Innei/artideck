@@ -47,7 +47,7 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\n' "$TEST_ROOT/hook-args" > "$TES
 chmod +x "$TEST_ROOT/bin/adeck-hook"
 printf '{"hook_event_name":"Stop"}' \
   | env -i PATH=/usr/bin:/bin HOME="$TEST_ROOT" RYUGI_HOOK_BIN="$TEST_ROOT/bin/adeck-hook" CLAUDE_PROJECT_DIR="$dir/packages/app" bash "$HOOK" stop > /dev/null || true
-if [ "$(cat "$TEST_ROOT/hook-args" 2> /dev/null)" = "$(printf 'flush\n%s' "$(cd "$dir" && pwd -P)")" ]; then pass "flushes the repository's server from a session in a subdirectory"; else fail "flushes the repository's server from a session in a subdirectory"; fi
+if [ "$(cat "$TEST_ROOT/hook-args" 2> /dev/null)" = "$(printf 'stop\n%s' "$(cd "$dir" && pwd -P)")" ]; then pass "flushes the repository's server from a session in a subdirectory"; else fail "flushes the repository's server from a session in a subdirectory"; fi
 
 dir="$TEST_ROOT/shared"
 mkdir -p "$dir/.ryugi/artifacts/.state"

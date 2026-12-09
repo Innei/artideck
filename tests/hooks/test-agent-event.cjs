@@ -70,10 +70,12 @@ async function hub(t, dir) {
   return seen;
 }
 
+const outsideRex = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('REX_')));
+
 function run(command, input, env = {}) {
   return new Promise((resolve) => {
     const child = spawn(command, {
-      env: { ...process.env, PLUGIN_ROOT: repo, CLAUDE_PLUGIN_ROOT: repo, ...env },
+      env: { ...outsideRex, PLUGIN_ROOT: repo, CLAUDE_PLUGIN_ROOT: repo, ...env },
       shell: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -269,9 +271,10 @@ test('the Claude Code Stop hook reports the end of the turn and still flushes', 
     { CLAUDE_PROJECT_DIR: dir },
   );
   assert.equal(result.code, 0);
-  await until(() => seen.length === 2);
-  assert.deepEqual(seen.map((r) => r.path).sort(), ['/api/agent/event', '/api/cloud/flush']);
+  await until(() => seen.length === 3);
+  assert.deepEqual(seen.map((r) => r.path).sort(), ['/api/agent/event', '/api/agent/turn-end', '/api/cloud/flush']);
   assert.equal(seen.find((r) => r.path === '/api/agent/event').body.event, 'Stop');
+  assert.deepEqual(seen.find((r) => r.path === '/api/agent/turn-end').body, { host: 'claude', session: 's1', stopHookActive: false });
 });
 
 test('the Codex Stop hook stays silent without a running server', async (t) => {
