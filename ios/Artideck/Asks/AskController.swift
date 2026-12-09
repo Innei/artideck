@@ -29,12 +29,19 @@ final class AskController: AskPresenter {
     let asks = documentView.asks()
     views = Asks.views(asks, threads: comments.page?.threads ?? []).filter { $0.state != .orphan }
     failed = failed.filter { id, _ in views.contains { $0.id == id } }
-    let looks = Dictionary(uniqueKeysWithValues: views.map { ($0.id, AskTagLook.make($0, failed: failed[$0.id] != nil)) })
+    let looks = Dictionary(uniqueKeysWithValues: views.map { view in
+      (view.id, AskTagLook.make(view, failed: failed[view.id] != nil, attempted: failed[view.id].flatMap(Self.attempted)))
+    })
     documentView.showAsks(looks, presenter: comments.page == nil ? nil : self)
     onChange?()
   }
 
   private func view(_ id: String) -> AskView? { views.first { $0.id == id } }
+
+  private static func attempted(_ post: CommentPost) -> String? {
+    if case .answer(_, _, _, let text) = post { return text }
+    return nil
+  }
 
   private func canAct(_ view: AskView) -> Bool {
     guard comments.canWrite else { return false }
@@ -44,7 +51,7 @@ final class AskController: AskPresenter {
 
   private func presentation(_ id: String) -> AskPresentation? {
     guard let view = view(id) else { return nil }
-    return AskPresentation.make(view, canAct: canAct(view), failed: failed[id] != nil)
+    return AskPresentation.make(view, canAct: canAct(view), failed: failed[id] != nil, picks: pending[id])
   }
 
   func askMenu(_ id: String) -> UIMenu? {
@@ -80,13 +87,12 @@ final class AskController: AskPresenter {
         self?.retry(view.id)
       })
     }
-    var actions: [UIAction] = []
-    actions = model.rows.map { row in
+    let actions = model.rows.map { row in
       let title = row.recommended ? String(localized: "ask.option.recommended \(row.label)") : row.label
       var attributes: UIMenuElement.Attributes = row.enabled ? [] : .disabled
       if model.keepsOpen, row.checkbox { attributes.insert(.keepsMenuPresented) }
       let action = UIAction(title: title, subtitle: row.hint, attributes: attributes, state: row.checked ? .on : .off) { [weak self] _ in
-        self?.pick(row.value, in: view, model: model, actions: actions)
+        self?.pick(row.value, in: view, keepsOpen: model.keepsOpen)
       }
       action.accessibilityIdentifier = "ask.option.\(row.value)"
       return action
@@ -113,20 +119,13 @@ final class AskController: AskPresenter {
     return UIMenu(title: question(view), children: sections)
   }
 
-  private func pick(_ value: String, in view: AskView, model: AskMenuModel, actions: [UIAction]) {
-    guard model.keepsOpen else {
+  private func pick(_ value: String, in view: AskView, keepsOpen: Bool) {
+    guard keepsOpen else {
       answer(view, choices: [value], text: view.text)
       return
     }
-    let picks = AskPresentation.picks(after: value, in: view, current: pending[view.id])
-    pending[view.id] = picks
-    let full = view.max.map { picks.count >= $0 } ?? false
-    for (row, action) in zip(model.rows, actions) {
-      let checked = picks.contains(row.value)
-      action.state = checked ? .on : .off
-      let adds = row.checkbox && !checked && Asks.nextPicks(picks, row.value, combine: view.combine).count > picks.count
-      if full && adds { action.attributes.insert(.disabled) } else { action.attributes.remove(.disabled) }
-    }
+    pending[view.id] = AskPresentation.picks(after: value, in: view, current: pending[view.id])
+    if let menu = askMenu(view.id) { documentView.updateVisibleAskMenu(view.id, menu) }
   }
 
   private func write(_ view: AskView, prefill: String?) {

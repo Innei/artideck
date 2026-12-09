@@ -27,6 +27,9 @@ final class AskSubmitBar: UIView {
     caption.textColor = Palette.text
     caption.lineBreakMode = .byTruncatingTail
     caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    caption.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    primary.setContentHuggingPriority(.required, for: .horizontal)
+    secondary.setContentHuggingPriority(.required, for: .horizontal)
     caption.accessibilityIdentifier = "ask.bar.caption"
     primary.accessibilityIdentifier = "ask.bar.primary"
     secondary.accessibilityIdentifier = "ask.bar.secondary"

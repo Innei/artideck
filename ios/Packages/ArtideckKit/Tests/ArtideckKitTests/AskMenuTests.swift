@@ -54,6 +54,13 @@ struct AskMenuTests {
     #expect(rows["none"]!.enabled && !rows["none"]!.checkbox)
   }
 
+  @Test func aMenuRebuiltFromPendingPicksShowsThemAndFreesTheCap() throws {
+    let view = Asks.views([combined], threads: [])[0]
+    guard case .menu(let model) = AskPresentation.make(view, canAct: true, failed: false, picks: ["email"]) else { Issue.record("no menu"); return }
+    let rows = Dictionary(uniqueKeysWithValues: model.rows.map { ($0.value, $0) })
+    #expect(rows["email"]!.checked && !rows["slack"]!.checked && rows["sms"]!.enabled)
+  }
+
   @Test func picksInAMenuToggleFromWhatIsShown() {
     let view = Asks.views([combined], threads: [])[0]
     #expect(AskPresentation.picks(after: "slack", in: view, current: nil) == ["email"])

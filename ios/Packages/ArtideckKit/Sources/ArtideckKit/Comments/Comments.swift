@@ -50,6 +50,7 @@ public struct CommentThread: Equatable, Sendable, Decodable {
   public var quote: String { anchor["quote"]?.string ?? "" }
   public var ask: String? { anchor["ask"]?.string }
   public var resolved: Bool { status == "resolved" }
+  public var isAskRecord: Bool { anchor["ask"] != nil || anchor["submit"] != nil }
   public var visibleMessages: [CommentMessage] { messages.filter { !$0.deleted } }
 }
 
@@ -62,6 +63,8 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
   private enum Keys: String, CodingKey {
     case threads, signedIn, canComment, canRemove
   }
+
+  public var comments: [CommentThread] { threads.filter { !$0.isAskRecord } }
 
   public func thread(addedSince known: Set<String>, on blockId: String) -> CommentThread? {
     threads.last { !known.contains($0.id) && $0.blockId == blockId }

@@ -134,6 +134,11 @@ public final class DocumentView: UIView {
     return found
   }
 
+  public func updateVisibleAskMenu(_ id: String, _ menu: UIMenu) {
+    guard let button = AskButton.showing, button.askId == id else { return }
+    button.contextMenuInteraction?.updateVisibleMenu { _ in menu }
+  }
+
   public func showAsks(_ looks: [String: AskTagLook], presenter: AskPresenter?) {
     let state: BlockState = blocks
     guard state.asks != looks || state.askPresenter !== presenter else { return }

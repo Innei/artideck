@@ -9,11 +9,11 @@ public struct AskTagLook: Equatable, Sendable {
   public let kind: Kind
   public let answer: String?
 
-  public static func make(_ view: AskView, failed: Bool) -> AskTagLook {
+  public static func make(_ view: AskView, failed: Bool, attempted: String? = nil) -> AskTagLook {
     let labels = view.choices.map { pick in view.options.first { $0.value == pick }?.label ?? pick }
     let picked = labels.isEmpty ? nil : labels.joined(separator: " + ")
     let answer = view.text ?? picked
-    if failed { return AskTagLook(kind: .failed, answer: answer) }
+    if failed { return AskTagLook(kind: .failed, answer: attempted ?? answer) }
     switch view.state {
     case .settled: return AskTagLook(kind: .settled, answer: answer)
     case .submitted: return AskTagLook(kind: .sent, answer: answer)
@@ -65,6 +65,7 @@ public protocol AskPresenter: AnyObject {
 }
 
 final class AskButton: UIButton {
+  static weak var showing: AskButton?
   var askId = ""
   weak var presenter: AskPresenter?
 
@@ -73,7 +74,7 @@ final class AskButton: UIButton {
     self.presenter = presenter
     let wantsMenu = presenter.askMenu(id) != nil
     showsMenuAsPrimaryAction = wantsMenu
-    menu = wantsMenu ? UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+    menu = wantsMenu ? UIMenu(title: presenter.askMenu(id)?.title ?? "", children: [UIDeferredMenuElement.uncached { [weak self] completion in
       guard let self, let menu = self.presenter?.askMenu(self.askId) else { return completion([]) }
       completion(menu.children)
     }]) : nil
@@ -85,8 +86,14 @@ final class AskButton: UIButton {
     presenter?.askTapped(askId, from: self)
   }
 
+  override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
+    super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+    Self.showing = self
+  }
+
   override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?) {
     super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+    if Self.showing === self { Self.showing = nil }
     let id = askId
     if let animator {
       animator.addCompletion { [weak self] in self?.presenter?.askMenuEnded(id) }

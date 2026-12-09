@@ -58,6 +58,11 @@ struct AskTagTests {
     #expect(tag.kind == .failed && tag.answer == "Slack" && tag.symbol == "exclamationmark.circle.fill")
   }
 
+  @Test func aFailedSendShowsTheAnswerThatDidNotGoThrough() {
+    let tag = AskTagLook.make(Asks.views([ask], threads: [])[0], failed: true, attempted: "Slack")
+    #expect(tag.kind == .failed && tag.answer == "Slack")
+  }
+
   @Test func theTagResizesWhenItsStateChanges() throws {
     let node = KeptSnapshot(key: "1", type: "ask", version: 1, fields: ["askId": "notify", "recommend": "email", "options": [
       ["value": "email", "label": "Email"], ["value": "slack", "label": "Slack"],

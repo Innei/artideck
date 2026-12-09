@@ -237,6 +237,18 @@ struct AskDocumentTests {
   }
 }
 
+struct AskRecordTests {
+  @Test func answersSubmitsAndNotesAreNotComments() {
+    let c = Clock()
+    let comment = c.record([:])
+    let answer = c.record(["ask": "more", "choice": .null, "answer": "x"])
+    let submit = c.submit(asks, [])
+    let page = CommentsPage(threads: [comment, answer, submit], signedIn: true, canComment: true, canRemove: true)
+    #expect(page.comments.map(\.id) == [comment.id])
+    #expect(answer.isAskRecord && submit.isAskRecord && !comment.isAskRecord)
+  }
+}
+
 struct AskBarStateTests {
   private let approval = DocumentAsk(id: "approve", blockId: "b9", options: [
     AskOption(value: "approve", label: "批准"), AskOption(value: "revise", label: "修改"),

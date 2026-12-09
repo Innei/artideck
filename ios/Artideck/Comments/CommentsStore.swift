@@ -21,7 +21,7 @@ final class CommentsStore {
   }
 
   var openCount: Int {
-    page?.threads.filter { !$0.resolved && !$0.visibleMessages.isEmpty }.count ?? 0
+    page?.comments.filter { !$0.resolved && !$0.visibleMessages.isEmpty }.count ?? 0
   }
 
   var canWrite: Bool { mode == .document && page?.canComment == true }

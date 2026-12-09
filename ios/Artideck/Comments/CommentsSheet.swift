@@ -94,7 +94,7 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
   }
 
   private func refresh() {
-    let order = (store.page?.threads ?? []).filter { !$0.visibleMessages.isEmpty }
+    let order = (store.page?.comments ?? []).filter { !$0.visibleMessages.isEmpty }
     threads = order.filter { !$0.resolved } + order.filter(\.resolved)
     let open = store.openCount
     navigationItem.subtitle = threads.isEmpty ? nil

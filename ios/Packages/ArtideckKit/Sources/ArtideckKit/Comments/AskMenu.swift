@@ -39,11 +39,11 @@ public enum AskPresentation: Equatable, Sendable {
     return combinable(view, value) ? Asks.nextPicks(base, value, combine: view.combine) : [value]
   }
 
-  public static func make(_ view: AskView, canAct: Bool, failed: Bool) -> AskPresentation? {
+  public static func make(_ view: AskView, canAct: Bool, failed: Bool, picks pending: [String]? = nil) -> AskPresentation? {
     guard canAct, view.state != .orphan else { return nil }
     let locked = view.state != .draft
     if !locked, !failed, view.options.isEmpty, view.note == nil { return .write(prefill: view.text) }
-    let picks = view.choices
+    let picks = pending ?? view.choices
     let full = view.max.map { picks.count >= $0 } ?? false
     let ordered = view.options.filter { view.recommended.contains($0.value) } + view.options.filter { !view.recommended.contains($0.value) }
     let rows = ordered.map { option -> AskMenuModel.Row in
