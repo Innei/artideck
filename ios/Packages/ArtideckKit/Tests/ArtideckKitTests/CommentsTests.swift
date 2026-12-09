@@ -101,4 +101,19 @@ struct CommentsTests {
     #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
     return try JSONDecoder().decode(JSONValue.self, from: try #require(request.httpBody))
   }
+
+  @Test func aNewCommentOnABlockIsFoundAmongTheReloadedThreads() throws {
+    let page = try JSONDecoder().decode(CommentsPage.self, from: Data("""
+      {"threads":[
+        {"id":"old","anchor":{"blockId":"b1","quote":""},"status":"open","statusAt":"2026-12-05T06:00:00.000Z",
+         "messages":[{"id":"m1","author":"human","text":"first","at":"2026-12-05T06:00:00.000Z"}]},
+        {"id":"other","anchor":{"blockId":"b9","quote":""},"status":"open","statusAt":"2026-12-05T06:02:00.000Z",
+         "messages":[{"id":"m2","author":"agent","text":"meanwhile","at":"2026-12-05T06:02:00.000Z"}]},
+        {"id":"mine","anchor":{"blockId":"b1","quote":"Goal"},"status":"open","statusAt":"2026-12-05T06:03:00.000Z",
+         "messages":[{"id":"m3","author":"human","text":"new","at":"2026-12-05T06:03:00.000Z"}]}
+      ],"signedIn":true,"canComment":true,"canRemove":false}
+      """.utf8))
+    #expect(page.thread(addedSince: ["old"], on: "b1")?.id == "mine")
+    #expect(page.thread(addedSince: ["old", "mine"], on: "b1") == nil)
+  }
 }

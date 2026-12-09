@@ -149,14 +149,25 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     case nil: return
     }
     composer.busy = true
+    let known = Set(store.page?.threads.map(\.id) ?? [])
     Task {
       let sent = await store.post(post)
       composer.busy = false
       guard sent else { return alert(String(localized: "comments.sendFailed")) }
       composer.reset()
-      if case .block = target { target = nil }
+      if case .block(let blockId, _) = target {
+        target = store.page?.thread(addedSince: known, on: blockId).map { .thread($0.id) }
+      }
       refresh()
+      reveal(target)
     }
+  }
+
+  private func reveal(_ target: Target?) {
+    guard case .thread(let id) = target, let section = threads.firstIndex(where: { $0.id == id }) else { return }
+    let rows = table.numberOfRows(inSection: section)
+    guard rows > 0 else { return }
+    table.scrollToRow(at: IndexPath(row: rows - 1, section: section), at: .bottom, animated: true)
   }
 
   private func signIn() {

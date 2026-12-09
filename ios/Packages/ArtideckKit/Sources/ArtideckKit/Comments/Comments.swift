@@ -63,6 +63,10 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
     case threads, signedIn, canComment, canRemove
   }
 
+  public func thread(addedSince known: Set<String>, on blockId: String) -> CommentThread? {
+    threads.last { !known.contains($0.id) && $0.blockId == blockId }
+  }
+
   public init(threads: [CommentThread], signedIn: Bool, canComment: Bool, canRemove: Bool) {
     self.threads = threads
     self.signedIn = signedIn
