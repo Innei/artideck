@@ -13,6 +13,7 @@ final class DocumentViewController: UIViewController {
   private let follow: (URL, UIViewController) -> Void
   private var live: DocumentLive?
   private lazy var asks = AskController(documentView: documentView, comments: comments)
+  private let askBar = AskSubmitBar()
 
   init(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
     self.artifact = artifact
@@ -53,6 +54,20 @@ final class DocumentViewController: UIViewController {
     toolbarItems = [outlineButton, .flexibleSpace(), commentsButton.item, share]
     documentView.enableComments(title: String(localized: "comments.action")) { [weak self] anchor in
       self?.openComments(.block(blockId: anchor.blockId, quote: anchor.quote))
+    }
+    askBar.isHidden = true
+    askBar.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(askBar)
+    NSLayoutConstraint.activate([
+      askBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+      askBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+      askBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+    ])
+    askBar.onSubmit = { [weak self] in self?.asks.submit() }
+    askBar.onWithdraw = { [weak self] in self?.asks.withdraw() }
+    askBar.onDecide = { [weak self] choice in
+      guard let self, case .approval(let id) = asks.barState else { return }
+      asks.decide(id, choice: choice)
     }
     asks.host = self
     asks.onComment = { [weak self] view in self?.openComments(.block(blockId: view.blockId, quote: "")) }
@@ -128,7 +143,23 @@ final class DocumentViewController: UIViewController {
     asks.refresh()
   }
 
-  private func showAskBar() {}
+  private func showAskBar() {
+    let state = asks.barState
+    if let state { askBar.show(state, busy: asks.busy, failed: asks.barFailed) }
+    let hidden = state == nil
+    guard askBar.isHidden != hidden else { return }
+    if !hidden {
+      askBar.isHidden = false
+      askBar.alpha = 0
+      askBar.transform = CGAffineTransform(translationX: 0, y: 16)
+    }
+    UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+      self.askBar.alpha = hidden ? 0 : 1
+      self.askBar.transform = hidden ? CGAffineTransform(translationX: 0, y: 16) : .identity
+    } completion: { _ in
+      if hidden { self.askBar.isHidden = true }
+    }
+  }
 
   private func openComments(_ target: CommentsSheet.Target?) {
     let sheet = CommentsSheet(store: comments, target: target, summary: { [weak self] thread in
