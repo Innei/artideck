@@ -151,6 +151,8 @@ public final class HorizontalRuleNode: DecoratorNode {
     return view
   }
 
+  override public func decorate(view: UIView) {}
+
   override public func sizeForDecoratorView(textViewWidth: CGFloat, attributes: [NSAttributedString.Key: Any]) -> CGSize {
     CGSize(width: textViewWidth, height: 17)
   }
