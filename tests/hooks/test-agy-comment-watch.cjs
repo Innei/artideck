@@ -14,7 +14,10 @@ const { stopWorkers } = require('./workers.cjs');
 const cacheHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-agy-cache-'));
 process.env.XDG_CACHE_HOME = cacheHome;
 after(() => fs.rmSync(cacheHome, { recursive: true, force: true }));
-require('./fake-artifacts-release.cjs').seedFakeRelease(cacheHome);
+const release = require('./fake-artifacts-release.cjs');
+
+release.seedFakeRelease(cacheHome);
+process.env.RYUGI_PLUGIN_ROOT = release.launcherRoot(cacheHome);
 
 const { hookBin } = require('./hook-bin.cjs');
 
@@ -79,12 +82,13 @@ async function lsServer(t, options = {}) {
   };
 }
 
-function fixture(t, ls) {
+function fixture(t, ls, { store = true } = {}) {
   const hub = fakeHub(t);
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-agy-watch-')));
   const project = path.join(root, 'project');
   const data = path.join(root, 'plugin-data');
   fs.mkdirSync(path.join(project, '.git'), { recursive: true });
+  if (store) fs.mkdirSync(path.join(project, '.artideck', 'artifacts'), { recursive: true });
   fs.mkdirSync(data, { recursive: true });
   const env = {
     ...process.env,
@@ -174,7 +178,8 @@ function fixture(t, ls) {
     });
     assert.equal(res.status, 0, res.stderr);
   };
-  return { connected, data, env, hub, project, push, retract, startWatch, stopWatch };
+  const worker = path.join(data, 'agy-comment-watch', 'workers', `${SESSION}.json`);
+  return { connected, data, env, hub, project, push, retract, startWatch, stopWatch, worker };
 }
 
 test('agy-comment-watch delivers hub events via SendAgentMessage, acknowledges them and deduplicates workers', async (t) => {
@@ -312,4 +317,40 @@ test('agy-comment-watch exits and releases its worker once its language server s
   await ls.close();
   assert.equal(await exited, 0);
   assert.equal(fs.existsSync(worker), false);
+});
+
+test('a watcher started in a directory without an Artideck store exits at once and claims nothing', async (t) => {
+  const ls = await lsServer(t);
+  const f = fixture(t, ls, { store: false });
+  const child = f.startWatch();
+  const code = await new Promise((resolve) => child.on('exit', resolve));
+  assert.equal(code, 0);
+  assert.equal(fs.existsSync(f.worker), false);
+  assert.deepEqual(f.hub.hellos(), []);
+  assert.equal(spawnSync(hook, ['agy-ensure', f.project], { env: f.env }).status, 3);
+});
+
+test('a watcher left idle for a day without a prompt or a delivery exits and releases its worker', { timeout: 20000 }, async (t) => {
+  const ls = await lsServer(t);
+  const f = fixture(t, ls);
+  const child = f.startWatch();
+  const exited = new Promise((resolve) => child.on('exit', resolve));
+  await f.connected();
+  const dayAgo = new Date(Date.now() - 25 * 3600 * 1000);
+  fs.utimesSync(f.worker, dayAgo, dayAgo);
+  assert.equal(await exited, 0);
+  assert.equal(fs.existsSync(f.worker), false);
+});
+
+test('a later prompt in the same conversation marks the running watcher as active', async (t) => {
+  const ls = await lsServer(t);
+  const f = fixture(t, ls);
+  f.startWatch();
+  await f.connected();
+  const dayAgo = new Date(Date.now() - 25 * 3600 * 1000);
+  fs.utimesSync(f.worker, dayAgo, dayAgo);
+  const duplicate = f.startWatch();
+  assert.equal(await new Promise((resolve) => duplicate.on('exit', resolve)), 0);
+  assert.ok(Date.now() - fs.statSync(f.worker).mtimeMs < 60_000);
+  f.stopWatch();
 });

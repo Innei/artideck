@@ -53,6 +53,23 @@ fn context(input: &Value) -> Option<Ctx> {
 // address, so a watcher whose server stopped listening can never deliver again.
 const PROBE_EVERY: Duration = Duration::from_secs(2);
 const PROBE_MISSES: u32 = 2;
+// Antigravity has no session-end hook and its language server outlives conversations, so a watcher
+// ends after a day in which its worker file was not touched by a prompt in its conversation or a delivery.
+const IDLE_LIMIT: Duration = Duration::from_secs(24 * 3600);
+
+fn idle(file: &Path) -> bool {
+    std::fs::metadata(file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age >= IDLE_LIMIT)
+}
+
+fn touch(file: &Path) {
+    if let Ok(f) = std::fs::File::options().append(true).open(file) {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+}
 
 struct RpcError {
     status: Option<u16>,
@@ -112,7 +129,7 @@ fn deliver(ctx: &Ctx, event: &Value) -> Result<(String, String), String> {
 }
 
 fn watch(ctx: Ctx) {
-    if ctx.ls_address.is_empty() {
+    if ctx.ls_address.is_empty() || !crate::paths::has_store(&ctx.project) {
         return;
     }
     let mut base = Map::new();
@@ -123,6 +140,7 @@ fn watch(ctx: Ctx) {
     let Some(state) = crate::worker::claim(&ctx.file, base, |previous| {
         previous["lsAddress"].as_str().is_some_and(|p| !p.is_empty() && p != ls)
     }) else {
+        touch(&ctx.file);
         return;
     };
     let state = Value::Object(state);
@@ -166,13 +184,13 @@ fn watch(ctx: Ctx) {
         move || stop()
     });
     if let Ok((host, port)) = ls_endpoint(&ctx) {
-        let stop = stop.clone();
+        let (stop, file) = (stop.clone(), ctx.file.clone());
         std::thread::spawn(move || {
             let mut misses = 0;
             loop {
                 std::thread::sleep(PROBE_EVERY);
                 misses = if listening(&host, port) { 0 } else { misses + 1 };
-                if misses >= PROBE_MISSES {
+                if misses >= PROBE_MISSES || idle(&file) {
                     stop();
                 }
             }
@@ -182,7 +200,7 @@ fn watch(ctx: Ctx) {
     let (channel, thread) = open(Options::new(ctx.project.clone(), "antigravity", &ctx.session, &crate::subs::agent_of("antigravity")), move |_, signal| match signal {
         Signal::Event(event, id) => pusher.push(event, id),
         Signal::Retract(message) => pusher.retract(&message),
-        Signal::Replaced => stop(),
+        Signal::Replaced | Signal::Waiting("not-a-ryugi-project") => stop(),
         Signal::Waiting(_) => {}
     });
     *slot.lock().unwrap() = Some(channel);
@@ -212,6 +230,9 @@ pub fn ensure(args: &[String]) -> bool {
     }
     let start = args.first().filter(|a| !a.is_empty()).map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     let Some(root) = crate::paths::project_root(&start) else { return false };
+    if !crate::paths::has_store(&root) {
+        return false;
+    }
     let existing = read_json(&worker_file(&root, &session));
     let healthy = existing.as_ref().is_some_and(|w| {
         w["pid"].as_i64().is_some_and(crate::sys::alive) && w["lsAddress"].as_str() == Some(ls.as_str())

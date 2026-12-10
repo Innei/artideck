@@ -99,7 +99,8 @@ if { [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] || [ "$is_antigravity" -eq 1 ]; } && [ -z 
   RYUGI_ARTIFACTS_OWNER="$PPID" RYUGI_PLUGIN_ROOT="$PLUGIN_ROOT" "$hook_bin" start "$project_dir" < /dev/null > /dev/null 2>&1 &
 fi
 
-if [ "$is_antigravity" -eq 1 ] && [ -n "${ANTIGRAVITY_LS_ADDRESS:-}" ] && [ -n "$hook_bin" ]; then
+if [ "$is_antigravity" -eq 1 ] && [ -n "${ANTIGRAVITY_LS_ADDRESS:-}" ] && [ -n "$project_dir" ] \
+  && [ -d "$(ryugi_store "$project_dir")/artifacts" ] && [ -n "$hook_bin" ]; then
   printf '%s' "$stdin_payload" | RYUGI_PLUGIN_ROOT="$PLUGIN_ROOT" "$hook_bin" detach watch antigravity > /dev/null 2>&1 || true
 fi
 

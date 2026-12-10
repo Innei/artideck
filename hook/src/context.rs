@@ -574,7 +574,7 @@ pub fn run(args: &[String]) {
     } else {
         env("ANTIGRAVITY_CONVERSATION_ID").or_else(|| env("CLAUDE_CODE_SESSION_ID"))
     };
-    if agy && env("ANTIGRAVITY_LS_ADDRESS").is_some() {
+    if agy && env("ANTIGRAVITY_LS_ADDRESS").is_some() && crate::paths::has_store(&project) {
         if let Some(id) = session_id.as_deref().filter(|s| is_uuid(s)) {
             spawn_antigravity_watch(&project_text, id);
         }

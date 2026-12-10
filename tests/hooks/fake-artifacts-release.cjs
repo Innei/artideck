@@ -34,4 +34,15 @@ function seedFakeRelease(cacheHome) {
   );
 }
 
-module.exports = { seedFakeRelease };
+// The checkout's own skills/artifacts/app/cli.cjs (a gitignored synced build) wins over the seeded
+// release, so watchers get a launcher copy that has none.
+function launcherRoot(dir) {
+  const source = path.join(__dirname, '../../skills/artifacts/app');
+  const app = path.join(dir, 'plugin', 'skills', 'artifacts', 'app');
+  fs.mkdirSync(app, { recursive: true });
+  for (const name of ['ryugi.cjs', 'output-bootstrap.cjs', 'hook-bin.sh'])
+    fs.copyFileSync(path.join(source, name), path.join(app, name));
+  return path.join(dir, 'plugin');
+}
+
+module.exports = { launcherRoot, seedFakeRelease };
