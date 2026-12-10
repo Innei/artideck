@@ -782,57 +782,6 @@ const isDir = (file) => {
 const readableStoreOf = (base) => !isDir(storeOf(base)) && isDir(legacyStoreOf(base)) ? legacyStoreOf(base) : storeOf(base);
 const readableRootOf = (project) => node_path.default.join(readableStoreOf(project), "artifacts");
 const hasStore = (dir) => isDir(node_path.default.join(storeOf(dir), "artifacts")) || isDir(node_path.default.join(legacyStoreOf(dir), "artifacts"));
-// src/core/cli/kit/paths.ts
-var CliError = class extends Error {
-	fields;
-	code;
-	constructor(message, fields = {}, code = 1) {
-		super(message);
-		this.fields = fields;
-		this.code = code;
-	}
-};
-function projectRoot(dir) {
-	let home = "";
-	try {
-		home = node_fs.default.realpathSync(node_os.default.homedir());
-	} catch {}
-	const chain = [];
-	for (let current = dir;; current = node_path.default.dirname(current)) {
-		chain.push(current);
-		if (node_fs.default.existsSync(node_path.default.join(current, ".git")) && (current !== home || dir === home)) break;
-		if (node_path.default.dirname(current) === current) return dir;
-	}
-	return chain.find((candidate) => hasStore(candidate)) ?? chain.at(-1);
-}
-const realProject = (dir) => process.platform === "win32" ? node_fs.default.realpathSync.native(dir) : node_fs.default.realpathSync(dir);
-function projectPaths(dir) {
-	let project;
-	try {
-		project = realProject(node_path.default.resolve(dir));
-		if (!node_fs.default.statSync(project).isDirectory()) throw new Error("Not a directory");
-	} catch {
-		throw new CliError(`Project directory not found: ${dir}`);
-	}
-	project = projectRoot(project);
-	const root = readableRootOf(project);
-	const state = node_path.default.join(root, ".state");
-	return {
-		project,
-		root,
-		state,
-		pid: node_path.default.join(state, "server.pid"),
-		log: node_path.default.join(state, "server.log"),
-		serverId: node_path.default.join(state, "server-instance-id"),
-		info: node_path.default.join(state, "server-info"),
-		version: node_path.default.join(state, "server-version"),
-		owners: node_path.default.join(state, "owners"),
-		stopped: node_path.default.join(state, "server-stopped"),
-		lock: node_path.default.join(state, "start.lock")
-	};
-}
-new RegExp(`^(${ARTIFACT_TYPES.join("|")})/[a-z0-9][a-z0-9-]*$`);
-`${ARTIFACT_TYPES.slice(0, -1).join(", ")}${ARTIFACT_TYPES.at(-1)}`;
 // src/core/cli/output/normalize.ts
 var OutputError = class extends Error {
 	error;
@@ -919,6 +868,57 @@ function normalize(command, result, options, policy) {
 		} } : {}
 	};
 }
+// src/core/cli/kit/paths.ts
+var CliError = class extends Error {
+	fields;
+	code;
+	constructor(message, fields = {}, code = 1) {
+		super(message);
+		this.fields = fields;
+		this.code = code;
+	}
+};
+function projectRoot(dir) {
+	let home = "";
+	try {
+		home = node_fs.default.realpathSync(node_os.default.homedir());
+	} catch {}
+	const chain = [];
+	for (let current = dir;; current = node_path.default.dirname(current)) {
+		chain.push(current);
+		if (node_fs.default.existsSync(node_path.default.join(current, ".git")) && (current !== home || dir === home)) break;
+		if (node_path.default.dirname(current) === current) return dir;
+	}
+	return chain.find((candidate) => hasStore(candidate)) ?? chain.at(-1);
+}
+const realProject = (dir) => process.platform === "win32" ? node_fs.default.realpathSync.native(dir) : node_fs.default.realpathSync(dir);
+function projectPaths(dir) {
+	let project;
+	try {
+		project = realProject(node_path.default.resolve(dir));
+		if (!node_fs.default.statSync(project).isDirectory()) throw new Error("Not a directory");
+	} catch {
+		throw new CliError(`Project directory not found: ${dir}`);
+	}
+	project = projectRoot(project);
+	const root = readableRootOf(project);
+	const state = node_path.default.join(root, ".state");
+	return {
+		project,
+		root,
+		state,
+		pid: node_path.default.join(state, "server.pid"),
+		log: node_path.default.join(state, "server.log"),
+		serverId: node_path.default.join(state, "server-instance-id"),
+		info: node_path.default.join(state, "server-info"),
+		version: node_path.default.join(state, "server-version"),
+		owners: node_path.default.join(state, "owners"),
+		stopped: node_path.default.join(state, "server-stopped"),
+		lock: node_path.default.join(state, "start.lock")
+	};
+}
+new RegExp(`^(${ARTIFACT_TYPES.join("|")})/[a-z0-9][a-z0-9-]*$`);
+`${ARTIFACT_TYPES.slice(0, -1).join(", ")}${ARTIFACT_TYPES.at(-1)}`;
 // src/core/cli/output/planning.ts
 function scanOptions(argv, optionSpecs) {
 	const values = {};
@@ -1056,6 +1056,45 @@ function result(data, completion = { kind: "succeeded" }, extra = {}) {
 		actions: [],
 		...extra
 	};
+}
+// src/core/cli/output/diagnostic-groups.ts
+const SUBJECT = /"([^"]*)"/;
+function split(message) {
+	const match = SUBJECT.exec(message);
+	if (!match) return { key: message };
+	const before = message.slice(0, match.index);
+	const after = message.slice(match.index + match[0].length);
+	const colon = after.search(/:\s/);
+	const rest = colon < 0 ? after : after.slice(0, colon);
+	return {
+		key: `${before}"\u0000"${after}`,
+		subject: match[1],
+		head: `${before}${rest}`.replaceAll(/\s+/g, " ").trim(),
+		hint: colon < 0 ? void 0 : after.slice(colon + 1).trim()
+	};
+}
+function groupDiagnostics(items) {
+	const groups = /* @__PURE__ */ new Map();
+	for (const item of items) {
+		const parts = split(item.message);
+		const key = JSON.stringify([
+			item.severity ?? "",
+			item.code,
+			item.location ?? "",
+			parts.key
+		]);
+		const group = groups.get(key);
+		if (group) {
+			group.items.push(item);
+			if (parts.subject !== void 0) group.subjects.push(parts.subject);
+		} else groups.set(key, {
+			items: [item],
+			subjects: parts.subject === void 0 ? [] : [parts.subject],
+			head: parts.head,
+			hint: parts.hint
+		});
+	}
+	return [...groups.values()];
 }
 // src/core/cli/output/text.ts
 const graphemes = new Intl.Segmenter(void 0, { granularity: "grapheme" });
@@ -1325,12 +1364,25 @@ function renderText(view, wire, options, collection, requiredFields = [], code =
 			}
 			pageLine(section.page, section.key, section.metadata);
 		} else if (section.kind === "diagnostics") {
-			const limit = options.detail ? section.items.length : section.preview ?? 3;
-			for (const item of section.items.slice(0, limit)) lines.push(`  ${item.location ? `${clean(item.location)}  ` : ""}${item.severity === "error" ? "Error " : ""}${clean(item.code)}: ${value(item.message, `data.${section.key}`)}`);
-			if (limit < section.items.length) omissions.push({
-				path: `data.${section.key}`,
+			const groups = groupDiagnostics(section.items);
+			const limit = options.detail ? groups.length : section.preview ?? 3;
+			const path = `data.${section.key}`;
+			for (const group of groups.slice(0, limit)) {
+				const [item] = group.items;
+				const prefix = `  ${item.location ? `${clean(item.location)}  ` : ""}${item.severity === "error" ? "Error " : ""}${clean(item.code)}`;
+				if (group.items.length === 1) {
+					lines.push(`${prefix}: ${value(item.message, path)}`);
+					continue;
+				}
+				const subjects = group.subjects.length ? `: ${value(group.subjects.join(", "), path)}` : "";
+				lines.push(`${prefix} ×${group.items.length}: ${value(group.head ?? item.message, path)}${subjects}`);
+				if (group.hint) append(value(group.hint, path), 4, 4);
+			}
+			const shown = groups.slice(0, limit).reduce((sum, group) => sum + group.items.length, 0);
+			if (shown < section.items.length) omissions.push({
+				path,
 				reason: "preview",
-				count: section.items.length - limit
+				count: section.items.length - shown
 			});
 		} else {
 			title(named, section.summary === view.summary ? void 0 : section.summary);

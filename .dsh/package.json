@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-adeck",
-  "version": "1.143.0",
+  "version": "1.144.0",
   "description": "Artideck skills and interactive artifacts integration for DeepSeek Harness (DSH).",
   "keywords": [
     "deepseek-harness",
