@@ -558,6 +558,12 @@ function applyThreadOp(file, op, now, newId, who) {
 		case "send": return sendDrafts(file, now);
 		case "reply": return updateThread(file, op.threadId, (t) => ({
 			...t,
+			...t.status === "resolved" && !op.draft ? {
+				status: "open",
+				statusAt: now,
+				statusBy: "human",
+				statusName: who?.name
+			} : {},
 			messages: [...t.messages, {
 				id: newId(),
 				author: "human",
