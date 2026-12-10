@@ -11,7 +11,10 @@ const { after, test } = require('node:test');
 const cacheHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-codex-cache-'));
 process.env.XDG_CACHE_HOME = cacheHome;
 after(() => fs.rmSync(cacheHome, { recursive: true, force: true }));
-require('./fake-artifacts-release.cjs').seedFakeRelease(cacheHome);
+const release = require('./fake-artifacts-release.cjs');
+
+release.seedFakeRelease(cacheHome);
+process.env.RYUGI_PLUGIN_ROOT = release.launcherRoot(cacheHome);
 const { setTimeout: delay } = require('node:timers/promises');
 const { fakeHub } = require('./fake-hub.cjs');
 

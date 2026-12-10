@@ -14,7 +14,10 @@ const { stopWorkers } = require('./workers.cjs');
 const cacheHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-cmd-cache-'));
 process.env.XDG_CACHE_HOME = cacheHome;
 after(() => fs.rmSync(cacheHome, { recursive: true, force: true }));
-require('./fake-artifacts-release.cjs').seedFakeRelease(cacheHome);
+const release = require('./fake-artifacts-release.cjs');
+
+release.seedFakeRelease(cacheHome);
+process.env.RYUGI_PLUGIN_ROOT = release.launcherRoot(cacheHome);
 
 const repo = path.resolve(__dirname, '../..');
 const appDir = path.join(repo, 'skills/artifacts/app');
