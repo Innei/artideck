@@ -19,7 +19,7 @@ Before you read project files or write code for a task, load the skill for its s
 
 Plain questions and read-only checks need no skill. Your human partner's instructions override skills. A project's own skill for a step (its design system, checking the running app, shipping) does that step.
 
-**Reading a design document.** A document artifact you are not editing is read with `adeck get --artifact document/<id> --project-dir <root>` (the adeck:artifacts launcher): it prints the heading outline with each section's size, and `--detail` prints the whole text as markdown. Read or cat `doc.xml` only to edit it. A spec with a `.tldr.md` beside it is read from the `.tldr.md` first.
+**Reading a design document.** A document artifact you are not editing is read with `adeck get --artifact document/<id> --project-dir <root>` (the adeck:artifacts launcher): it prints the heading outline with each section's size, and `--detail` prints the whole text as markdown. Read or cat `doc.xml` only to edit it. A spec with a `.tldr.md` beside it is read from the `.tldr.md` first. An artifact whose id or project you don't know, on this machine or in Cloud, is found with `adeck search <words>` before you list directories.
 
 **A change of output format re-opens the contract.** When the deliverable changes (document → html, code → spec), re-read the skill's docs before writing; "already read once" does not carry over.
 
