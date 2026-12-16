@@ -385,3 +385,12 @@ Start a fresh OMP session after installing or updating. The package declares `"o
 ## Writing a new integration
 
 See [porting-to-a-new-harness.md](porting-to-a-new-harness.md).
+
+## Optional: SSO in front of the web app
+
+To require an identity-provider login before opening the web app through a proxy,
+run the standalone, provider-pluggable SSO proxy in [`sso/`](../sso/README.md). It
+ships a Feishu plugin, can start a hub on an internal loopback port for local
+testing, and does not change the hub, the viewer or any agent integration. The
+local launcher deliberately leaves direct loopback hub access available;
+mandatory-SSO deployments must make the hub reachable only by the proxy.
