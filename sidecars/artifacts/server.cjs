@@ -12,7 +12,7 @@ const ARTIFACT = /^(?:document|artboard|whiteboard|slides|storyboard|report)\/[a
 const ARTIFACT_ID = /^[\w-]{8,64}$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const PLUGIN_ORIGIN = /^plugin:\/\/[a-z0-9._-]+$/;
-const FRAME_ANCESTORS = 'frame-ancestors plugin: http://127.0.0.1:* http://localhost:*';
+const FRAME_ANCESTORS = 'frame-ancestors plugin: http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*';
 const HOP_BY_HOP_HEADERS = [
   'connection',
   'keep-alive',
