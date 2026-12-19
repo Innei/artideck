@@ -40,7 +40,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: echo "version=${INPUT_VERSION:-$(jq -r '.version' packages/artifacts/package.json)}" >> "$GITHUB_OUTPUT"
 
-  # Built from the commit main is on now, while the release job spends its half hour on the ryugi-cloud tests.
+  # Built from the commit main is on now, while the release job runs the ryugi-cloud tests.
   hook:
     needs: version
     uses: ./.github/workflows/hook.yml
@@ -152,13 +152,19 @@ jobs:
       - name: Test
         if: steps.release.outputs.publish == 'true'
         working-directory: ryugi-cloud
-        # The artifacts suite takes over 15 minutes on hosted runners.
+        # Only the core regression set (packages/artifacts/test/regression-suite.ts); the full suite
+        # takes over 15 minutes on hosted runners and runs locally and in ryugi-cloud's manual Artifacts workflow.
+        # Tags cut before the set existed have no test:regression and still run the full suite.
         timeout-minutes: 35
         env:
           RYUGI_PLUGIN_DIR: ${{ github.workspace }}/ryugi-plugin
         run: |
           pnpm --dir packages/shared test
-          pnpm --dir packages/artifacts test
+          if jq -e '.scripts["test:regression"]' packages/artifacts/package.json > /dev/null; then
+            pnpm --dir packages/artifacts test:regression
+          else
+            pnpm --dir packages/artifacts test
+          fi
 
       - name: Catch the plugin checkout up with main, which can move during the tests
         working-directory: ryugi
