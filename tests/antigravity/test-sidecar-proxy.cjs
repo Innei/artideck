@@ -253,7 +253,7 @@ function testIsAllowedOrigin() {
   }
 }
 
-const EXPECTED_FRAME_ANCESTORS = 'frame-ancestors plugin: http://127.0.0.1:* http://localhost:*';
+const EXPECTED_FRAME_ANCESTORS = 'frame-ancestors plugin: http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*';
 
 function testRewriteCsp() {
   assert.equal(
@@ -261,13 +261,19 @@ function testRewriteCsp() {
       "default-src 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; base-uri 'self'",
     ),
     `default-src 'self'; ${EXPECTED_FRAME_ANCESTORS}; script-src 'self' 'unsafe-inline'; base-uri 'self'`,
-    'rewriteCsp must narrow frame-ancestors to plugin and loopback origins while preserving all other directives',
+    'rewriteCsp must narrow frame-ancestors to plugin and HTTP/HTTPS loopback origins while preserving all other directives',
   );
 
   assert.equal(
     rewriteCsp("FRAME-ANCESTORS 'self' https://example.com; connect-src 'self' ws:"),
     `${EXPECTED_FRAME_ANCESTORS}; connect-src 'self' ws:`,
-    'rewriteCsp must match frame-ancestors case-insensitively',
+    'rewriteCsp must match frame-ancestors case-insensitively and strip external origins',
+  );
+
+  assert.equal(
+    rewriteCsp("frame-ancestors 'none'; frame-ancestors https://evil.example"),
+    EXPECTED_FRAME_ANCESTORS,
+    'rewriteCsp must deduplicate multiple frame-ancestors directives and never leak external origins',
   );
 
   assert.equal(
