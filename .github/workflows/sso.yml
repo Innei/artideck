@@ -1,0 +1,23 @@
+name: SSO
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['sso/**', 'tests/sso/**', '.github/workflows/sso.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install the real hub for integration tests
+        run: npm install --global artideck@$(node -p 'require("./package.json").version')
+      - run: tests/sso/run-tests.sh
