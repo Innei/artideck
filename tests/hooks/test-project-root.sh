@@ -40,6 +40,16 @@ base="$TEST_ROOT/moved"
 mkdir -p "$base/.git" "$base/packages/app/.artideck/artifacts" "$base/packages/app/src"
 expect_root "the nearest directory with a moved store wins below the repository root" "$base/packages/app/src" "$base/packages/app"
 
+base="$TEST_ROOT/linked"
+mkdir -p "$base"
+git -c user.email=t@t -c user.name=t init -q "$base/repo"
+printf 'r' > "$base/repo/README"
+git -C "$base/repo" add README
+git -c user.email=t@t -c user.name=t -C "$base/repo" commit -qm init
+git -C "$base/repo" worktree add -q -b feature "$base/wt"
+mkdir -p "$base/wt/src"
+expect_root "a linked git worktree resolves to its main checkout" "$base/wt/src" "$base/repo"
+
 expect_store() {
   local description="$1" dir="$2" want="$3" got
   got="$(ryugi_store "$dir")"

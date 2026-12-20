@@ -23,6 +23,31 @@ ryugi_store() {
   fi
 }
 
+# A linked worktree's .git file names a gitdir holding commondir; a submodule's does not.
+ryugi_main_checkout() {
+  local dir="$1" current="$1" parent pointer gitdir common main
+  while :; do
+    if [ -e "$current/.git" ]; then
+      [ -f "$current/.git" ] || break
+      pointer="$(< "$current/.git")"
+      gitdir="${pointer#gitdir: }"
+      case "$gitdir" in /*) ;; *) gitdir="$current/$gitdir" ;; esac
+      [ -r "$gitdir/commondir" ] || break
+      common="$(< "$gitdir/commondir")"
+      case "$common" in /*) ;; *) common="$gitdir/$common" ;; esac
+      common="$(cd "$common" 2> /dev/null && pwd -P)" || break
+      case "$common" in */.git) main="${common%/.git}" ;; *) main="$common" ;; esac
+      printf '%s\n' "$main${dir#"$current"}"
+      return
+    fi
+    parent="${current%/*}"
+    [ -n "$parent" ] || parent=/
+    [ "$parent" = "$current" ] && break
+    current="$parent"
+  done
+  printf '%s\n' "$dir"
+}
+
 # Claude Code can run hooks with an empty PATH, so the walk uses no external commands.
 ryugi_project_root() {
   local dir current parent home saved=""
@@ -35,7 +60,7 @@ ryugi_project_root() {
   while :; do
     [ -z "$saved" ] && { [ -d "$current/.artideck/artifacts" ] || [ -d "$current/.ryugi/artifacts" ]; } && saved="$current"
     if [ -e "$current/.git" ] && { [ "$current" != "$home" ] || [ "$dir" = "$home" ]; }; then
-      ryugi_native_path "${saved:-$current}"
+      ryugi_native_path "$(ryugi_main_checkout "${saved:-$current}")"
       return
     fi
     parent="${current%/*}"

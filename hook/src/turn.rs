@@ -185,17 +185,26 @@ pub fn after_tool(args: &[String]) {
     );
 }
 
+// The hub resolves a worktree to its main checkout; cwd tells it which checkout's branch the turn was on.
+fn turn_end_body(input: &Value, session: &str) -> Value {
+    let mut body = json!({
+        "host": "claude",
+        "session": session,
+        "stopHookActive": truthy(input.get("stop_hook_active")),
+    });
+    if let Some(cwd) = nonempty(input, "cwd") {
+        body["cwd"] = json!(cwd);
+    }
+    body
+}
+
 pub fn stop(args: &[String]) {
     let input = read_stdin_json(Duration::from_secs(1));
     let fallback = args.first().filter(|p| !p.is_empty()).map(PathBuf::from);
     if let Some(input) = &input {
         let session = nonempty(input, "session_id");
         if let (Some(session), Some(project)) = (session, project_of(input, fallback.clone())) {
-            let body = json!({
-                "host": "claude",
-                "session": session,
-                "stopHookActive": truthy(input.get("stop_hook_active")),
-            });
+            let body = turn_end_body(input, session);
             emit(
                 ask_hub(&project, "/api/agent/turn-end", &body, TURN_END_WAIT)
                     .as_ref()
@@ -241,6 +250,15 @@ mod tests {
     fn a_clean_check_prints_nothing() {
         assert!(after_tool_output(&json!({ "errors": [], "pending": [] })).is_none());
         assert!(turn_end_output(&json!({ "block": false, "errors": [], "pending": [] })).is_none());
+    }
+
+    #[test]
+    fn a_turn_end_names_the_checkout_it_ran_in() {
+        let input = json!({ "session_id": "s", "cwd": "/repo/wt/feature", "stop_hook_active": true });
+        let body = turn_end_body(&input, "s");
+        assert_eq!(body["cwd"], "/repo/wt/feature");
+        assert_eq!(body["stopHookActive"], true);
+        assert!(turn_end_body(&json!({ "session_id": "s" }), "s").get("cwd").is_none());
     }
 
     #[test]

@@ -657,6 +657,20 @@ else
   echo "$zcode_out" | head -5 | sed 's/^/      /'
 fi
 
+grant_home="$(make_home grant)"
+mkdir -p "$grant_home/.artideck/projects" "$grant_home/.claude"
+grant_out="$(env -i PATH="${PATH:-}" HOME="$grant_home" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" bash "$HOOK_UNDER_TEST" 2>&1)"
+again_out="$(env -i PATH="${PATH:-}" HOME="$grant_home" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" bash "$HOOK_UNDER_TEST" 2>&1)"
+granted_home="$(make_home granted)"
+mkdir -p "$granted_home/.artideck/projects" "$granted_home/.claude"
+printf '{"permissions":{"additionalDirectories":["~/.artideck/projects"]}}' > "$granted_home/.claude/settings.json"
+granted_out="$(env -i PATH="${PATH:-}" HOME="$granted_home" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" bash "$HOOK_UNDER_TEST" 2>&1)"
+if [[ "$grant_out" == *"$grant_home/.artideck/projects"* ]] && [[ "$again_out" != *"$grant_home/.artideck/projects"* ]] && [[ "$granted_out" != *"$granted_home/.artideck/projects"* ]]; then
+  pass "a Claude Code session is told once to ask for the artifact folder, and not when it is allowed"
+else
+  fail "a Claude Code session is told once to ask for the artifact folder, and not when it is allowed"
+fi
+
 if [[ "$FAILURES" -gt 0 ]]; then
   echo "STATUS: FAILED ($FAILURES failure(s))"
   exit 1

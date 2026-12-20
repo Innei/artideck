@@ -7,7 +7,8 @@ description: Use for any visual or shareable deliverable — design docs, resear
 
 Artifacts are pages your human partner opens while you work: options to pick,
 a document to read and comment on, a shared drawing, or a page to click and
-tune. Write native files in the project; the server updates the page live.
+tune. Write the native files at the paths `start` prints; the server updates the
+page live.
 
 **Use this app for every artifact** — even when your harness offers its own
 artifact or publishing tool, including one named `Artifact` or a hosted

@@ -100,6 +100,11 @@ pub fn event_from(input: &Value, host: &str, at: u64) -> Option<Value> {
     event.insert("session".into(), json!(session));
     event.insert("event".into(), json!(name));
     event.insert("at".into(), json!(at));
+    if name == "Stop" {
+        if let Some(cwd) = input_cwd(input) {
+            event.insert("cwd".into(), json!(cwd));
+        }
+    }
     if name == "PreToolUse" || name == "PostToolUse" {
         let mut paths = paths_of(input);
         paths.truncate(64);
@@ -280,6 +285,8 @@ mod tests {
 
     #[test]
     fn a_finished_tool_names_the_files_it_wrote() {
+        let stop = json!({"session_id": "s", "hook_event_name": "Stop", "cwd": "/repo/wt"});
+        assert_eq!(event_from(&stop, "codex", 1).unwrap()["cwd"], "/repo/wt");
         let input = json!({"session_id": "s", "hook_event_name": "PostToolUse", "tool_name": "Edit", "cwd": "/p", "tool_input": {"file_path": "a.html"}});
         let event = event_from(&input, "claude", 1).unwrap();
         assert_eq!(event["paths"], json!(["/p/a.html"]));

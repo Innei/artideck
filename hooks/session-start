@@ -164,6 +164,21 @@ if [ -n "$legacy_id" ]; then
   done
 fi
 
+# Artifacts live outside the project, so Claude Code asks before each edit there until the
+# folder is one of its additional directories.
+projects_dir="${HOME:-}/.artideck/projects"
+grant_asked="${HOME:-}/.artideck/grant-asked"
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -z "${CURSOR_PLUGIN_ROOT:-}" ] && [ -d "$projects_dir" ] && [ ! -e "$grant_asked" ]; then
+  claude_settings="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/settings.json"
+  settings_text=""
+  [ -r "$claude_settings" ] && settings_text="$(< "$claude_settings")"
+  if [[ "$settings_text" != *"$projects_dir"* ]] && [[ "$settings_text" != *"~/.artideck/projects"* ]]; then
+    : > "$grant_asked" 2>/dev/null || true
+    projects_escaped=$(escape_for_json "$projects_dir")
+    session_context="${session_context}\n\nArtideck keeps artifacts in ${projects_escaped}, outside this project, so Claude Code asks before each edit there. Ask the user once whether to allow that folder: running adeck install again offers it, or they can add ${projects_escaped} to permissions.additionalDirectories in their Claude Code settings."
+  fi
+fi
+
 if [ -n "${ZCODE_PLUGIN_ROOT:-}" ]; then
   # ZCode sets both ZCODE_PLUGIN_ROOT and CLAUDE_PLUGIN_ROOT; match ZCode first
   emit_json '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"

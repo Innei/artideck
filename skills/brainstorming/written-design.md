@@ -24,17 +24,16 @@ document; do not copy it. When building starts, write a pointer at
 
 <One sentence: what gets built and why.>
 
-- Design: `.artideck/artifacts/document/<id>/doc.xml`
-- Read: `adeck get --artifact document/<id> --detail --project-dir <repo-root>` (through the adeck:artifacts launcher)
+- Design: <the document's Cloud link, as `start` prints it after Open:>
+- Read: `adeck get <Cloud link> --detail` (through the adeck:artifacts launcher)
 - Boards: <artboard and whiteboard ids, if any>
 - Date: YYYY-MM-DD
 ```
 
-Commit the pointer and `.artideck/artifacts/document/<id>/` together. If the
-repo's `.gitignore` ignores that directory, `git add -f` its `doc.xml`,
-`comments.json` and `assets/`, never its `.artifact-id`; leave
-`.gitignore` as it is. When your human partner says not to commit the
-design, put the document's `--detail` markdown at the spec path instead.
+Commit only the pointer. The document itself lives in `~/.artideck/projects`,
+outside the repository, and never goes into git. When your human partner says
+not to commit the design, put the document's `--detail` markdown at the spec
+path instead.
 
 A design written in chat goes at the same path in full, committed. Outside
 a software repo, ask. Your human partner's preferences override all of

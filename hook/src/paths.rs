@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 pub fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from)
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .map(PathBuf::from)
 }
 
 pub fn project_root_in(cwd: &Path, home: Option<&Path>) -> Option<PathBuf> {
@@ -13,13 +15,45 @@ pub fn project_root_in(cwd: &Path, home: Option<&Path>) -> Option<PathBuf> {
         chain.push(current);
         if current.join(".git").exists() && (Some(current) != home.as_deref() || dir == current) {
             let found = chain.iter().find(|c| has_store(c));
-            return Some(found.copied().unwrap_or(current).to_path_buf());
+            return Some(main_checkout_of(found.copied().unwrap_or(current)));
         }
         match current.parent() {
             Some(parent) => current = parent,
             None => return Some(dir.clone()),
         }
     }
+}
+
+fn linked_common_dir(worktree: &Path) -> Option<PathBuf> {
+    let pointer = std::fs::read_to_string(worktree.join(".git")).ok()?;
+    let gitdir = pointer
+        .lines()
+        .find_map(|line| line.strip_prefix("gitdir:"))?
+        .trim();
+    let own = worktree.join(gitdir);
+    let common = std::fs::read_to_string(own.join("commondir")).ok()?;
+    std::fs::canonicalize(own.join(common.trim())).ok()
+}
+
+// A linked worktree's .git file names a gitdir holding commondir; a submodule's does not.
+pub fn main_checkout_of(dir: &Path) -> PathBuf {
+    for current in dir.ancestors() {
+        let Ok(meta) = std::fs::metadata(current.join(".git")) else {
+            continue;
+        };
+        if !meta.is_file() {
+            break;
+        }
+        let Some(common) = linked_common_dir(current) else {
+            break;
+        };
+        let main = match common.file_name().is_some_and(|name| name == ".git") {
+            true => common.parent().map(Path::to_path_buf).unwrap_or(common),
+            false => common,
+        };
+        return main.join(dir.strip_prefix(current).unwrap_or(Path::new("")));
+    }
+    dir.to_path_buf()
 }
 
 pub fn project_root(cwd: &Path) -> Option<PathBuf> {
@@ -51,7 +85,13 @@ pub fn checkouts(project: &Path) -> Vec<PathBuf> {
         let mut common = root.join(".git");
         if common.metadata().ok()?.is_file() {
             let text = std::fs::read_to_string(&common).ok()?;
-            let gitdir = resolve(root, text.trim_start().strip_prefix("gitdir:").unwrap_or(&text).trim());
+            let gitdir = resolve(
+                root,
+                text.trim_start()
+                    .strip_prefix("gitdir:")
+                    .unwrap_or(&text)
+                    .trim(),
+            );
             let rel = std::fs::read_to_string(gitdir.join("commondir")).ok()?;
             common = resolve(&gitdir, rel.trim());
             roots.push(common.parent()?.to_path_buf());
@@ -85,11 +125,14 @@ fn readable(base: &Path) -> PathBuf {
 }
 
 pub fn has_store(dir: &Path) -> bool {
-    dir.join(STORE_DIR).join("artifacts").is_dir() || dir.join(LEGACY_STORE_DIR).join("artifacts").is_dir()
+    dir.join(STORE_DIR).join("artifacts").is_dir()
+        || dir.join(LEGACY_STORE_DIR).join("artifacts").is_dir()
 }
 
 pub fn is_hook_home(dir: &Path, home: &Path) -> bool {
-    [STORE_DIR, LEGACY_STORE_DIR].iter().any(|name| dir == home.join(name).join("hook"))
+    [STORE_DIR, LEGACY_STORE_DIR]
+        .iter()
+        .any(|name| dir == home.join(name).join("hook"))
 }
 
 pub fn store(project: &Path) -> PathBuf {
@@ -153,7 +196,10 @@ mod tests {
         t.mkdir(".ryugi/artifacts");
         t.mkdir("packages/app/.ryugi/artifacts");
         let dir = t.mkdir("packages/app/src");
-        assert_eq!(project_root_in(&dir, None), Some(t.path().join("packages/app")));
+        assert_eq!(
+            project_root_in(&dir, None),
+            Some(t.path().join("packages/app"))
+        );
     }
 
     #[test]
@@ -162,7 +208,10 @@ mod tests {
         t.mkdir(".git");
         t.mkdir("packages/app/.artideck/artifacts");
         let dir = t.mkdir("packages/app/src");
-        assert_eq!(project_root_in(&dir, None), Some(t.path().join("packages/app")));
+        assert_eq!(
+            project_root_in(&dir, None),
+            Some(t.path().join("packages/app"))
+        );
     }
 
     #[test]
@@ -190,12 +239,51 @@ mod tests {
     }
 
     #[test]
+    fn a_linked_worktree_resolves_to_its_main_checkout() {
+        let t = TestDir::new("root-linked");
+        let git = |cwd: &Path, args: &[&str]| {
+            let ok = std::process::Command::new("git")
+                .args(["-c", "user.email=t@t", "-c", "user.name=t"])
+                .args(args)
+                .current_dir(cwd)
+                .output()
+                .unwrap()
+                .status
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        let main = t.mkdir("repo");
+        git(&main, &["init", "-q"]);
+        std::fs::write(main.join("README"), "r").unwrap();
+        git(&main, &["add", "README"]);
+        git(&main, &["commit", "-qm", "init"]);
+        let worktree = t.path().join("wt");
+        git(
+            &main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "f",
+                worktree.to_str().unwrap(),
+            ],
+        );
+        let src = t.mkdir("wt/src");
+        let main = std::fs::canonicalize(&main).unwrap();
+        assert_eq!(project_root_in(&src, None), Some(main));
+    }
+
+    #[test]
     fn a_git_home_directory_does_not_claim_its_subdirectories() {
         let t = TestDir::new("root-home");
         t.mkdir(".git");
         let dir = t.mkdir("scratch");
         assert_eq!(project_root_in(&dir, Some(t.path())), Some(dir));
-        assert_eq!(project_root_in(t.path(), Some(t.path())), Some(t.path().to_path_buf()));
+        assert_eq!(
+            project_root_in(t.path(), Some(t.path())),
+            Some(t.path().to_path_buf())
+        );
     }
 
     #[test]
@@ -208,7 +296,11 @@ mod tests {
         let wt = t.mkdir(at);
         let gitdir = t.mkdir(&format!("{main}/.git/worktrees/{name}"));
         std::fs::write(gitdir.join("commondir"), "../..\n").unwrap();
-        std::fs::write(gitdir.join("gitdir"), format!("{}\n", wt.join(".git").display())).unwrap();
+        std::fs::write(
+            gitdir.join("gitdir"),
+            format!("{}\n", wt.join(".git").display()),
+        )
+        .unwrap();
         std::fs::write(wt.join(".git"), format!("gitdir: {}\n", gitdir.display())).unwrap();
         wt
     }
