@@ -428,12 +428,6 @@ function readAskFields(value) {
 	return fields;
 }
 const sameAskFields = (a, b) => JSON.stringify(readAskFields(a)) === JSON.stringify(readAskFields(b));
-// ../shared/src/ids.ts
-const SLUG_SOURCE = "[a-z0-9][a-z0-9-]*";
-const ADDRESS_SOURCE = "(?:[0-9A-Za-z]{11}|[\\w-]{21}|[a-f0-9]{32})";
-new RegExp(`^${SLUG_SOURCE}$`);
-new RegExp(`^${ADDRESS_SOURCE}$`);
-new RegExp(`^(?:[a-z0-9]{11}|[a-z0-9]{21})$`, "i");
 // ../shared/src/comments.ts
 const withImages = (images) => images?.length ? { images: [...images] } : {};
 const DIAGRAM_ID_MAX = 200;
@@ -916,6 +910,12 @@ const boardOps = createAnchorCommentOps({
 boardOps.empty;
 boardOps.saved;
 boardOps.merge;
+// ../shared/src/ids.ts
+const SLUG_SOURCE = "[a-z0-9][a-z0-9-]*";
+const ADDRESS_SOURCE = "(?:[\\w-]{21}|[0-9A-Za-z]{11}|[a-f0-9]{32})";
+new RegExp(`^${SLUG_SOURCE}$`);
+new RegExp(`^${ADDRESS_SOURCE}$`);
+new RegExp(`^[a-z0-9]{21}$`, "i");
 // src/core/server/cloud/credentials.ts
 function credentialsFile(env, platform, home) {
 	if (platform === "win32" && env.APPDATA) return node_path.default.join(env.APPDATA, "ryugi", "credentials.json");
@@ -923,6 +923,47 @@ function credentialsFile(env, platform, home) {
 }
 // src/core/server/cloud/settings.ts
 const settingsFileFor = (credentialsFile) => node_path.default.join(node_path.default.dirname(credentialsFile), "config.json");
+// src/core/server/home-store.ts
+const read$1 = (file) => {
+	try {
+		return node_fs.default.readFileSync(file, "utf8");
+	} catch {
+		return null;
+	}
+};
+const real = (dir) => {
+	try {
+		return node_fs.default.realpathSync(dir);
+	} catch {
+		return dir;
+	}
+};
+function linkedCommonDir(worktree) {
+	const gitdir = read$1(node_path.default.join(worktree, ".git"))?.match(/^gitdir:\s*(.+?)\s*$/m)?.[1];
+	if (!gitdir) return null;
+	const own = node_path.default.resolve(worktree, gitdir);
+	const common = read$1(node_path.default.join(own, "commondir"))?.trim();
+	if (!common) return null;
+	const dir = node_path.default.resolve(own, common);
+	return node_fs.default.existsSync(dir) ? real(dir) : null;
+}
+function mainCheckoutOf(dir) {
+	for (let current = dir;; current = node_path.default.dirname(current)) {
+		const git = node_path.default.join(current, ".git");
+		let stat;
+		try {
+			stat = node_fs.default.statSync(git);
+		} catch {
+			if (node_path.default.dirname(current) === current) return dir;
+			continue;
+		}
+		if (!stat.isFile()) return dir;
+		const common = linkedCommonDir(current);
+		if (!common) return dir;
+		const main = node_path.default.basename(common) === ".git" ? node_path.default.dirname(common) : common;
+		return node_path.default.join(main, node_path.default.relative(current, dir));
+	}
+}
 // src/core/server/store.ts
 const STORE_DIR = ".artideck";
 const LEGACY_STORE_DIR = ".ryugi";
@@ -1056,7 +1097,7 @@ function projectPaths(dir) {
 	} catch {
 		throw new CliError(`Project directory not found: ${dir}`);
 	}
-	project = projectRoot(project);
+	project = process.env.RYUGI_SERVER_HOME ? projectRoot(project) : mainCheckoutOf(projectRoot(project));
 	const root = readableRootOf(project);
 	const state = node_path.default.join(root, ".state");
 	return {
@@ -1614,6 +1655,7 @@ function resolveSelection(argv) {
 		"topic": { "type": "string" },
 		"base": { "type": "string" },
 		"input": { "type": "string" },
+		"missing": { "type": "boolean" },
 		"page": { "type": "string" },
 		"timeout": { "type": "string" },
 		"visibility": { "type": "string" },
@@ -1626,6 +1668,7 @@ function resolveSelection(argv) {
 		"private": { "type": "boolean" },
 		"key": { "type": "boolean" },
 		"expires": { "type": "string" },
+		"delete-after": { "type": "string" },
 		"new-key": { "type": "boolean" },
 		"revoke-key": { "type": "boolean" },
 		"profile": { "type": "boolean" },
@@ -1764,6 +1807,7 @@ function resolveSelection(argv) {
 		"topic": { "type": "string" },
 		"base": { "type": "string" },
 		"input": { "type": "string" },
+		"missing": { "type": "boolean" },
 		"page": { "type": "string" },
 		"timeout": { "type": "string" },
 		"visibility": { "type": "string" },
@@ -1776,6 +1820,7 @@ function resolveSelection(argv) {
 		"private": { "type": "boolean" },
 		"key": { "type": "boolean" },
 		"expires": { "type": "string" },
+		"delete-after": { "type": "string" },
 		"new-key": { "type": "boolean" },
 		"revoke-key": { "type": "boolean" },
 		"profile": { "type": "boolean" },
@@ -1921,6 +1966,7 @@ function reportFailure(argv, error, selection) {
 			"topic": { "type": "string" },
 			"base": { "type": "string" },
 			"input": { "type": "string" },
+			"missing": { "type": "boolean" },
 			"page": { "type": "string" },
 			"timeout": { "type": "string" },
 			"visibility": { "type": "string" },
@@ -1933,6 +1979,7 @@ function reportFailure(argv, error, selection) {
 			"private": { "type": "boolean" },
 			"key": { "type": "boolean" },
 			"expires": { "type": "string" },
+			"delete-after": { "type": "string" },
 			"new-key": { "type": "boolean" },
 			"revoke-key": { "type": "boolean" },
 			"profile": { "type": "boolean" },
