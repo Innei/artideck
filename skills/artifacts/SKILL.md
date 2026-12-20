@@ -51,10 +51,12 @@ resolve `app/` relative to this skill's directory to an absolute path and run
 means.
 
 ```bash
-adeck start --background --project-dir /path/to/project --artifact document/retry-policy
+adeck start --background --project-dir /path/to/project --artifact document/retry-policy --purpose design --discipline backend
 ```
 
-Run it before a new artifact's first file. Add `--mockup` when the artifact
+Run it before a new artifact's first file. A new artifact needs one
+`--purpose` (verify and report take none) and one or two `--discipline` ids;
+`tags --help` lists them. Add `--mockup` when the artifact
 will show phone screens. Run start again only immediately before sharing a
 link; add `--open` when your human partner asks to have the page opened.
 
