@@ -51,7 +51,11 @@ pub fn main_checkout_of(dir: &Path) -> PathBuf {
             true => common.parent().map(Path::to_path_buf).unwrap_or(common),
             false => common,
         };
-        return main.join(dir.strip_prefix(current).unwrap_or(Path::new("")));
+        let rest = dir.strip_prefix(current).unwrap_or(Path::new(""));
+        return match rest.as_os_str().is_empty() {
+            true => main,
+            false => main.join(rest),
+        };
     }
     dir.to_path_buf()
 }
@@ -272,6 +276,19 @@ mod tests {
         let src = t.mkdir("wt/src");
         let main = std::fs::canonicalize(&main).unwrap();
         assert_eq!(project_root_in(&src, None), Some(main));
+    }
+
+    #[test]
+    fn a_linked_worktree_root_maps_to_its_main_checkout_with_no_trailing_separator() {
+        let t = TestDir::new("main-of-root");
+        let main = t.mkdir("main");
+        t.mkdir("main/.git");
+        let wt = worktree(&t, "main", "feature", "wt/feature");
+        assert_eq!(main_checkout_of(&wt).as_os_str(), main.as_os_str());
+        assert_eq!(
+            main_checkout_of(&wt.join("src")).as_os_str(),
+            main.join("src").as_os_str()
+        );
     }
 
     #[test]

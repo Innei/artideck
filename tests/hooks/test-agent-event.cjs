@@ -274,7 +274,12 @@ test('the Claude Code Stop hook reports the end of the turn and still flushes', 
   await until(() => seen.length === 3);
   assert.deepEqual(seen.map((r) => r.path).sort(), ['/api/agent/event', '/api/agent/turn-end', '/api/cloud/flush']);
   assert.equal(seen.find((r) => r.path === '/api/agent/event').body.event, 'Stop');
-  assert.deepEqual(seen.find((r) => r.path === '/api/agent/turn-end').body, { host: 'claude', session: 's1', stopHookActive: false });
+  assert.deepEqual(seen.find((r) => r.path === '/api/agent/turn-end').body, {
+    host: 'claude',
+    session: 's1',
+    stopHookActive: false,
+    cwd: dir,
+  });
 });
 
 test('the Codex Stop hook stays silent without a running server', async (t) => {
