@@ -592,7 +592,26 @@ test('a nonlocal desktop host is rejected without trying the CLI endpoint', asyn
   assert.equal(f.read().length, 0);
 });
 
-test('desktop startup names a missing or unusable inherited runtime', (t) => {
+function watchOnce(f, env, event) {
+  const result = spawnSync(hook, ['codex-watch'], {
+    env,
+    input: JSON.stringify({ ...f.input, hook_event_name: event }),
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+
+test('a host no comment can reach gets no output, which Codex would answer as new input', (t) => {
+  const f = fixture(t);
+  const env = { ...f.env };
+  delete env.RYUGI_CODEX_REMOTE;
+  for (const event of ['SessionStart', 'UserPromptSubmit'])
+    assert.equal(watchOnce(f, env, event), '');
+  assert.equal(f.state(), null);
+});
+
+test('desktop startup warns the user once about a missing or unusable inherited runtime', (t) => {
   const f = fixture(t);
   const runtime = path.join(f.root, 'desktop-node');
   fs.writeFileSync(runtime, 'not executable', { mode: 0o644 });
@@ -602,15 +621,10 @@ test('desktop startup names a missing or unusable inherited runtime', (t) => {
   ]) {
     const env = { ...f.env, CODEX_APP_TOOLS_PIPE_PATH: 'unused', CODEX_MCP_NODE_PATH: node };
     delete env.RYUGI_CODEX_REMOTE;
-    const result = spawnSync(hook, ['codex-watch'], {
-      env,
-      input: JSON.stringify(f.input),
-      encoding: 'utf8',
-    });
-    assert.equal(result.status, 0, result.stderr);
-    const output = JSON.parse(result.stdout).hookSpecificOutput;
-    assert.equal(output.hookEventName, 'SessionStart');
-    assert.match(output.additionalContext, expected);
+    const output = JSON.parse(watchOnce(f, env, 'SessionStart'));
+    assert.match(output.systemMessage, expected);
+    assert.equal(output.hookSpecificOutput, undefined);
+    assert.equal(watchOnce(f, env, 'UserPromptSubmit'), '');
   }
   assert.equal(f.state(), null);
 });

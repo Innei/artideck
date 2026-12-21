@@ -50,6 +50,12 @@ copy. A skill name another tool already uses in `~/.agents/skills` is skipped an
 reported, never replaced. `adeck dev link --plugin <checkout>` points the shared
 copies at a plugin checkout, so every harness runs unreleased skills.
 
+To keep `~/.agents` out of your home directory, install with `--no-shared-skills`:
+each plugin then carries its own skills. On an existing install the same flag puts the
+skills back into every installed plugin and removes the copies Artideck placed in
+`~/.agents/skills`; other tools' skills there stay. Later installs and updates remember
+the choice until `--harness` names `agents` again.
+
 Each target keeps its native mechanism. Claude Code, Pi and OMP retain their comment
 integrations; Codex retains its hooks, which you must trust in `/hooks`. Other
 harnesses read comments on request. Installation success does not certify live
@@ -218,8 +224,8 @@ On macOS the watcher must itself run under the app-provided runtime: the desktop
 checks the connecting process and its ancestry. The hook's Node must support
 `process.execve` (Node 22.15 or newer) so the watcher can replace its runtime
 before reading hook input, preserving its parent process and standard input.
-An unsupported runtime is reported to the chat; permission checks are never
-disabled. The stop hook does not require this runtime handoff.
+An unsupported runtime is shown as a warning when the session starts, outside the
+model's context; permission checks are never disabled. The stop hook does not require this runtime handoff.
 
 Desktop delivery uses a private app interface and may need adaptation after
 an app update. It requires the inherited pipe/runtime and the desktop's
@@ -243,7 +249,8 @@ automatically on macOS and Linux. For another host, including Windows,
 set `RYUGI_CODEX_REMOTE` to its `unix://`, `ws://`, or `wss://` endpoint in
 the hook execution environment; `RYUGI_CODEX_REMOTE_AUTH_TOKEN_ENV` can
 name an environment variable holding its authentication token. A stdio
-host without a reachable endpoint cannot receive queue messages.
+host without a reachable endpoint cannot receive queue messages; there the watcher
+exits without output, and comments are read on request.
 
 These lifecycle hooks apply to Codex; Cursor keeps its own integration.
 

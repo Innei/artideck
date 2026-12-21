@@ -133,6 +133,14 @@ fn notice(input: &Value, message: &str) {
     println!("{}", crate::evidence::js_stringify(&out));
 }
 
+// Codex answers additionalContext from an async hook as new input, so the watcher never uses it.
+// A systemMessage is shown to the user only.
+fn warn_user(input: &Value, message: &str) {
+    if input.get("hook_event_name").and_then(Value::as_str) == Some("SessionStart") {
+        println!("{}", crate::evidence::js_stringify(&json!({"systemMessage": message})));
+    }
+}
+
 fn route_context(input: &Value) -> Option<String> {
     if input.get("hook_event_name").and_then(Value::as_str) != Some("SessionStart") {
         return None;
@@ -223,16 +231,13 @@ fn queue_desktop(ctx: &Ctx, message: &str) -> Outcome {
     crate::desktop::send(&ctx.session, message).map(|receipt| (receipt, String::new()))
 }
 
-fn watch(ctx: Ctx, input: &Value, remote: Option<String>) {
+fn watch(ctx: Ctx, remote: Option<String>) {
     if matches!(crate::hosts::match_custom_host(), Ok(Some(_))) {
         return;
     }
     let desktop = remote.is_none() && has_desktop_pipe();
     if !desktop && remote.is_none() {
-        return notice(
-            input,
-            "Ryugi comment watch needs the current Codex App Server endpoint. Set RYUGI_CODEX_REMOTE for a host that does not expose --listen.",
-        );
+        return;
     }
     let mut base = Map::new();
     base.insert("project".into(), json!(ctx.project));
@@ -369,10 +374,10 @@ pub fn run(mode: &str) {
         }
         "watch" => {
             if let Some(failure) = failure {
-                return notice(&input, &failure);
+                return warn_user(&input, &failure);
             }
             if crate::desktop::bridged() {
-                return watch(ctx, &input, remote);
+                return watch(ctx, remote);
             }
             if let Err(e) = crate::subs::bind_codex_session(&ctx.session) {
                 eprintln!("{e}");
@@ -381,10 +386,10 @@ pub fn run(mode: &str) {
             if remote.is_none() && has_desktop_pipe() {
                 if let Ok(runtime) = desktop_runtime() {
                     let failure = crate::desktop::hand_over(&runtime, &input);
-                    return notice(&input, &format!("Ryugi could not start the Codex desktop runtime: {failure}"));
+                    return warn_user(&input, &format!("Artideck could not start the Codex desktop runtime: {failure}"));
                 }
             }
-            watch(ctx, &input, remote);
+            watch(ctx, remote);
         }
         _ => {}
     }
