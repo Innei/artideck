@@ -1,6 +1,6 @@
 {
   "name": "adeck",
-  "version": "2.3.4",
+  "version": "2.3.5",
   "description": "Artideck skills for coding agents, plus the artifacts workbench they design in: brainstorming, artboards, documents and TDD.",
   "author": {
     "name": "Innei",

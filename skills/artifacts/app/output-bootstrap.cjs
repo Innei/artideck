@@ -499,6 +499,7 @@ function savedComments(incoming, spec = documentAnchors) {
 			statusAt: t.statusAt,
 			...statusBy,
 			...typeof t.statusName === "string" && { statusName: t.statusName },
+			...t.whole === true && { whole: true },
 			messages
 		});
 	}
