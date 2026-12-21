@@ -57,8 +57,10 @@ function fakeHub(t) {
   );
   return {
     // Launchers follow ~/.ryugi/dev.json ahead of the CLI a test hands them, and that real CLI
-    // starts a real hub in this home; a missing link file turns the machine's link off.
+    // starts a real hub in this home; a missing link file turns the machine's link off. That hub
+    // signs in with the machine's own host id, so on the LAN it would take over the real hub's links.
     env: {
+      RYUGI_NO_LAN: '1',
       RYUGI_HUB_SOCKET: socketPath,
       RYUGI_SERVER_HOME: home,
       RYUGI_DEV_LINK: path.join(dir, 'no-dev-link.json'),
