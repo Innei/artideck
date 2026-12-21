@@ -4,7 +4,7 @@ Date: 2026-12-21. Same micro-test as `2026-12-18-artifacts-skill-slim`: one stat
 
 ## Change
 
-- The purpose and discipline ids are in the skill. Session scans showed 78 sessions in 21 days running `tags --help`, mostly for the ids.
+- The purpose and discipline ids are in the skill. In the session logs of one machine, 78 sessions in 21 days ran `tags --help`.
 - The paragraph on a missing writing description and mismatched versions is one sentence: read and comment only until `update` has run and `start` prints one version.
 
 ## Results
