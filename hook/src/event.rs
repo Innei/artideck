@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::{json, Map, Value};
 
 use crate::input::{nonempty, now_ms, read_stdin_json, str_field, truthy, utf16_len};
+use crate::mentions::mentions_of;
 
 const PATH_FIELDS: [&str; 6] = ["file_path", "path", "notebook_path", "Path", "TargetFile", "target_file"];
 
@@ -52,17 +53,22 @@ fn input_cwd(input: &Value) -> Option<&str> {
     nonempty(input, "cwd").or_else(|| input.get("workspacePaths")?.get(0)?.as_str())
 }
 
-pub fn paths_of(input: &Value) -> Vec<String> {
-    let tool = match input.get("tool_input") {
-        Some(t @ (Value::Object(_) | Value::Array(_))) => t,
-        _ => match input.get("toolCall").and_then(|c| c.get("args")) {
-            Some(a @ (Value::Object(_) | Value::Array(_))) => a,
-            _ => return vec![],
-        },
-    };
-    let cwd = input_cwd(input)
+fn tool_of(input: &Value) -> Option<&Value> {
+    [input.get("tool_input"), input.get("toolCall").and_then(|c| c.get("args"))]
+        .into_iter()
+        .flatten()
+        .find(|tool| tool.is_object() || tool.is_array())
+}
+
+fn cwd_of(input: &Value) -> PathBuf {
+    input_cwd(input)
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+}
+
+pub fn paths_of(input: &Value) -> Vec<String> {
+    let Some(tool) = tool_of(input) else { return vec![] };
+    let cwd = cwd_of(input);
     let mut found: Vec<String> = PATH_FIELDS
         .iter()
         .filter_map(|f| tool.get(f).and_then(Value::as_str).map(str::to_string))
@@ -112,6 +118,15 @@ pub fn event_from(input: &Value, host: &str, at: u64) -> Option<Value> {
         let tool = str_field(input, "tool_name").or_else(|| input.get("toolCall")?.get("name")?.as_str());
         if let Some(tool) = tool.filter(|t| utf16_len(t) <= 64) {
             event.insert("tool".into(), json!(tool));
+        }
+    }
+    if matches!(name, "PreToolUse" | "PostToolUse" | "PostToolUseFailure") {
+        let found = tool_of(input).map(|tool| mentions_of(tool, &cwd_of(input))).unwrap_or_default();
+        if !found.designs.is_empty() {
+            event.insert("mentions".into(), json!(found.designs));
+        }
+        if !found.pushes.is_empty() {
+            event.insert("pushes".into(), json!(found.pushes));
         }
     }
     Some(Value::Object(event))
@@ -281,6 +296,19 @@ mod tests {
     fn an_omp_edit_names_the_files_it_opens() {
         let input = json!({"session_id": "s", "hook_event_name": "PreToolUse", "tool_name": "edit", "cwd": "/p", "tool_input": {"input": "@@:open pages/a.html\n@@:find\nRetries: 9\n@@:rep\nRetries: 10\n@@:open /q/b.html\n@@:after\nx\n"}});
         assert_eq!(event_from(&input, "omp", 1).unwrap()["paths"], json!(["/p/pages/a.html", "/q/b.html"]));
+    }
+
+    #[test]
+    fn a_shell_event_carries_what_its_command_names() {
+        let mut input = json!({"session_id": "s", "hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": "/p", "tool_input": {"command": "cat docs/ryugi/specs/a.md"}});
+        let event = event_from(&input, "claude", 1).unwrap();
+        assert_eq!(event["mentions"], json!(["/p/docs/ryugi/specs/a.md"]));
+        assert_eq!(event["paths"], json!([]));
+        input["tool_input"] = json!({"command": "ls"});
+        assert!(event_from(&input, "claude", 1).unwrap().get("mentions").is_none());
+        input["hook_event_name"] = json!("PostToolUseFailure");
+        input["tool_input"] = json!({"command": "git push && false"});
+        assert_eq!(event_from(&input, "claude", 1).unwrap()["pushes"], json!([{ "dir": "/p" }]));
     }
 
     #[test]
