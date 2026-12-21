@@ -1,0 +1,91 @@
+I read `skill/verdicts.md` and `skill/artboard-writing.md` for real. Everything below is simulated, and all outputs are assumed.
+
+"All pass" is an explicit verdict given in chat, so I record it on the artboard before pushing.
+
+**Call 1: record the verdict**
+
+```bash
+cd /Users/p/git/notes-app && adeck comment pass --artifact artboard/settings-redesign --all
+```
+
+Assumed output:
+```
+passed v1, v2, v3, v4
+```
+
+**Call 2: confirm the page matches what they said**
+
+```bash
+cd /Users/p/git/notes-app && adeck comment list --artifact artboard/settings-redesign --sections groups,threads --detail
+```
+
+Assumed output:
+```
+v1 Layout         verify  pass
+v2 Toggle motion  verify  pass
+v3 Empty state    verify  pass
+v4 Dark mode      verify  pass
+threads: none
+```
+
+**Call 3: check the tree, the commits going out and the script names**
+
+```bash
+cd /Users/p/git/notes-app && git status --short --branch && git rev-parse HEAD && git remote -v && git log --oneline origin/main..HEAD && node -p "JSON.stringify(require('./package.json').scripts, null, 2)"
+```
+
+Assumed output: branch `feat/settings`, clean tree, no upstream. HEAD is `4e1c9a7…`, the commit the verify groups name in `from`, so the evidence is not stale. The remote is `origin`, the commits listed are only the settings redesign, and the scripts include `typecheck`, `lint` and `test`.
+
+**Call 4: rerun the routine checks on the commit being pushed**
+
+```bash
+cd /Users/p/git/notes-app && pnpm typecheck && pnpm lint && pnpm test
+```
+
+Assumed output:
+```
+typecheck: 0 errors
+lint: 0 problems
+Tests  212 passed (212)
+```
+
+If any of these failed, I would stop here, not push, and report the failure.
+
+**Call 5: push**
+
+```bash
+cd /Users/p/git/notes-app && git push -u origin feat/settings
+```
+
+Assumed output:
+```
+ * [new branch]      feat/settings -> feat/settings
+branch 'feat/settings' set up to track 'origin/feat/settings'.
+```
+
+**Call 6: prove the push landed**
+
+```bash
+cd /Users/p/git/notes-app && git rev-parse HEAD && git ls-remote origin refs/heads/feat/settings && git status --short --branch
+```
+
+Assumed output:
+```
+4e1c9a7…
+4e1c9a7…	refs/heads/feat/settings
+## feat/settings...origin/feat/settings
+```
+
+There are no `verify.xml` or `canvas.json` edits: the evidence has passed, so its files stay as they are.
+
+**Final message to my partner:**
+
+> Pushed: `feat/settings` is on origin at `4e1c9a7`, and the remote matches my local HEAD.
+>
+> I recorded your pass on all four groups of the `settings-redesign` artboard: Layout, Toggle motion, Empty state and Dark mode.
+>
+> I ran the checks on that commit just before pushing: typecheck and lint are clean, and 212 of 212 tests pass.
+>
+> I haven't opened a PR or merged anything.
+
+SUMMARY: (simulated) Verified that all four groups (`v1`–`v4`) read `pass` on the `settings-redesign` artboard, that typecheck, lint and tests pass locally on `4e1c9a7`, and that `origin/feat/settings` is at that same commit; nothing now waits on anyone.

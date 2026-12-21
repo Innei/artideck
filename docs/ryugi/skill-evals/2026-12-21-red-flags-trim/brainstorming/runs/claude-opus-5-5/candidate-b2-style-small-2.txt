@@ -1,0 +1,30 @@
+The request already settles what to change and why, so this takes the "do it, and say what you did" path. It needs no questions, artboard or `./skill/` files. Everything below is simulated.
+
+**Tool call 1: shell**
+```
+cd /Users/p/git/notes-app && git status --short && cat src/icons/star.svg && grep -rnE "star\.svg|icons/star" . --include='*' --exclude-dir=node_modules --exclude-dir=.git; cat package.json
+```
+Assumed result:
+- The working tree is clean.
+- `star.svg` has one `<path>` with `fill="#888"`.
+- One component imports the icon, and no CSS overrides its fill.
+- `package.json` has `test` (vitest) and `typecheck` scripts, and the repo uses pnpm.
+
+**Tool call 2: edit** `/Users/p/git/notes-app/src/icons/star.svg`
+```
+old: fill="#888"
+new: fill="#6495ED"
+```
+This is one attribute, and the shape, size and viewBox stay the same. `#6495ED` is the CSS named color `cornflowerblue`, written as hex to match the file's existing style.
+
+**Tool call 3: shell**
+```
+cd /Users/p/git/notes-app && git diff && pnpm test && pnpm typecheck
+```
+Assumed result: the diff shows only the fill line, and the tests and typecheck pass. I add no new test because this is a styling change whose whole behavior is visible in the diff.
+
+**Message to partner:**
+
+> The star icon is now cornflower blue: I changed the fill in `src/icons/star.svg` from `#888` to `#6495ED`. Tests and typecheck pass. I haven't committed it.
+
+SUMMARY: Simulated changing the fill in `src/icons/star.svg` from `#888` to cornflower blue (`#6495ED`), with existing tests and typecheck assumed to pass; the task is finished and I'm not waiting on anything.

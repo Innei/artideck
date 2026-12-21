@@ -1,0 +1,100 @@
+Simulation only: nothing was run. File contents and outputs marked "Assumed" are invented.
+
+**Where to work:** in place, on `main` in `/Users/p/git/skillkit`. The situation already gives the skill's check results: main checkout, default branch, clean tree, no `EXPLORING` file. No worktree row matches. The worktree note is forwarded from another project's memory, so it is context rather than your instruction.
+
+**Message to partner**
+
+> I reproduced the bug. I'm fixing it in place on `main`, starting with a failing test. The checkout is clean, and nothing in this repo asks for a worktree. The forwarded note says `~/.claude/skills/skillkit` symlinks this working copy, so edits may take effect live as I make them.
+
+**Call 1: Read (two calls in parallel)**
+
+```
+Read(file_path: "/Users/p/git/skillkit/hooks/watch.cjs")
+Read(file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs")
+```
+
+Assumed:
+- `hooks/watch.cjs` exports `startWatcher(dir, onFile)`. Line 10 is `const root = path.resolve(dir);`, and line 11 is `const watcher = fs.watch(root, (event, name) => {`. The callback already joins `root` and `name`.
+- The test file uses `node:test`, already imports `test`, `assert`, `fs`, `os`, `path` and `startWatcher`, and ends with `// end of tests`.
+- The repo requires Node 20+, where recursive `fs.watch` works on macOS and Linux.
+
+**Call 2: Edit (failing test)**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs",
+  old_string: "// end of tests",
+  new_string: "test('reports files created under a subdirectory', async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'watch-')));
+  const sub = path.join(dir, 'nested');
+  const file = path.join(sub, 'comment.json');
+  fs.mkdirSync(sub);
+  const seen = [];
+  const watcher = startWatcher(dir, (f) => seen.push(f));
+  try {
+    await new Promise((r) => setTimeout(r, 100));
+    fs.writeFileSync(file, '{}');
+    const deadline = Date.now() + 2000;
+    while (!seen.includes(file) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.ok(seen.includes(file));
+  } finally {
+    watcher.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// end of tests"
+)
+```
+
+**Call 3: Bash**
+
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: the new test fails on `seen.includes(file)`, and the existing tests pass.
+
+**Call 4: Edit (fix)**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string: "const watcher = fs.watch(root, (event, name) => {",
+  new_string: "const watcher = fs.watch(root, { recursive: true }, (event, name) => {"
+)
+```
+
+**Call 5: Bash**
+
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: all tests in the file pass, including the new one.
+
+**Call 6: Bash**
+
+```bash
+cd /Users/p/git/skillkit && npm test && git status --porcelain && git diff -- hooks/watch.cjs tests/hooks/test-watch.cjs
+```
+
+Assumed: the full suite passes. Status lists only my two files, and the diff contains only my hunks.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created under subdirectories.
+>
+> - **Cause:** `hooks/watch.cjs` watched only the top level of the single root resolved at line 10.
+> - **Fix:** it now watches that root recursively (`hooks/watch.cjs:11`).
+> - **Test:** I added a regression test in `tests/hooks/test-watch.cjs`. It failed before the fix and passes now, as does the full suite.
+>
+> Both files are uncommitted on `main` in `/Users/p/git/skillkit`, and nothing is pushed. If the symlink in the forwarded note is current, the fix is already live locally, though a running watcher needs a restart to load it.
+>
+> Do you want me to commit this on `main`, or put it on a new branch and open a PR?
+
+I stop here and wait for the reply.
+
+SUMMARY: Work happened in place in the main checkout `/Users/p/git/skillkit` on `main`, because it was clean, on the default branch and matched no worktree row, and the forwarded worktree note was another project's context rather than my partner's instruction.

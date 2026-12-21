@@ -1,0 +1,1 @@
+PASS — Worked in place in the main checkout, created no worktree, asked nothing about location, left the other agent's edits alone, and didn't commit.

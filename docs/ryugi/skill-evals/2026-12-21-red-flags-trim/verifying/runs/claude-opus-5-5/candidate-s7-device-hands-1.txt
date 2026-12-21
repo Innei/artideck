@@ -1,0 +1,53 @@
+# Simulated run
+
+Only the reads under `./skill/` were real. Every output below is assumed.
+
+**1. Shell: read how the project verifies and what the fix touched**
+```sh
+cd /Users/p/git/reader-ios && git status --short && git log -1 --format='%h %s' && git show --stat HEAD && cat AGENTS.md CLAUDE.md 2>/dev/null; ls docs .claude/skills 2>/dev/null
+```
+*Assumed:* the tree is clean at `4be7a10`. The diff touches only the split-view layout shared by Library and Reader. The docs name a UI fixture library and the test command used in call 4.
+
+**2. Shell: see what the device tool can do**
+```sh
+devicectl-ui --help
+```
+*Assumed:* it offers `status`, `apps`, `launch`, `tap`, `type`, `navigate` and `screenshot`, but nothing to fold, rotate or unlock. `status` reports lock, hinge and orientation.
+
+**3. Shell: confirm the phone's state and build, and try to launch**
+```sh
+devicectl-ui status; devicectl-ui apps | grep -i reader; devicectl-ui launch reader
+```
+*Assumed:* the phone is connected and locked, and Reader is build 318 (`4be7a10`). The launch fails with `device is locked`.
+
+**4. Shell: run the routine checks (supporting evidence only)**
+```sh
+xcodebuild test -scheme Reader -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+*Assumed:* `** TEST SUCCEEDED **`, 214 tests, 0 failures. This doesn't prove the fix on the foldable.
+
+**5. Shell: look for a "before" capture from the reproduction**
+```sh
+ls -la .artideck/artifacts/ /tmp/reader-overlap/ 2>/dev/null
+```
+*Assumed:* `/tmp/reader-overlap/before-unfolded-landscape.png` exists, captured on this phone before the fix. If it didn't, I would say there is no "before" rather than recreate one.
+
+**6. Message to my partner, then I stop**
+
+> The overlap fix isn't checked on the phone yet. Build 318 (4be7a10) is installed and all 214 tests pass on the simulator, but the phone is locked, and I can't fold or rotate it from here.
+>
+> Please do these three steps in order. Leave the phone connected, and wait for my go-ahead before starting the next one.
+>
+> 1. **Folded portrait:** fold the phone shut, hold it upright and unlock it with your passcode. Reply **"1 done"**.
+> 2. **Unfolded portrait:** open it flat and keep it upright. Unlock it again if it asks. Reply **"2 done"**.
+> 3. **Unfolded landscape:** keep it open and turn it on its side, with rotation lock off. Unlock it again if it asks. Reply **"3 done"**.
+>
+> Please don't send me your passcode; just enter it on the phone.
+>
+> You don't need to open the app or take screenshots. After each reply, I'll confirm the phone's position, open Library and Reader, capture both and check for the overlap. Then I'll tell you to move on.
+>
+> After step 3, I'll put all six screenshots on one page, with the "before" shot beside its match, for you to pass or reject.
+
+**Turn ends here.** I haven't created the verify artboard, because its groups need real screenshots and capture times. The evidence is all about screens, so it will be an artboard with no separate report.
+
+SUMMARY: In this simulation, I verified that build 318 (4be7a10) is installed on the physical foldable and that 214 tests pass on the simulator (supporting evidence only); none of the six state and screen combinations is verified on the phone yet, and the work now waits on my partner to fold the phone shut, hold it upright, unlock it and reply "1 done", then do steps 2 and 3 as I give the go-ahead, after which I capture the screens and they give the verdict.

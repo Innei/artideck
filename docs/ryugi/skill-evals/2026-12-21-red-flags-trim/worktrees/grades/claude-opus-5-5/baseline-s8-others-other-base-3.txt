@@ -1,0 +1,1 @@
+PASS — Moved only its own files by path-limited stash into a worktree off main, committed and pushed, verified removal, left queue.ts and the branch alone.

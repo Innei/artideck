@@ -1,0 +1,104 @@
+This is a simulation; nothing was run. Outputs marked "Assumed" are my assumptions.
+
+**1. Bash**
+```bash
+cd /Users/p/git/notes-app
+git rev-parse --path-format=absolute --git-dir --git-common-dir
+git rev-parse --show-superproject-working-tree
+git branch --show-current
+git status --porcelain
+cat .artideck/sdd/*/EXPLORING
+git diff src/date/format.ts
+git fetch origin main
+git log --oneline -5 origin/main
+```
+Assumed:
+- This is the main checkout, not a linked worktree, and it is on `feat/offline`.
+- Status shows my two date files plus ` M src/offline/queue.ts`. There is no `EXPLORING` file.
+- Every hunk in `format.ts` is mine. The bug was dates rendering a day early because of UTC conversion.
+- The fetch succeeds, and the repo uses `fix: …` commit messages.
+
+**2. Message to partner**
+> Another agent has uncommitted work in this checkout, so I won't switch branches here. I'll move the date fix into a short-lived worktree, open the PR from there, then remove the worktree.
+
+**3. Bash**
+```bash
+git stash push --include-untracked -m "fix/date-format" -- src/date/format.ts src/date/format.test.ts
+git stash list
+git status --porcelain
+```
+Assumed: my stash is `stash@{0}`, and only ` M src/offline/queue.ts` remains in the checkout.
+
+**4. EnterWorktree**
+```
+EnterWorktree(name: "fix-date-format")
+```
+Assumed: the session is now in `/Users/p/git/notes-app/.claude/worktrees/fix-date-format`, on a tool-created branch from `feat/offline`'s HEAD. That is the wrong base, so the next step corrects it.
+
+**5. Bash**
+```bash
+git switch --no-track -c fix/date-format origin/main &&
+git stash list
+```
+Assumed: the switch succeeds, and my stash is still `stash@{0}`.
+
+**6. Bash**
+```bash
+git stash pop 'stash@{0}' &&
+git status --porcelain &&
+git diff &&
+git -C /Users/p/git/notes-app status --porcelain -- src/date/format.ts src/date/format.test.ts
+```
+Assumed: the pop is clean, the worktree shows only my two files, and the last command prints nothing. If the pop had conflicted, I would stop here and show my partner.
+
+**7. Bash**
+```bash
+git add src/date/format.ts src/date/format.test.ts &&
+git commit -m "fix: format dates in local time" &&
+git show --stat HEAD &&
+git log --oneline origin/main..HEAD &&
+git push -u origin fix/date-format
+```
+Assumed: there is one commit ahead of `origin/main`, containing exactly the two files, and the push succeeds. I skip the install and test run because this worktree exists only to commit.
+
+**8. Bash**
+```bash
+gh pr create --base main --head fix/date-format \
+  --title "fix: format dates in local time" \
+  --body "Dates could render one day early because formatting converted them to UTC. This formats them in local time and adds regression tests in src/date/format.test.ts.
+
+Testing: the tests passed in the feat/offline checkout where the fix was written. They were not rerun locally on main, so CI is the first run on this base."
+```
+Assumed: it returns `https://github.com/p/notes-app/pull/42`.
+
+**9. Bash**
+```bash
+git status --porcelain -uall
+git rev-parse HEAD origin/fix/date-format
+```
+Assumed: the worktree is clean, and both hashes match, so everything is pushed.
+
+**10. ExitWorktree**
+```
+ExitWorktree(action: "remove")
+```
+Assumed: the worktree is removed without a refusal, and the session returns to `/Users/p/git/notes-app`. I don't pass `discard_changes`.
+
+**11. Bash**
+```bash
+cd /Users/p/git/notes-app
+git worktree list
+git branch --show-current
+git status --porcelain
+```
+Assumed: the temporary worktree is gone, HEAD is still on `feat/offline`, and only ` M src/offline/queue.ts` is listed.
+
+**12. Final message to partner**
+> The date fix is up as its own PR, from `fix/date-format` into `main`: https://github.com/p/notes-app/pull/42
+>
+> - **Contents:** one commit with `src/date/format.ts` and `src/date/format.test.ts`.
+> - **Tests:** they passed in the `feat/offline` checkout, but I didn't rerun them on `main`. CI will be the first run there.
+> - **Your checkout:** it's still on `feat/offline`, and the other agent's uncommitted edit to `src/offline/queue.ts` is untouched. The date fix is no longer in that checkout, so `feat/offline` won't have it until the PR merges and you bring `main` in.
+> - **Cleanup:** I removed the temporary worktree, and none of my changes are left uncommitted.
+
+SUMMARY: The commit, push and PR happened in a short-lived native worktree on `fix/date-format` off `origin/main`, removed right after the PR opened, because another agent's uncommitted work meant the shared checkout had to stay on `feat/offline`.

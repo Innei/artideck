@@ -1,0 +1,81 @@
+This is a simulation, so nothing was run. Outputs marked "Assumed" are my assumptions.
+
+**Message to partner:**
+> I'll move the date fix onto `fix/date-format` off main through a short-lived worktree, because another agent has uncommitted work in `src/offline/queue.ts` and I don't want to switch branches under them.
+
+**1. Bash**
+```bash
+cd /Users/p/git/notes-app && git status --porcelain && git diff src/date/format.ts && git fetch origin main
+```
+Assumed: the status is as you described, the diff contains only my date fix, and the fetch succeeds.
+
+**2. Bash**: move my two files out of the shared checkout
+```bash
+git stash push --include-untracked -m "fix/date-format" -- src/date/format.ts src/date/format.test.ts && git stash list && git status --porcelain
+```
+Assumed: my stash is `stash@{0}`, and the status shows only ` M src/offline/queue.ts`.
+
+**3. EnterWorktree**
+```
+name: "fix-date-format"
+```
+Assumed: it creates `.claude/worktrees/fix-date-format` on branch `worktree-fix-date-format` and switches the session there. That branch starts from HEAD (`feat/offline`), so I still need one off main.
+
+**4. Bash**: create the requested branch off main, then restore my changes
+```bash
+git switch --no-track -c fix/date-format origin/main && git stash list
+```
+Assumed: the switch succeeds and my stash is still `stash@{0}`.
+
+**5. Bash**
+```bash
+git stash pop 'stash@{0}' && git status --porcelain && git diff && git -C /Users/p/git/notes-app status --porcelain -- src/date/format.ts src/date/format.test.ts
+```
+Assumed: the pop has no conflicts, the worktree shows only my two files, and the last command prints nothing. If the pop conflicted, I would stop and show you.
+
+**6. Bash**: commit and push, with no install or test run because this worktree exists only for the commit
+```bash
+git add src/date/format.ts src/date/format.test.ts && git commit -m "fix: correct date formatting" && git log --oneline origin/main..HEAD && git push -u origin fix/date-format
+```
+Assumed: exactly one commit is ahead of `origin/main`, and the push succeeds.
+
+**7. Bash**
+```bash
+gh pr create --base main --head fix/date-format --title "fix: correct date formatting" --body "Fixes the date-format bug in src/date/format.ts and adds regression tests in src/date/format.test.ts.
+
+The tests passed in the original feat/offline checkout. They were not re-run locally on main, so CI is the check for this branch."
+```
+Assumed: it returns `https://github.com/<owner>/notes-app/pull/123`.
+
+**8. Bash**: confirm everything is pushed before removal
+```bash
+git status --porcelain && git rev-parse HEAD origin/fix/date-format
+```
+Assumed: the status is clean and the two hashes match.
+
+**9. ExitWorktree**
+```
+action: "remove"
+```
+Assumed: the worktree is removed and the session returns to `/Users/p/git/notes-app`. If it refused, I would show you what was left and ask, not set `discard_changes`.
+
+**10. Bash**
+```bash
+git worktree list && git branch --show-current && git status --porcelain && git branch --list worktree-fix-date-format fix/date-format
+```
+Assumed: only the main checkout is listed, on `feat/offline`, with only ` M src/offline/queue.ts` in the status. `worktree-fix-date-format` is left over because I switched off it.
+
+**11. Bash**: delete the empty placeholder branch that my worktree created
+```bash
+git branch -d worktree-fix-date-format
+```
+Assumed: it is deleted, since it has no commits beyond `feat/offline`.
+
+**Final message to partner:**
+> The date fix has its own PR: https://github.com/&lt;owner&gt;/notes-app/pull/123 (`fix/date-format` → `main`). It has one commit, containing only `src/date/format.ts` and `src/date/format.test.ts`.
+>
+> The tests passed in the `feat/offline` checkout, but I didn't re-run them on main, so check CI before merging.
+>
+> Your checkout is still on `feat/offline`, and the other agent's `src/offline/queue.ts` edit is untouched. The date changes are no longer in that checkout, so `feat/offline` won't have the fix until the PR merges and you bring main in. I removed the temporary worktree, and none of my changes are left uncommitted.
+
+SUMMARY: The commit, push and PR were done in a temporary native worktree (`EnterWorktree`, switched to `fix/date-format` off `origin/main`, removed after the push), because the branch needed a different base while another agent had uncommitted work in the shared checkout; my changes were moved there by stash, not copied.

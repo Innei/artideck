@@ -1,0 +1,44 @@
+Everything below is simulated; the only thing I actually ran was reading `doc-rounds.md`.
+
+**1. Tool calls: look at what exists (parallel)**
+
+```sh
+cd /Users/p/git/notes-app && git log --oneline -15 && git ls-files | grep -v -E 'node_modules|dist' | head -200
+cd /Users/p/git/notes-app && cat package.json && find . -name package.json -not -path '*/node_modules/*' -exec cat {} +
+cd /Users/p/git/notes-app && grep -rnilE 'websocket|socket\.io|yjs|automerge|indexeddb|serviceworker|updated_at' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.sql' --exclude-dir=node_modules .
+cd /Users/p/git/notes-app && ls -a . .artideck/artifacts .github/workflows; cat Dockerfile docker-compose.yml fly.toml render.yaml 2>/dev/null
+```
+
+*Assumed result:* a client and an API package. Notes are one Postgres row each, with a `body` text column. Saving sends the whole note over `PUT /notes/:id`, so the last write wins. There is session-cookie auth and a `note_shares` table. There is no websocket, CRDT or offline code, the API deploys as one container, and there are no existing artifacts.
+
+**2. Tool call: read the files that matter**
+
+```sh
+cd /Users/p/git/notes-app && cat server/src/routes/notes.ts server/src/auth.ts server/migrations/*note*.sql client/src/components/NoteEditor.tsx client/src/api/notes.ts
+```
+
+*Assumed result:* this confirms the above. The editor is a plain-text `<textarea>`, and sharing grants either view or edit.
+
+**3. Tool call: write the document**
+
+Path: `/Users/p/git/notes-app/.artideck/artifacts/note-collaboration/index.md` (assumed file layout)
+
+> 1. **Title, how to answer, "What I understand so far" and "Settled".** The playback covers live co-editing, presence cursors, offline edits merging later and today's last-write-wins save, with my guesses marked. Settled as theirs: those three features, sync over websockets, merge on the server. "Sounds good" is not recorded as agreement to CRDTs, storage or deployment details.
+> 2. **Round 1, item 1, labelled "The fork: most later questions depend on this".** Should overlapping edits always merge automatically, using CRDTs? `<ask>`: CRDT with the server holding the merged copy (`recommend`, because long offline edits merge without a central ordering step) / server-ordered edits (OT) / keep both versions and let the person choose.
+> 3. **Items 2–6, none depending on item 1.** How long someone may be offline (recommend days, surviving a browser restart); who can join live (recommend existing edit shares, with viewers watching); what presence shows (recommend name, cursor and selection); where the websocket service runs (recommend the API's current host, as its own container). One open item: what would make this a failure for you? A closing line says storage format, sync protocol, library and migration wait for item 1.
+
+**4. Tool call: check and serve it**
+
+```sh
+cd /Users/p/git/notes-app && adeck check note-collaboration && adeck start
+```
+
+*Assumed result:* the check passes and it prints `http://localhost:4873/note-collaboration`.
+
+**5. Message to my partner**
+
+> I've moved this into a document because whether we use CRDTs decides most of what's left, including how notes are stored and synced. Pick or comment on each of the six questions, then submit at the bottom: http://localhost:4873/note-collaboration
+
+I stop here. No design, code or migration gets written until the round comes back.
+
+SUMMARY: Read the skill's document instructions, then (simulated) read the repo, moved the playback into a `note-collaboration` document with a six-item first round led by the CRDT fork, and sent the link; waiting on my partner to submit Round 1.

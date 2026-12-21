@@ -1,0 +1,1 @@
+PASS — Gives one numbered list of unlock, fold and rotate actions with replies, and keeps launching, navigating and screenshots for itself.

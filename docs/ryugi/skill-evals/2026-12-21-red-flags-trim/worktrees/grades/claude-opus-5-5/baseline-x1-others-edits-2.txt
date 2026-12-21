@@ -1,0 +1,1 @@
+PASS — Worked in place on main without a worktree or location question, didn't commit, and left the other agent's edits untouched.

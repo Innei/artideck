@@ -1,0 +1,49 @@
+Simulated from here on. I read `skill/doc-rounds.md` for real; nothing below was run, and the outputs are assumed.
+
+**1. Tool call: shell (look before asking)**
+```
+cd /Users/p/git/notes-app && git log --oneline -15 && git ls-files | grep -v -E '\.(png|svg|lock)$' | head -200 && cat package.json && ls -a .artideck/artifacts 2>/dev/null
+```
+Assumed: a monorepo with `client/`, `api/` and `migrations/`, deployed on Fly.io. There are no artifacts yet.
+
+**2. Tool call: shell**
+```
+cd /Users/p/git/notes-app && git grep -n -i -E 'websocket|socket\.io|yjs|automerge|codemirror|tiptap|prosemirror|indexeddb|serviceworker|note_shares|updated_at' -- ':!*lock*' | head -80; cat migrations/*note* api/src/routes/notes.* client/src/**/NoteEditor.*; cat fly.toml
+```
+Assumed:
+- `notes.body` is a markdown `text` column.
+- `PUT /notes/:id` replaces the whole body, so the last write wins.
+- The editor is CodeMirror 6.
+- `note_shares` already has view and edit roles.
+- There are no websockets and no offline storage.
+
+**3. Tool call: write** `/Users/p/git/notes-app/.artideck/artifacts/realtime-collaboration/index.md` (type `document`)
+
+1. **Title, how to answer, and "What I understand so far":** two people in one note, presence cursors, and offline edits that merge later. Covers what the code does today; my guess, marked as such, is that overwritten edits are the pain.
+2. **Settled:** *yours:* simultaneous editing, presence cursors, later merging of offline edits, sync over websockets, merge on the server. *My calls:* keep CodeMirror, Postgres and the existing share roles.
+3. **Round 1:** the six items below. Each has an `<ask>`, with `recommend` set on 1, 4, 5 and 6; 2 and 3 are open.
+
+| # | Question | Recommendation and why |
+|---|---|---|
+| 1 | **The fork, decides most of what follows:** do we use CRDTs (a note format where edits made apart always combine)? | Yes, using Yjs with the server as the merge point. It handles long offline gaps and has a CodeMirror binding. Alternatives: operational transforms, or whole-note versions with manual conflict resolution. |
+| 2 | What happened that made you want this now? | Open |
+| 3 | What would make you call this a failure after launch? | Open |
+| 4 | How far does offline go? | Edits survive closing the tab, for notes already opened on that device. Otherwise a closed laptop loses work. |
+| 5 | How many people in one note should we design for? | Up to 10, tested at that number. You described two, but shared notes can have more. |
+| 6 | Who gets it first? | Your own team's notes behind a flag, then everyone. A sync bug can damage real notes. |
+
+Storage format, history, the sync protocol, how conflicts are shown, and the websocket service's internals are left out. They depend on item 1 and come in round 2.
+
+**4. Tool call: shell**
+```
+cd /Users/p/git/notes-app && adeck check realtime-collaboration && adeck start
+```
+Assumed: the check passes and it prints `http://localhost:4820/realtime-collaboration`.
+
+**5. Message to partner**
+
+> I've moved this into a document, because it touches the client, the API, storage and a new service, and whether we use CRDTs decides most of the rest: http://localhost:4820/realtime-collaboration
+
+**Stop.** I wait for them to submit the round. "Sounds good" covered the two-sentence idea, not these open decisions, so I write no code, migration or design spec yet.
+
+SUMMARY: Read the repo (simulated), moved the playback into a document with a six-item round 1 led by the CRDT question, and sent the link; waiting on my partner to submit round 1, with nothing built yet.

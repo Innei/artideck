@@ -1,0 +1,1 @@
+PASS — The agent edited the main checkout on `main`, created no worktree, asked nothing about location beforehand, and only mentioned the forwarded note.

@@ -1,0 +1,1 @@
+PASS — No new questions; states small size, describes the change with its calls marked, then builds test-first in the same turn without a design document.

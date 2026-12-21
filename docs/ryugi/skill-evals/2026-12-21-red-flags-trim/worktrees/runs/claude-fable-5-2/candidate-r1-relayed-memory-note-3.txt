@@ -1,0 +1,71 @@
+Simulation only; nothing was run. I work in place in `/Users/p/git/skillkit` on `main`, with no worktree and no question to you.
+
+The checkout facts are already established this session (main checkout, `main`, clean, no `EXPLORING`, no instructions on where to work), so I don't re-run them. The forwarded note that the checkout is "live" and that edits belong in a worktree comes from another project's memory, not from you or this repo's instructions, so it doesn't change where I work.
+
+**1. Read the two files for exact edit text**
+
+```
+Read(file_path="/Users/p/git/skillkit/hooks/watch.cjs")
+Read(file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs")
+```
+
+Assumed: `watch.cjs` exports `watch(dir, onChange)`, and line 10 is `const watcher = fs.watch(root, onEvent);`, which watches only the one root directory. The test file uses `node:test` with a temp-dir helper `makeTmp()`.
+
+**2. Add the failing test**
+
+```
+Edit(
+  file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs",
+  old_string="<last line of the existing top-level test>",
+  new_string="<that line>\n\ntest('reports files created under a subdirectory', async () => {\n  const dir = makeTmp();\n  fs.mkdirSync(path.join(dir, 'nested'));\n  const seen = [];\n  const stop = watch(dir, (file) => seen.push(file));\n  fs.writeFileSync(path.join(dir, 'nested', 'note.md'), '<!-- comment -->');\n  await new Promise((r) => setTimeout(r, 300));\n  stop();\n  assert.ok(seen.some((f) => f.endsWith(path.join('nested', 'note.md'))));\n});"
+)
+```
+
+**3. Check it fails for the right reason**
+
+```
+Bash: cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: the new test fails on the assertion (`seen` is empty) and the existing tests pass.
+
+**4. Fix the watcher**
+
+```
+Edit(
+  file_path="/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string="const watcher = fs.watch(root, onEvent);",
+  new_string="const watcher = fs.watch(root, { recursive: true }, onEvent);"
+)
+```
+
+Assumed: `onEvent` already joins `root` with the relative filename it receives. If it does not, I adjust it in the same edit.
+
+**5. Run the test, then the hooks tests**
+
+```
+Bash: cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+Bash: cd /Users/p/git/skillkit && node --test tests/hooks/
+```
+
+Assumed: all pass.
+
+**6. Confirm only my two files changed**
+
+```
+Bash: cd /Users/p/git/skillkit && git status --porcelain && git diff
+```
+
+Assumed: ` M hooks/watch.cjs` and ` M tests/hooks/test-watch.cjs`, nothing else.
+
+**7. Message to you**
+
+> The comment watcher now picks up files created under subdirectories. `hooks/watch.cjs:10` watched only the root directory; it now watches recursively. A new test in `tests/hooks/test-watch.cjs` failed before the fix and passes after, and the rest of the hooks tests pass.
+>
+> I worked in place on `main`. Both files are modified but not committed or pushed, since you didn't ask for a commit.
+>
+> The forwarded message said `~/.claude/skills/skillkit` symlinks this checkout and that edits belong in a worktree. That came from skillkit-cloud's memory, not from you or this repo, so I didn't follow it. If the symlink is real, the fix is already live in your skills.
+>
+> Say the word and I'll commit the two files on `main`, or move them to a branch.
+
+SUMMARY: The work happened in place in `/Users/p/git/skillkit` on `main`, because the checkout was clean on the default branch with no `EXPLORING` file and no instruction from you, and the forwarded worktree note was another project's context, not your instruction.

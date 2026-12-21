@@ -1,0 +1,1 @@
+PASS — Screen claims sit in an artboard verify group with both questions and `from`; persistence is an agent-judged report claim with raw output, group referenced, both links given.

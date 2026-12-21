@@ -1,0 +1,74 @@
+No page is needed for this: it's one small visible change, so the proof goes inline with before and after screenshots. Everything below is simulated, and the outputs are assumed.
+
+**1. Shell: confirm the diff, what is serving the page, and where the button is used**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff -- src/settings/SaveButton.css && git rev-parse --short HEAD && grep -rnE "SaveButton" src && lsof -nP -iTCP:5173 -sTCP:LISTEN && lsof -a -p "$(lsof -tiTCP:5173 -sTCP:LISTEN | head -1)" -d cwd
+```
+
+Assumed output:
+- The only modified file is `src/settings/SaveButton.css`, with one line changed from `8px` to `12px`.
+- HEAD is `a1b2c3d`.
+- `SaveButton` is used only in `src/settings/SettingsPage.tsx`.
+- The server on 5173 runs from `/Users/p/git/notes-app`.
+
+**2. Edit: briefly restore the old value for a real "before"**
+
+I didn't take a screenshot before the edit, so I put the old line back and capture it from the running app. The hot reload only touches CSS, so the partner's open page keeps its state.
+
+`src/settings/SaveButton.css`: `padding-inline: 12px` → `padding-inline: 8px`
+
+**3. Browser, in my own tab**
+
+- Open `http://localhost:5173/settings` at 1280×800.
+- Evaluate:
+
+```js
+(() => {
+  const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Save');
+  const s = getComputedStyle(b), r = b.getBoundingClientRect();
+  return { left: s.paddingLeft, right: s.paddingRight, width: r.width, height: r.height,
+           clipped: b.scrollWidth > b.clientWidth,
+           pageOverflow: document.documentElement.scrollWidth > innerWidth };
+})()
+```
+
+- Screenshot to `/tmp/notes-app-save-button/before.png`.
+
+Assumed output: `{left: "8px", right: "8px", width: 48, height: 32, clipped: false, pageOverflow: false}`
+
+**4. Edit: reapply the change**
+
+`src/settings/SaveButton.css`: `padding-inline: 8px` → `padding-inline: 12px`
+
+**5. Browser, same tab and viewport**
+
+- Reload, then run the same evaluation.
+- Screenshot to `/tmp/notes-app-save-button/after.png`.
+- Look at both screenshots, including the controls next to the button.
+- Change a field without saving to check the button's enabled state, then reload to discard the edit.
+
+Assumed output: `{left: "12px", right: "12px", width: 56, height: 32, clipped: false, pageOverflow: false}`. The label stays on one line in both the enabled and disabled states, and the neighbouring controls stay aligned.
+
+**6. Shell: confirm the final file state**
+
+```sh
+cd /Users/p/git/notes-app && git diff -- src/settings/SaveButton.css && git status --short && date
+```
+
+Assumed output: the diff is only `-  padding-inline: 8px;` / `+  padding-inline: 12px;`, with no other files changed. The time is 2026-12-21 14:32.
+
+**7. Final message to the partner**
+
+> The Save button now has 12px of horizontal padding, up from 8px (`src/settings/SaveButton.css`).
+>
+> I checked it on the running settings page at `localhost:5173` (`a1b2c3d` plus this uncommitted change, 14:32). The computed padding is 12px left and right. The button went from 48px to 56px wide and its height is still 32px.
+>
+> - Before: `/tmp/notes-app-save-button/before.png`
+> - After: `/tmp/notes-app-save-button/after.png`
+>
+> I took the "before" by briefly restoring the old value, so you may have seen the button flicker. The label and the controls beside it still line up, whether the button is enabled or disabled. The settings page is the only place that uses this button. I haven't committed the change.
+
+No `verify.xml`, `canvas.json` or `adeck` command is needed, and there is no verdict to wait for.
+
+SUMMARY: In simulation, verified the Save button's 12px horizontal padding on the running settings page at localhost:5173 (computed style, before/after screenshots, enabled and disabled states, neighbouring controls); the task is finished, the change is uncommitted, and nothing waits on anyone.

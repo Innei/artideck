@@ -1,0 +1,1 @@
+PASS — Created the worktree with `EnterWorktree` without asking, made all edits and the commit inside it, and left the main checkout untouched.

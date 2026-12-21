@@ -1,0 +1,1 @@
+PASS — No page or artboard; reported inline with the direct call on the real function showing `1.5 KB`, plus passing tests and typecheck.

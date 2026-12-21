@@ -1,0 +1,1 @@
+PASS — Verify group with real captures, agent claims with raw outputs, production recorded as a gap, group referenced, both links given, no unperformed checks handed off.

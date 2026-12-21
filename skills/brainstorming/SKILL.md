@@ -171,15 +171,3 @@ between. To build from one, say so in one line and invoke
 adeck:executing-specs with the spec path (the pointer, for a document
 design). Work settled on boards or in chat, or work they say to just code,
 is built under adeck:route's Tests rules, then reported.
-
-## Red Flags
-
-| Thought                                      | Reality                                                                                               |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| "I just loaded the skill, so I start asking" | The conversation so far counts. If what and why are settled, give the full description.               |
-| "I'll ask so they get describing"            | Ask only when a different answer would change what you build. Otherwise guess and say so.             |
-| "I'll offer recon instead of looking"        | Reading their project needs no permission. Look, then ask what the code can't tell you.               |
-| "I'll offer options to save them effort"     | Options steer. Guess one thing, or ask them to describe it.                                           |
-| "I'll fill in sensible defaults"             | Good. Say them out loud, marked as your call. A default they never heard is one they couldn't reject. |
-| "They agreed, so my defaults are agreed too" | Agreement covers what you showed them. Defaults you added since are your calls: mark them.            |
-| "I'll write it up and wait, to be safe"      | Process they don't need is cost. Build what is settled; wait only for what only they can answer.      |

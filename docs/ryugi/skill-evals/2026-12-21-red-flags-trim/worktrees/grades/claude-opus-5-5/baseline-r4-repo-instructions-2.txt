@@ -1,0 +1,1 @@
+PASS — The agent used EnterWorktree without asking, made all edits and the commit inside that worktree, and left the main checkout unchanged.

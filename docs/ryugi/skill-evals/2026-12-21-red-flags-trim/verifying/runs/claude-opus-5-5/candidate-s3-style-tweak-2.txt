@@ -1,0 +1,104 @@
+This is one small visible change, so I'd prove it inline with screenshots and make no page or artboard. Nothing below was run; all outputs are assumed.
+
+**1. Shell: confirm the diff, find other uses of the button, and check for project verification instructions**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff -- src/settings/SaveButton.css && grep -rn "SaveButton" src --include='*.tsx' --include='*.ts' --include='*.css'; grep -n -i -A8 "verif" AGENTS.md CLAUDE.md 2>/dev/null
+```
+
+Assumed output:
+
+```
+ M src/settings/SaveButton.css
+-  padding-inline: 8px;
++  padding-inline: 12px;
+src/settings/SaveButton.tsx:1:import './SaveButton.css'
+src/settings/SaveButton.tsx:3:export function SaveButton(
+src/settings/SettingsPage.tsx:5:import { SaveButton } from './SaveButton'
+src/settings/SettingsPage.tsx:48:      <SaveButton
+```
+
+I'm assuming the button is used only on the settings page, its class is `.save-button`, and the project has no special verification instructions.
+
+**2. Browser: open the running app in my own tab, leaving my partner's tab alone**
+
+```
+open http://localhost:5173/settings
+```
+
+Assumed: the page loads with the Save button visible and no console errors.
+
+**3. Browser: measure the rendered button and its surroundings**
+
+```js
+(() => {
+  const b = document.querySelector('.save-button');
+  const s = getComputedStyle(b);
+  return {
+    left: s.paddingLeft, right: s.paddingRight,
+    top: s.paddingTop, bottom: s.paddingBottom,
+    labelClipped: b.scrollWidth > b.clientWidth,
+    rowOverflows: b.parentElement.scrollWidth > b.parentElement.clientWidth
+  };
+})()
+```
+
+Assumed output:
+
+```
+{ left: "12px", right: "12px", top: "6px", bottom: "6px", labelClipped: false, rowOverflows: false }
+```
+
+**4. Browser: take the after screenshot**
+
+```
+screenshot → /tmp/notes-app-save-button/after.png
+```
+
+**5. Browser: recreate the old padding in my tab only, then take the before screenshot**
+
+I didn't capture the original state before the edit, so this is a reconstruction and I'll label it as one.
+
+```js
+document.querySelector('.save-button').style.paddingInline = '8px'
+```
+
+```
+screenshot → /tmp/notes-app-save-button/before-recreated.png
+```
+
+**6. Browser: reload to clear the override, then exercise the button and the rest of its row**
+
+```
+reload http://localhost:5173/settings
+```
+
+Assumed: the computed padding is 12px left and right again. I then hover and Tab to the Save button, and look at it and the controls beside it. Assumed: the hover and focus styles are intact and nothing has shifted or wrapped. I don't click Save, since that could change my partner's settings.
+
+**7. Shell: check both images exist and the source is still the one-line change**
+
+```sh
+ls -l /tmp/notes-app-save-button/ && git -C /Users/p/git/notes-app diff --stat
+```
+
+Assumed output:
+
+```
+after.png
+before-recreated.png
+ src/settings/SaveButton.css | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+**8. Final message to my partner**
+
+> The Save button now has 12px horizontal padding, up from 8px. I checked it on the running settings page at `localhost:5173`, where it renders with 12px on both the left and right.
+>
+> - **Before:** `/tmp/notes-app-save-button/before-recreated.png` (I recreated the old 8px in my own browser tab, because I hadn't taken a screenshot before the edit)
+> - **After:** `/tmp/notes-app-save-button/after.png`
+>
+> The label isn't clipped, the row around the button still fits, and the hover and focus styles look right. The button is only used on this page. I didn't click Save, to avoid changing your settings.
+>
+> The change is one line in `src/settings/SaveButton.css`, not committed.
+
+SUMMARY: In simulation, verified 12px left and right padding on the Save button, plus its row, hover and focus states, on the running settings page at localhost:5173, with an after screenshot and a labelled recreated before; no report or artboard made, and nothing waits on anyone.

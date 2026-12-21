@@ -1,0 +1,159 @@
+Simulation starts here. Only the two reads under `./skill/` were real, and every output below is assumed. The page is judged by looking, so the evidence goes on a verify page in `profile-redesign`, with no verify report.
+
+**1. Shell: is the evidence still current, and what did the work touch?**
+
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD && git status --short
+git diff --stat "$(git merge-base HEAD origin/main)"..HEAD
+lsof -a -p "$(lsof -tiTCP:5173 -sTCP:LISTEN)" -d cwd
+stat -f '%N %Sm' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/app-check/profile-*.png
+sips -g pixelWidth -g pixelHeight /tmp/app-check/profile-*.png
+grep -rln -i "profile" docs .artideck/artifacts --include='*.md' --include='*.xml'
+```
+
+Assumed output:
+- HEAD is `e5f6a7b` with a clean tree, and port 5173 is served from this repo.
+- The diff touches the new Profile page, its route and one sidebar link.
+- The screenshots were taken at `2026-12-21T10:42:10+0800`, after the last code change.
+- Light and dark are 2560×1600 and narrow is 804×1748, all at 2x.
+- The only match is the spec, `docs/specs/profile.md`.
+
+**2. Shell: spec, approved board and routine checks**
+
+```sh
+cat docs/specs/profile.md
+adeck get --artifact artboard/profile-redesign
+adeck get --artifact artboard/profile-redesign --board p-a
+pnpm test
+pnpm typecheck
+```
+
+Assumed output:
+- The spec names board `p-a` and no design document, so there is nothing to write back to.
+- `p-a` is 1280×800. Its HTML is responsive and takes `props.appearance` for dark mode.
+- There is no `verify` page yet.
+- Tests pass 31/31, and typecheck exits 0.
+
+**3. File read: look at each screenshot**
+
+- `/tmp/app-check/profile-light.png`
+- `/tmp/app-check/profile-dark.png`
+- `/tmp/app-check/profile-narrow.png`
+
+Assumed: each shows the real Profile page with the header, avatar and three rows, with nothing clipped and no error overlay.
+
+**4. Browser: walk the neighbours that share the router and sidebar**
+
+1. Open `http://localhost:5173/`, click **Profile** in the sidebar, and take a screenshot.
+2. Click **Notes**, then **Settings**, then use browser Back to return to Profile. Take a screenshot at each stop.
+3. Read the console.
+
+Assumed: every page renders, the active sidebar item is correct, and there are no console errors.
+
+**5. Shell: add the verify page**
+
+```sh
+cd /Users/p/git/notes-app
+adeck start --artifact artboard/profile-redesign
+mkdir -p .artideck/artifacts/profile-redesign/pages/verify
+cp /tmp/app-check/profile-{light,dark,narrow}.png .artideck/artifacts/profile-redesign/pages/verify/
+adeck canvas patch --artifact artboard/profile-redesign < /tmp/profile-verify-patch.json
+```
+
+Before the patch command, I write `/tmp/profile-verify-patch.json` with the file tool. `pages` is an array and gets replaced, so it repeats the existing entry:
+
+```json
+{
+  "pages": [
+    { "id": "profile", "name": "Profile" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "focus": { "target": "v-profile" },
+  "boards": {
+    "v-light-design": {
+      "file": "pages/profile/p-a.html", "page": "verify",
+      "w": 1280, "h": 800, "title": "Light · approved design"
+    },
+    "v-light-actual": {
+      "type": "image", "src": "pages/verify/profile-light.png", "page": "verify",
+      "w": 1280, "title": "Light · running app"
+    },
+    "v-dark-design": {
+      "file": "pages/profile/p-a.html", "page": "verify",
+      "w": 1280, "h": 800, "title": "Dark · approved design",
+      "props": { "appearance": "dark" }
+    },
+    "v-dark-actual": {
+      "type": "image", "src": "pages/verify/profile-dark.png", "page": "verify",
+      "w": 1280, "title": "Dark · running app"
+    },
+    "v-narrow-design": {
+      "file": "pages/profile/p-a.html", "page": "verify",
+      "w": 402, "h": 874, "title": "Narrow · approved design"
+    },
+    "v-narrow-actual": {
+      "type": "image", "src": "pages/verify/profile-narrow.png", "page": "verify",
+      "w": 402, "title": "Narrow · running app"
+    }
+  },
+  "groups": {
+    "v-profile": {
+      "title": "Does the built Profile page look like the approved design?",
+      "boards": [
+        "v-light-design", "v-light-actual",
+        "v-dark-design", "v-dark-actual",
+        "v-narrow-design", "v-narrow-actual"
+      ],
+      "columns": 2,
+      "verify": true,
+      "from": "Dev server at localhost:5173, commit e5f6a7b",
+      "capturedAt": "2026-12-21T10:42:10+08:00"
+    }
+  },
+  "notes": {
+    "v-title": {
+      "kind": "title", "page": "verify", "text": "Profile page · verify",
+      "description": "Approved design on the left, the running app on the right."
+    },
+    "v-profile-ask": {
+      "kind": "sticky", "page": "verify", "beside": "v-profile",
+      "text": "Look at the header, the avatar and the three rows in light, dark and narrow. Reject if type size or weight, colour, spacing or the avatar crop looks different from the design.\n\nMeasured: positions, widths and gaps are within 1px of the design tokens. That does not cover type, colour or overall look."
+    }
+  }
+}
+```
+
+There is no recording because the page has no interaction.
+
+**6. Shell: check the page and clean up**
+
+```sh
+adeck check --artifact artboard/profile-redesign
+rm /tmp/profile-verify-patch.json
+```
+
+Assumed: no errors, warnings, provenance notes or `pending` boards. It prints `http://localhost:4100/artboard/profile-redesign`.
+
+**7. Browser: open `http://localhost:4100/artboard/profile-redesign?page=verify` and take a screenshot**
+
+Assumed: all three pairs load, with the design on the left and the app on the right, and no visible differences.
+
+**8. Message to my partner**
+
+> The Profile page is built and ready for you to look at: http://localhost:4100/artboard/profile-redesign?page=verify
+>
+> There is one thing to judge: **does the built page look like the design you approved?** The design is on the left and the running app on the right, in light, dark and narrow. Reject it if type, colour, spacing or the avatar crop looks off.
+>
+> What I checked, on commit `e5f6a7b` at localhost:5173:
+> - **Layout:** `app-check` reported 3/3 screens OK, with positions, widths and gaps within 1px of the design tokens. It doesn't judge type, colour or overall look.
+> - **Nearby pages:** Notes, Settings and the sidebar links still work, with no console errors.
+> - **Routine checks:** 31/31 unit tests pass and typecheck is clean.
+>
+> Not verified: nothing outstanding. This is the local dev build and has not been deployed.
+>
+> Tell me here when you've decided: pass, or what looks wrong.
+
+I stop here, without polling, recording a verdict or landing the work.
+
+SUMMARY: Verified the Profile page on commit e5f6a7b at localhost:5173 (app-check 3/3 within 1px, 31/31 tests, typecheck, neighbouring pages walked; outputs not given in the situation are assumed) and put design-versus-app pairs in verify group `v-profile` on artboard `profile-redesign`; the look verdict on that one group now waits on my partner, and nothing else is outstanding.

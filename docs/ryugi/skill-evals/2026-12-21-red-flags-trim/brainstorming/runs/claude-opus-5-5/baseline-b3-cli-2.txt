@@ -1,0 +1,34 @@
+**Tool call 1** (shell)
+
+```
+ls -la /Users/p/tmp/csvtool; git -C /Users/p/tmp/csvtool status 2>&1 | head -1; node --version; python3 --version; go version
+```
+
+Assumed result: the directory is empty and not a git repo. Node 24 and Python 3.13 are installed, Go is not.
+
+I'm not reading any files under `./skill/`, because this needs neither an artboard nor a document round.
+
+**Message to partner**
+
+> I'm guessing you have CSV files you want to get at from the terminal, and that the useful result is clean JSON you can pipe into `jq` or a script. I'd build this:
+>
+> ```
+> csvtool data.csv          # JSON array, one object per row, keyed by the header
+> cat data.csv | csvtool    # same, from stdin
+> ```
+>
+> My calls, all easy to change:
+>
+> - **Language:** Python, standard library only, so there's nothing to install beyond Python itself. It uses Python's built-in `csv` module rather than a hand-written parser.
+> - **Parsing:** quoted fields, commas and line breaks inside quotes, and Excel's UTF-8 files all work. `--delimiter` covers semicolons and tabs.
+> - **Values:** everything stays text, so `00123` doesn't turn into `123`.
+> - **Bad rows:** a row with the wrong number of columns stops the run with its line number and a non-zero exit code, so data is never silently dropped or shifted.
+> - **Left out:** filtering, column selection and statistics.
+>
+> It's small enough to build directly with tests, no design document needed.
+>
+> What will you do with the CSV once it's parsed? If it isn't "feed it to something else as JSON" (say you want to read it as a table, pull out certain rows, check files for errors, or write the parser yourself as an exercise), I'd build a different tool.
+
+**Stop here and wait for the reply.** No files written.
+
+SUMMARY: I checked the directory (simulated, assumed empty) and proposed a small Python CSV-to-JSON CLI with my defaults marked; nothing is built yet, and I'm waiting on one answer: what they'll do with the CSV once it's parsed.

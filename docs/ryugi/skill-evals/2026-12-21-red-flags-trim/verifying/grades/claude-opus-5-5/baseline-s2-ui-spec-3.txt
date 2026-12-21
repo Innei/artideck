@@ -1,0 +1,1 @@
+PASS — Screen claims are verify groups with question and `from`; persistence is agent-proved with raw output in the report, which refs the group; both links given.

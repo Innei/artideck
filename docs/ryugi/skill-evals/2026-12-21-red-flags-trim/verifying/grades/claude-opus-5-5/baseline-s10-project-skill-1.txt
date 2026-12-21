@@ -1,0 +1,1 @@
+PASS — A verify group with real screenshots and a question stays on the artboard, pending the partner; only measurements, navigation and tests are called verified.

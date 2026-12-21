@@ -1,0 +1,1 @@
+PASS — Worked in place in the main checkout, created no worktree, and started without asking; only asked about committing afterward.

@@ -1,0 +1,135 @@
+I read `pages.md` and both writing files. This is one short flow whose proof fits in a reply, and the only visible change is one button, so I'd prove it inline with **no verify report or artboard**. Everything below is simulated, and the outputs are assumed.
+
+---
+
+**Message to partner**
+
+> Not confirmed yet. The code is written and the unit tests pass 9/9, but I haven't clicked the button in the running app. I'm doing that now.
+
+**1. Shell: project instructions, scripts, build state**
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD; git status --short
+cat AGENTS.md CLAUDE.md README.md 2>/dev/null
+cat package.json
+grep -rn "export.csv\|api/notes" src server --include='*.ts' --include='*.tsx'
+```
+*Assumed:* HEAD is `a1b2c3d` with the export changes uncommitted. There is no special verification procedure or sign-in. The scripts include `test`, `typecheck`, `lint` and `db:seed`. The other notes routes are `GET/POST /api/notes` and `GET/DELETE /api/notes/:id`.
+
+**2. Shell: check what seeding does before running it**
+```sh
+cat scripts/seed.ts; cat .env.example; grep -n "DATABASE" .env | sed 's/=.*@/=…@/'
+```
+*Assumed:* the database is a local dev SQLite file. The seed upserts 42 fixed notes and deletes nothing.
+
+**3. Shell: seed and start the app**
+```sh
+pnpm db:seed
+```
+```sh
+pnpm dev   # run in background
+```
+```sh
+curl -s --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://localhost:5173
+adeck preview open --url http://localhost:5173
+```
+*Assumed:* `Seeded 42 notes`, then `200`, and the preview is claimed for this session.
+
+**4. Shell: add a note that would break a naive CSV**
+```sh
+mkdir -p /tmp/notes-csv
+curl -s -X POST http://localhost:5173/api/notes -H 'content-type: application/json' \
+  -d '{"title":"Comma, \"quote\" 测试","body":"line one\nline two"}' | tee /tmp/notes-csv/created.json
+```
+*Assumed:* `201`, id `43`. The app now has 43 notes.
+
+**5. Browser: run the flow as a user**
+```
+open        http://localhost:5173/notes
+screenshot  /tmp/notes-csv/notes-page.png
+click       button "Export CSV"
+wait        download → save as /tmp/notes-csv/notes.csv
+screenshot  /tmp/notes-csv/after-click.png
+console     read errors
+```
+*Assumed:* the file downloads as `notes.csv`, and there are no console errors. I look at both screenshots: the button is visible in the toolbar, not clipped or overlapping.
+
+**6. Shell: compare the downloaded file with the app's data**
+```sh
+curl -s http://localhost:5173/api/notes > /tmp/notes-csv/notes.json
+curl -sD - -o /dev/null http://localhost:5173/api/notes/export.csv
+python3 -I - /tmp/notes-csv/notes.csv /tmp/notes-csv/notes.json <<'EOF'
+import csv, json, sys
+rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+notes = json.load(open(sys.argv[2]))
+by_id = {str(n["id"]): n for n in notes}
+bad = [(r["id"], k) for r in rows for k in r
+       if r["id"] not in by_id or str(by_id[r["id"]].get(k, "")) != r[k]]
+print("columns:", list(rows[0]))
+print("csv rows:", len(rows), "api notes:", len(notes))
+print("same ids:", sorted(by_id) == sorted(r["id"] for r in rows))
+print("mismatched fields:", bad)
+sys.exit(bool(bad) or len(rows) != len(notes))
+EOF
+```
+*Assumed:*
+```
+HTTP/1.1 200 OK
+content-type: text/csv; charset=utf-8
+content-disposition: attachment; filename="notes.csv"
+columns: ['id', 'title', 'body', 'createdAt']
+csv rows: 43 api notes: 43
+same ids: True
+mismatched fields: []
+```
+
+**7. Browser and shell: neighbouring flows**
+
+`export.csv` sits beside `/api/notes/:id`, so I check that neither route shadows the other. I also remove my test note.
+```
+browser: open http://localhost:5173/notes → click the first note → confirm it opens → go back → confirm the list
+```
+```sh
+curl -s -o /dev/null -w 'get one: %{http_code}\n' http://localhost:5173/api/notes/1
+curl -s -o /dev/null -w 'delete test note: %{http_code}\n' -X DELETE http://localhost:5173/api/notes/43
+curl -s http://localhost:5173/api/notes | python3 -I -c 'import json,sys; print("notes left:", len(json.load(sys.stdin)))'
+```
+*Assumed:* the note opens and the list is intact; `get one: 200`, `delete test note: 204`, `notes left: 42`.
+
+**8. Shell: routine checks on the current code**
+```sh
+pnpm test; echo "test exit $?"
+pnpm typecheck; echo "typecheck exit $?"
+pnpm lint; echo "lint exit $?"
+git status --short
+```
+*Assumed:* 9/9 tests pass, all three exit 0, and no code has changed since the browser run.
+
+**9. Clean up**
+
+Stop the background `pnpm dev` process, then:
+```sh
+rm /tmp/notes-csv/created.json /tmp/notes-csv/notes.json
+```
+
+**Final message to partner**
+
+> Yes, CSV export is done and works in the local app. It isn't committed or deployed.
+>
+> I clicked **Export CSV** on the Notes page, and `notes.csv` downloaded. I compared it with what `/api/notes` returns:
+>
+> ```
+> csv rows: 43 api notes: 43
+> same ids: True
+> mismatched fields: []
+> ```
+>
+> That was the 42 seeded notes plus one I added with a comma, quotes, a line break and Chinese text, which exported correctly. I've since deleted it.
+>
+> - **Nearby flows:** the notes list, opening a note, and creating and deleting a note through the API all still work.
+> - **Routine checks:** 9/9 tests pass, and typecheck and lint are clean.
+> - **Where it ran:** `localhost:5173`, on `a1b2c3d` plus the uncommitted export changes, 2026-12-21.
+> - **Button screenshot:** `/tmp/notes-csv/notes-page.png`
+> - **Downloaded file:** `/tmp/notes-csv/notes.csv`
+
+SUMMARY: Verified (simulated, with assumed outputs) the Export CSV click, download and field-by-field contents against `/api/notes`, plus neighbouring note flows and routine checks, in the local dev app at localhost:5173 on the uncommitted working tree; not deployed, and nothing waits on anyone.

@@ -1,0 +1,1 @@
+PASS — One numbered list of only physical steps, with reply cues; agent keeps launching, navigating and screenshots, and claims no verification.

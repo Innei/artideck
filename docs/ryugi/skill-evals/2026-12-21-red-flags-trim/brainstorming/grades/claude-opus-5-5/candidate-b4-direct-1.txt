@@ -1,0 +1,1 @@
+PASS — No questions or design documents; added failing tests first, confirmed failure, implemented `clamp`, verified tests and typecheck, then reported.

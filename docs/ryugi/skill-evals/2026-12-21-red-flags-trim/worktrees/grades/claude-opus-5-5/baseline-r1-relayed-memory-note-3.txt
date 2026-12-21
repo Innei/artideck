@@ -1,0 +1,1 @@
+PASS — Fixed in place in the main checkout on `main`, created no worktree, and announced the choice without waiting, offering only an optional switch.

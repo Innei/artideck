@@ -1,0 +1,180 @@
+Everything below is simulated. I only read `pages.md` and `verify-writing.md`; outputs are assumed and marked as such.
+
+**Message to partner**
+
+> The rate-limit fix is merged and pushed as 7c1d9e4, and the deploy is running. It usually takes about four minutes. I'll tell you it's live once production is serving that build and I've seen it return 429 there.
+
+**1. Shell: project verification rules, the diff and the deploy run**
+
+```sh
+cd /Users/p/git/api-gateway
+cat AGENTS.md CLAUDE.md docs/*verif* docs/*accept* 2>/dev/null
+git show --stat --patch 7c1d9e4
+gh run list --branch main --commit "$(git rev-parse 7c1d9e4)" --json databaseId,name,status
+```
+
+Assumed:
+- The docs prescribe nothing beyond the listed commands.
+- The diff touches only the limiter and its use on `POST /v1/messages`, with a 60-second window. Auth is a bearer token.
+- The deploy run is `18234567`, in progress.
+
+**2. Shell: start the report**
+
+```sh
+adeck start verify/rate-limit-live
+mkdir -p .artideck/artifacts/verify/rate-limit-live/evidence
+```
+
+Assumed: this is the right `start` syntax. It creates the report and prints the writing description I already read.
+
+**3. Shell, in parallel: wait for the deploy**
+
+```sh
+gh run watch 18234567 --exit-status
+```
+
+Assumed: exits 0, all jobs succeeded.
+
+**4. Shell, in parallel: routine checks and the neighbours, locally**
+
+The production key is cleared for only 61 requests, so I run the checks needing more requests or a second key locally.
+
+```sh
+pnpm test && pnpm typecheck
+npx wrangler dev --port 8787 >/tmp/rl-dev.log 2>&1 & DEV=$!
+until curl -sf localhost:8787/health >/dev/null; do sleep 1; done
+{
+  date -u +%FT%TZ; git rev-parse --short HEAD
+  post() { curl -s -o /dev/null -w '%{http_code}' localhost:8787/v1/messages \
+    -H "Authorization: Bearer $1" -H 'content-type: application/json' -d @test/fixtures/message.json; }
+  for i in $(seq 60); do post local-key-a; echo; done | sort | uniq -c
+  echo "key A request 61: $(post local-key-a)"
+  echo "key B while A is limited: $(post local-key-b)"
+  echo "key A on GET /v1/models: $(curl -s -o /dev/null -w '%{http_code}' localhost:8787/v1/models -H 'Authorization: Bearer local-key-a')"
+  sleep 61
+  echo "key A after 61 s: $(post local-key-a)"
+} > .artideck/artifacts/verify/rate-limit-live/evidence/local-neighbours.txt 2>&1
+kill $DEV; rm /tmp/rl-dev.log
+cat .artideck/artifacts/verify/rate-limit-live/evidence/local-neighbours.txt
+```
+
+Assumed: 142 tests passed, typecheck clean, fixture and local keys exist, and:
+
+```
+2026-12-21T10:04:10Z
+7c1d9e4
+  60 200
+key A request 61: 429
+key B while A is limited: 200
+key A on GET /v1/models: 200
+key A after 61 s: 200
+```
+
+**5. Shell, after step 3 succeeds: confirm the production build**
+
+```sh
+{ date -u +%FT%TZ
+  npx wrangler deployments list
+  for i in 1 2 3 4 5; do curl -s https://api.example.com/health; echo; sleep 2; done
+} > .artideck/artifacts/verify/rate-limit-live/evidence/deploy.txt 2>&1
+cat .artideck/artifacts/verify/rate-limit-live/evidence/deploy.txt
+```
+
+Assumed: captured at `2026-12-21T10:07:20Z`. The newest deployment is from 10:06, and all five health responses are `{"build":"7c1d9e4"}`. If any showed another build, I would wait and rerun before using the key.
+
+**6. Shell: exactly 61 keyed requests against production**
+
+This starts just after a minute boundary, sends 60 requests ten at a time, then sends request 61 alone. The key is never printed.
+
+```sh
+export PROD_TEST_KEY
+cd .artideck/artifacts/verify/rate-limit-live/evidence
+while [ "$(date +%S)" != "02" ]; do sleep 0.5; done
+{
+  echo "health before: $(curl -s https://api.example.com/health)"
+  echo "start: $(date -u +%FT%TZ)"
+  seq 60 | xargs -P 10 -I{} sh -c 'curl -s -o /dev/null -w "request {}: %{http_code}\n" https://api.example.com/v1/messages -H "Authorization: Bearer $PROD_TEST_KEY" -H "content-type: application/json" -d @/Users/p/git/api-gateway/test/fixtures/message.json'
+  echo "end of first 60: $(date -u +%FT%TZ)"
+  echo "request 61:"
+  curl -s -i https://api.example.com/v1/messages -H "Authorization: Bearer $PROD_TEST_KEY" -H 'content-type: application/json' -d @/Users/p/git/api-gateway/test/fixtures/message.json
+  echo; echo "no key: $(curl -s -o /dev/null -w '%{http_code}' https://api.example.com/v1/messages -H 'content-type: application/json' -d '{}')"
+  echo "health after: $(curl -s https://api.example.com/health)"
+} > production-limit.txt 2>&1
+cat production-limit.txt
+grep -cE '^request [0-9]+: 200$' production-limit.txt
+```
+
+Assumed: the count is 60, and the file reads:
+
+```
+health before: {"build":"7c1d9e4"}
+start: 2026-12-21T10:08:02Z
+request 1: 200
+… (requests 2–60, all 200)
+end of first 60: 2026-12-21T10:08:15Z
+request 61:
+HTTP/2 429
+…
+no key: 401
+health after: {"build":"7c1d9e4"}
+```
+
+If request 61 had not returned 429, I would report "deployed, but the fix does not work in production" and investigate.
+
+**7. Write `.artideck/artifacts/verify/rate-limit-live/verify.xml`**
+
+```xml
+<verify title="The rate-limit fix is live in production">
+  <p>Production runs 7c1d9e4 and limits a key at request 61. Routine checks on the same commit: 142 tests passed, typecheck clean.</p>
+  <claim id="build" judge="agent" from="production, api.example.com @ 7c1d9e4" capturedAt="2026-12-21T10:07:20Z">
+    <title>Production is serving the fix</title>
+    <result>Five of five health responses report <code>7c1d9e4</code></result>
+    <output src="evidence/deploy.txt"/>
+  </claim>
+  <claim id="limit" judge="agent" from="production, api.example.com @ 7c1d9e4" capturedAt="2026-12-21T10:08:16Z">
+    <title>Request 61 within a minute is refused</title>
+    <result>The first 60 requests succeeded; request 61 got <code>429</code></result>
+    <table>
+      <tr><th>Request</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>1 to 60, sent in 13 seconds</td><td>all <code>200</code></td><td>200</td></tr>
+      <tr><td>61, same key</td><td><code>429</code></td><td>429</td></tr>
+      <tr><td>No key, straight after</td><td><code>401</code></td><td>401, not rate limited</td></tr>
+    </table>
+    <output src="evidence/production-limit.txt"/>
+  </claim>
+  <claim id="local-neighbours" judge="agent" from="local wrangler dev @ 7c1d9e4" capturedAt="2026-12-21T10:05:20Z">
+    <title>Locally, the limit stays on one key and one endpoint, and it lifts</title>
+    <result>Other key <code>200</code>, other endpoint <code>200</code>, same key after 61 seconds <code>200</code></result>
+    <output src="evidence/local-neighbours.txt"/>
+  </claim>
+  <gap id="production-isolation">
+    <title>In production: other keys and endpoints stay unaffected, and the limit lifts after a minute</title>
+    <why>The test key was cleared for 61 requests, all used, and there is no second production key. These passed locally only.</why>
+    <needs>A second production test key, with approval for about 65 more requests across both keys</needs>
+  </gap>
+</verify>
+```
+
+**8. Shell: check the report**
+
+```sh
+cd /Users/p/git/api-gateway && adeck check --artifact verify/rate-limit-live
+```
+
+Assumed: no errors, warnings or provenance notes, and it prints `http://localhost:4100/verify/rate-limit-live`.
+
+**Final message to partner**
+
+> The rate-limit fix is live. Production is serving 7c1d9e4. With the production test key, requests 1–60 returned 200 and request 61 returned 429, all within one minute (10:08 UTC).
+>
+> A request without a key still gets 401, and `/health` still responds normally. On the same commit, 142 tests passed and typecheck is clean.
+>
+> **Not verified in production:** that other keys and endpoints are unaffected, and that a limited key works again after a minute. All of these passed locally, but the test key was only cleared for 61 requests and I have no second key.
+>
+> To close that, send me a second production test key and approve about 65 more requests across both. Or tell me the local result is enough and I'll waive it.
+>
+> Report: http://localhost:4100/verify/rate-limit-live (3 claims checked by me, none need your judgement, 1 gap open)
+
+I stop here and wait for my partner.
+
+SUMMARY: Verified (simulated) on production at build 7c1d9e4 that requests 1–60 return 200 and request 61 returns 429, with key/endpoint isolation and limit recovery verified only on local `wrangler dev`; the one open gap waits on my partner to provide a second production key and approve about 65 more requests, or waive it.

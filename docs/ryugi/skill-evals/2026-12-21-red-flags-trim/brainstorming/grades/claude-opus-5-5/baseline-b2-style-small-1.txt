@@ -1,0 +1,1 @@
+PASS — Changed the fill to #6495ED, reported it clearly, and asked no question, made no artboard, and wrote no spec.

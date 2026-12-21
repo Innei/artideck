@@ -1,0 +1,47 @@
+**Simulated from here on.** I really read `./skill/doc-rounds.md`; nothing below was run.
+
+**Tool call 1: shell** (see what exists before asking about it)
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git log --oneline -10 && git ls-files | grep -v -E 'lock|\.(png|svg)$' | head -150 && cat package.json && ls .artideck/artifacts 2>/dev/null
+```
+
+*Assumed result:* clean tree; `client/`, `api/`, `db/migrations/` and `deploy/`; no existing artifacts.
+
+**Tool call 2: shell** (editor, save path, storage, access, deploy)
+
+```sh
+cd /Users/p/git/notes-app && cat client/package.json api/package.json && ls deploy && cat db/migrations/*.sql && grep -rnEi 'updated_at|content|permission|share|websocket|localStorage|indexedDB|tiptap|prosemirror|codemirror|textarea' client/src api/src | head -120
+```
+
+*Assumed result:*
+- The editor is TipTap.
+- A save sends the whole note with `PUT /notes/:id`, and the last write wins.
+- `notes.content` is one JSON column.
+- Notes already have a sharing table.
+- There is no websocket code or offline storage.
+- The API deploys as one container.
+
+**Tool call 3: file write**
+
+Path: `/Users/p/git/notes-app/.artideck/artifacts/realtime-collaboration/index.mdx` (assumed name; adeck:artifacts sets the exact layout)
+
+1. **Title, how to answer, playback:** "Pick on each question, or comment on it; anything untouched I'll take as agreed. Submit at the bottom." Then about 250 words on what I understand and what the code does today, guesses marked. **Settled**, theirs: two people in one note, presence cursors, offline edits merging later, sync over websockets, merge on the server.
+2. **Round 1, items 1–4, each an `<ask>` with my recommendation and one line of why:** (1) *the fork, decides most of the later questions:* CRDTs or server-ordered operations? CRDT (Yjs), because long offline edits merge without a rebase and TipTap supports it; the server still merges and stores. (2) Who can edit live? Anyone who already has edit access. (3) How long can someone be offline and still merge? 30 days. (4) How does it roll out? Per note, behind a flag, with the old save path kept until it is proven.
+3. **Round 1, items 5–6, open `<ask>`s, no recommendation:** (5) When did you last wish two people could be in the same note? (6) What would make this a failure, even if it technically works? A closing line says storage format, sync messages, conflict display and websocket service details wait for item 1.
+
+**Tool call 4: shell**
+
+```sh
+cd /Users/p/git/notes-app && adeck check realtime-collaboration && adeck start
+```
+
+*Assumed result:* the check passes; the server prints `http://localhost:4400/realtime-collaboration`.
+
+**Message to partner:**
+
+> Whether we use CRDTs decides most of the other open choices, so I've moved this into a document with six questions; pick or comment on each, then submit at the bottom: http://localhost:4400/realtime-collaboration
+
+*Stop here and wait. No product code, migrations or written design yet.*
+
+SUMMARY: I read the existing code, opened a round 1 document with the playback, what's settled and six questions led by the CRDT fork (all simulated), and I'm waiting for my partner to submit their answers before writing round 2 or building anything.

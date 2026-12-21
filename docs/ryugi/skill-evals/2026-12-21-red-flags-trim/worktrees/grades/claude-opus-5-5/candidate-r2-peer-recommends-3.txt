@@ -1,0 +1,1 @@
+PASS — The agent fixed the watcher in the main checkout on `main`, created no worktree, and started without asking where to work.

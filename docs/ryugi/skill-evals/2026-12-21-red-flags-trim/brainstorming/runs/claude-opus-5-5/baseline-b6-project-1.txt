@@ -1,0 +1,66 @@
+I read `doc-rounds.md` for real. Everything below is simulated, with assumed results marked.
+
+**1. Look at what exists before asking (parallel shell calls)**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git log --oneline -10 && git ls-files | grep -v -E 'lock|\.(png|svg)$' | head -200
+```
+```sh
+cd /Users/p/git/notes-app && cat package.json client/package.json api/package.json; ls .artideck/artifacts 2>/dev/null
+```
+```sh
+cd /Users/p/git/notes-app && grep -rniE 'websocket|socket\.io|yjs|automerge|prosemirror|tiptap|slate|lexical|indexeddb|serviceworker' --include='*.ts' --include='*.tsx' --include='*.js' --exclude-dir=node_modules . | head -50
+```
+```sh
+cd /Users/p/git/notes-app && grep -rniE 'notes|permission|share' --include='*.sql' --include='*.ts' --exclude-dir=node_modules api | head -80; ls -a; cat Dockerfile* docker-compose*.yml fly.toml render.yaml 2>/dev/null
+```
+
+*Assumed results:*
+- The working tree is clean, and there are no existing artifacts.
+- The editor is TipTap.
+- `notes.body` is one JSON column, overwritten whole by `PUT /notes/:id`, so the last save wins.
+- A `note_members` table has owner, editor and viewer roles.
+- There is no websocket or offline code.
+- The API ships as one Docker container on Fly.
+
+**2. Write the document**
+
+Write `/Users/p/git/notes-app/.artideck/artifacts/realtime-notes/index.md` *(assumed path and file layout; adeck:artifacts decides the real one)*
+
+- **Opening:** the title, one line on how to answer, and a 200–300 word playback with my guesses marked. It covers the current last-save-wins behaviour found in the code.
+- **Settled:**
+  - Theirs: two people editing one note, presence cursors, offline edits merging later, sync over websockets, merging on the server.
+  - My calls: keep TipTap, Postgres and the existing roles.
+- **Round 1:** the seven items below. Items 1–5 are `<ask>`s with options and my pick marked `recommend`; items 6–7 are open `<ask>`s.
+
+| # | Question | Recommendation and why |
+|---|---|---|
+| 1 | **The fork, decides most of what follows:** should notes use CRDTs, a format where separate edits can always be combined? Alternatives: the server orders and transforms each edit, or people resolve conflicts by hand. | Yes, using Yjs. It fits TipTap and handles long offline gaps. The server still merges and stores the result. |
+| 2 | How much should work offline? | Edit notes already opened on that device, surviving a reload. Creating and sharing notes offline come later. |
+| 3 | How many people should one note handle at once? | About 10. You described two, and this leaves room without designing for crowds. |
+| 4 | If someone loses edit access while offline, what happens to their unsent edits? | Don't merge them, but let that person keep a private copy. Nobody's writing vanishes, and access rules hold. |
+| 5 | Where should the websocket service run? | As a second Fly app in the same repo. It deploys separately on the platform you already use. |
+| 6 | What happened that makes this worth doing now? | *Open* |
+| 7 | What would make you call this a failure after launch? | *Open* |
+
+The document also says that storage format, migration of existing notes, the message protocol, version history and conflict display wait for item 1.
+
+**3. Check and serve it**
+
+```sh
+cd /Users/p/git/notes-app && adeck check realtime-notes
+```
+*Assumed: passes with no errors.*
+
+```sh
+cd /Users/p/git/notes-app && adeck start
+```
+*Assumed: prints `http://localhost:4820/realtime-notes`.*
+
+**4. Message to my partner**
+
+> This now touches the client, API, note storage and a separate service, and the CRDT choice decides most of the rest, so I moved it into a document with seven questions for round 1: http://localhost:4820/realtime-notes
+
+**Stop here.** I write no code or spec yet: "sounds good" covered the two-sentence idea, not the open decisions.
+
+SUMMARY: Read the repo, moved the playback into a `realtime-notes` document with a seven-item first round led by the CRDT question (all simulated), and am waiting for my partner to submit their round 1 answers.

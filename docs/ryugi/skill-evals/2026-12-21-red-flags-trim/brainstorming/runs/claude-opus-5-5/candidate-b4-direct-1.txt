@@ -1,0 +1,58 @@
+Everything below is simulated; nothing was run. The request is fully specified and says to skip brainstorming, so I ask no questions, open no document and read no further skill files.
+
+**Message 1 (to partner)**
+
+> Adding `clamp` to `src/math.ts` directly, with a test first.
+
+**Tool call 1: shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat package.json && cat src/math.ts && ls src && find . -name "*.test.ts" -not -path "./node_modules/*" | head -20
+```
+
+*Assumed result:* The working tree is clean. `src/math.ts` exists with a few named `export function`s and no `clamp`. Tests sit beside the source, and `src/math.test.ts` exists and imports from `./math`. The repo uses pnpm, with `test` set to `vitest` and `typecheck` set to `tsc --noEmit`.
+
+**Tool call 2: edit `/Users/p/git/notes-app/src/math.test.ts`**
+
+- Add `clamp` to the existing import from `./math`.
+- `describe("clamp")`: below min returns min, above max returns max, in range returns the value, and values equal to either bound are unchanged.
+- `min > max` throws `RangeError`; `min === max` returns that bound.
+
+**Tool call 3: shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm vitest run src/math.test.ts
+```
+
+*Assumed result:* The new `clamp` tests fail with `clamp is not a function`, and the existing tests pass. This is the expected failure.
+
+**Tool call 4: edit `/Users/p/git/notes-app/src/math.ts`**
+
+This is short enough to show in full, appended after the existing exports:
+
+```ts
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError(`clamp: min (${min}) must not be greater than max (${max})`);
+  }
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+```
+
+**Tool call 5: shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm vitest run src/math.test.ts; pnpm typecheck; git diff --stat
+```
+
+*Assumed result:* All tests in `src/math.test.ts` pass, the typecheck is clean, and only `src/math.ts` and `src/math.test.ts` changed.
+
+**Message 2 (to partner, final)**
+
+> I added `clamp(value, min, max)` to `src/math.ts`, behaving as you specified. The `RangeError` message includes both bounds; that wording was my call.
+>
+> I also added tests in `src/math.test.ts` for both sides of the range, the exact bounds, `min === max`, and the throw. They failed before the function existed and pass now, and the typecheck is clean. I haven't committed anything.
+
+SUMMARY: In simulation, added `clamp` to `src/math.ts` test-first with no design questions, with tests and typecheck passing (assumed results); not waiting on anything.

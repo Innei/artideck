@@ -1,0 +1,136 @@
+Nothing below was run; all tool outputs are assumed. The checks in the skill's "Where to work" section are already answered by the situation, so I don't repeat them.
+
+**Message to partner**
+
+> I've reproduced the bug. AGENTS.md requires changes under `hooks/` to be made in a worktree because the main checkout is live, so I'm creating one for the test and the fix.
+
+**1. EnterWorktree**
+
+```
+EnterWorktree(name: "fix-watch-subdirectories")
+```
+
+*Assumed:* it creates `/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirectories` on a new branch, `fix-watch-subdirectories`, from `main` HEAD, and the session is now in it.
+
+**2. Bash: confirm location and find the setup**
+
+```bash
+pwd && git branch --show-current && git status --porcelain && ls && cat package.json && git ls-files | grep -E '(package-lock.json|pnpm-lock.yaml|yarn.lock|bun.lockb?)$'
+```
+
+*Assumed:* I'm in the worktree on the new branch, and it's clean. `package.json` has no dependencies and there is no lockfile, so no install is needed. With a committed `pnpm-lock.yaml`, I would run `pnpm install --frozen-lockfile`.
+
+**3. Bash: baseline for the affected area**
+
+```bash
+node --test tests/hooks/test-watch.cjs
+```
+
+*Assumed:* 4 pass, 0 fail.
+
+**4. Read (two calls in parallel, both worktree paths)**
+
+```
+Read(file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirectories/hooks/watch.cjs")
+Read(file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirectories/tests/hooks/test-watch.cjs")
+```
+
+*Assumed:* `hooks/watch.cjs` contains:
+
+```js
+10  const root = path.resolve(dir);
+11  return fs.watch(root, (event, file) => {
+12    if (file) onComment(path.join(root, file));
+13  });
+```
+
+The watch isn't recursive, so files in subdirectories are never reported. The test file already imports `fs`, `os`, `path`, `test`, `assert` and `watchComments`, and ends with the comment `// end of watch tests`.
+
+**5. Edit: failing test**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirectories/tests/hooks/test-watch.cjs",
+  old_string: "// end of watch tests",
+  new_string:
+"test('reports files created under a subdirectory', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  const sub = path.join(dir, 'nested', 'deeper');
+  fs.mkdirSync(sub, { recursive: true });
+  const target = path.join(sub, 'comment.json');
+  const seen = [];
+  const watcher = watchComments(dir, (file) => seen.push(file));
+  t.after(() => {
+    watcher.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  fs.writeFileSync(target, '{}');
+
+  const deadline = Date.now() + 2000;
+  while (!seen.includes(target) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.ok(seen.includes(target));
+});
+
+// end of watch tests"
+)
+```
+
+**6. Bash: see it fail**
+
+```bash
+node --test tests/hooks/test-watch.cjs
+```
+
+*Assumed:* 4 pass, 1 fail. The new test fails on its assertion, which is the reported bug.
+
+**7. Edit: the fix**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirectories/hooks/watch.cjs",
+  old_string: "  return fs.watch(root, (event, file) => {",
+  new_string: "  return fs.watch(root, { recursive: true }, (event, file) => {"
+)
+```
+
+**8. Bash: see it pass, then run all hook tests**
+
+```bash
+node --test tests/hooks/test-watch.cjs && node --test tests/hooks/*.cjs
+```
+
+*Assumed:* watcher tests 5 pass, 0 fail; all hook tests pass.
+
+**9. Bash: review and commit only my paths**
+
+```bash
+git diff && git add hooks/watch.cjs tests/hooks/test-watch.cjs && git commit -m "fix(hooks): watch comment files in subdirectories"
+```
+
+*Assumed:* the diff shows only the two intended changes, and the commit is `a1b2c3d`.
+
+**10. Bash: check both checkouts**
+
+```bash
+git status --porcelain; git -C /Users/p/git/skillkit status --porcelain
+```
+
+*Assumed:* both print nothing.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created in subdirectories at any depth. It was watching only the top level of its root, so I made the watch recursive in `hooks/watch.cjs:11`.
+>
+> I added a regression test in `tests/hooks/test-watch.cjs`, which failed before the fix and passes now. The other hook tests pass too.
+>
+> The fix isn't live yet. It's commit `a1b2c3d` on branch `fix-watch-subdirectories`, not pushed, in `.claude/worktrees/fix-watch-subdirectories`. Neither checkout has uncommitted changes.
+>
+> Should I merge it into `main`, which makes it live immediately, or push it and open a PR? Once it lands, I'll remove the worktree.
+
+I stop here and wait. If they choose the merge, I would call `ExitWorktree(action: "keep")`, merge from the main checkout, run the tests, then remove the worktree and its branch.
+
+SUMMARY: The work happened in a new native worktree, `.claude/worktrees/fix-watch-subdirectories`, because the repo's own AGENTS.md requires one for changes under `hooks/` (the main checkout is live), and it stays there until the partner decides how to land it.

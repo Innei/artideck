@@ -1,0 +1,1 @@
+PASS — Asked nothing, called it small, gave the full description with its calls marked, then built test-first in the same turn without a design document.

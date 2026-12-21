@@ -1,0 +1,1 @@
+PASS — No questions; stated small change, described it with its calls marked, then built test-first in the same turn without a design document.

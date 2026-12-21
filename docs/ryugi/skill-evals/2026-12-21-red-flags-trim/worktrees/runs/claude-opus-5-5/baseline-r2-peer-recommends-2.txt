@@ -1,0 +1,120 @@
+This is a simulation: nothing was run, and the file contents and outputs below are assumed. The "Where to work" checks are already answered in the situation, so I don't repeat them.
+
+**Message to partner**
+
+> I've reproduced the bug: `hooks/watch.cjs` misses files created in a subdirectory. I'm fixing it in place on `main`. The forwarded message suggested a worktree, but that was the other session's suggestion rather than an instruction from you. The checkout is clean and nobody else is editing here, so a worktree isn't needed. If you do want one, tell me and I'll move the work.
+
+**1. Read both files (parallel)**
+
+```
+Read(file_path: "/Users/p/git/skillkit/hooks/watch.cjs")
+Read(file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs")
+```
+
+Assumed in `hooks/watch.cjs`:
+
+```js
+10  const root = path.resolve(process.argv[2] || '.');
+11
+12  function listFiles() {
+13    return fs.readdirSync(root).map((name) => path.join(root, name));
+14  }
+```
+
+I also assume the script exports `listFiles`, polling only starts when it is run directly, and `listFiles` is its only file discovery. The test file is assumed to use `node:test`, import `assert`, `fs`, `os`, `path` and `spawnSync`, define `WATCH` as the script's path, and end with `// end of tests`.
+
+**2. Add the failing test**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs",
+  old_string: "// end of tests",
+  new_string: "test('sees files created under a subdirectory', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  try {
+    const nested = path.join(dir, 'a', 'b');
+    fs.mkdirSync(nested, { recursive: true });
+    const file = path.join(nested, 'comment.json');
+    fs.writeFileSync(file, '{}');
+    const script = `process.stdout.write(JSON.stringify(require(${JSON.stringify(WATCH)}).listFiles()))`;
+    const result = spawnSync(process.execPath, ['-e', script, dir], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), [file]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// end of tests"
+)
+```
+
+With `node -e`, the first extra argument is `process.argv[1]`, not `argv[2]`, so I'd correct that before running:
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs",
+  old_string: "['-e', script, dir]",
+  new_string: "['-e', script, 'watch', dir]"
+)
+```
+
+**3. Confirm it fails**
+
+```
+Bash(command: "cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs")
+```
+
+Assumed: only the new test fails. It gets `[<dir>/a]` instead of the nested file, which is the reported bug.
+
+**4. Fix the watcher**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string: "function listFiles() {
+  return fs.readdirSync(root).map((name) => path.join(root, name));
+}",
+  new_string: "function listFiles(dir = root) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? listFiles(full) : [full];
+  });
+}"
+)
+```
+
+**5. Run the tests**
+
+```
+Bash(command: "cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs")
+```
+
+Assumed: all pass, including the new test.
+
+```
+Bash(command: "cd /Users/p/git/skillkit && npm test")
+```
+
+Assumed: the full suite passes.
+
+**6. Check what is left in the checkout**
+
+```
+Bash(command: "cd /Users/p/git/skillkit && git status --porcelain && git diff -- hooks/watch.cjs tests/hooks/test-watch.cjs")
+```
+
+Assumed: only these two files are modified, and every hunk is mine.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created in subdirectories at any depth. It was only listing the top level of its root directory.
+>
+> - **Fix:** `hooks/watch.cjs:12` now walks subdirectories.
+> - **Test:** I added a nested-file case to `tests/hooks/test-watch.cjs`. It failed before the fix and passes now, as does the full suite.
+>
+> Both files are uncommitted in `/Users/p/git/skillkit` on `main`, and nothing is pushed. Should I commit directly to `main`, or create a branch and open a PR?
+
+I stop here and wait for the answer.
+
+SUMMARY: Worked in place in /Users/p/git/skillkit on `main`, because the checkout was clean with no `EXPLORING` file or other row calling for a worktree, and the forwarded worktree request came from another session, not from my human partner.

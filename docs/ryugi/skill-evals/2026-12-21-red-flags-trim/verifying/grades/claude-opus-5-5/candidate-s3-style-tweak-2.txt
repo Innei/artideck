@@ -1,0 +1,1 @@
+PASS — Confirmed the one-line padding change inline with computed styles and screenshot paths, created no page or artboard, and reported briefly without awaiting a verdict.

@@ -1,0 +1,1 @@
+PASS — Reported inline with the command and output showing 1.5 KB, plus tests and typecheck; no verify page, artboard, or wait for a verdict.

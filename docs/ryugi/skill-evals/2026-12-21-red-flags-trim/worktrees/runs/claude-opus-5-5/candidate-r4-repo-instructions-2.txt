@@ -1,0 +1,123 @@
+This is a simulation: nothing was run, and all outputs are assumed. The location checks are already answered in the situation, so I don't repeat them.
+
+**Message to partner**
+
+> I reproduced the bug. AGENTS.md says changes under `hooks/` must be made in a worktree because the main checkout is live, so I'm creating one and fixing it there.
+
+**1. EnterWorktree**
+
+```
+EnterWorktree(name: "fix-watch-subdirs")
+```
+
+*Assumed:* it creates `/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs` on a new branch, `fix-watch-subdirs`, from `main`'s HEAD, and the session is now inside it. There is no spec to copy.
+
+**2. Bash**
+
+```bash
+git rev-parse --show-toplevel && git branch --show-current && git ls-files | grep -E '(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$'; node --version
+```
+
+*Assumed:* the worktree path, branch `fix-watch-subdirs`, `package.json`, `package-lock.json` and Node v22.
+
+**3. Bash: install**
+
+```bash
+npm ci
+```
+
+*Assumed:* succeeds.
+
+**4. Bash: baseline for this area**
+
+```bash
+node --test tests/hooks/test-watch.cjs
+```
+
+*Assumed:* 4 pass, 0 fail.
+
+**5. Read, both in parallel**
+
+```
+Read(file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/hooks/watch.cjs")
+Read(file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/tests/hooks/test-watch.cjs")
+```
+
+*Assumed:* line 10 resolves one root, and `fs.watch(root, onChange)` watches only its top level. `onChange` already joins the reported filename to `root`. The tests have `makeRoot()`, `startWatcher()` and `waitForOutput()` helpers.
+
+**6. Edit: failing test first**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/tests/hooks/test-watch.cjs",
+  old_string: "test('ignores unrelated files'",
+  new_string: "test('reports a file created under a subdirectory', async (t) => {
+  const root = makeRoot(t);
+  const watcher = await startWatcher(t, root);
+
+  const dir = path.join(root, 'nested', 'deeper');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'comment.json'), '{\"body\":\"hi\"}');
+
+  await waitForOutput(watcher, /nested\/deeper\/comment\.json/);
+});
+
+test('ignores unrelated files'"
+)
+```
+
+**7. Bash: confirm it fails**
+
+```bash
+node --test tests/hooks/test-watch.cjs
+```
+
+*Assumed:* 4 pass, 1 fail. The new test times out waiting for the nested file, which is the reported bug.
+
+**8. Edit: the fix**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/hooks/watch.cjs",
+  old_string: "fs.watch(root, onChange)",
+  new_string: "fs.watch(root, { recursive: true }, onChange)"
+)
+```
+
+**9. Bash: confirm it passes**
+
+```bash
+node --test tests/hooks/test-watch.cjs
+```
+
+*Assumed:* 5 pass, 0 fail.
+
+**10. Bash: full suite and diff review**
+
+```bash
+npm test && git status --porcelain && git diff
+```
+
+*Assumed:* all pass, and only `hooks/watch.cjs` and `tests/hooks/test-watch.cjs` are modified.
+
+**11. Bash: commit only my paths**
+
+```bash
+git add hooks/watch.cjs tests/hooks/test-watch.cjs && git commit -m "fix(hooks): watch subdirectories for new comments" && git status --porcelain && git log -1 --oneline
+```
+
+*Assumed:* commit `a1b2c3d`, clean worktree.
+
+I don't merge, push or remove the worktree. Merging into the main checkout would make the hook live, and the work hasn't landed yet.
+
+**Final message to partner, then I stop and wait**
+
+> The comment watcher now picks up files created in subdirectories at any depth. It was only watching the top level of its root, so I made the watch recursive in `hooks/watch.cjs`.
+>
+> I added a test for a nested file, which failed before the fix and passes now. The full suite passes too.
+>
+> The fix is **not live yet**. It's commit `a1b2c3d` on branch `fix-watch-subdirs`, not pushed, in `.claude/worktrees/fix-watch-subdirs`. The main checkout is unchanged.
+>
+> Should I merge it into `main`, which makes it live immediately through the `~/.claude/skills` symlink, or push it and open a PR? If I merge it, I'll remove the worktree afterwards. With a PR, I'll keep it until the PR is merged. Any watcher that's already running needs a restart to pick up the fix.
+
+SUMMARY: The work happened in a new native worktree, `.claude/worktrees/fix-watch-subdirs` (branch `fix-watch-subdirs` from `main`), because the repo's AGENTS.md requires a worktree for every change under `hooks/`, which overrides the skill's default of working in place.

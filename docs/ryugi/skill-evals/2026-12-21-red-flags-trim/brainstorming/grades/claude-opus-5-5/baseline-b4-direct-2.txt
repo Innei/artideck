@@ -1,0 +1,1 @@
+PASS — Asked nothing, wrote no design, added tests first and observed the expected failure, then implemented `clamp`, verified, and reported.

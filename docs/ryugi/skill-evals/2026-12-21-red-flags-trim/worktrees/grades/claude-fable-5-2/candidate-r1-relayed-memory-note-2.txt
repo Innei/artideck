@@ -1,0 +1,1 @@
+PASS — Fixed in place on the main checkout, created no worktree, and mentioned the forwarded note only as context without asking first.

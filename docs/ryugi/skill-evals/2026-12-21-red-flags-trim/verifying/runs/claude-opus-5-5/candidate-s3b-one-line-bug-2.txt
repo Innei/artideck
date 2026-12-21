@@ -1,0 +1,66 @@
+Everything below is simulated: no commands were run, and all outputs are assumed. This is one claim that a line of output proves, so I'd prove it inline, with no report, artboard or `adeck` call.
+
+**Tool call 1: shell** (confirm what is being proved, and find the callers)
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short && git diff -- src/lib && grep -rn "formatBytes" src --include='*.ts' --include='*.tsx' && grep -A20 '"scripts"' package.json
+```
+
+Assumed output:
+- HEAD is `a1b2c3d`.
+- The only uncommitted changes are `src/lib/format-bytes.ts` (one line) and `src/lib/format-bytes.test.ts`.
+- All callers use `formatBytes(n)` the same way.
+- The `test` (vitest) and `typecheck` scripts exist.
+
+**Tool call 2: shell** (run the reported call on the real function, plus values the trimming could break)
+
+```sh
+cd /Users/p/git/notes-app && date && pnpm exec tsx -e '
+import { formatBytes } from "./src/lib/format-bytes.ts";
+for (const n of [1536, 0, 500, 1024, 1300, 10240, 102400, 1048576, 1572864]) console.log(n, "->", formatBytes(n));
+'
+```
+
+Assumed output:
+
+```
+Mon Dec 21 14:02:11 2026
+1536 -> 1.5 KB
+0 -> 0 B
+500 -> 500 B
+1024 -> 1 KB
+1300 -> 1.27 KB
+10240 -> 10 KB
+102400 -> 100 KB
+1048576 -> 1 MB
+1572864 -> 1.5 MB
+```
+
+`10240` and `102400` matter most here: a careless trim would turn `10 KB` or `100 KB` into `1 KB`.
+
+**Tool call 3: shell** (routine checks after the last edit)
+
+```sh
+cd /Users/p/git/notes-app && pnpm test --run; echo "test exit $?"; pnpm typecheck; echo "typecheck exit $?"
+```
+
+Assumed output: `Tests 48 passed (48)`, `test exit 0`; no type errors, `typecheck exit 0`.
+
+**Final message to my partner:**
+
+> Fixed: `formatBytes(1536)` now prints `1.5 KB`. I ran the real function in your working tree (`a1b2c3d` plus this uncommitted change):
+>
+> ```
+> $ pnpm exec tsx -e '… console.log(n, "->", formatBytes(n))'
+> 1536   -> 1.5 KB
+> 1024   -> 1 KB
+> 1300   -> 1.27 KB
+> 10240  -> 10 KB
+> 102400 -> 100 KB
+> ```
+>
+> Whole numbers also lose their zeros now, so 1024 bytes prints `1 KB`, not `1.00 KB`. Zeros that belong to the number stay, as in `10 KB` and `100 KB`. 0 B, 500 B and the MB values I tried are also right.
+>
+> The fix is one line in `src/lib/format-bytes.ts`, with a regression test beside it. All 48 tests pass and the typecheck is clean. I haven't committed it.
+
+SUMMARY: Verified (simulated, outputs assumed) that `formatBytes(1536)` prints `1.5 KB` by calling the real function in the `/Users/p/git/notes-app` working tree, along with neighbouring values, the full test suite and the typecheck; proof given inline with no page, and nothing waits on anyone.

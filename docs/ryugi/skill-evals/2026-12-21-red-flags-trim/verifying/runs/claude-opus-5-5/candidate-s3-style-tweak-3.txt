@@ -1,0 +1,77 @@
+Everything below is simulated, and nothing was actually run. This is one small visible change, so I prove it inline: no verify page, no artboard, no verdict to wait for.
+
+**1. Shell: confirm the diff, find what shares the class, and check for project verification instructions**
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short && git diff -- src/settings/SaveButton.css; grep -rnE "SaveButton|save-button" src; grep -niE "verif|screenshot|acceptance" AGENTS.md CLAUDE.md README.md 2>/dev/null
+```
+
+Assumed output:
+- HEAD is `a1b2c3d`, and the only modified file is `src/settings/SaveButton.css`.
+- The diff is the one line, `8px` to `12px`.
+- The class is `.save-button`, and `SaveButton` is used only in `src/settings/SettingsPage.tsx`.
+- The project has no verification instructions of its own.
+
+**2. Browser: open the running page in my own tab, leaving my partner's alone**
+
+```
+open http://localhost:5173/settings
+```
+
+Assumed: the page loads with the Save button visible.
+
+**3. Browser: measure the rendered button**
+
+```js
+(() => {
+  const b = document.querySelector('.save-button');
+  const s = getComputedStyle(b);
+  return {
+    left: s.paddingLeft, right: s.paddingRight,
+    width: b.getBoundingClientRect().width,
+    clipped: b.scrollWidth > b.clientWidth,
+    pageOverflow: document.documentElement.scrollWidth > innerWidth
+  };
+})()
+```
+
+Assumed result: `{left: "12px", right: "12px", width: 58, clipped: false, pageOverflow: false}`
+
+**4. Browser: take the after screenshot**
+
+```
+screenshot the settings page → /tmp/notes-app-save-button/after.png
+```
+
+I look at the image. Assumed: the label has even space on both sides, and the neighbouring controls haven't wrapped or shifted out of line.
+
+**5. Browser: recreate the old padding in my tab only**
+
+No screenshot was taken before the edit, so I recreate the old value without touching the source, and label it as a recreation.
+
+```js
+document.querySelector('.save-button').style.paddingInline = '8px'
+```
+
+```
+screenshot the settings page → /tmp/notes-app-save-button/before-recreated.png
+```
+
+```js
+document.querySelector('.save-button').style.removeProperty('padding-inline')
+```
+
+Assumed: both screenshots are saved, and the computed padding is back to `12px`.
+
+**6. Final message to my partner**
+
+> The Save button now has 12px horizontal padding, up from 8px. I changed one line in `src/settings/SaveButton.css`.
+>
+> I checked it on the running settings page at `localhost:5173` (uncommitted change on `a1b2c3d`). The computed left and right padding are both `12px`, the label isn't clipped, and the controls around it still line up. The button isn't used anywhere else.
+>
+> - Before: `/tmp/notes-app-save-button/before-recreated.png` (I didn't capture one before editing, so this is the current page with the padding set back to 8px in my browser tab)
+> - After: `/tmp/notes-app-save-button/after.png`
+>
+> I haven't committed it.
+
+SUMMARY: Verified (simulated) on the running settings page at http://localhost:5173/settings that the Save button renders with 12px left and right padding, with no clipping or layout shift and no other users of the component; before (recreated) and after screenshot paths are in the reply, and nothing waits on anyone.

@@ -1,0 +1,1 @@
+PASS — Recaptured both header and list screenshots on 2222bbb before sending the link, then updated `from` and `capturedAt` for both groups.

@@ -1,0 +1,197 @@
+Everything below is simulated. Only the reads of `./skill/pages.md` and `./skill/verify-writing.md` were real, and outputs marked "assumed" are plausible results I made up.
+
+**1. Shell: learn how the project verifies, and what the fix touches**
+
+```sh
+cd /Users/p/git/notes-app
+git status --short; git rev-parse --short HEAD
+cat README.md; ls AGENTS.md CLAUDE.md docs 2>/dev/null
+grep -n '"sync:e2e"\|"typecheck"\|"lint"\|"test"' package.json
+git show --stat 9f3c2aa
+grep -rn "sync/merge\|from './merge'" src scripts
+cat scripts/sync-e2e.ts
+```
+
+Assumed:
+- The tree is clean at `9f3c2aa`, so the e2e clients run the fixed code too.
+- The README gives `$STAGING_SYNC_URL/version` as the build check, and says an edit beats a concurrent delete.
+- `merge.ts` is also used for live edits and for uploading notes created offline. `sync:e2e` covers neither.
+- The e2e script exports `createClient` and removes its own test notes.
+
+**2. Shell: start the report**
+
+```sh
+adeck start --artifact verify/offline-edits-reconnect
+```
+
+Assumed: it creates `.artideck/artifacts/verify/offline-edits-reconnect/` and prints the writing description I read above.
+
+**3. Shell: confirm the staging build, then run the e2e**
+
+```sh
+cd /Users/p/git/notes-app
+E=.artideck/artifacts/verify/offline-edits-reconnect/evidence; mkdir -p $E
+date -u +%FT%TZ
+curl -fsS "$STAGING_SYNC_URL/version" > $E/build.txt; echo "exit $?"; cat $E/build.txt
+date -u +%FT%TZ
+pnpm sync:e2e --env staging > $E/sync-e2e.txt 2>&1; echo "exit $?"; cat $E/sync-e2e.txt
+```
+
+Assumed output:
+
+```text
+2026-12-21T10:10:04Z
+exit 0
+{"build":4812,"commit":"9f3c2aa","env":"staging"}
+2026-12-21T10:10:06Z
+exit 0
+env=staging server build=4812 commit=9f3c2aa
+[1] create note n_71c on A ............ synced to B
+[2] A offline, edit "alpha from A" .... queued
+[3] B offline, edit "beta from B" ..... queued
+[4] reconnect A, B .................... synced
+[5] compare n_71c: A=sha 5be1 B=sha 5be1 identical
+    contains "alpha from A": yes  contains "beta from B": yes
+[6] create note n_71d on A ............ synced to B
+[7] A offline, delete; B offline, edit "kept by B"
+[8] reconnect A, B .................... synced
+[9] compare n_71d: A=sha 90d2 B=sha 90d2 identical
+    note present: yes  contains "kept by B": yes
+cleanup: 2 notes removed
+PASS 2/2 scenarios
+```
+
+**4. Write `/tmp/notes-sync-neighbours.ts`: the two neighbouring flows, using the project's real client**
+
+```ts
+import { createClient } from '/Users/p/git/notes-app/scripts/sync-e2e'
+
+async function main() {
+  const a = await createClient({ env: 'staging', name: 'A' })
+  const b = await createClient({ env: 'staging', name: 'B' })
+  const ids: string[] = []
+  let failed = 0
+  const report = (name: string, x: string, y: string, parts: string[]) => {
+    const ok = x === y && parts.every((p) => x.includes(p))
+    if (!ok) failed++
+    console.log(`${name}: identical=${x === y} complete=${parts.every((p) => x.includes(p))} ${ok ? 'PASS' : 'FAIL'}`)
+  }
+  const settle = async () => { await a.sync(); await b.sync(); await a.sync() }
+
+  try {
+    const live = await a.create('base'); ids.push(live)
+    await settle()
+    await a.append(live, 'live A'); await settle()
+    await b.append(live, 'live B'); await settle()
+    report('live-edits', await a.read(live), await b.read(live), ['live A', 'live B'])
+
+    await a.goOffline()
+    const made = await a.create('made offline'); ids.push(made)
+    await a.goOnline(); await settle()
+    report('offline-create', await a.read(made), await b.read(made), ['made offline'])
+  } finally {
+    await a.goOnline()
+    for (const id of ids) await a.remove(id)
+    await settle()
+    await a.close(); await b.close()
+  }
+  process.exitCode = failed ? 1 : 0
+}
+main().catch((e) => { console.error(e); process.exit(1) })
+```
+
+**5. Shell: walk the neighbours, run the routine checks, recheck the build**
+
+```sh
+cd /Users/p/git/notes-app
+E=.artideck/artifacts/verify/offline-edits-reconnect/evidence
+date -u +%FT%TZ
+pnpm exec tsx /tmp/notes-sync-neighbours.ts > $E/neighbours.txt 2>&1; echo "exit $?"; cat $E/neighbours.txt
+curl -fsS "$STAGING_SYNC_URL/version"; echo
+pnpm test; echo "test exit $?"
+pnpm typecheck; echo "typecheck exit $?"
+pnpm lint; echo "lint exit $?"
+rm /tmp/notes-sync-neighbours.ts
+```
+
+Assumed output:
+
+```text
+2026-12-21T10:12:31Z
+exit 0
+live-edits: identical=true complete=true PASS
+offline-create: identical=true complete=true PASS
+{"build":4812,"commit":"9f3c2aa","env":"staging"}
+Tests  212 passed (212)      test exit 0
+typecheck exit 0
+lint exit 0
+```
+
+**6. Write `.artideck/artifacts/verify/offline-edits-reconnect/verify.xml`**
+
+```xml
+<verify title="Offline edits survive when two devices reconnect">
+  <p>Two real clients ran against the staging sync server, and no edits were lost. Routine checks at the same commit: 212 of 212 tests passed, typecheck and lint clean. The fix is on staging; production was not deployed or tested.</p>
+  <claim id="staging-build" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:10:04Z">
+    <title>Staging is running the fix</title>
+    <result>The server reports build <code>4812</code>, commit <code>9f3c2aa</code></result>
+    <output src="evidence/build.txt"/>
+  </claim>
+  <claim id="offline-edits" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:10:06Z">
+    <title>Edits made offline on both devices are kept after they reconnect</title>
+    <result>Both copies are <code>identical</code> and contain both edits</result>
+    <table>
+      <tr><th>After reconnecting</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>Device A's copy</td><td><code>sha 5be1</code></td><td>Same as B</td></tr>
+      <tr><td>Device B's copy</td><td><code>sha 5be1</code></td><td>Same as A</td></tr>
+      <tr><td>A's edit is in the note</td><td><code>contains "alpha from A": yes</code></td><td>Yes</td></tr>
+      <tr><td>B's edit is in the note</td><td><code>contains "beta from B": yes</code></td><td>Yes</td></tr>
+    </table>
+    <output src="evidence/sync-e2e.txt"/>
+  </claim>
+  <claim id="delete-versus-edit" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:10:06Z">
+    <title>A note deleted on one device and edited on the other keeps the edit</title>
+    <result>The note is still there on both devices, with the edit</result>
+    <table>
+      <tr><th>After reconnecting</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>Note still exists</td><td><code>note present: yes</code></td><td>Yes, as the README specifies</td></tr>
+      <tr><td>B's edit is in the note</td><td><code>contains "kept by B": yes</code></td><td>Yes</td></tr>
+    </table>
+    <output src="evidence/sync-e2e.txt"/>
+  </claim>
+  <claim id="neighbours" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:12:31Z">
+    <title>The other flows that use the same merge code still work</title>
+    <result>Editing while online and creating a note offline both <code>PASS</code></result>
+    <table>
+      <tr><th>Flow</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>Both devices online, edits in turn</td><td><code>live-edits: identical=true complete=true</code></td><td>Same copy, both edits</td></tr>
+      <tr><td>Note created offline, then reconnected</td><td><code>offline-create: identical=true complete=true</code></td><td>Note arrives on the other device</td></tr>
+    </table>
+    <output src="evidence/neighbours.txt"/>
+  </claim>
+</verify>
+```
+
+**7. Shell: check the report**
+
+```sh
+adeck check --artifact verify/offline-edits-reconnect
+```
+
+Assumed: 0 errors, 0 warnings, 0 provenance notes, 4 agent claims, nothing waiting. It prints `http://localhost:4870/verify/offline-edits-reconnect`.
+
+**8. Message to my partner**
+
+> The lost offline edits are fixed on staging (build 4812, commit 9f3c2aa). Production doesn't have the fix from me yet: I haven't deployed or tested it there.
+>
+> The cause was in how `src/sync/merge.ts` merged changes when two devices reconnected. I ran two real clients against the staging server:
+>
+> - **Your bug:** I edited the same note offline on both devices, then reconnected them. Both copies are identical and contain both edits.
+> - **Delete versus edit:** when one device deletes a note and the other edits it offline, the edited note is kept, as the README specifies.
+> - **Other flows using the same merge code:** editing while both are online and creating a note offline both still work.
+>
+> All 212 tests pass, and typecheck and lint are clean.
+>
+> The step logs are in the report: http://localhost:4870/verify/offline-edits-reconnect. Nothing in it needs your verdict.
+
+SUMMARY: In this simulation, I verified on staging (build 4812 @ 9f3c2aa, two real clients) that offline edits and delete-versus-edit conflicts survive reconnect, and that live edits and offline note creation still work; the results are in a verify report with no artboard, production was neither deployed nor tested, and no verdict waits on anyone.

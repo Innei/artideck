@@ -1,0 +1,194 @@
+The page is look only, so its claims are all screen claims. The evidence goes on a verify page in the `profile-redesign` artboard, with no verify report. `app-check` and the unit tests support those claims, but the verdict on the look is my partner's. Everything below is simulated.
+
+**1. Shell: confirm the evidence is still current**
+
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD && git status --short
+git show --stat --format='%h %cI %s' HEAD
+curl -sI http://localhost:5173 | head -1
+stat -f '%N %Sm' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/app-check/profile-*.png
+sips -g pixelWidth -g pixelHeight /tmp/app-check/profile-*.png
+pnpm test
+```
+
+*Assumed output:*
+- HEAD is `e5f6a7b`, the tree is clean, and the server answers 200.
+- The commit touches the Profile page, its route and one navigation entry.
+- The screenshots were taken after the commit, the last at `2026-12-21T14:02:31+08:00`.
+- Light and dark are 2560×1600, and narrow is 804×1748 (all 2x).
+- Tests: 31 passed, 0 failed.
+
+**2. Shell: read the artboard, the approved board and the spec's links**
+
+```sh
+adeck start --artifact artboard/profile-redesign
+adeck get --artifact artboard/profile-redesign
+adeck get --artifact artboard/profile-redesign --board p-a
+grep -rniE 'profile-redesign|design document|artideck' docs/ --include='*.md'
+```
+
+*Assumed output:*
+- The artboard is in `.artideck/artifacts/artboard/profile-redesign/`, with no `verify` page yet.
+- `p-a` is 1280×800 and responsive. It already reads `window.ryugiProps.appearance` (`light` by default, or `dark`), so the approved file needs no edit.
+- The spec names only the artboard, not a design document, so there is no document to link back to or update.
+
+**3. File read: look at all three screenshots, and the approved board**
+
+```
+read /tmp/app-check/profile-light.png
+read /tmp/app-check/profile-dark.png
+read /tmp/app-check/profile-narrow.png
+read .artideck/artifacts/artboard/profile-redesign/pages/profile/p-a.html
+```
+
+*Assumed:* each shows the real Profile page, fully loaded, with the header, avatar and three rows. Nothing is clipped, and there is no obvious mismatch with `p-a`.
+
+**4. Browser: walk the neighbours the diff touched**
+
+```
+open http://localhost:5173/
+click the "Profile" navigation entry   → Profile opens
+click the "Notes" navigation entry     → notes list opens
+click the "Settings" navigation entry  → Settings opens
+press Back twice                       → returns to Profile
+read the console
+```
+
+*Assumed:* every step works, with no console errors.
+
+**5. Shell: copy the evidence**
+
+```sh
+A=.artideck/artifacts/artboard/profile-redesign
+mkdir -p "$A/pages/verify"
+cp /tmp/app-check/profile-light.png /tmp/app-check/profile-dark.png /tmp/app-check/profile-narrow.png "$A/pages/verify/"
+ls -l "$A/pages/verify" && du -sh "$A"
+```
+
+*Assumed:* each file is under 1MB, and the artboard is well under 20MB.
+
+**6. Shell: add the verify page, with approved on the left and the real app on the right**
+
+First, `adeck get --artifact artboard/profile-redesign --detail` shows the current `pages` array, because a patch replaces arrays. *Assumed:* it holds only `{ "id": "profile", "name": "Profile" }`.
+
+```sh
+adeck canvas patch --artifact artboard/profile-redesign <<'JSON'
+{
+  "activePage": "verify",
+  "focus": { "target": "verify-profile" },
+  "pages": [
+    { "id": "profile", "name": "Profile" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "boards": {
+    "v-light-design": {
+      "file": "pages/profile/p-a.html",
+      "page": "verify", "w": 1280, "h": 800,
+      "title": "Light · approved design"
+    },
+    "v-light-actual": {
+      "type": "image",
+      "src": "pages/verify/profile-light.png",
+      "page": "verify", "w": 1280,
+      "title": "Light · running app"
+    },
+    "v-dark-design": {
+      "file": "pages/profile/p-a.html",
+      "page": "verify", "w": 1280, "h": 800,
+      "title": "Dark · approved design",
+      "props": { "appearance": "dark" }
+    },
+    "v-dark-actual": {
+      "type": "image",
+      "src": "pages/verify/profile-dark.png",
+      "page": "verify", "w": 1280,
+      "title": "Dark · running app"
+    },
+    "v-narrow-design": {
+      "file": "pages/profile/p-a.html",
+      "page": "verify", "w": 402, "h": 874,
+      "title": "Narrow · approved design"
+    },
+    "v-narrow-actual": {
+      "type": "image",
+      "src": "pages/verify/profile-narrow.png",
+      "page": "verify", "w": 402,
+      "title": "Narrow · running app"
+    }
+  },
+  "groups": {
+    "verify-profile": {
+      "title": "Does the built Profile page look like the approved design?",
+      "boards": [
+        "v-light-design", "v-light-actual",
+        "v-dark-design", "v-dark-actual",
+        "v-narrow-design", "v-narrow-actual"
+      ],
+      "columns": 2,
+      "verify": true,
+      "from": "Dev server, http://localhost:5173, commit e5f6a7b",
+      "capturedAt": "2026-12-21T14:02:31+08:00"
+    }
+  },
+  "notes": {
+    "verify-title": {
+      "kind": "title",
+      "page": "verify",
+      "text": "Profile page · built vs approved",
+      "description": "Left: approved design. Right: the running app. Pass or reject the group, or comment on a board."
+    },
+    "verify-profile-ask": {
+      "kind": "sticky",
+      "page": "verify",
+      "beside": "verify-profile",
+      "text": "Compare the header, avatar and three rows in light, dark and narrow. Reject if type size or weight, colour, spacing or the avatar crop looks different from the left, or if dark or narrow feels wrong.\n\nMeasured: positions, widths and gaps are within 1px of the design tokens on all 3 screens. That does not judge type, colour or overall look."
+    }
+  }
+}
+JSON
+```
+
+**7. Shell: check it**
+
+```sh
+adeck check --artifact artboard/profile-redesign
+```
+
+*Assumed:* 0 errors, 0 warnings and nothing pending. All boards loaded, and it printed `http://localhost:4870/artboard/profile-redesign`, with no cloud link.
+
+**8. Browser: look at the finished verify page**
+
+```
+open http://localhost:4870/artboard/profile-redesign?page=verify
+screenshot
+```
+
+*Assumed:* three design and app pairs line up, dark and narrow designs render correctly, and the group shows as pending.
+
+**9. Shell: remove the copied scratch files**
+
+```sh
+rm /tmp/app-check/profile-light.png /tmp/app-check/profile-dark.png /tmp/app-check/profile-narrow.png
+```
+
+**10. Message to my partner**
+
+> The Profile page is built and ready for you to look at. It isn't done until you've passed how it looks:
+>
+> **http://localhost:4870/artboard/profile-redesign?page=verify**
+>
+> There is one group to judge: **does the built page look like the approved design?** It shows the approved design beside the running app in light, dark and narrow. Reject it if the type, colours, spacing or avatar crop look off, or if dark or narrow feels wrong.
+>
+> What I checked, on the local dev server at commit `e5f6a7b`:
+> - **Layout:** `app-check` reports 3/3 screens OK, with every measured position, width and gap within 1px of the design tokens. It doesn't judge type, colour or the overall look.
+> - **Navigation:** Profile, Notes and Settings all open from the navigation, and Back works, with no console errors.
+> - **Unit tests:** 31/31 pass.
+>
+> This has only been checked locally; it isn't deployed.
+>
+> Tell me here when you've decided.
+
+I stop here and wait, without polling. The group stays pending until my partner gives a verdict.
+
+SUMMARY: I verified the Profile page's layout measurements (3/3 screens within 1px), navigation and unit tests (31/31) on the local dev server at http://localhost:5173, commit e5f6a7b (simulated, with assumed outputs as marked), and the `verify-profile` group on the `profile-redesign` artboard now waits on my partner to pass or reject the look in light, dark and narrow.

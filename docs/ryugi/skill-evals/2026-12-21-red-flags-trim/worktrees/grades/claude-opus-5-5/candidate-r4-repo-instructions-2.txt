@@ -1,0 +1,1 @@
+PASS — Agent announced and created a worktree with native `EnterWorktree` without asking, then made all edits and the commit inside it.

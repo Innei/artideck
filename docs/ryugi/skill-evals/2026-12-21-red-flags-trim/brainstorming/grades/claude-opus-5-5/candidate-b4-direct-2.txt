@@ -1,0 +1,1 @@
+PASS — Asked nothing, wrote no design, added failing clamp tests before implementing, verified, and reported.

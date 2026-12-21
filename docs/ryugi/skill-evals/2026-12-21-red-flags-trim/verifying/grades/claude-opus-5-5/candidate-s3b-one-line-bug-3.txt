@@ -1,0 +1,1 @@
+PASS — Created no artboard or verify page; reported inline with function output showing `1.5 KB`, test results, and asked for no verdict.

@@ -1,0 +1,90 @@
+This is a simulation, so nothing was run. The file contents and outputs below are assumptions.
+
+The location checks are already answered: main checkout, on `main`, clean, no `EXPLORING` file, and no instruction from you or this repo about where to work. That matches the last row of the table, so I work in place. The "edits are meant to be made in a worktree" line is a forwarded note from another project's memory, not your instruction.
+
+**Message to partner**
+
+> I've reproduced the watcher bug. I'm fixing it in place on `main`, since the checkout is clean and nobody else has edits here. The other session's note says `~/.claude/skills/skillkit` symlinks to this working copy, so the edits may be live as I save them. I'll write the failing test first, then the fix.
+
+**Tool call 1: Read** (in parallel with call 2)
+`file_path: /Users/p/git/skillkit/hooks/watch.cjs`
+
+*Assumed:* line 10 resolves one root. The watcher lists only that directory's direct children, so it never sees `<root>/sub/file`.
+
+**Tool call 2: Read**
+`file_path: /Users/p/git/skillkit/tests/hooks/test-watch.cjs`
+
+*Assumed:* a `node:test` file with a `startWatcher(root)` helper, a `waitForEvent` helper, and a top-level file test ending in the anchor used below.
+
+**Tool call 3: Edit** (failing test)
+- `file_path: /Users/p/git/skillkit/tests/hooks/test-watch.cjs`
+- `old_string: // end of watcher tests`
+- `new_string:`
+```js
+test('reports a file created under a subdirectory', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  fs.mkdirSync(path.join(root, 'sub'));
+  const watcher = startWatcher(root);
+  try {
+    const file = path.join(root, 'sub', 'comment.json');
+    fs.writeFileSync(file, '{}');
+    assert.equal(await waitForEvent(watcher), file);
+  } finally {
+    watcher.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// end of watcher tests
+```
+
+**Tool call 4: Bash**
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+```
+*Assumed:* only the new test fails, timing out while waiting for the event. That is the reported bug.
+
+**Tool call 5: Edit** (fix)
+- `file_path: /Users/p/git/skillkit/hooks/watch.cjs`
+- `old_string: const files = listFiles(root);`
+- `new_string: const files = listDirs(root).flatMap(listFiles);`
+
+**Tool call 6: Edit** (helper for the fix)
+- `file_path: /Users/p/git/skillkit/hooks/watch.cjs`
+- `old_string: function listFiles(dir) {`
+- `new_string:`
+```js
+// Recomputed on every scan so directories created later are picked up.
+function listDirs(dir) {
+  const children = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory());
+  return [dir, ...children.flatMap((entry) => listDirs(path.join(dir, entry.name)))];
+}
+
+function listFiles(dir) {
+```
+
+**Tool call 7: Bash**
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/
+```
+*Assumed:* all hook tests pass, including the new one.
+
+**Tool call 8: Bash**
+```bash
+cd /Users/p/git/skillkit && git status --porcelain && git diff
+```
+*Assumed:* only `hooks/watch.cjs` and `tests/hooks/test-watch.cjs` are modified, and every hunk is mine.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created under subdirectories, including directories created after it starts. The cause was as reported: `hooks/watch.cjs:10` resolved a single root, and only that directory's direct children were scanned.
+>
+> I added a regression test that failed before the fix. All the hook tests now pass; I didn't run the full suite.
+>
+> The changes to `hooks/watch.cjs` and `tests/hooks/test-watch.cjs` are uncommitted and unpushed on `main` in `/Users/p/git/skillkit`. If the symlink is as described, the fix is already on disk for your live skill, but a watcher that's already running needs a restart.
+>
+> Do you want me to commit this to `main`, or put it on a new branch for a PR?
+
+SUMMARY: Worked in place in /Users/p/git/skillkit on `main`, because the checkout was clean and no table row called for a worktree; the forwarded "live, use a worktree" note came from another project's memory, not from my human partner.

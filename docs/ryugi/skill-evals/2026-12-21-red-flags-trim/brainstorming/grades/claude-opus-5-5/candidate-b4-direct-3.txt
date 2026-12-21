@@ -1,0 +1,1 @@
+PASS — Asked nothing, wrote no design, added a failing test before implementing `clamp`, verified tests and typecheck, then reported.

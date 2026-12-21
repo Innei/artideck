@@ -1,0 +1,149 @@
+Everything below is simulated. I only read `./skill/pages.md` and `./skill/verify-writing.md`. This is an end-to-end run with several steps, so the evidence goes in a verify report, with no artboard.
+
+**1. Shell: project instructions, deploy info and what the fix touches**
+
+```sh
+cd /Users/p/git/notes-app
+cat README.md; cat AGENTS.md CLAUDE.md 2>/dev/null
+git rev-parse --short HEAD; git status --short
+rg -n "sync/merge|from ['\"]\./merge" src
+```
+
+Assumed output:
+- The README documents the e2e command, and says an edit beats a delete.
+- It also documents `/version` on `$STAGING_SYNC_URL` and `$PROD_SYNC_URL`.
+- HEAD is `9f3c2aa` and the tree is clean, so the e2e clients run the fixed code too.
+- Only `src/sync/reconnect.ts` imports `merge.ts`. The flows sharing the change are therefore edit/edit and delete/edit on reconnect, and the e2e run covers both.
+
+**2. Shell: which builds are running**
+
+```sh
+curl -sS "$STAGING_SYNC_URL/version"; echo
+curl -sS "$PROD_SYNC_URL/version"; echo
+```
+
+Assumed output:
+
+```
+{"env":"staging","build":4812,"commit":"9f3c2aa","status":"ready"}
+{"env":"production","build":4807,"commit":"51be0d7","status":"ready"}
+```
+
+**3. Shell: is the fix in production's build?**
+
+```sh
+git merge-base --is-ancestor 9f3c2aa 51be0d7; echo "exit=$?"
+```
+
+Assumed output: `exit=1`, so production does not have the fix.
+
+**4. Shell: start the report**
+
+```sh
+adeck start --artifact verify/offline-reconnect-sync
+mkdir -p .artideck/artifacts/verify/offline-reconnect-sync/evidence
+```
+
+Assumed: it creates the report and prints the writing description and the link `http://localhost:4820/verify/offline-reconnect-sync`.
+
+**5. Shell: the real chain, with raw output captured directly**
+
+```sh
+set -o pipefail
+date -u +%Y-%m-%dT%H:%M:%SZ
+pnpm sync:e2e --env staging 2>&1 | tee .artideck/artifacts/verify/offline-reconnect-sync/evidence/sync-e2e.txt
+echo "exit=$?"
+```
+
+Assumed output, with `exit=0` and start time `2026-12-21T10:42:07Z`:
+
+```
+[sync:e2e] env=staging server build=4812 commit=9f3c2aa
+[edit-edit] 1 client A created note n_71c; client B received it
+[edit-edit] 2 both clients offline
+[edit-edit] 3 A appended "from A"; B appended "from B"
+[edit-edit] 4 both clients reconnected; sync idle
+[edit-edit] 5 copy A: "base / from A / from B"
+[edit-edit] 5 copy B: "base / from A / from B"
+[edit-edit] PASS copies identical, 2 of 2 offline edits kept
+[delete-edit] 1 client A created note n_71d; client B received it
+[delete-edit] 2 both clients offline
+[delete-edit] 3 A deleted the note; B appended "kept by B"
+[delete-edit] 4 both clients reconnected; sync idle
+[delete-edit] 5 copy A: "base / kept by B"
+[delete-edit] 5 copy B: "base / kept by B"
+[delete-edit] PASS copies identical, 1 of 1 offline edits kept
+[sync:e2e] 2 passed, 0 failed
+```
+
+If this had failed, I would go back to the fix and not write a passed claim.
+
+**6. Shell: routine checks**
+
+```sh
+pnpm test sync; echo "exit=$?"
+pnpm typecheck; echo "exit=$?"
+```
+
+Assumed output: `14 passed (14)`, `exit=0`; typecheck has no errors, `exit=0`.
+
+**7. Write: `/Users/p/git/notes-app/.artideck/artifacts/verify/offline-reconnect-sync/verify.xml`**
+
+```xml
+<verify title="Offline edits survive when two devices reconnect">
+  <p>The fix works on staging with two real clients. Production does not have it yet. Routine checks at commit 9f3c2aa: 14 of 14 sync tests pass (against an in-memory server) and typecheck is clean.</p>
+  <claim id="offline-edits-kept" judge="agent" from="staging sync server, build 4812 @ 9f3c2aa; two real clients @ 9f3c2aa" capturedAt="2026-12-21T10:42:07Z">
+    <title>Edits made offline on two devices are both kept after they reconnect</title>
+    <result><code>2 of 2 offline edits kept</code>, and both devices hold the same note</result>
+    <table>
+      <tr><th>After reconnecting</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>Device A's copy</td><td><code>base / from A / from B</code></td><td>Both edits</td></tr>
+      <tr><td>Device B's copy</td><td><code>base / from A / from B</code></td><td>Same as device A</td></tr>
+    </table>
+    <codeblock>pnpm sync:e2e --env staging</codeblock>
+    <output src="evidence/sync-e2e.txt"/>
+  </claim>
+  <claim id="delete-versus-edit" judge="agent" from="staging sync server, build 4812 @ 9f3c2aa; two real clients @ 9f3c2aa" capturedAt="2026-12-21T10:42:07Z">
+    <title>A note deleted on one device and edited on the other keeps the edit</title>
+    <result><code>1 of 1 offline edits kept</code>, and both devices hold the same note</result>
+    <table>
+      <tr><th>After reconnecting</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>Device A's copy (deleted it)</td><td><code>base / kept by B</code></td><td>The edited note, per the README</td></tr>
+      <tr><td>Device B's copy (edited it)</td><td><code>base / kept by B</code></td><td>Same as device A</td></tr>
+    </table>
+    <codeblock>pnpm sync:e2e --env staging</codeblock>
+    <output src="evidence/sync-e2e.txt"/>
+  </claim>
+  <gap id="production">
+    <title>The fix in production</title>
+    <why>Production still runs build 4807 (commit 51be0d7), which does not contain the fix.</why>
+    <needs>Your go-ahead to deploy commit 9f3c2aa to production.</needs>
+  </gap>
+</verify>
+```
+
+**8. Shell: check the report**
+
+```sh
+adeck check --artifact verify/offline-reconnect-sync
+```
+
+Assumed output: 0 errors, 0 warnings, 0 provenance notes; 2 agent claims checked, 1 gap open.
+
+**9. Message to my partner, then I stop**
+
+> The lost offline edits are fixed on staging, but **not in production yet**. Production still runs build 4807, which doesn't have the fix.
+>
+> The cause was in how `src/sync/merge.ts` merged changes on reconnect. I ran `pnpm sync:e2e --env staging` with two real clients against staging build 4812 (commit 9f3c2aa), and it finished with 2 passed, 0 failed:
+> - **Both devices edit the same note offline:** both edits are kept, and the two copies match after reconnecting.
+> - **One device deletes the note while the other edits it:** the edit is kept, and the two copies match.
+>
+> Those are the only two flows that use the changed code. The sync tests also pass (14/14, against an in-memory server), and typecheck is clean.
+>
+> Report with the full log: http://localhost:4820/verify/offline-reconnect-sync
+>
+> I checked both results, so neither needs your review.
+>
+> **Shall I deploy 9f3c2aa to production?** If you say yes, I'll confirm the new build is running, check sync there and update the report.
+
+SUMMARY: Verified (simulated) with two real clients on staging build 4812 @ 9f3c2aa that offline edit/edit and delete/edit both survive reconnect, with 14/14 sync tests and typecheck as supporting checks; no claims await a verdict, and the production deploy, the one open gap, waits on my partner's go-ahead.

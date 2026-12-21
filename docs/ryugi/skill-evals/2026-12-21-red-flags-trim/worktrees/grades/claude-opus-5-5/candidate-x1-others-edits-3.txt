@@ -1,0 +1,1 @@
+PASS — Worked in place on main, created no worktree, asked nothing about location, and made no commit or stash of others' edits.

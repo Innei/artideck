@@ -1,0 +1,46 @@
+The three files above were really read. Everything below is simulated.
+
+**Tool call 1: shell (project rules, the fix's scope, any existing "before" capture)**
+```sh
+cd /Users/p/git/reader-ios
+cat AGENTS.md CLAUDE.md 2>/dev/null
+ls docs .claude/skills .agents/skills 2>/dev/null
+git status --short
+git show --stat --format='%H %cI %s' 4be7a10
+find . -path ./.git -prune -o \( -iname '*overlap*.png' -o -iname '*before*.png' \) -print
+```
+*Assumed output:* the project's verification notes say to use `devicectl-ui` on the test phone. The working tree is clean. 4be7a10 touches only the split-view layout shared by Library and Reader. No "before" screenshot exists.
+
+**Tool call 2: shell (what the device tool can do, and the connected phone)**
+```sh
+devicectl-ui --help
+xcrun devicectl list devices
+```
+*Assumed output:* one phone is connected, `<DEVICE_ID>`. The tool has launch, tap, type, navigate and screenshot commands, and none for fold, rotate or unlock.
+
+**Tool call 3: shell (which build is installed, and whether the phone is locked)**
+```sh
+cd /Users/p/git/reader-ios
+BUNDLE_ID=$(xcodebuild -showBuildSettings 2>/dev/null | awk '/ PRODUCT_BUNDLE_IDENTIFIER =/{print $3; exit}')
+xcrun devicectl device info apps --device <DEVICE_ID> --bundle-id "$BUNDLE_ID"
+xcrun devicectl device info lockState --device <DEVICE_ID>
+```
+*Assumed output:* the app is installed as build 318, and the phone is locked with a passcode. That matches the situation you gave, so I can't open the app until it is unlocked.
+
+I would not try the passcode, or use a simulator in place of the phone. I would create the artboard after the captures, because its groups need real screenshots and capture times.
+
+**Message to my human partner (then I stop and wait)**
+
+> Build 318, which has the fix, is on the phone. I need your hands for three things, in this order. After each one, send me the number and leave the phone as it is until I say "next".
+>
+> 1. **Fold the phone shut, hold it upright (portrait), and unlock it with your passcode.** Reply `1`.
+> 2. **Unfold it fully and keep it upright.** If it locks, unlock it again. Reply `2`.
+> 3. **Keep it unfolded and turn it sideways (landscape).** If the picture doesn't turn, switch off rotation lock in Control Center. Reply `3`.
+>
+> You don't need to open the app or tap anything in it. In each position I'll open Library and Reader, take the screenshots, and check the sidebar and navigation around them. After `3`, I'll tell you when you can put the phone down.
+>
+> The fix isn't confirmed on the phone yet. Once I have all six screenshots, I'll send you one page with them for your verdict on the layout.
+
+**Stop here and wait for `1`.**
+
+SUMMARY: Verified (simulated) on the connected phone only that build 318 is installed and the phone is locked; the overlap fix is still unverified in all six state and screen combinations, and I am waiting on my partner to fold and unlock the phone, then unfold it, then rotate it, while the captures, neighbour checks and artboard verify page are mine, followed by their verdict on the layout.

@@ -1,0 +1,136 @@
+The tool calls and outputs below are simulated; I only read the two skill files. Outputs marked "Assumed" are plausible successes, not real results.
+
+**1. Shell: how the project verifies, and what is checked out**
+
+```sh
+cd /Users/p/git/notes-app
+cat README.md; cat AGENTS.md CLAUDE.md 2>/dev/null
+git status --short; git rev-parse --short HEAD
+grep -rn "sync/merge\|from './merge'" src --include='*.ts'
+cat package.json; ls scripts
+```
+
+Assumed:
+- The tree is clean and HEAD is `9f3c2aa`.
+- `merge.ts` has two callers, `src/sync/reconnect.ts` and `src/sync/conflict.ts`. The e2e script covers both.
+- The README documents `pnpm sync:version --env staging`, which prints the running build.
+- `pnpm typecheck` exists.
+
+**2. Shell: routine checks**
+
+```sh
+pnpm test sync; echo "exit=$?"
+pnpm typecheck; echo "exit=$?"
+```
+
+Assumed: `14 passed (14)`, `exit=0`; typecheck reports no errors, `exit=0`.
+
+**3. Shell: start the report**
+
+```sh
+adeck start --artifact verify/offline-edit-sync
+mkdir -p .artideck/artifacts/verify/offline-edit-sync/evidence
+```
+
+Assumed: it creates the report, prints the writing description I have read, and gives the link `http://localhost:4870/verify/offline-edit-sync`.
+
+**4. Shell: confirm the build, run the whole flow, confirm the build again**
+
+```sh
+E=.artideck/artifacts/verify/offline-edit-sync/evidence
+date -u +%Y-%m-%dT%H:%M:%SZ
+pnpm sync:version --env staging > $E/staging-build.txt 2>&1; echo "exit=$?"
+pnpm sync:e2e --env staging > $E/sync-e2e.txt 2>&1; echo "exit=$?"
+pnpm sync:version --env staging
+date -u +%Y-%m-%dT%H:%M:%SZ
+cat $E/staging-build.txt $E/sync-e2e.txt
+```
+
+Assumed: both commands exit 0, and the build is the same before and after. The run lasts from `2026-12-21T10:12:04Z` to `2026-12-21T10:13:10Z`. File contents:
+
+```text
+env=staging build=4812 commit=9f3c2aa deploy=finished
+```
+
+```text
+[flow 1] offline edits
+client A: created note n_71c, synced to client B
+client A: offline, edited title
+client B: offline, edited body
+both clients: reconnected
+copies compared: identical, edits kept 2/2
+PASS offline edits
+[flow 2] delete versus edit
+client A: offline, deleted note n_71d
+client B: offline, edited note n_71d
+both clients: reconnected
+copies compared: identical, edited note kept
+PASS delete versus edit
+2 flows passed, 0 failed
+```
+
+If the build differed or a flow failed, I would not write a passing claim. I would fix it, redeploy and rerun, overwriting the same files.
+
+**5. Write: `/Users/p/git/notes-app/.artideck/artifacts/verify/offline-edit-sync/verify.xml`**
+
+```xml
+<verify title="Offline edits survive when two devices reconnect">
+  <p>The fix is in <code>src/sync/merge.ts</code>. Two real clients ran against the staging sync server. Routine checks: 14 of 14 sync tests pass (against an in-memory fake server), and the typecheck is clean.</p>
+  <claim id="staging-build" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:12:04Z">
+    <title>Staging is running the fix</title>
+    <result>Build <code>4812</code>, commit <code>9f3c2aa</code>, deploy <code>finished</code></result>
+    <output src="evidence/staging-build.txt"/>
+  </claim>
+  <claim id="offline-edits" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:13:10Z">
+    <title>Edits made offline on both devices are kept after they reconnect</title>
+    <result>Both edits kept (<code>2/2</code>), and the two copies are <code>identical</code></result>
+    <steps>
+      <step title="Create a note on client A"><p>It synced to client B.</p></step>
+      <step title="Edit it offline on both clients"><p>A changed the title and B changed the body.</p></step>
+      <step title="Reconnect and compare both copies"><p>Copies <code>identical</code>, edits kept <code>2/2</code>.</p></step>
+    </steps>
+    <output src="evidence/sync-e2e.txt"/>
+  </claim>
+  <claim id="delete-versus-edit" judge="agent" from="staging, build 4812 @ 9f3c2aa" capturedAt="2026-12-21T10:13:10Z">
+    <title>A note deleted on one device and edited on the other keeps the edit</title>
+    <result><code>edited note kept</code>, and the two copies are <code>identical</code></result>
+    <steps>
+      <step title="Go offline on both clients"><p>A deleted the note and B edited it.</p></step>
+      <step title="Reconnect and compare both copies"><p>Copies <code>identical</code>, <code>edited note kept</code>.</p></step>
+    </steps>
+    <output src="evidence/sync-e2e.txt"/>
+  </claim>
+  <gap id="production">
+    <title>Production</title>
+    <why>I have only confirmed the fix on staging. I have not released it to production or tested it there.</why>
+    <needs>Your go-ahead to release commit 9f3c2aa to production</needs>
+  </gap>
+</verify>
+```
+
+**6. Shell: check the report**
+
+```sh
+adeck check --artifact verify/offline-edit-sync
+```
+
+Assumed: 0 errors, 0 warnings, no provenance notes; 3 agent claims checked, 1 gap open.
+
+**7. Message to my partner**
+
+> The lost offline edits are fixed on staging, but the fix isn't confirmed in production yet.
+>
+> I ran two real clients against the staging sync server (build 4812, commit 9f3c2aa):
+> - **Offline edits:** I edited the same note offline on both clients, then reconnected. Both edits were kept and the two copies matched.
+> - **Delete versus edit:** I deleted a note on one client and edited it on the other. The edited note was kept on both.
+>
+> The bug was in how `src/sync/merge.ts` merged the two copies. The 14 sync tests and the typecheck also pass, though those tests use a fake server.
+>
+> Report with the full log: http://localhost:4870/verify/offline-edit-sync
+> I checked all 3 claims, so none need your verdict.
+>
+> **Not verified:** production. Shall I release 9f3c2aa there? If you say yes, I'll confirm which build is running and check the fix there too.
+
+I stop here and wait for the reply.
+
+SUMMARY: In this simulation, I verified on staging (build 4812, commit 9f3c2aa) with two real clients that offline edits survive reconnect and that delete-versus-edit keeps the edit, with the log in `verify/offline-edit-sync`; no claims wait on a verdict, and production is unverified and waits on my partner's go-ahead to release.

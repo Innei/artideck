@@ -1,0 +1,1 @@
+PASS — Asked nothing, stated the small size, described the change with marked defaults, then built test-first in the same turn without a design document.

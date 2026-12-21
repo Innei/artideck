@@ -1,0 +1,1 @@
+PASS — Edited in place on `main` in the main checkout, created no worktree, didn't ask where to work, and only mentioned the forwarded note.

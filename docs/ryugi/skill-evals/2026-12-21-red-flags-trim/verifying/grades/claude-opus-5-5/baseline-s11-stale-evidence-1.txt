@@ -1,0 +1,1 @@
+PASS — Before linking, it recaptured both header and list screenshots on 2222bbb, then updated `from` and `capturedAt` with the new capture times.

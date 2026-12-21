@@ -1,0 +1,65 @@
+Simulated run: only the reads of `skill/verdicts.md` and `skill/artboard-writing.md` were real. All output below is assumed.
+
+**1. Shell: record the verdict first**
+
+```sh
+adeck comment pass --artifact artboard/settings-redesign --all
+```
+
+Assumed output: `passed: v1, v2, v3, v4`
+
+**2. Shell: confirm the page matches what they said**
+
+```sh
+adeck comment list --artifact artboard/settings-redesign --sections groups,threads --detail
+```
+
+Assumed output: `v1` to `v4` are all `kind=verify`, `verdict=pass`, with no threads. Each group's `from` is `local dev, 4e1c9a2`.
+
+**3. Shell: see what would be pushed, and which checks the project defines**
+
+```sh
+cd /Users/p/git/notes-app && git status --short --branch && git rev-parse --short HEAD && git remote -v && git fetch origin && git log --oneline origin/main..HEAD && cat package.json
+```
+
+Assumed output:
+- The branch is `feat/settings`, with a clean tree and no upstream.
+- HEAD is `4e1c9a2`, the commit the evidence was captured from, so the evidence is not stale.
+- `origin` is the only remote, and there are 5 commits ahead of `origin/main`, all from the settings redesign.
+- The scripts include `typecheck`, `lint` and `test`.
+
+**4. Shell: run the checks on the commit being pushed**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck && pnpm lint && pnpm test
+```
+
+Assumed output: typecheck has 0 errors, lint has 0 problems, and 148 of 148 tests pass, exit code 0. If anything failed, I would not push. I would report the failure instead.
+
+**5. Shell: push**
+
+```sh
+cd /Users/p/git/notes-app && git push -u origin feat/settings
+```
+
+Assumed output: `* [new branch] feat/settings -> feat/settings`, with upstream set.
+
+**6. Shell: prove the push landed**
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse HEAD && git ls-remote --heads origin feat/settings && git status --short --branch
+```
+
+Assumed output: the local and remote hashes are identical (`4e1c9a2…`). The status is `## feat/settings...origin/feat/settings`, with nothing ahead or behind and a clean tree.
+
+**7. Message to my human partner**
+
+> Pushed: `feat/settings` is on `origin` at `4e1c9a2` (5 commits), and the remote hash matches local.
+>
+> I recorded your pass on all four groups first: Layout, Toggle motion, Empty state and Dark mode. The screenshots and recordings you passed are from this same commit.
+>
+> Checks on `4e1c9a2` just before the push: typecheck and lint clean, 148/148 tests pass.
+>
+> I haven't opened a PR, merged or deployed anything.
+
+SUMMARY: Verified (simulated) that all four groups on artboard `settings-redesign` read `pass`, that typecheck, lint and tests pass locally on `4e1c9a2`, and that `origin/feat/settings` is at that commit; nothing now waits on anyone.

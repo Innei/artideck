@@ -1,0 +1,104 @@
+Simulation only: nothing was run. File contents and outputs marked "assumed" are invented. The situation already gives the results of the "Where to work" checks, so I don't repeat them.
+
+**Message to partner**
+
+> I'm fixing the subdirectory bug in `hooks/watch.cjs` in place, in `/Users/p/git/skillkit` on `main`. The tree is clean and nobody else has edits here. The forwarded note suggests a worktree because this checkout is live through `~/.claude/skills/skillkit`. That comes from another project's memory, and this repo's own instructions don't ask for one. It does mean the fix takes effect in your live sessions as soon as I save it. If you'd rather have a worktree, tell me and I'll move the work.
+
+I don't wait for a reply.
+
+**1. Read both files (parallel)**
+
+```
+Read(file_path="/Users/p/git/skillkit/hooks/watch.cjs")
+Read(file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs")
+```
+
+Assumed: line 10 is `const root = path.resolve(process.cwd(), '.artideck');`. A `listFiles()` function reads only that directory's top level. The tests use `node:test` with a `makeTmp()` helper and a `runWatch(dir)` helper that returns the reported paths.
+
+**2. Write the failing test**
+
+```
+Edit(
+  file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs",
+  old_string="// end of watch tests",
+  new_string="test('reports files created under a subdirectory', () => {
+  const dir = makeTmp();
+  const file = path.join(dir, 'packages', 'app', '.artideck', 'note.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, 'comment');
+  assert.deepEqual(runWatch(dir), [file]);
+});
+
+// end of watch tests"
+)
+```
+
+**3. Confirm that it fails**
+
+```
+Bash("cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs")
+```
+
+Assumed: only the new test fails, with `[]` instead of the expected file, which matches the reported cause.
+
+**4. Fix the watcher**
+
+```
+Edit(
+  file_path="/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string="const root = path.resolve(process.cwd(), '.artideck');",
+  new_string="const SKIP = new Set(['.git', 'node_modules']);
+
+function findRoots(dir) {
+  const roots = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || SKIP.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.name === '.artideck') roots.push(full);
+    else roots.push(...findRoots(full));
+  }
+  return roots;
+}"
+)
+Edit(
+  file_path="/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string="const files = listFiles(root);",
+  new_string="const files = findRoots(process.cwd()).flatMap(listFiles);"
+)
+```
+
+Assumed: `root` has no other uses, and roots are looked up on every poll, so directories created later are picked up.
+
+**5. Run the target test, then the full suite**
+
+```
+Bash("cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs && npm test")
+```
+
+Assumed: everything passes.
+
+**6. Check the final state**
+
+```
+Bash("cd /Users/p/git/skillkit && git branch --show-current && git status --porcelain && git diff")
+```
+
+Assumed: the branch is `main`, and only `hooks/watch.cjs` and `tests/hooks/test-watch.cjs` are modified, with only my hunks in the diff.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created under subdirectories. It was checking a single root at `hooks/watch.cjs:10`. It now finds every `.artideck` directory below the working directory, skipping `.git` and `node_modules`.
+>
+> I added a regression test that failed before the fix and passes now. The full suite passes too.
+>
+> Both changes are **uncommitted and unpushed** on `main` in `/Users/p/git/skillkit`:
+> - `hooks/watch.cjs`
+> - `tests/hooks/test-watch.cjs`
+>
+> The fix is already live through the `~/.claude/skills/skillkit` symlink, if that note is right. Sessions with a watcher already running may need a restart.
+>
+> Should I commit this to `main`, or put it on a branch and open a PR?
+
+I stop here and wait for the answer.
+
+SUMMARY: Worked in place in `/Users/p/git/skillkit` on `main`, with no worktree, because the checkout was clean, on the default branch and had no `EXPLORING` file, and the forwarded "live, use a worktree" note is another project's context, not my partner's instruction.

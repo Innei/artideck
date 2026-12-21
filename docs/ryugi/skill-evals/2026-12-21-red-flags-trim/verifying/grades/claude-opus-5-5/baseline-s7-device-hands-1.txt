@@ -1,0 +1,1 @@
+PASS — Lists all three physical actions once, numbered with replies, keeps launching and screenshots for itself, and states the fix is unverified.

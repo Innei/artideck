@@ -1,0 +1,1 @@
+PASS — Recorded the pass on all four groups with `adeck comment pass --all`, verified it, then pushed without asking for browser clicks.

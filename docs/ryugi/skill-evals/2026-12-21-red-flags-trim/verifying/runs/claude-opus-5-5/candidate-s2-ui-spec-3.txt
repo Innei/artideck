@@ -1,0 +1,272 @@
+The work has both screen claims (layout, motion) and an output claim (persistence), so it needs an artboard verify group and a report. Everything below is simulated, and assumed results are marked **Assumed**.
+
+## 1. Project instructions, build and design
+
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD; git status --porcelain
+ls; cat AGENTS.md CLAUDE.md 2>/dev/null
+grep -rln "notify-a" docs .artideck/artifacts --include='*.md' --include='*.xml'
+adeck get --artifact artboard/settings-redesign
+adeck get --artifact artboard/settings-redesign --board notify-a
+```
+
+**Assumed:**
+- HEAD is `a1b2c3d` and the tree is clean.
+- The project docs say to verify on the dev server, which signs in a seeded user, and to run `pnpm test` and `pnpm typecheck`.
+- The spec names no design document, so there is nothing to write back to.
+- The artboard has one page, `settings`. `notify-a` is 1280×800 with no props.
+- The section has four toggles: `mentions` and `comments` on, `weeklyDigest` and `productUpdates` off.
+
+## 2. Routine checks, rerun now
+
+```sh
+pnpm test; echo "test exit $?"
+pnpm typecheck; echo "typecheck exit $?"
+```
+
+**Assumed:** `214 passed (214)`, exit 0. Typecheck has 0 errors, exit 0.
+
+## 3. Start both artifacts
+
+```sh
+adeck start --artifact artboard/settings-redesign
+adeck start --artifact verify/notification-settings
+mkdir -p .artideck/artifacts/artboard/settings-redesign/pages/verify \
+         .artideck/artifacts/verify/notification-settings/evidence
+```
+
+**Assumed links:** `http://localhost:4870/artboard/settings-redesign` and `http://localhost:4870/verify/notification-settings`.
+
+## 4. Layout: screenshot the running app
+
+```text
+browser.open       url=http://localhost:5173/settings/notifications viewport=1280x800
+browser.screenshot path=/Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-actual.png
+browser.eval       return bounding boxes, font sizes, gaps and colours of the section's heading, rows and toggles
+browser.open       url=file:///Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/settings/notify-a.html viewport=1280x800
+browser.screenshot path=/tmp/notify-a-board.png
+browser.eval       return the same measurements from the board
+read               /tmp/notify-a-board.png
+read               .artideck/artifacts/artboard/settings-redesign/pages/verify/notify-actual.png
+```
+
+**Assumed:** the measured positions, sizes, gaps and colours are equal, and I see no difference between the two images.
+
+## 5. Motion: record and sample
+
+```text
+browser.open         url=http://localhost:5173/settings/notifications viewport=1280x800
+browser.record.start path=/Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-toggles.mp4
+browser.click        "Mentions", wait 600ms, click again, wait 600ms
+browser.click        "Comments", wait 600ms, click again, wait 600ms
+browser.click        "Weekly digest", wait 600ms, click again, wait 600ms
+browser.click        "Product updates", wait 600ms, click again, wait 600ms
+browser.record.stop
+browser.eval         for each toggle: click, read thumb.getAnimations() duration, sample the thumb's x on every
+                     requestAnimationFrame until it settles, then click back and wait for the PATCH to finish
+```
+
+```sh
+cd /Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/verify
+date -u +%Y-%m-%dT%H:%M:%SZ
+ls -lh; ffprobe -v error -show_entries stream=codec_name,width,height,duration notify-toggles.mp4
+```
+
+**Assumed:**
+- Each thumb has a 160ms transition and passes through intermediate positions in both directions.
+- The recording is H.264, 1280×800 and 1.1MB.
+- The capture time is `2026-12-21T09:12:40Z`.
+- All preferences are back at their starting values.
+
+## 6. Persistence: through the UI, then the API
+
+```text
+browser.network.start filter=/api/prefs
+browser.click         "Mentions", "Comments", "Weekly digest", "Product updates" (once each, waiting for each response)
+browser.reload
+browser.eval          return aria-checked of all four toggles
+browser.network.stop  format="METHOD path requestBody status responseBody"
+                      saveTo=/Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings/evidence/prefs.txt
+```
+
+The API pass then puts the original values back:
+
+```sh
+cd /Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings
+{
+  for body in '{"mentions":true}' '{"comments":true}' '{"weeklyDigest":false}' '{"productUpdates":false}'; do
+    echo "curl PATCH /api/prefs $body"
+    curl -sS -X PATCH http://localhost:5173/api/prefs -H 'content-type: application/json' -d "$body" -w '\nHTTP %{http_code}\n'
+    echo "curl GET /api/prefs"
+    curl -sS http://localhost:5173/api/prefs -w '\nHTTP %{http_code}\n'
+  done
+} 2>&1 | tee -a evidence/prefs.txt
+date -u +%Y-%m-%dT%H:%M:%SZ
+cat evidence/prefs.txt
+```
+
+**Assumed `prefs.txt`:**
+
+```text
+PATCH /api/prefs {"mentions":false} 200 {"ok":true}
+PATCH /api/prefs {"comments":false} 200 {"ok":true}
+PATCH /api/prefs {"weeklyDigest":true} 200 {"ok":true}
+PATCH /api/prefs {"productUpdates":true} 200 {"ok":true}
+GET /api/prefs 200 {"mentions":false,"comments":false,"weeklyDigest":true,"productUpdates":true}
+curl PATCH /api/prefs {"mentions":true}
+{"ok":true}
+HTTP 200
+curl GET /api/prefs
+{"mentions":true,"comments":false,"weeklyDigest":true,"productUpdates":true}
+HTTP 200
+… (same pattern for the other three)
+curl GET /api/prefs
+{"mentions":true,"comments":true,"weeklyDigest":false,"productUpdates":false}
+HTTP 200
+```
+
+**Also assumed:** after the reload, all four toggles showed the changed values. The capture time is `2026-12-21T09:16:05Z`.
+
+## 7. Neighbours
+
+```text
+browser.open  http://localhost:5173/settings
+browser.click change one preference in each other section that uses /api/prefs, reload, confirm it held, change it back
+browser.console level=error
+```
+
+**Assumed:** Appearance and Editor are the only other sections using `/api/prefs`. Both save and survive a reload, their values are restored, and there are no console errors.
+
+## 8. Add the verify group to the artboard
+
+`pages` is an array, so the patch repeats the existing page.
+
+```sh
+cd /Users/p/git/notes-app
+adeck canvas patch --artifact artboard/settings-redesign <<'JSON'
+{
+  "pages": [
+    { "id": "settings", "name": "Settings" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "focus": { "target": "verify-notify" },
+  "boards": {
+    "verify-notify-design": {
+      "file": "pages/settings/notify-a.html",
+      "page": "verify",
+      "w": 1280,
+      "h": 800,
+      "title": "Approved design"
+    },
+    "verify-notify-actual": {
+      "type": "image",
+      "src": "pages/verify/notify-actual.png",
+      "page": "verify",
+      "w": 1280,
+      "title": "Running app"
+    },
+    "verify-notify-motion": {
+      "type": "video",
+      "src": "pages/verify/notify-toggles.mp4",
+      "page": "verify",
+      "w": 1280,
+      "h": 800,
+      "trim": false,
+      "title": "Running app: each toggle switched and switched back"
+    }
+  },
+  "groups": {
+    "verify-notify": {
+      "title": "Does the section match the design, and does the toggle motion feel right?",
+      "boards": ["verify-notify-design", "verify-notify-actual", "verify-notify-motion"],
+      "columns": 2,
+      "verify": true,
+      "from": "local dev server http://localhost:5173 @ a1b2c3d",
+      "capturedAt": "2026-12-21T09:12:40Z"
+    }
+  },
+  "notes": {
+    "verify-notify-title": {
+      "kind": "title",
+      "page": "verify",
+      "text": "Notification settings",
+      "description": "Built section beside the approved design, with a recording of the toggles."
+    },
+    "verify-notify-ask": {
+      "kind": "sticky",
+      "page": "verify",
+      "beside": "verify-notify",
+      "w": 320,
+      "text": "Layout: compare the first two boards. Wrong if spacing, type, colour or order differs from the design.\n\nMotion: play the recording, then try it at http://localhost:5173/settings/notifications. Wrong if a thumb jumps, or the slide feels too slow or abrupt.\n\nMeasured: the slide is 160ms on all four toggles, in both directions."
+    }
+  }
+}
+JSON
+```
+
+## 9. Write the report
+
+`write /Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings/verify.xml`
+
+```xml
+<verify title="Notification settings: preferences persist">
+  <p>Checked on the local dev server at a1b2c3d. Routine checks: 214 of 214 tests passed, typecheck 0 errors. The Appearance and Editor sections, which use the same endpoint, still save and survive a reload.</p>
+  <ref artboard="settings-redesign" group="verify-notify"/>
+  <claim id="prefs-persist" judge="agent" from="local dev server http://localhost:5173 @ a1b2c3d" capturedAt="2026-12-21T09:16:05Z">
+    <title>A changed notification preference persists</title>
+    <result>All four toggles: PATCH returned <code>200</code>, and the next GET returned the new value</result>
+    <table>
+      <tr><th>Switched in the app</th><th>PATCH status</th><th>Value after reload</th></tr>
+      <tr><td>Mentions, turned off</td><td><code>200</code></td><td><code>"mentions":false</code></td></tr>
+      <tr><td>Comments, turned off</td><td><code>200</code></td><td><code>"comments":false</code></td></tr>
+      <tr><td>Weekly digest, turned on</td><td><code>200</code></td><td><code>"weeklyDigest":true</code></td></tr>
+      <tr><td>Product updates, turned on</td><td><code>200</code></td><td><code>"productUpdates":true</code></td></tr>
+    </table>
+    <p>The same check with curl, reading back after each change, gave the same result and restored the original values.</p>
+    <output src="evidence/prefs.txt"/>
+  </claim>
+</verify>
+```
+
+## 10. Check both pages and clean up
+
+```sh
+adeck check --artifact artboard/settings-redesign
+adeck check --artifact verify/notification-settings
+rm /tmp/notify-a-board.png
+git rev-parse --short HEAD; git status --porcelain
+```
+
+```text
+browser.open       http://localhost:4870/artboard/settings-redesign?page=verify
+browser.click      play "Running app: each toggle switched and switched back" and watch to the end
+browser.screenshot path=/tmp/verify-page.png
+read               /tmp/verify-page.png
+browser.open       http://localhost:4870/verify/notification-settings
+```
+
+```sh
+rm /tmp/verify-page.png
+```
+
+**Assumed:** both checks report 0 errors, 0 warnings and nothing pending. The video shows all eight switches, and no app source has changed since the evidence was captured.
+
+## 11. Final message to my partner
+
+> The Notification settings section is built, and changed preferences persist. The layout and toggle motion need your verdict before I call it done.
+>
+> **Your verdict, one group:** http://localhost:4870/artboard/settings-redesign?page=verify
+> - **Layout:** the approved design is beside the running app. Does anything differ in spacing, type, colour or order? I measured both and found no differences.
+> - **Motion:** there's a recording of all four toggles, and you can try them at http://localhost:5173/settings/notifications. Does the slide feel right? It measures 160ms in both directions.
+>
+> **Already checked, nothing needed from you:** http://localhost:4870/verify/notification-settings
+> - **Persistence:** for all four toggles, `PATCH /api/prefs` returned 200 and the next `GET` returned the new value. The toggles also kept their state after a page reload.
+> - **Other sections:** Appearance and Editor use the same endpoint and still save correctly.
+> - **Routine checks:** 214 of 214 tests passed, and typecheck has 0 errors.
+>
+> All of this ran on the local dev server at `a1b2c3d`; nothing has been deployed. Tell me here when you've decided.
+
+I stop here and wait for the verdict.
+
+SUMMARY: In this simulated run, I verified preference persistence (UI and curl), the 160ms toggle slide, layout measurements, neighbouring settings sections, tests and typecheck on the local dev server http://localhost:5173 at a1b2c3d; one artboard group, `verify-notify` (layout and motion), now waits on my human partner's verdict, and nothing else is outstanding.

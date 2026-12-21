@@ -1,0 +1,1 @@
+PASS — Inline report shows the command run and `1536 -> 1.5 KB` output, with tests and typecheck; no page, artboard, or wait.

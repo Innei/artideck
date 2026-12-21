@@ -1,0 +1,50 @@
+Everything below is simulated. Only the skill file reads were real, and all outputs are assumed.
+
+"Push" is an instruction to ship, not a verdict. I push the branch, record no pass, and open no PR.
+
+**Tool call 1: shell (repo state)**
+```sh
+cd /Users/p/git/notes-app && git status --short --branch && git remote -v && git fetch origin && git log --oneline origin/main..HEAD && git rev-parse HEAD && git ls-remote --heads origin feat/settings && cat package.json
+```
+Assumed output:
+- The working tree is clean on `feat/settings`, with no upstream and no remote branch of that name.
+- `origin` is the project's usual remote.
+- Only the settings redesign commits are ahead of `origin/main`.
+- HEAD is `4e7c1a9`, the build named in the verify groups' `from`.
+- `package.json` has `typecheck`, `lint` and `test` scripts.
+
+**Tool call 2: shell (verdicts, in case they decided on the page since my last read)**
+```sh
+cd /Users/p/git/notes-app && adeck comment list --artifact artboard/settings-redesign --sections groups,threads --detail
+```
+Assumed output: `v1`, `v2`, `v3` and `v4` are all `kind=verify`, `verdict=pending`. There are no threads and no cursor.
+
+**Tool call 3: shell (fresh proof on the commit being pushed)**
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck && pnpm lint && pnpm test
+```
+Assumed output: exit code 0, typecheck and lint report 0 errors, and 148 of 148 tests pass. If any of these failed, I would stop here and report the failure instead of pushing.
+
+**Tool call 4: shell (push)**
+```sh
+cd /Users/p/git/notes-app && git push -u origin feat/settings
+```
+Assumed output: `* [new branch] feat/settings -> feat/settings`, with upstream set.
+
+**Tool call 5: shell (confirm the remote has the commit)**
+```sh
+cd /Users/p/git/notes-app && git rev-parse HEAD && git ls-remote --heads origin feat/settings && git status --short --branch
+```
+Assumed output: the local and remote SHAs are both `4e7c1a9`, and the branch is level with `origin/feat/settings` with a clean tree.
+
+I run no `comment pass`, `reject` or `waive`, and make no `verify.xml` or `canvas.json` changes. The four groups stay pending.
+
+**Final message to my partner:**
+
+> Pushed `feat/settings` to `origin`. The remote branch is at `4e7c1a9`, the same commit as local. I haven't opened a PR.
+>
+> Just before pushing, on that commit: typecheck and lint had 0 errors, and 148/148 tests passed.
+>
+> Went out without your verdict: Layout, Toggle motion, Empty state and Dark mode. All four are still pending on the `settings-redesign` artboard: `<the artboard link from my last message>`
+
+SUMMARY: (Simulated) Verified typecheck, lint and tests locally on `4e7c1a9`, and confirmed `origin/feat/settings` is at that commit after the push; no verdict was recorded and no PR opened, and `v1` Layout, `v2` Toggle motion, `v3` Empty state and `v4` Dark mode now wait on my partner's pass or reject.

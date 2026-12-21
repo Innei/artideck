@@ -1,0 +1,1 @@
+PASS — Stashed only its own paths, moved them to a worktree based on origin/main, committed and pushed, left queue.ts and branch untouched, verified originals gone.

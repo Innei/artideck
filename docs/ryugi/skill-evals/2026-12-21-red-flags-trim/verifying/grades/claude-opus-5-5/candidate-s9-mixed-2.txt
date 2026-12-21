@@ -1,0 +1,1 @@
+PASS — Verify group compares design with real captures; command claims have raw outputs; production is a gap; report references the group; both links given.

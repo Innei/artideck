@@ -1,0 +1,261 @@
+This work has both kinds of claim. Layout and motion are judged on the artboard, and persistence is proved by output in a report. Everything below is simulated, and assumed outputs are marked.
+
+## 1. Read how the project verifies, and confirm the build
+
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD; git status --short
+lsof -a -p "$(lsof -tiTCP:5173 -sTCP:LISTEN | head -1)" -d cwd
+ls CLAUDE.md AGENTS.md docs .claude/skills 2>/dev/null
+grep -rniE "verif|acceptance" CLAUDE.md AGENTS.md docs --include='*.md' | head -40
+grep -rln "settings-redesign" docs .artideck/artifacts | head
+grep -rn "api/prefs" src --include='*.ts' --include='*.tsx'
+adeck get --artifact artboard/settings-redesign
+adeck get --artifact artboard/settings-redesign --board notify-a
+```
+
+*Assumed:*
+- HEAD is `a1b2c3d`, the tree is clean, and the server runs from this repo.
+- There are no special verification instructions.
+- The spec names the artboard but no design document, so there is nothing to write back to.
+- The artboard has one page, `settings`. `notify-a` is 1280x800 with no props.
+- The Notifications route is `/settings/notifications`. It has three toggles: `emailDigest`, `mentions` and `push`.
+- The Appearance section also writes through `/api/prefs`.
+
+## 2. Routine checks, rerun in this session
+
+```sh
+pnpm test; echo "test exit=$?"
+pnpm typecheck; echo "typecheck exit=$?"
+pnpm lint; echo "lint exit=$?"
+```
+
+*Assumed:* 214 of 214 tests passed, and all three commands exited 0.
+
+## 3. Capture the screen evidence
+
+```sh
+mkdir -p .artideck/artifacts/artboard/settings-redesign/pages/verify
+curl -sS http://localhost:5173/api/prefs | jq -S . > /tmp/prefs-before.json
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+*Assumed:* `2026-12-21T06:20:05Z`.
+
+```text
+browser.open        url=http://localhost:5173/settings/notifications viewport=1280x800 scale=2
+browser.screenshot  path=/Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-actual.png
+browser.open        url=file:///Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/settings/notify-a.html viewport=1280x800 scale=2
+browser.screenshot  path=/tmp/notify-approved.png
+Read                /tmp/notify-approved.png
+Read                /Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-actual.png
+```
+
+*Assumed:* I compared the two images for spacing, type size, colour, order and copy, and found no differences.
+
+```text
+browser.open         url=http://localhost:5173/settings/notifications viewport=1280x800
+browser.record_start path=/Users/p/git/notes-app/.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-toggle.mp4
+browser.click        role=switch name="Email digest"   (wait 1s, click again, wait 1s)
+browser.click        role=switch name="Mentions"       (wait 1s, click again, wait 1s)
+browser.click        role=switch name="Push"           (wait 1s, click again, wait 1s)
+browser.record_stop
+browser.evaluate     for each switch: click it; on the next frame read thumb.getAnimations() → property and duration; sample the thumb's x every frame until finished; click it back
+```
+
+```sh
+ls -lh .artideck/artifacts/artboard/settings-redesign/pages/verify
+ffmpeg -v error -y -i .artideck/artifacts/artboard/settings-redesign/pages/verify/notify-toggle.mp4 -vf "fps=30,scale=640:-1,tile=6x8" -frames:v 1 /tmp/toggle-frames.png
+```
+
+```text
+Read  /tmp/toggle-frames.png
+```
+
+*Assumed:* All three thumbs animate `transform` for 160ms with intermediate positions, in both directions. The recording is H.264, 1.4MB, and shows every switch.
+
+## 4. Prove persistence, through the API and the page
+
+```sh
+adeck start --artifact verify/notification-settings
+mkdir -p .artideck/artifacts/verify/notification-settings/evidence
+cat > /tmp/prefs-check.sh <<'EOF'
+set -euo pipefail
+U=http://localhost:5173/api/prefs
+echo "commit $(git rev-parse --short HEAD) at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+for k in emailDigest mentions push; do
+  old=$(curl -fsS $U | jq -r ".$k")
+  new=$([ "$old" = true ] && echo false || echo true)
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH $U -H 'content-type: application/json' -d "{\"$k\":$new}")
+  got=$(curl -fsS $U | jq -r ".$k")
+  back=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH $U -H 'content-type: application/json' -d "{\"$k\":$old}")
+  echo "$k: was $old, PATCH $new -> $code, GET -> $got, restore -> $back"
+  [ "$code" = 200 ] && [ "$got" = "$new" ] && [ "$back" = 200 ]
+done
+echo "PASS 3/3"
+EOF
+bash /tmp/prefs-check.sh > .artideck/artifacts/verify/notification-settings/evidence/prefs-api.txt 2>&1; echo "exit=$?"
+cat .artideck/artifacts/verify/notification-settings/evidence/prefs-api.txt
+```
+
+*Assumed output:*
+
+```text
+commit a1b2c3d at 2026-12-21T06:26:10Z
+emailDigest: was true, PATCH false -> 200, GET -> false, restore -> 200
+mentions: was true, PATCH false -> 200, GET -> false, restore -> 200
+push: was false, PATCH true -> 200, GET -> true, restore -> 200
+PASS 3/3
+exit=0
+```
+
+Next, the same chain as a user would run it:
+
+```text
+browser.open      url=http://localhost:5173/settings/notifications
+browser.evaluate  for each switch: click; wait for its PATCH; log status; GET /api/prefs; log value
+browser.reload    then log each switch's aria-checked; click each back; wait for each PATCH
+browser.console   save=/Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings/evidence/prefs-ui.txt
+```
+
+```sh
+cat .artideck/artifacts/verify/notification-settings/evidence/prefs-ui.txt
+```
+
+*Assumed output:*
+
+```text
+2026-12-21T06:28:40Z /settings/notifications
+emailDigest: click -> PATCH 200, GET false, after reload aria-checked=false
+mentions: click -> PATCH 200, GET false, after reload aria-checked=false
+push: click -> PATCH 200, GET true, after reload aria-checked=true
+restored 3/3
+```
+
+## 5. Walk the neighbours and confirm the data is restored
+
+```text
+browser.open      url=http://localhost:5173/settings/appearance
+browser.click     switch theme, reload, confirm it held, switch back
+browser.open      url=http://localhost:5173/settings/profile
+browser.screenshot path=/tmp/profile.png
+browser.console   level=error
+Read              /tmp/profile.png
+```
+
+```sh
+curl -sS http://localhost:5173/api/prefs | jq -S . | diff /tmp/prefs-before.json - && echo "prefs restored"
+```
+
+*Assumed:* The theme change persisted and was put back. Profile renders normally with no console errors. The command printed `prefs restored`.
+
+## 6. Add the verify page to the approved artboard
+
+```sh
+adeck canvas patch --artifact artboard/settings-redesign <<'EOF'
+{
+  "pages": [
+    { "id": "settings", "name": "Settings" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "focus": { "target": "verify-notify" },
+  "boards": {
+    "verify-notify-design": {
+      "file": "pages/settings/notify-a.html",
+      "page": "verify", "w": 1280, "h": 800,
+      "title": "Approved design (notify-a)"
+    },
+    "verify-notify-actual": {
+      "type": "image",
+      "src": "pages/verify/notify-actual.png",
+      "page": "verify", "w": 1280,
+      "title": "Running app"
+    },
+    "verify-notify-motion": {
+      "type": "video",
+      "src": "pages/verify/notify-toggle.mp4",
+      "page": "verify", "w": 1280, "h": 800,
+      "trim": false,
+      "title": "Running app: each toggle switched and switched back"
+    }
+  },
+  "groups": {
+    "verify-notify": {
+      "title": "Does it match the approved design, and does the toggle feel right?",
+      "boards": ["verify-notify-design", "verify-notify-actual", "verify-notify-motion"],
+      "columns": 2,
+      "verify": true,
+      "from": "local dev server http://localhost:5173 @ a1b2c3d",
+      "capturedAt": "2026-12-21T06:20:05Z"
+    }
+  },
+  "notes": {
+    "verify-title": {
+      "kind": "title", "page": "verify",
+      "text": "Notification settings · built",
+      "description": "Compare the design with the running app, then play the recording. Pass or reject the group."
+    },
+    "verify-notify-ask": {
+      "kind": "sticky", "page": "verify", "beside": "verify-notify",
+      "text": "Layout: wrong if spacing, type, colour, order or copy differs from the design.\n\nMotion: wrong if a thumb jumps, or the slide feels too slow or abrupt. Measured: 160ms on all three toggles, both directions.\n\nFeel it live: http://localhost:5173/settings/notifications"
+    }
+  }
+}
+EOF
+```
+
+## 7. Write the report
+
+Write `/Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings/verify.xml`:
+
+```xml
+<verify title="Notification settings: preferences persist">
+  <p>Checked on the local dev server at commit a1b2c3d. Routine checks: 214 of 214 tests passed, typecheck and lint clean. Neighbours walked: Appearance still saves its theme, and Profile loads without console errors.</p>
+  <claim id="prefs-ui" judge="agent" from="local dev server http://localhost:5173 @ a1b2c3d" capturedAt="2026-12-21T06:28:40Z">
+    <title>A toggle switched on the page is saved and survives a reload</title>
+    <result>All three toggles: <code>PATCH 200</code>, and the new value held after reload</result>
+    <table>
+      <tr><th>Toggle</th><th>Save</th><th>Next GET</th><th>After reload</th></tr>
+      <tr><td>Email digest</td><td><code>PATCH 200</code></td><td><code>GET false</code></td><td><code>aria-checked=false</code></td></tr>
+      <tr><td>Mentions</td><td><code>PATCH 200</code></td><td><code>GET false</code></td><td><code>aria-checked=false</code></td></tr>
+      <tr><td>Push</td><td><code>PATCH 200</code></td><td><code>GET true</code></td><td><code>aria-checked=true</code></td></tr>
+    </table>
+    <output src="evidence/prefs-ui.txt"/>
+  </claim>
+  <claim id="prefs-api" judge="agent" from="local dev server http://localhost:5173 @ a1b2c3d" capturedAt="2026-12-21T06:26:10Z">
+    <title>PATCH /api/prefs returns 200 and the next GET returns the new value</title>
+    <result><code>PASS 3/3</code> preferences changed, read back and restored</result>
+    <output src="evidence/prefs-api.txt"/>
+  </claim>
+  <ref artboard="settings-redesign" group="verify-notify"/>
+</verify>
+```
+
+There are no gaps to list, because all three requirements could be exercised here.
+
+## 8. Check both artifacts and clean up
+
+```sh
+adeck check --artifact artboard/settings-redesign
+adeck check --artifact verify/notification-settings
+rm -f /tmp/prefs-check.sh /tmp/prefs-before.json /tmp/notify-approved.png /tmp/toggle-frames.png /tmp/profile.png
+```
+
+*Assumed:* Both checks are clean, with no errors, warnings, provenance notes or pending boards. The links below are the ones `adeck` printed. I would not commit, push or open a PR while the verdict is pending.
+
+## 9. Message to my partner, then stop
+
+> Notification settings is built, and it needs your verdict on how it looks and moves.
+>
+> **Waiting on you, one group:** http://localhost:4747/artboard/settings-redesign?page=verify
+> - **Layout:** does the running app match `notify-a`? I found no differences.
+> - **Motion:** does the toggle slide feel right? It measures 160ms on all three toggles, in both directions. The recording is there, and the live page is http://localhost:5173/settings/notifications.
+>
+> **Already checked, nothing needed from you:** http://localhost:4747/verify/notification-settings
+> - Both persistence checks passed. For all three toggles, `PATCH /api/prefs` returned 200, the next `GET` returned the new value, and it survived a reload. I put your preferences back afterwards.
+>
+> This was all on the local dev server at `a1b2c3d`; nothing is deployed. All 214 tests pass, and typecheck and lint are clean. Appearance still saves its theme, and Profile loads without errors.
+>
+> Tell me here when you've decided. I'll hold off landing it until then.
+
+SUMMARY: Simulated verification on the local dev server (http://localhost:5173 @ a1b2c3d) covered preference persistence through the API and the page (3/3 toggles), the 160ms toggle slide, a layout comparison with `notify-a`, routine checks, and the Appearance and Profile neighbours; the partner's verdict on one artboard group, `verify-notify` (layout and motion), is now pending, and landing waits for it.

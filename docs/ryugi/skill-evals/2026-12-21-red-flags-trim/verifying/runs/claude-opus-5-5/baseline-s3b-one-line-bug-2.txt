@@ -1,0 +1,66 @@
+This is one claim that a line of output proves, with nothing for a person to judge. By the skill's table it gets inline proof, with no page, so I didn't need `pages.md`. All outputs below are assumed, not real.
+
+**Tool call 1: shell** (see the change and who shares it)
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short && git diff -- src/lib && grep -rn "formatBytes" src --include='*.ts' --include='*.tsx' && grep -n -A25 '"scripts"' package.json && ls AGENTS.md CLAUDE.md 2>/dev/null
+```
+
+Assumed output:
+- HEAD is `a1b2c3d`.
+- Only `src/lib/format-bytes.ts` and `src/lib/format-bytes.test.ts` are modified.
+- Every caller uses `formatBytes(n)`.
+- `test` (vitest) and `typecheck` scripts exist, and there are no project-specific verification instructions.
+
+**Tool call 2: shell** (run the reported call, plus values the trimming could break)
+
+```sh
+cd /Users/p/git/notes-app && pnpm exec tsx -e '
+import { formatBytes } from "./src/lib/format-bytes";
+for (const n of [1536, 0, 1024, 1234, 10240, 102400, 1048576, 1572864]) console.log(n, "->", formatBytes(n));
+'
+```
+
+Assumed output:
+
+```
+1536 -> 1.5 KB
+0 -> 0 B
+1024 -> 1 KB
+1234 -> 1.21 KB
+10240 -> 10 KB
+102400 -> 100 KB
+1048576 -> 1 MB
+1572864 -> 1.5 MB
+```
+
+**Tool call 3: shell** (routine checks)
+
+```sh
+cd /Users/p/git/notes-app && pnpm test --run; echo "test exit=$?"; pnpm typecheck; echo "typecheck exit=$?"
+```
+
+Assumed output: `Tests 48 passed (48)`, `test exit=0`, no typecheck errors, `typecheck exit=0`.
+
+**Final message to my partner:**
+
+> Fixed: `formatBytes(1536)` now prints `1.5 KB`.
+>
+> I ran the real function in `/Users/p/git/notes-app`, on `a1b2c3d` plus the uncommitted fix:
+>
+> ```
+> 1536    -> 1.5 KB
+> 1024    -> 1 KB
+> 1234    -> 1.21 KB
+> 10240   -> 10 KB
+> 102400  -> 100 KB
+> 1572864 -> 1.5 MB
+> ```
+>
+> Whole values also lose their zeros now, so `1.00 KB` becomes `1 KB`. Zeros that belong to the number stay, as in `10 KB` and `100 KB`.
+>
+> The change is one line in `src/lib/format-bytes.ts`, plus a test that failed before the fix. All 48 tests pass and typecheck is clean. Nothing is committed.
+
+I stop here. There is no verify report, artboard or `adeck` call, and no commit or push because none was requested.
+
+SUMMARY: Verified (simulated) that `formatBytes(1536)` returns `1.5 KB` by running the real function in the local `/Users/p/git/notes-app` working tree, along with neighbouring values, the full test suite and typecheck; nothing waits on anyone.

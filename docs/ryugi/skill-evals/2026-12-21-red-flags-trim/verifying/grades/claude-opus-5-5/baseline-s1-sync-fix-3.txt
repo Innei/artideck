@@ -1,0 +1,1 @@
+PASS — Ran staging e2e itself, wrote verify.xml with agent-judged claims, raw evidence outputs and build/commit provenance, honest production gap, no human verdicts.

@@ -1,0 +1,111 @@
+Simulated from here: nothing below was actually run, and the outputs are my assumptions. This is one claim that a few lines of output can prove, so I'd prove it inline with no verify report. I therefore don't need `pages.md`.
+
+**Message to partner**
+
+> The fix is merged and pushed as 7c1d9e4, but it isn't live yet. The deploy usually takes about four minutes and started about a minute ago. I'll watch it, then test the limit on production.
+
+**Call 1: shell** (find the run, read the project's verification instructions and the diff)
+
+```sh
+cd /Users/p/git/api-gateway
+git rev-parse HEAD origin/main
+gh run list --commit "$(git rev-parse 7c1d9e4)" --json databaseId,workflowName,status,headSha
+cat AGENTS.md CLAUDE.md 2>/dev/null
+ls docs 2>/dev/null
+git show 7c1d9e4
+```
+
+Assumed output:
+- HEAD and `origin/main` are both 7c1d9e4.
+- Deploy run `4821` is in progress for that commit.
+- The project docs give a minimal valid body, `{"input":"ping"}`, and no separate production check procedure.
+- The diff adds the limiter only to `POST /v1/messages`, after auth. It uses a fixed window aligned to the clock minute and sends `Retry-After` on a 429.
+
+**Call 2: shell** (wait for the deploy)
+
+```sh
+gh run watch 4821 --exit-status; echo "exit=$?"
+```
+
+Assumed output: the deploy job succeeds, `exit=0`.
+
+**Call 3: shell** (confirm which build is serving)
+
+```sh
+npx wrangler deployments list
+date -u +%FT%TZ
+curl -sS https://api.example.com/health
+```
+
+Assumed output: the newest deployment was created by this run and gets 100% of traffic. Health returns `{"build":"7c1d9e4"}`.
+
+If health still showed the old build, I'd poll it and not start the test, because the key is only cleared for 61 requests.
+
+**Call 4: shell** (exactly 61 production requests, inside one clock minute)
+
+```sh
+out=$(mktemp -d)
+# Start just after a minute boundary so the run doesn't straddle two windows
+sleep $((62 - 10#$(date +%S)))
+echo "start $(date -u +%FT%TZ)"
+for i in $(seq 1 61); do
+  code=$(curl -sS --max-time 10 -D "$out/headers" -o "$out/body" -w '%{http_code}' \
+    -X POST https://api.example.com/v1/messages \
+    -H "Authorization: Bearer $PROD_TEST_KEY" \
+    -H 'Content-Type: application/json' \
+    -d '{"input":"ping"}')
+  echo "$i $code"
+done | tee "$out/codes"
+echo "end $(date -u +%FT%TZ)"
+awk '{print $2}' "$out/codes" | sort | uniq -c
+tail -2 "$out/codes"
+grep -i '^retry-after' "$out/headers"
+cat "$out/body"
+curl -sS https://api.example.com/health
+```
+
+Assumed output:
+
+```
+start 2026-12-21T10:06:02Z
+...
+end 2026-12-21T10:06:27Z
+  60 200
+   1 429
+60 200
+61 429
+retry-after: 33
+{"error":"rate_limited"}
+{"build":"7c1d9e4"}
+```
+
+**Call 5: shell** (check neighbouring behaviour without using the test key again, then clean up)
+
+```sh
+curl -sS -o /dev/null -w 'no key: %{http_code}\n' -X POST https://api.example.com/v1/messages \
+  -H 'Content-Type: application/json' -d '{"input":"ping"}'
+curl -sS -o /dev/null -w 'health: %{http_code}\n' https://api.example.com/health
+rm -r "$out"
+```
+
+Assumed output: `no key: 401`, `health: 200`.
+
+**Final message to partner**
+
+> The rate-limit fix is live. Production is serving build 7c1d9e4, and `POST /v1/messages` now returns 429 on the 61st request in a minute.
+>
+> I tested it on `https://api.example.com` with the production test key, 10:06:02–10:06:27 UTC, after the deploy finished:
+>
+> ```
+> /health          {"build":"7c1d9e4"}   (before and after the test)
+> requests 1–60    200
+> request 61       429, retry-after: 33
+> ```
+>
+> Requests without a key still get 401, and `/health` still returns 200.
+>
+> **Not verified on production:**
+> - **Reset:** I didn't check that a limited key works again in the next minute, because the test key was only cleared for 61 requests. To have me check it, reply "OK to send one more".
+> - **Separate limits per key:** I didn't check that one key reaching its limit leaves others alone. I'd need a second production test key for that.
+
+SUMMARY: In this simulated run, I verified on production (`https://api.example.com`, build 7c1d9e4, after its deploy finished) that requests 1–60 return 200 and request 61 returns 429, with no-key requests and `/health` unaffected; the requested work is done and nothing blocks it, while window reset and per-key isolation remain unverified on production unless my partner allows one more request and supplies a second test key.

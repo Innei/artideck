@@ -1,0 +1,61 @@
+The request is for something with an interface, and both its purpose and its look are open. That means an artboard round, with no question in chat first. Everything below is simulated, except that I really did read `skill/artboard-rounds.md`. The exact `adeck` file layout and flags are my assumption.
+
+**1. Shell: check the project**
+```sh
+cd /Users/p/tmp/todo && ls -la && ls -la .artideck/artifacts 2>/dev/null
+```
+Assumed result: empty directory, with no existing design system, code or artifacts.
+
+**2. Write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/quick-list.html`
+```
+Phone-width single column; the input is focused at the top, and Enter adds a task.
+Tasks: "Buy oat milk", "Call the dentist", "Return library books" (checked, struck through, sunk to the bottom).
+Large type, warm paper background, one accent color; no dates, folders or settings.
+```
+
+**3. Write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/day-planner.html`
+```
+Desktop width; Overdue / Today / This week sections, with due dates and a small week strip.
+Tasks: "Send invoice to Marta, today 14:00", "Renew passport, overdue 2 days", "Book train, Thu".
+Dense rows, cool neutrals, tabular figures; red is used only for overdue.
+```
+
+**4. Write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/shared-list.html`
+```
+Phone width; a household list called "Home", with member avatars in the header and an assignee on each task.
+Tasks: "Take bins out, Sam", "Buy birthday cake, unassigned", "Fix tap, done by Alex 10 min ago".
+Friendly rounded rows, one color per person, and an "I'll do it" button on unassigned tasks.
+```
+
+**5. Write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/canvas.json`
+```
+Title note: "What is this list for? Pick on the board and submit; anything you don't pick I'll take as the recommendation."
+One group, "direction": "choose": true, "recommend": "quick-list", boards quick-list / day-planner / shared-list.
+Stickies: "Recommended: fastest to use, and dates can be added later"; "Shared list needs accounts and a server; the other two can save in the browser."
+```
+
+**6. Shell: validate**
+```sh
+cd /Users/p/tmp/todo && adeck check todo-list
+```
+Assumed result: 0 errors, 0 warnings.
+
+**7. Shell: serve and get the link**
+```sh
+cd /Users/p/tmp/todo && adeck start todo-list
+```
+Assumed result: `http://localhost:4400/todo-list`
+
+**8. Browser tool: check the render**
+```
+open http://localhost:4400/todo-list, then take a screenshot
+```
+Assumed result: all three boards render with no clipped text, and the recommended tag is on `quick-list`.
+
+**9. Message to partner**
+
+> I drew three directions for the todo list: a quick list, a day planner with due dates, and a shared household list. Pick the one closest to what you want and submit: http://localhost:4400/todo-list
+
+**I stop here and wait.** I haven't scaffolded a React app or installed anything, because the pick decides the data model and whether a server is needed.
+
+SUMMARY: Simulated checking the empty project and opening one artboard round with three directions (quick list recommended, day planner, shared list); no app code is written, and I'm waiting for my partner to pick a direction on the board.

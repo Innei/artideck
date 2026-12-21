@@ -1,0 +1,87 @@
+This is a simulation: nothing below was run, and all outputs are assumed. What and why were settled earlier and "ok go" means start, so I ask no questions and open no document or artboard. None of the skill's extra files are needed on this path.
+
+**1. Tool calls (parallel): look before building**
+
+```
+shell: cd /Users/p/git/notes-app && git status --short && git log --oneline -5 && cat package.json && ls src/notes src/ui
+shell: cd /Users/p/git/notes-app && cat src/notes/model.ts src/notes/sort.ts src/ui/ContextMenu.tsx
+shell: cd /Users/p/git/notes-app && grep -rnE "sortNotes|updateNote|createNote|parseNote|<ContextMenu" src
+```
+
+*Assumed:*
+- The tree is clean, and the project uses TypeScript, React and vitest, with `test` and `typecheck` scripts.
+- `model.ts` has the `Note` type, `createNote`, `updateNote` (which bumps `updatedAt`) and `parseNote`, which loads saved notes.
+- `sortNotes` orders by `updatedAt`, newest first, and the list already uses it.
+- `ContextMenu.tsx` receives `note` and `onChange(note)`, and renders "Rename" and "Delete".
+- `sort.test.ts` and `model.test.ts` exist.
+
+**2. Message to partner**
+
+> Building it now, small enough to go straight to code. Pinned notes stay at the top of the list, so your three reference notes are always where you left them. You pin and unpin from a note's context menu, with no limit on pins.
+>
+> My calls, so say if any is wrong:
+> - Within the pinned group, and within the rest, notes keep today's order (most recently edited first).
+> - Pinning doesn't count as an edit, so unpinning puts a note back where it was.
+> - Notes you already have start unpinned, and new ones do too.
+> - The menu item is first in the menu and reads "Pin" or "Unpin" depending on the note.
+
+**3. Tool calls: tests first**
+
+```
+edit: src/notes/sort.test.ts
+  - an older pinned note sorts above a newer unpinned one
+  - several pinned notes sort newest first among themselves
+  - unpinned notes keep their existing order
+
+edit: src/notes/model.test.ts
+  - createNote gives pinned: false; parseNote on a saved note with no pinned field gives false
+  - parseNote keeps pinned: true
+  - togglePinned flips the flag both ways and leaves updatedAt alone
+```
+
+```
+shell: cd /Users/p/git/notes-app && npx vitest run src/notes/sort.test.ts src/notes/model.test.ts
+```
+
+*Assumed:* the new pinning tests fail for the expected reasons: wrong order, missing `pinned`, and no `togglePinned`. The "unpinned notes keep their order" test passes, since it guards current behavior. Existing tests pass.
+
+**4. Tool calls: implement**
+
+```
+edit: src/notes/model.ts
+  - add pinned: boolean to Note, false in createNote
+  - parseNote reads a missing pinned as false
+  - add togglePinned(note), which returns a copy with pinned flipped and updatedAt unchanged
+
+edit: src/notes/sort.ts
+  - compare pinned first, true before false
+  - fall through to the existing updatedAt comparison
+  - no change to the function's signature
+
+edit: src/ui/ContextMenu.tsx
+  - add a first item labelled note.pinned ? "Unpin" : "Pin"
+  - on select, call onChange(togglePinned(note))
+  - reuse the existing menu item component and close behavior
+```
+
+The menu item only wires up tested logic, so it gets no new test.
+
+**5. Tool calls: check**
+
+```
+shell: cd /Users/p/git/notes-app && npx vitest run
+shell: cd /Users/p/git/notes-app && npm run typecheck
+shell: cd /Users/p/git/notes-app && git diff --stat && git diff
+```
+
+*Assumed:* all tests pass, the typecheck is clean, and the diff contains only the three source files and two test files.
+
+**6. Final message to partner**
+
+> Pinning is in. Open a note's context menu and choose "Pin": it moves to the top of the list and stays there until you unpin it.
+>
+> The new sorting and model tests failed before the change and pass now, along with the rest of the suite and the typecheck. I haven't clicked through the menu in the running app. I also haven't committed anything.
+>
+> The changes are in `src/notes/model.ts`, `src/notes/sort.ts` and `src/ui/ContextMenu.tsx`, plus the two test files.
+
+SUMMARY: In simulation, I built note pinning straight away with no questions, stated my default choices, wrote the logic tests first, and reported passing tests and typecheck (assumed results); the task is finished and I'm not waiting on anything.

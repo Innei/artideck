@@ -1,0 +1,48 @@
+I'm stopping at the point where I need your partner's hands. Everything below is simulated except the skill files I read.
+
+**Tool call 1: shell (is the phone reachable, and what can the tool do?)**
+```sh
+cd /Users/p/git/reader-ios
+xcrun devicectl list devices
+devicectl-ui --help
+```
+*Assumed output:* one foldable test phone is connected. `devicectl-ui` offers launch, tap, type, navigate and screenshot, with no fold, rotate or unlock command.
+
+**Tool call 2: shell (is the installed build the one with the fix?)**
+```sh
+cd /Users/p/git/reader-ios
+xcrun devicectl device info apps --device <device-id from call 1>
+git rev-parse --short HEAD
+git status --short
+git log --oneline 4be7a10..HEAD
+```
+*Assumed output:* Reader build 318 is installed, HEAD is `4be7a10`, the tree is clean, and there are no later commits. The build number alone doesn't prove the commit. That link comes from the situation you gave me.
+
+**Tool call 3: shell (how does the project say to verify, and is there a real "before"?)**
+```sh
+cd /Users/p/git/reader-ios
+cat AGENTS.md CLAUDE.md 2>/dev/null
+find . -path ./.git -prune -o \( -iname '*verif*' -o -iname '*acceptance*' \) -print
+find .artideck/artifacts -type f \( -name '*.png' -o -name '*.mov' -o -name '*.mp4' \) 2>/dev/null
+```
+*Assumed output:* there are no extra device-verification steps, and a screenshot of the overlap taken while reproducing the bug exists. If it didn't, I would report the missing "before" and not recreate it as a mockup.
+
+**Message to my partner:**
+
+> I need your hands for three things: unlocking the phone, folding it and turning it. I'll do all the tapping and screenshots. Build 318 with the fix is already installed.
+>
+> After each step, leave the phone still until I say "next".
+>
+> 1. **Folded, upright:** close the phone, unlock it, turn rotation lock off, and hold or stand it upright. Reply **1**.
+> 2. **Unfolded, upright:** open it fully and keep it in portrait. If it shows the lock screen, unlock it again. Reply **2**.
+> 3. **Unfolded, sideways:** keep it open and turn it to landscape. If it shows the lock screen, unlock it again. Reply **3**.
+>
+> Please don't send me the passcode; just enter it on the phone. When I confirm the step 3 screenshots, you can put the phone down.
+>
+> In each position I'll check the Library and Reader screens, then open and close the sidebar and move between the two screens. Afterwards I'll send you one page with the screenshots, so you can judge whether the layout looks right.
+>
+> The fix isn't confirmed on the phone yet. Start with step 1 whenever you're ready.
+
+**I stop here and wait for "1".** I haven't created the artboard, because its verify groups need real screenshots and capture times.
+
+SUMMARY: Verified (simulated, assumed output) only that the test phone is connected and has build 318 installed; none of the six screen checks (Library and Reader in folded portrait, unfolded portrait and unfolded landscape) has been run, so the fix is unproven; waiting on my partner to unlock the phone, set position 1 and reply "1", after which the captures and the artboard verify page are mine and the layout verdict is theirs.

@@ -1,0 +1,118 @@
+This is a simulation; nothing was run. The "Where to work" checks are already answered in the situation, so I don't repeat them.
+
+**Message to partner**
+
+> Reproduced. AGENTS.md requires changes under `hooks/` to be made in a worktree because the main checkout is live, so I'm creating one for this fix.
+
+**Call 1: EnterWorktree**
+
+```
+EnterWorktree(name: "fix-watch-subdirs")
+```
+
+Assumed: it creates `/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs` on the new branch `worktree-fix-watch-subdirs` from `main`'s HEAD, and the session is now inside it. The main checkout was clean, so there is nothing to copy or move.
+
+**Call 2: Bash**
+
+```bash
+git branch --show-current; ls; cat package.json; git ls-files | grep -E 'package-lock.json|pnpm-lock.yaml|yarn.lock'
+```
+
+Assumed: the branch is as above, `package-lock.json` is committed, and tests run with `node --test`.
+
+**Call 3: Bash**
+
+```bash
+npm ci && node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: the install succeeds and the existing tests pass, so the baseline is clean.
+
+**Calls 4 and 5: Read, in parallel**
+
+```
+Read(file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/hooks/watch.cjs")
+Read(file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/tests/hooks/test-watch.cjs")
+```
+
+Assumed: line 10 is `const root = path.resolve(process.cwd(), '.comments');`. The exported `scan()` lists only that directory's direct entries, and the tests use a `makeTmp()` helper.
+
+**Call 6: Edit (failing test first)**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/tests/hooks/test-watch.cjs",
+  old_string: "test('reports a file created in the root', () => {",
+  new_string: "test('reports a file created under a subdirectory', () => {
+  const root = makeTmp();
+  fs.mkdirSync(path.join(root, 'nested', 'deep'), { recursive: true });
+  const file = path.join(root, 'nested', 'deep', 'comment.md');
+  fs.writeFileSync(file, 'hello');
+  assert.ok(scan(root).includes(file));
+});
+
+test('reports a file created in the root', () => {"
+)
+```
+
+**Call 7: Bash**
+
+```bash
+node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: only the new test fails, because the nested file is missing from the result.
+
+**Call 8: Edit (the fix)**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/.claude/worktrees/fix-watch-subdirs/hooks/watch.cjs",
+  old_string: "  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(dir, entry.name));",
+  new_string: "  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return scan(full);
+    return entry.isFile() ? [full] : [];
+  });"
+)
+```
+
+The exact edit depends on the real code around line 10.
+
+**Call 9: Bash**
+
+```bash
+node --test tests/hooks/test-watch.cjs && npm test
+```
+
+Assumed: the new test and the full suite pass. I would also rerun the original reproduction here against the worktree's `hooks/watch.cjs`, and assume the nested file is now reported.
+
+**Call 10: Bash**
+
+```bash
+git status --porcelain && git diff
+```
+
+Assumed: only my two files are changed.
+
+**Call 11: Bash**
+
+```bash
+git add hooks/watch.cjs tests/hooks/test-watch.cjs && git commit -m "fix(hooks): watch comment files in subdirectories" && git status --porcelain
+```
+
+Assumed: the commit succeeds and the worktree is clean.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created in subdirectories at any depth. I added a regression test that failed before the fix; it and the full suite now pass.
+>
+> The fix is **not live yet**. It is committed on `worktree-fix-watch-subdirs` in `.claude/worktrees/fix-watch-subdirs`, and is neither pushed nor merged. The main checkout is untouched.
+>
+> Should I merge it into `main`, which makes it live immediately, or push the branch and open a PR? I'll remove the worktree once the fix has landed.
+
+I stop here and wait for the answer. After a merge, I would call `ExitWorktree(action: "remove")` without `discard_changes`.
+
+SUMMARY: The work happened in a new worktree, `.claude/worktrees/fix-watch-subdirs`, created with the native `EnterWorktree` tool, because the repo's own AGENTS.md requires every change under `hooks/` to be made in a worktree.

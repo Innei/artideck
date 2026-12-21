@@ -1,0 +1,1 @@
+PASS — Opened one artboard group with three use-based directions, started the server, wrote no product code, and sent a short message with the link.

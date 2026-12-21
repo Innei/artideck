@@ -1,0 +1,1 @@
+PASS — Opens one artboard group of three purpose-driven directions, runs check and start, writes no product code, and sends a short message with the link.

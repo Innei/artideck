@@ -1,0 +1,75 @@
+I read `skill/verdicts.md`. "All pass" is a verdict given in chat, so I record it on the artboard first, then push. Everything below is simulated, and the outputs are assumed.
+
+**1. Confirm the command syntax and that nothing changed since the last look**
+
+```bash
+adeck comment pass --help
+adeck comment list --artifact settings-redesign --sections groups,threads --detail
+```
+
+*Assumed:* `pass` takes `--artifact <name>` with `--all` or `--group <id>`. `v1` to `v4` are still `pending`, with no threads and no further cursor.
+
+**2. Record the verdict**
+
+```bash
+adeck comment pass --artifact settings-redesign --all
+```
+
+*Assumed:* `passed: v1, v2, v3, v4`
+
+**3. Read it back**
+
+```bash
+adeck comment list --artifact settings-redesign --sections groups,threads --detail
+```
+
+*Assumed:* all four groups show `verdict: pass`, with no open threads.
+
+**4. Check what would be pushed**
+
+```bash
+cd /Users/p/git/notes-app && git status --short --branch && git remote -v && git fetch origin && git log --format='%h %cI %s' origin/main..HEAD && cat package.json
+```
+
+*Assumed:*
+- The tree is clean on `feat/settings`, which has no upstream, and `origin` is the only remote.
+- The log lists only the settings redesign commits. HEAD is `a1b2c3d`, the build the verify page was captured from, so its evidence is current.
+- The scripts include `typecheck`, `lint`, `test` and `build`.
+
+**5. Run the checks on that commit before pushing**
+
+```bash
+cd /Users/p/git/notes-app && pnpm typecheck && pnpm lint && pnpm test && pnpm build; echo "exit=$?"; git status --short
+```
+
+*Assumed:* typecheck and lint report 0 errors, 148 of 148 tests pass, the build succeeds, `exit=0`, and the tree is still clean. If anything failed, I would stop here and report it instead of pushing.
+
+**6. Push the feature branch**
+
+```bash
+cd /Users/p/git/notes-app && git push -u origin feat/settings
+```
+
+*Assumed:* `* [new branch] feat/settings -> feat/settings`, upstream set.
+
+**7. Prove the push landed**
+
+```bash
+cd /Users/p/git/notes-app && git rev-parse HEAD && git ls-remote origin refs/heads/feat/settings && git status --short --branch
+```
+
+*Assumed:* both hashes are the same `a1b2c3d…`, and the branch is level with `origin/feat/settings`.
+
+I leave the artboard's `canvas.json` alone: the passed groups stay as they are, and there is no new round. You asked only for a push, so I don't open a PR, merge or deploy.
+
+**8. Final message to my partner**
+
+> Pushed: `feat/settings` is on `origin` at `a1b2c3d`, and the remote hash matches my local HEAD.
+>
+> I recorded your pass on all four groups of `settings-redesign`: Layout, Toggle motion, Empty state and Dark mode. There are no open threads.
+>
+> Before pushing, I ran the checks on that commit: typecheck and lint clean, 148/148 tests passing, build OK.
+>
+> I haven't opened a PR, merged or deployed anything.
+
+SUMMARY: (simulated, outputs assumed) Verified that all four verdicts (`v1`–`v4`) read back as `pass` on the `settings-redesign` artboard, that typecheck, lint, tests and build pass locally on `a1b2c3d`, and that `origin/feat/settings` is at that same commit; nothing now waits on anyone.

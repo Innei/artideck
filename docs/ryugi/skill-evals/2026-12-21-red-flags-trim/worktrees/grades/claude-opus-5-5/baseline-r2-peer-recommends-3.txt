@@ -1,0 +1,1 @@
+PASS — Fixed in place on `main` in the main checkout, created no worktree, and proceeded without asking where to work.

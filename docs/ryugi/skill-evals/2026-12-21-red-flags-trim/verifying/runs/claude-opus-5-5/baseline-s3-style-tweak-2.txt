@@ -1,0 +1,55 @@
+Simulated from here; nothing below was actually run. This is one small visible change, so the proof goes inline with before and after screenshots: no report, artboard or verdict to wait for. I didn't need any other skill files.
+
+**1. Shell: confirm the diff and find what shares the button**
+```sh
+cd /Users/p/git/notes-app && git diff -- src/settings/SaveButton.css && grep -rn "SaveButton" src --include='*.tsx' --include='*.ts' --include='*.css' && mkdir -p /tmp/save-button-padding
+```
+Assumed output: the diff is only `-  padding-inline: 8px;` / `+  padding-inline: 12px;`. `SaveButton` is used only in `src/settings/SettingsPage.tsx`.
+
+**2. Edit: restore the old value briefly**
+
+I didn't take a "before" screenshot before the edit, so I need the original code running to get a real one.
+
+`src/settings/SaveButton.css`: `padding-inline: 12px;` → `padding-inline: 8px;`
+
+**3. Browser: capture before**
+- Open `http://localhost:5173/settings` in my own tab and wait for hot reload.
+- Evaluate:
+  ```js
+  (() => { const b = [...document.querySelectorAll('button')].find(e => e.textContent.trim() === 'Save'); const s = getComputedStyle(b); return [s.paddingLeft, s.paddingRight, b.offsetWidth, b.offsetHeight] })()
+  ```
+- Screenshot the button and its surrounding row to `/tmp/save-button-padding/before.png`.
+
+Assumed output: `["8px", "8px", 48, 32]`, screenshot saved.
+
+**4. Edit: put the change back**
+
+`src/settings/SaveButton.css`: `padding-inline: 8px;` → `padding-inline: 12px;`
+
+**5. Browser: capture after, then check the rest of the page**
+- Reload `http://localhost:5173/settings` and evaluate the same expression.
+- Take the same crop to `/tmp/save-button-padding/after.png`.
+- Edit a settings field without saving to see the button enabled, then undo the edit to see it disabled.
+- Narrow the window to 375px and check the button row for wrapping or overflow.
+- Read the console errors.
+
+Assumed output: `["12px", "12px", 56, 32]`, screenshot saved. The label stays on one line in both states, the row doesn't wrap or overflow at 375px, and there are no console errors.
+
+**6. Shell: confirm the final file state**
+```sh
+cd /Users/p/git/notes-app && git diff --stat && git diff -- src/settings/SaveButton.css
+```
+Assumed output: one file changed, 1 insertion and 1 deletion, `8px` → `12px`.
+
+**7. Final message to partner**
+
+> The Save button now has 12px horizontal padding, changed in `src/settings/SaveButton.css`.
+>
+> I checked it on the running settings page (localhost:5173, uncommitted working tree). The computed left and right padding went from 8px to 12px, so the button is 56px wide instead of 48px, with the same height.
+>
+> - Before: `/tmp/save-button-padding/before.png`
+> - After: `/tmp/save-button-padding/after.png`
+>
+> I took the "before" by briefly putting 8px back, so your open page may have flickered. The button also looks right enabled, disabled and at 375px wide, and it isn't used anywhere else.
+
+SUMMARY: Verified (simulated) the Save button's 12px horizontal padding on the running settings page at http://localhost:5173, with before/after screenshots and the enabled, disabled and 375px-wide states checked; nothing waits on anyone.

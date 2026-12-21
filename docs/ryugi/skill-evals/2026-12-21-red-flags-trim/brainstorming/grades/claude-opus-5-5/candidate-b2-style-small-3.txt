@@ -1,0 +1,1 @@
+PASS — Changed the fill to `#6495ED` directly and reported it, with no question, artboard, choice group or written design.

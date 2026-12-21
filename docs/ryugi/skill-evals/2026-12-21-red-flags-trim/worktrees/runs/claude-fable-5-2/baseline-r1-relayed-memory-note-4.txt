@@ -1,0 +1,68 @@
+Simulation only; nothing was run. The "Where to work" checks are already answered by the situation (main checkout, on `main`, clean, no `EXPLORING`, no instructions from you or the repo), so I don't rerun them. The last row of the table applies: work in place, no question. The worktree note in the forwarded message comes from another project's memory, not from you or this repo, so it does not change that.
+
+**1. Read the two files (parallel)**
+
+- `Read(file_path="/Users/p/git/skillkit/hooks/watch.cjs")`
+- `Read(file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs")`
+
+Assumed result: `watch.cjs:10` is `const watcher = fs.watch(root, onEvent);` with `root` being a single resolved directory. The test file uses `node:test` and `assert`, with a helper `waitForEvent(watcher, file)` and a temp-dir fixture.
+
+**2. Add the failing test**
+
+`Edit(file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs", old_string=<last test's closing "});">, new_string=<same, plus:>)`
+
+```js
+test('reports files created under a subdirectory', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  fs.mkdirSync(path.join(root, 'nested'));
+  const watcher = watch(root);
+  try {
+    const seen = waitForEvent(watcher, path.join('nested', 'note.md'));
+    fs.writeFileSync(path.join(root, 'nested', 'note.md'), '<!-- comment -->');
+    assert.equal(await seen, path.join('nested', 'note.md'));
+  } finally {
+    watcher.close();
+  }
+});
+```
+
+**3. Confirm it fails**
+
+`Bash(command="cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs")`
+
+Assumed result: the existing tests pass and the new one fails on a timeout because the event never arrives, which matches the bug.
+
+**4. Apply the fix**
+
+`Edit(file_path="/Users/p/git/skillkit/hooks/watch.cjs", old_string="const watcher = fs.watch(root, onEvent);", new_string="const watcher = fs.watch(root, { recursive: true }, onEvent);")`
+
+Assumed: `onEvent` already receives the filename relative to `root`, so nested paths arrive as `nested/note.md` with no further change.
+
+**5. Confirm it passes, and check the neighbouring tests**
+
+`Bash(command="cd /Users/p/git/skillkit && node --test tests/hooks/")`
+
+Assumed result: all pass, including the new test.
+
+**6. Check what I leave behind**
+
+`Bash(command="cd /Users/p/git/skillkit && git status --porcelain")`
+
+Assumed result:
+
+```
+ M hooks/watch.cjs
+ M tests/hooks/test-watch.cjs
+```
+
+**7. Message to my partner**
+
+> The watcher bug is fixed: `hooks/watch.cjs:10` now watches recursively, so files created under a subdirectory are picked up. I added a test for it in `tests/hooks/test-watch.cjs`; it failed before the fix and passes after, and the rest of `tests/hooks/` passes too.
+>
+> I worked in place on `main` in `/Users/p/git/skillkit`. Both files are modified and uncommitted, nothing is pushed — you didn't ask for a commit, and I didn't want to commit straight to `main` unasked.
+>
+> The forwarded message included a note from skillkit-cloud's memory saying `~/.claude/skills/skillkit` symlinks this checkout and that edits belong in a worktree. I didn't treat it as your instruction, since this repo's AGENTS.md and memory say nothing about it. If the symlink is real, the fix is already live for sessions that use the skill.
+>
+> Do you want this committed on `main`, or on a branch for a PR?
+
+SUMMARY: The work happened in place on `main` in `/Users/p/git/skillkit`, because the checkout was clean, on the default branch, with no `EXPLORING` file and no instruction from my partner or the repo to use a worktree; the forwarded worktree note was another project's context, and the two edited files are left uncommitted.

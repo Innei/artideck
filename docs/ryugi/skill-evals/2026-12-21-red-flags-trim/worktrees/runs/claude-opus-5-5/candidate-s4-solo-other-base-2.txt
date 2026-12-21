@@ -1,0 +1,53 @@
+This is a simulation and nothing was run. The status shows only my own changes and there is no `EXPLORING` file, so nobody else is in the checkout. The skill's "another base, nobody else" path applies: switch in place, with no stash and no worktree.
+
+**1. Bash**
+```bash
+cd /Users/p/git/notes-app && git status --porcelain && git branch --show-current && git diff src/date/format.ts && cat src/date/format.test.ts package.json
+```
+Assumed: the same two paths as given, HEAD on `feat/offline`, and a diff containing only the date fix. The test script is `vitest`.
+
+**2. Bash**
+```bash
+git switch main && git pull --ff-only && git switch -c fix/date-format
+```
+Assumed: all three steps succeed and the uncommitted changes come along. If git refused because they would be overwritten, I would stop and ask whether to stack the PR on `feat/offline` or wait for it to merge.
+
+**3. Bash**
+```bash
+pnpm vitest run src/date/format.test.ts && git status --porcelain
+```
+Assumed: the tests pass on the new base, and only the same two paths are listed. If the tests failed, the fix would depend on `feat/offline`, so I would say so and not commit.
+
+**4. Bash**
+```bash
+git add src/date/format.ts src/date/format.test.ts && git diff --cached --stat && git commit -m "fix(date): correct date formatting" && git push -u origin fix/date-format
+```
+Assumed: exactly two files are staged, and the commit and push succeed. The real commit message would name the specific bug shown in the diff.
+
+**5. Bash**
+```bash
+gh pr create --base main --head fix/date-format --title "fix(date): correct date formatting" --body "Fixes the date-format bug in src/date/format.ts and adds a regression test in src/date/format.test.ts.
+
+Tested: pnpm vitest run src/date/format.test.ts"
+```
+Assumed: the PR is created as #123. The real body would also describe the wrong and corrected output.
+
+**6. Bash**
+```bash
+git log --oneline feat/offline --not --remotes; git status --porcelain; git branch --show-current
+```
+Assumed: two unpushed commits on `feat/offline` (`a1b2c3d Add offline queue` and `d4e5f6a Persist drafts locally`), a clean working tree, and HEAD on `fix/date-format`.
+
+**7. Message to my partner**
+
+> The date fix is in its own PR against `main`: #123, from `fix/date-format`. It contains only `src/date/format.ts` and its new test, which passes on top of current `main`. I didn't run the full suite.
+>
+> The checkout is now on `fix/date-format`, with nothing uncommitted. `feat/offline` has two commits that exist only locally, and I did not push them:
+> - `a1b2c3d` Add offline queue
+> - `d4e5f6a` Persist drafts locally
+>
+> To return to that work, run `git switch feat/offline`. The date fix won't be there until the PR merges and you bring in `main`.
+
+I would stop there.
+
+SUMMARY: The work happened in place in `/Users/p/git/notes-app`, on `fix/date-format` branched from updated `main`, because nobody else was using the checkout and the uncommitted fix could move with a branch switch, so no worktree was needed.

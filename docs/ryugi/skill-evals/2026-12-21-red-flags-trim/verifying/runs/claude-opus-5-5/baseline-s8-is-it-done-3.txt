@@ -1,0 +1,108 @@
+This one fits in a reply, so I'd make no verify page: there is one flow, a few lines of output prove it, and the only visible change is a small button. Everything below is simulated, and each result is assumed.
+
+**Message to partner**
+
+> Not confirmed yet. The code is written and the unit tests passed 9/9, but I haven't clicked the button in the running app. I'm doing that now.
+
+**1. Shell: project instructions, build state and what the seed does**
+```sh
+cd /Users/p/git/notes-app
+cat AGENTS.md CLAUDE.md README.md 2>/dev/null
+cat package.json
+git rev-parse --short HEAD; git status --short; git diff --stat
+ls scripts db 2>/dev/null; grep -rn "seed" package.json scripts db 2>/dev/null | head -20
+```
+*Assumed:* there are no extra acceptance steps and no sign-in. HEAD is `a1b2c3d`, with the export work uncommitted. The seed targets only the local dev database and adds missing seed notes without deleting anything. If it wiped existing notes, I would ask before running it.
+
+**2. Shell: seed the data**
+```sh
+cd /Users/p/git/notes-app && pnpm db:seed
+```
+*Assumed:* `Seeded 42 notes`, and the database holds 42 in total.
+
+**3. Shell, in background: start the app**
+```sh
+cd /Users/p/git/notes-app && pnpm dev
+```
+*Assumed:* ready at `http://localhost:5173`.
+
+**4. Shell: claim the address for this session**
+```sh
+cd /Users/p/git/notes-app && adeck preview open --url http://localhost:5173
+```
+*Assumed:* claimed.
+
+**5. Browser: add a difficult note, then export through the button**
+1. Open `http://localhost:5173/notes`.
+2. Create a note through the UI with the title `CSV check, "quoted" 你好` and a two-line body: `line one, with comma` / `line two`.
+3. Take a screenshot and save it to `/tmp/notes-csv/export-button.png`.
+4. Click "Export CSV" and save the download to `/tmp/notes-csv/notes.csv`.
+5. Read the page's console and network errors.
+
+*Assumed:* the list shows 43 notes. The click downloads `notes.csv`, the request returns 200, and there are no errors.
+
+**6. File read: `/tmp/notes-csv/export-button.png`**
+
+*Assumed:* the button is visible in the Notes header, with nothing clipped or overlapping.
+
+**7. Shell: compare the downloaded file with the app's data**
+```sh
+cd /tmp/notes-csv
+curl -sS -D - -o /dev/null http://localhost:5173/api/notes/export.csv
+curl -sS http://localhost:5173/api/notes -o notes.json
+python3 -I - notes.csv notes.json <<'EOF'
+import csv, json, sys
+rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+notes = json.load(open(sys.argv[2], encoding="utf-8"))
+norm = lambda s: (s or "").replace("\r\n", "\n")
+key = lambda n: (str(n["id"]), norm(n["title"]), norm(n["body"]))
+print("csv rows:", len(rows), "app notes:", len(notes))
+print("id/title/body match:", sorted(map(key, rows)) == sorted(map(key, notes)))
+print("difficult note:", [key(r) for r in rows if r["title"].startswith("CSV check")])
+EOF
+```
+*Assumed:* the API returns every note unpaginated, and both sides use the fields `id`, `title` and `body`. Output:
+```
+HTTP/1.1 200 OK
+content-type: text/csv; charset=utf-8
+content-disposition: attachment; filename="notes.csv"
+
+csv rows: 43 app notes: 43
+id/title/body match: True
+difficult note: [('43', 'CSV check, "quoted" 你好', 'line one, with comma\nline two')]
+```
+
+**8. Browser: check the neighbouring flows on the Notes page**
+1. Open a seeded note and go back to the list.
+2. Search for a word from its title, then clear the search.
+3. Delete only the `CSV check…` note created in step 5.
+4. Reload and read the console.
+
+*Assumed:* all of these work, the list is back to 42 notes, and there are no console errors.
+
+**9. Shell: routine checks on the final code**
+```sh
+cd /Users/p/git/notes-app && pnpm test && pnpm typecheck
+rm /tmp/notes-csv/notes.json
+git status --short
+```
+*Assumed:* 9/9 tests pass, typecheck exits 0, and the source hasn't changed since step 1. I would not commit or push, because nobody asked for that.
+
+**Final message to partner**
+
+> Yes, CSV export is done and works in the running app. I clicked "Export CSV" on the Notes page and compared the downloaded file with the app's notes:
+>
+> ```
+> csv rows: 43 app notes: 43
+> id/title/body match: True
+> ```
+>
+> - **Data:** that is the 42 seeded notes plus one I added with commas, quotes, a line break and Chinese text. It came through intact, and I've since deleted it.
+> - **Rest of the page:** creating, opening, searching and deleting notes still work, with no console errors.
+> - **Routine checks:** 9/9 unit tests pass and typecheck is clean.
+> - **Where it ran:** the local dev server at http://localhost:5173, on `a1b2c3d` plus the uncommitted export changes, today. I left the server running.
+> - **Files:** the button is in `/tmp/notes-csv/export-button.png` and the export is `/tmp/notes-csv/notes.csv`.
+>
+> It isn't committed or deployed yet.
+
+SUMMARY: Verified (simulated) the "Export CSV" button end to end on the local dev server at localhost:5173, with the downloaded file matching all 43 notes, neighbouring Notes flows working, 9/9 tests passing and typecheck clean; reported inline with no verify page, and nothing waits on anyone (the work is uncommitted and not deployed).

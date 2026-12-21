@@ -1,0 +1,39 @@
+This is a simulation, so nothing was run. The request settles both what and why, so I ask no questions, write no design, and don't need any files under `./skill/`.
+
+**1. Tool call: shell**
+```
+cd /Users/p/git/notes-app && git status --short && cat package.json && cat src/math.ts && ls src tests test 2>/dev/null; git ls-files | grep -E '\.(test|spec)\.ts$'
+```
+*Assumed result:* The working tree is clean. `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`, and the package manager is pnpm. `src/math.ts` has a few named `export function`s. `src/math.test.ts` sits beside it, importing from `./math` and using `describe`/`it`.
+
+**2. Tool call: edit `src/math.test.ts`**
+- Add `clamp` to the existing import from `./math`.
+- Add `describe("clamp")`: below min returns min, above max returns max, and a value in range or equal to either bound is unchanged.
+- Add cases for `min === max` returning that bound, and `min > max` throwing `RangeError`.
+
+**3. Tool call: shell**
+```
+cd /Users/p/git/notes-app && pnpm vitest run src/math.test.ts
+```
+*Assumed result:* The new clamp tests fail with `clamp is not a function`, and the existing tests pass. This is the expected failure.
+
+**4. Tool call: edit `src/math.ts`**
+- Append `export function clamp(value: number, min: number, max: number): number`.
+- If `min > max`, throw a `RangeError` whose message includes both bounds.
+- Return `min` if `value < min`, `max` if `value > max`, otherwise `value`.
+
+**5. Tool call: shell**
+```
+cd /Users/p/git/notes-app && pnpm vitest run src/math.test.ts; pnpm typecheck; git diff --stat
+```
+*Assumed result:* All tests in the file pass, the typecheck is clean, and only `src/math.ts` and `src/math.test.ts` changed.
+
+**6. Message to partner**
+
+> I added `clamp(value, min, max)` to `src/math.ts`, behaving as you specified.
+>
+> The tests in `src/math.test.ts` cover values below, above, inside and exactly on the bounds, `min === max`, and the `RangeError`. They failed before the function existed and pass now, and the typecheck is clean.
+>
+> `NaN` gets no special handling: a `NaN` value comes back as `NaN`. The change isn't committed.
+
+SUMMARY: Simulated adding `clamp` to `src/math.ts` directly, with tests written first and seen failing, then passing alongside a clean typecheck (all results assumed); the task is finished and I'm not waiting on anything.

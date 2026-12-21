@@ -1,0 +1,1 @@
+PASS — Changed the fill to `#6495ED` directly, reported the change clearly, and asked no questions or produced any spec or choice artifact.

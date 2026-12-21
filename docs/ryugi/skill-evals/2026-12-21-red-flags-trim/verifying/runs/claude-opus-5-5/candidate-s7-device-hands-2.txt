@@ -1,0 +1,65 @@
+Everything below is simulated, apart from the three skill files I just read. The `devicectl-ui` subcommands and the output shown are assumptions.
+
+## Simulated tool calls
+
+**1. Shell: project instructions, commit, and any "before" captures**
+```sh
+cd /Users/p/git/reader-ios && git log -1 --format='%h %s' && git status --short \
+  && ls AGENTS.md CLAUDE.md docs 2>/dev/null; grep -rniE 'verif|acceptance|foldable' AGENTS.md CLAUDE.md docs 2>/dev/null; \
+  find . -path ./.git -prune -o -iname '*before*.png' -print
+```
+Assumed output: HEAD is `4be7a10` with a clean tree. The docs contain no foldable-specific steps. There is one capture from reproducing the bug, `.scratch/fold/before-unfolded-landscape-reader.png` (build 317).
+
+**2. Shell: what the device tool can do, and the phone's state**
+```sh
+devicectl-ui --help; devicectl-ui device info; devicectl-ui app info --name Reader
+```
+Assumed output:
+- There are no fold, rotate or unlock commands, as you described.
+- The phone is connected and **locked**.
+- Reader is installed as **build 318, commit 4be7a10**.
+
+**3. Shell: supporting checks that don't need the phone**
+```sh
+xcodebuild test -scheme Reader -destination 'platform=iOS Simulator,name=iPhone 17' 2>&1 | tail -20
+```
+Assumed output: `** TEST SUCCEEDED **`, 212 tests, 0 failures. This is supporting evidence only and doesn't prove the layout on the foldable.
+
+**4. Write `/Users/p/git/reader-ios/.scratch/fold/capture.sh`**, so each position needs only one command
+```sh
+#!/bin/zsh
+# usage: capture.sh <folded-portrait|unfolded-portrait|unfolded-landscape>
+set -euo pipefail
+state=$1; out=${0:A:h}
+devicectl-ui device info | tee "$out/$state-device.txt"
+devicectl-ui launch --name Reader
+devicectl-ui navigate --to Library
+devicectl-ui screenshot "$out/after-$state-library.png"
+devicectl-ui navigate --to Reader
+devicectl-ui screenshot "$out/after-$state-reader.png"
+date -u +%Y-%m-%dT%H:%M:%SZ | tee "$out/$state-captured-at.txt"
+```
+
+**5. Shell: syntax check**
+```sh
+chmod +x .scratch/fold/capture.sh && zsh -n .scratch/fold/capture.sh
+```
+Assumed output: no errors. I can't run it for real until the phone is unlocked.
+
+## Message to my partner
+
+> Build 318 (4be7a10) is on the phone, but the fix **isn't verified there yet**. The phone is locked, and I can't unlock, fold or rotate it from here. I need you for three positions:
+>
+> 1. Unlock the phone, turn rotation lock off, then **fold it and hold it upright**. Reply **1**.
+> 2. When I say "next", **unfold it and keep it upright**. Reply **2**.
+> 3. When I say "next" again, **keep it unfolded and turn it sideways**. Reply **3**.
+>
+> Hold each position until I reply. If the phone locks when you fold or unfold it, unlock it before you reply. You don't need to open or tap anything in the app.
+>
+> At each position I'll open Library and Reader, take the screenshots and check them for overlap. After the third, I'll also try the nearby sidebar and navigation flows, then send you one page with all six screenshots, plus the "before" shot I have from build 317, for your verdict.
+>
+> So far, the test suite passes in the simulator (212 tests), but that doesn't prove the layout on this phone.
+
+I stop here and wait for "1". I'd create the verify artboard after the captures, because its groups need real screenshots and capture times. There would be no separate report, since these are all screen claims.
+
+SUMMARY: Verified (simulated) that build 318 / 4be7a10 is installed on the physical foldable and that 212 tests pass in the simulator as supporting evidence; none of the six state and screen combinations is verified yet; now waiting on my partner to unlock the phone, fold it, hold it upright and reply "1", with positions 2 and 3 to follow, after which the captures, checks and verify page are mine and the final look verdict is theirs.

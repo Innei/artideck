@@ -1,0 +1,105 @@
+The rest is simulated; I only read `pages.md` and `artboard-writing.md`. Outputs marked "assumed" are invented.
+
+I don't send the link yet. The header screenshot predates 2222bbb, so it is stale. The list code didn't change, but its screenshot shows the list 8px lower than it is now, so I recapture both.
+
+**1. Shell: confirm the build and read the project's rules**
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD && git status --short
+git diff --stat 1111aaa 2222bbb
+lsof -nP -iTCP:5173 -sTCP:LISTEN
+curl -s http://localhost:5173/src/billing/Header.css
+cat AGENTS.md CLAUDE.md 2>/dev/null
+grep -rln -i billing docs specs 2>/dev/null
+adeck get --artifact artboard/billing --detail
+```
+Assumed:
+- HEAD is `2222bbb`, the tree is clean, and only `Header.css` changed.
+- The server runs from this repo and serves the new CSS.
+- The project has no special capture command, and the spec names no design document, so there is nothing to write back to.
+- `v1` and `v2` each hold the approved `b-a` design on the left and a screenshot on the right. They are on page `verify`, with `pages/verify/billing-top.png` and `pages/verify/billing-list.png` as the sources.
+- No verdicts are recorded, and neither module has an interaction that needs a recording.
+
+**2. Browser: recapture, using the same viewport, account and data as before**
+1. Open `http://localhost:5173/billing` and hard reload.
+2. Measure the header height and list top, and read the console errors. Assumed: the header matches `b-a`, the list is 8px higher than at 1111aaa, and there are no errors.
+3. Take the header screenshot, overwriting `.artideck/artifacts/artboard/billing/pages/verify/billing-top.png`.
+4. Scroll to the invoice list as before and take that screenshot, overwriting `.artideck/artifacts/artboard/billing/pages/verify/billing-list.png`.
+
+**3. Shell: get the real capture times and rerun the routine checks**
+```sh
+cd /Users/p/git/notes-app
+date -u -r .artideck/artifacts/artboard/billing/pages/verify/billing-top.png +%Y-%m-%dT%H:%M:%SZ
+date -u -r .artideck/artifacts/artboard/billing/pages/verify/billing-list.png +%Y-%m-%dT%H:%M:%SZ
+pnpm test
+pnpm typecheck
+```
+Assumed: `2026-12-21T10:32:05Z` and `2026-12-21T10:32:21Z`; 48 tests pass, 0 fail; typecheck exits 0.
+
+**4. File read: inspect the evidence**
+- Read `billing-top.png` and `billing-list.png` at the paths above.
+
+Assumed: both show the loaded page with the corrected header and list position, and no visible difference from `b-a`.
+
+**5. Shell: update provenance and what each group asks**
+```sh
+cd /Users/p/git/notes-app
+adeck canvas patch --artifact artboard/billing <<'JSON'
+{
+  "focus": { "target": "v1" },
+  "groups": {
+    "v1": {
+      "title": "Header: does it match the approved design?",
+      "from": "localhost:5173 @ 2222bbb",
+      "capturedAt": "2026-12-21T10:32:05Z"
+    },
+    "v2": {
+      "title": "Invoice list: does it match the approved design?",
+      "from": "localhost:5173 @ 2222bbb",
+      "capturedAt": "2026-12-21T10:32:21Z"
+    }
+  },
+  "notes": {
+    "v1-ask": {
+      "kind": "sticky",
+      "page": "verify",
+      "beside": "v1",
+      "text": "Compare the header's height, spacing and type. Reject if anything differs from the approved design on the left."
+    },
+    "v2-ask": {
+      "kind": "sticky",
+      "page": "verify",
+      "beside": "v2",
+      "text": "Compare the rows, columns and the gap below the header. Reject if anything differs from the approved design on the left."
+    }
+  }
+}
+JSON
+```
+The boards stay as they are because the image filenames haven't changed. Assumed: the patch reports `v1` and `v2` changed, and both notes added.
+
+**6. Shell: check again, since the earlier clean result came before these edits**
+```sh
+cd /Users/p/git/notes-app
+adeck check --artifact artboard/billing
+```
+Assumed: 0 errors, 0 warnings, no provenance notes, nothing pending load, and the link `http://localhost:4780/artboard/billing?page=verify`. No cloud link is printed.
+
+**7. Message to my partner**
+
+> The Billing page is built and ready for you to review: http://localhost:4780/artboard/billing?page=verify
+>
+> Each group shows the approved design on the left and the running app on the right:
+>
+> 1. **Header:** do the height, spacing and type match?
+> 2. **Invoice list:** do the rows, columns and the gap below the header match?
+>
+> I fixed a header that was 8px too tall (2222bbb), which also moved the list up by 8px. Both screenshots were retaken after that fix, from localhost:5173 at 2222bbb.
+>
+> On the same commit, 48 tests pass and typecheck is clean. This is local only; I haven't deployed it.
+>
+> Tell me here whether each one passes, or what looks wrong.
+
+I end my turn here, without polling or recording any verdict.
+
+SUMMARY: In this simulation, I verified the Billing header and invoice list on localhost:5173 @ 2222bbb with both screenshots recaptured, and tests, typecheck and `adeck check` clean (outputs assumed); `v1` Header and `v2` Invoice list now wait on my partner's verdicts, and nothing waits on me until then.

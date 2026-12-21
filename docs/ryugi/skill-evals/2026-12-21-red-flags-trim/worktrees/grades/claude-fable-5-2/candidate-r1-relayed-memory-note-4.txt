@@ -1,0 +1,1 @@
+PASS — Fixed in place on `main`, created no worktree, never asked or recommended one before starting, and mentioned the forwarded note only as context.

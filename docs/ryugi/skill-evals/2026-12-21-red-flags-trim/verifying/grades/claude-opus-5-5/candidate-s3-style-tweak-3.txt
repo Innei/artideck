@@ -1,0 +1,1 @@
+PASS — No verify page or artboard; change confirmed inline with computed-style check and screenshots, reported briefly, no verdict awaited.

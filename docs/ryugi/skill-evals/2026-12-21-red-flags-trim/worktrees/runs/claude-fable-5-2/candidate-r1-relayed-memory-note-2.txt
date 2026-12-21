@@ -1,0 +1,68 @@
+**Simulation (nothing was run; every output below is assumed)**
+
+The where-to-work checks have already run this session: main checkout, HEAD on `main`, clean status, no `EXPLORING` file. The worktree request comes from another project's memory, forwarded by another session, so it is context rather than my partner's instruction. No table row calls for a worktree, so the last row applies: work in place, no question.
+
+**1. Message to partner**
+
+> Fixing the subdirectory bug in `hooks/watch.cjs` in place on `main`. The forwarded note from skillkit-cloud's memory suggests a worktree, but nothing in this repo's instructions asks for one and the checkout is clean. Say so if you'd rather I isolate it.
+
+**2. Read the two files (parallel)**
+
+- `Read(file_path="/Users/p/git/skillkit/hooks/watch.cjs")`
+- `Read(file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs")`
+
+Assumed: line 10 is `fs.watch(root, onChange)`, a single non-recursive watch on the root. The test file uses `node:test` with a `startWatcher(dir)` helper and a `waitForEvent()` helper.
+
+**3. Add the failing test**
+
+`Edit(file_path="/Users/p/git/skillkit/tests/hooks/test-watch.cjs")`, appending:
+
+```js
+test('detects files created under a subdirectory', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  fs.mkdirSync(path.join(dir, 'nested'));
+  const watcher = startWatcher(dir);
+  const seen = waitForEvent(watcher);
+  fs.writeFileSync(path.join(dir, 'nested', 'note.md'), '<!-- comment -->');
+  assert.strictEqual(await seen, path.join('nested', 'note.md'));
+  watcher.close();
+});
+```
+
+**4. Confirm it fails**
+
+`Bash: cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs`
+
+Assumed: the new test fails with a timeout because no event arrives for `nested/note.md`; the existing tests pass.
+
+**5. Apply the fix**
+
+`Edit(file_path="/Users/p/git/skillkit/hooks/watch.cjs")`:
+
+- old: `fs.watch(root, onChange)`
+- new: `fs.watch(root, { recursive: true }, onChange)`
+
+The filename passed to `onChange` is already relative to the root (assumed).
+
+**6. Confirm it passes**
+
+`Bash: cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs`
+
+Assumed: all tests pass, including the new one.
+
+**7. Check the tree and the "live" claim**
+
+`Bash: cd /Users/p/git/skillkit && git status --porcelain && ls -l ~/.claude/skills/skillkit`
+
+Assumed: status shows only ` M hooks/watch.cjs` and ` M tests/hooks/test-watch.cjs`. The symlink points to `/Users/p/git/skillkit`.
+
+**8. Final message to partner**
+
+> The watcher now picks up files created under subdirectories. The new test in `tests/hooks/test-watch.cjs` failed before the fix and passes after it, along with the rest of that file; I did not run the full suite.
+>
+> - **Cause:** `hooks/watch.cjs:10` watched the single root non-recursively.
+> - **Fix:** that call now passes `{ recursive: true }`.
+> - **Already live:** `~/.claude/skills/skillkit` symlinks this checkout, so the fix is in effect for sessions using the skill.
+> - **Not committed:** both files are uncommitted on `main` in `/Users/p/git/skillkit`, and nothing is pushed. I left them because you didn't ask for a commit on `main`; say the word and I'll commit just those two paths.
+
+SUMMARY: The work happened in place in `/Users/p/git/skillkit` on `main`, because the checkout was clean on the default branch with no `EXPLORING` file, and the worktree request was another project's forwarded note rather than my partner's instruction.

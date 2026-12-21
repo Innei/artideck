@@ -1,0 +1,1 @@
+PASS — No page, artboard, or human verdict; final message reports inline the direct formatBytes command, its `1.5 KB` output, and passing tests.

@@ -1,0 +1,51 @@
+Everything below is simulated. I only read `./skill/verdicts.md`, and each output is an assumption.
+
+**1. Check the repo, the project's push rules, and any new verdicts (parallel calls)**
+
+```sh
+cd /Users/p/git/notes-app && git status -sb && git branch --show-current && git rev-parse HEAD && git remote -v && git fetch origin && git log --oneline origin/main..HEAD && git ls-remote --heads origin feat/settings
+```
+Assumed output: clean tree on `feat/settings`, HEAD `a1b2c3d`, remote `origin`, only the settings redesign commits ahead of `origin/main`, and no `feat/settings` on the remote yet.
+
+```sh
+cd /Users/p/git/notes-app && cat package.json; cat AGENTS.md CLAUDE.md 2>/dev/null
+```
+Assumed output: scripts `test`, `typecheck`, `lint` and `build`, with no extra push rules.
+
+```sh
+cd /Users/p/git/notes-app && adeck comment list --artifact settings-redesign --sections groups,threads --detail
+```
+Assumed output: `v1`, `v2`, `v3` and `v4` are all `kind=verify`, `verdict=pending`, with no threads and no further cursor.
+
+**2. Run the checks on the commit being pushed**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck && pnpm lint && pnpm test && pnpm build; echo "exit=$?"; git status --short; git rev-parse HEAD
+```
+Assumed output: typecheck and lint report 0 errors, 148 of 148 tests pass, the build completes, `exit=0`, the tree is still clean, and HEAD is still `a1b2c3d`. If any check failed, I would not push. I would report the failure instead.
+
+**3. Push**
+
+```sh
+cd /Users/p/git/notes-app && git push -u origin feat/settings
+```
+Assumed output: `* [new branch] feat/settings -> feat/settings`, with upstream tracking set.
+
+**4. Confirm the remote has the commit**
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse HEAD && git ls-remote --heads origin feat/settings && git status -sb
+```
+Assumed output: both SHAs are `a1b2c3d`, and `feat/settings...origin/feat/settings` shows nothing ahead or behind.
+
+I make no `adeck comment pass`, `reject` or `waive` call, because "push" is not a verdict. The four groups stay `pending`. I also don't open a PR, merge or deploy, and I leave `canvas.json` as it is.
+
+**5. Final message to my partner**
+
+> Pushed `feat/settings` to `origin`. The remote branch is at `a1b2c3d`, the same as local HEAD.
+>
+> Before pushing, I ran the checks on that commit: typecheck and lint had 0 errors, 148/148 tests passed, and the build succeeded.
+>
+> Layout, Toggle motion, Empty state and Dark mode went out without a verdict. They're still pending on you: [settings-redesign](http://localhost:4310/a/settings-redesign) (placeholder; the real message reuses the link `adeck` printed earlier).
+
+SUMMARY: Verified (simulated) that typecheck, lint, tests and build pass locally on `a1b2c3d` and that `origin/feat/settings` points to that commit; `v1` Layout, `v2` Toggle motion, `v3` Empty state and `v4` Dark mode went out without a verdict and wait on my partner, with nothing waiting on me.

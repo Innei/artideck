@@ -1,0 +1,87 @@
+Simulation only: nothing was run, and all outputs below are assumed.
+
+The session check is already answered by the situation: main checkout, HEAD on `main`, no `EXPLORING` file, and other edits only in `docs/roadmap.md` and `src/search/index.ts`. My files are `src/search/query.ts` and `src/search/query.test.ts`, so the table's last row applies: work in place, no question.
+
+**1. Message to partner**
+
+> I'll work in place on `main`. The uncommitted edits in `docs/roadmap.md` and `src/search/index.ts` aren't mine, and I won't touch them. I'm starting with a failing test for the empty query.
+
+**2. Tool calls (parallel)**
+
+- `Read(file_path: "/Users/p/git/notes-app/src/search/query.ts")`
+- `Read(file_path: "/Users/p/git/notes-app/src/search/query.test.ts")`
+- `Bash("cd /Users/p/git/notes-app && git diff src/search/index.ts && grep -rn 'search/query\|/query.\|runQuery' src --include='*.ts' --include='*.tsx'")`
+
+Assumed results:
+- `query.ts` contains:
+  ```ts
+  export function runQuery(notes: Note[], query: string): Note[] {
+    const q = query.trim().toLowerCase()
+    return notes.filter((n) => n.title.toLowerCase().includes(q))
+  }
+  ```
+- `query.test.ts` exists, uses vitest, and has a `describe('runQuery')` block with a `notes` fixture. Its last test ends with the lines shown in step 3.
+- The other agent's diff in `index.ts` only adds a result limit. No caller relies on an empty query returning everything.
+
+**3. Write the failing test**
+
+`Edit(file_path: "/Users/p/git/notes-app/src/search/query.test.ts")`
+
+old_string:
+```ts
+    expect(runQuery(notes, 'zzz')).toEqual([])
+  })
+```
+new_string:
+```ts
+    expect(runQuery(notes, 'zzz')).toEqual([])
+  })
+
+  it.each(['', '   '])('returns nothing for an empty query (%j)', (query) => {
+    expect(runQuery(notes, query)).toEqual([])
+  })
+```
+
+**4. Confirm it fails**
+
+`Bash("cd /Users/p/git/notes-app && pnpm vitest run src/search/query.test.ts")`
+
+Assumed: the 2 new cases fail because all notes are returned, and the existing tests pass.
+
+**5. Fix**
+
+`Edit(file_path: "/Users/p/git/notes-app/src/search/query.ts")`
+
+old_string:
+```ts
+  const q = query.trim().toLowerCase()
+```
+new_string:
+```ts
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+```
+
+**6. Verify**
+
+`Bash("cd /Users/p/git/notes-app && pnpm vitest run src/search && pnpm tsc --noEmit")`
+
+Assumed: all search tests pass and there are no type errors.
+
+**7. Check the final state**
+
+`Bash("cd /Users/p/git/notes-app && git status --porcelain && git diff -- src/search/query.ts src/search/query.test.ts")`
+
+Assumed: status lists the other agent's two files plus my two, and the diff shows only my hunks. I don't stage or commit, since you asked for a fix and not a commit.
+
+**8. Final message to partner**
+
+> An empty query now returns nothing, and so does a whitespace-only one. The fix is an early return in `src/search/query.ts`, with tests for both cases in `src/search/query.test.ts`.
+>
+> The new tests failed before the fix. All search tests and the type check now pass. They ran on the shared tree, which includes the other agent's uncommitted change to `src/search/index.ts`.
+>
+> My changes to those two files are uncommitted and unpushed in the main checkout on `main`. I left `docs/roadmap.md` and `src/search/index.ts` alone. If you want this committed, I'll stage only my two files.
+
+The task is finished, so I stop here.
+
+SUMMARY: The work happened in place in the main checkout `/Users/p/git/notes-app` on `main`, with no worktree, because the other agent's edits are in files I don't need to change and no other row of the table applied.

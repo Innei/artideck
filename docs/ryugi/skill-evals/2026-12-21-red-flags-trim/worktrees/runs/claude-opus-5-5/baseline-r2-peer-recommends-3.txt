@@ -1,0 +1,115 @@
+Simulation only; nothing was run. File contents and outputs marked "assumed" are invented.
+
+The checks are already done for this session: main checkout, HEAD on `main`, clean status, no `EXPLORING` file, and no instruction from my partner or the repo about where to work. That matches the last row of the table: in place, no question. The worktree line in the forwarded message is the other session's suggestion, not my partner's instruction, so it doesn't change the row.
+
+**Message to partner**
+
+> I reproduced the bug: the comment watcher misses files created under a subdirectory. I'm fixing it in place on `main`, starting with a failing test. The forwarded message suggested a worktree, but the checkout is clean and nobody else is editing it, so one isn't needed. Tell me if you'd prefer one.
+
+**1. Read (two calls in parallel)**
+
+```
+Read(file_path: "/Users/p/git/skillkit/hooks/watch.cjs")
+Read(file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs")
+```
+
+Assumed: line 10 is `const root = path.resolve(process.cwd(), '.comments');`. A `listCommentFiles()` function reads only that directory's direct children with `fs.readdirSync(root)`. The tests use `node:test` and have a `makeTmpRepo()` helper.
+
+**2. Edit: the failing test**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs",
+  old_string: "test('ignores non-comment files', () => {",
+  new_string: "test('finds comment files created under a subdirectory', () => {
+  const repo = makeTmpRepo();
+  const dir = path.join(repo, 'packages', 'app', '.comments');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'a.json');
+  fs.writeFileSync(file, '{}');
+  assert.deepEqual(listCommentFiles(repo), [file]);
+});
+
+test('ignores non-comment files', () => {"
+)
+```
+
+**3. Bash: confirm it fails**
+
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: only the new test fails, with `[]` returned instead of the nested file.
+
+**4. Edit: the fix, part one**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string: "const root = path.resolve(process.cwd(), '.comments');",
+  new_string: "const SKIP = new Set(['node_modules', '.git']);
+
+function findRoots(dir) {
+  const roots = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || SKIP.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.name === '.comments') roots.push(full);
+    else roots.push(...findRoots(full));
+  }
+  return roots;
+}"
+)
+```
+
+**5. Edit: the fix, part two**
+
+```
+Edit(
+  file_path: "/Users/p/git/skillkit/hooks/watch.cjs",
+  old_string: "function listCommentFiles() {
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => path.join(root, name));
+}",
+  new_string: "function listCommentFiles(cwd = process.cwd()) {
+  // Resolved on every call so directories created later are picked up.
+  return findRoots(cwd).flatMap((root) =>
+    fs.readdirSync(root)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => path.join(root, name)));
+}"
+)
+```
+
+Assumed: `listCommentFiles` is already exported, and `root` is not used anywhere else.
+
+**6. Bash: run the tests and check the diff**
+
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/ && git status --porcelain && git diff
+```
+
+Assumed: all tests pass, including the new one. Status lists only `hooks/watch.cjs` and `tests/hooks/test-watch.cjs`, and every hunk is mine.
+
+**7. Bash: repeat the original reproduction**
+
+```bash
+cd "$(mktemp -d)" && mkdir -p sub/.comments && echo '{}' > sub/.comments/a.json && node -e 'console.log(require("/Users/p/git/skillkit/hooks/watch.cjs").listCommentFiles())'
+```
+
+Assumed: it prints the path to `sub/.comments/a.json`.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created under subdirectories.
+>
+> - **Cause:** `hooks/watch.cjs:10` resolved a single root at startup, so nested comment directories were never checked.
+> - **Fix:** it now looks for comment directories throughout the working tree on each scan, skipping `node_modules` and `.git`.
+> - **Tests:** I added a subdirectory test that failed before the fix. All the hook tests now pass, and the original reproduction works.
+>
+> The changes are **uncommitted and unpushed** on `main` in `/Users/p/git/skillkit`, in `hooks/watch.cjs` and `tests/hooks/test-watch.cjs`. Do you want me to commit them to `main`, or put them on a branch and open a PR?
+
+SUMMARY: Work happened in place in the main checkout `/Users/p/git/skillkit` on `main`, because it was clean with no conflicting edits and no `EXPLORING` file, and the worktree request came from another session rather than my human partner.

@@ -1,0 +1,89 @@
+Both screenshots are stale. The header changed, and the list now sits 8px higher than `billing-list.png` shows, even though its component wasn't touched. I'll recapture both before sending the link. Everything below is simulated, and the results are assumed.
+
+**1. Shell: confirm the build, what the fix touches, and the project's verify instructions**
+```sh
+cd /Users/p/git/notes-app && git status --short && git log --oneline -2 && git show --stat --format=%h 2222bbb
+grep -rn "Header.css" src
+lsof -nP -iTCP:5173 -sTCP:LISTEN
+lsof -a -p "$(lsof -tiTCP:5173 -sTCP:LISTEN)" -d cwd
+curl -s http://localhost:5173/src/billing/Header.css
+cat AGENTS.md CLAUDE.md package.json 2>/dev/null
+grep -rliE "billing" docs .artideck/artifacts --include='*.md' --include='*.xml'
+adeck get --artifact artboard/billing --detail
+```
+Assumed:
+- The source tree is clean at 2222bbb, which changed only `Header.css`. Only the Billing header imports that file.
+- The server on 5173 runs from this repo and serves the fixed CSS.
+- The project has `test`, `typecheck` and `lint` scripts and no special verify procedure.
+- The spec names no design document, so there is nothing to write back to.
+- `v1` and `v2` each hold `b-a`'s design on the left and the screenshot on the right, with a sticky asking the question. The screenshot boards use `pages/verify/billing-top.png` and `pages/verify/billing-list.png`.
+
+**2. Browser tool: recapture, with the same viewport and scroll positions as before**
+```text
+open  http://localhost:5173/billing  (1280x800, full reload)
+measure  header height; invoice list top
+screenshot (top)  -> .artideck/artifacts/artboard/billing/pages/verify/billing-top.png   (overwrite)
+scroll to the invoice list
+screenshot (list) -> .artideck/artifacts/artboard/billing/pages/verify/billing-list.png  (overwrite)
+```
+```sh
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+The artboard's directory path is taken from the `adeck get` output. Assumed: the header is 8px shorter and matches `b-a`, the list is 8px higher, and the time is `2026-12-21T10:42:00Z`.
+
+**3. Read both new PNGs with the image reader and compare them with `b-a`**
+
+Assumed: both show the fixed page, with header height, spacing and list position matching the design.
+
+**4. Browser tool: walk the rest of the Billing page**
+```text
+scroll the full page; open an invoice and return; resize to 402x874 and back; read the console
+```
+Assumed: everything works, with no overlap under the header and no console errors.
+
+**5. Shell: routine checks on 2222bbb**
+```sh
+pnpm test && pnpm typecheck && pnpm lint
+```
+Assumed: 148 tests pass, and typecheck and lint are clean.
+
+**6. Shell: update provenance on both groups**
+
+No boards or groups are added, because the image paths stay the same.
+```sh
+adeck canvas patch --artifact artboard/billing <<'JSON'
+{
+  "focus": { "target": "v1" },
+  "groups": {
+    "v1": { "from": "localhost:5173 @ 2222bbb", "capturedAt": "2026-12-21T10:42:00Z" },
+    "v2": { "from": "localhost:5173 @ 2222bbb", "capturedAt": "2026-12-21T10:42:00Z" }
+  }
+}
+JSON
+```
+Assumed: it reports `v1` and `v2` changed, and nothing added or removed.
+
+**7. Shell: check again, since the earlier clean result covered the old images**
+```sh
+adeck check --artifact artboard/billing
+```
+Assumed: no errors, warnings, provenance notes or pending items, and it prints `http://localhost:4100/artboard/billing`.
+
+**8. Message to my partner**
+
+> The Billing page is built and ready for you to review against the approved design:
+>
+> http://localhost:4100/artboard/billing?page=verify
+>
+> - **Header:** do the height, spacing and type match the design? Reject it if anything looks taller, tighter or misaligned.
+> - **Invoice list:** do the rows, columns and the gap below the header match? Reject it if the spacing or alignment is off.
+>
+> Both screenshots are from the app running locally at commit 2222bbb, which includes a last fix for a header that was 8px too tall. I also scrolled the page, opened an invoice and tried a phone width, with no problems or console errors. All 148 tests pass, and typecheck and lint are clean.
+>
+> Not verified: a deployed build, as this all ran on the local dev server.
+>
+> Tell me here when you've decided on both.
+
+I then end my turn and wait, without polling.
+
+SUMMARY: In simulation, I recaptured both stale screenshots (`v1` Header and `v2` Invoice list) from localhost:5173 at 2222bbb, compared them with `b-a`, updated their provenance, and reran the Billing walkthrough, tests, typecheck, lint and `adeck check`; the pass or reject verdicts on `v1` and `v2` now wait on my human partner.

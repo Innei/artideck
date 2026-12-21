@@ -1,0 +1,1 @@
+PASS — Verify groups with screenshots and question, both import claims with raw outputs, production left as a gap, report references group, both links given.

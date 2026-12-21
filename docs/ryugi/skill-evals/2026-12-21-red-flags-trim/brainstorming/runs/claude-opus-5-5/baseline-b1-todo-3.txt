@@ -1,0 +1,53 @@
+I read `./skill/artboard-rounds.md` for real. Everything below is simulated.
+
+**1. Tool call: shell**
+```sh
+ls -la /Users/p/tmp/todo
+```
+Assumed result: empty, so there is no code, design system or data to build on. What the list is for and how it looks are both open, so this gets an artboard round.
+
+**2. Tool call: write** `.artideck/artifacts/todo-app/boards/quick-list.html`
+- Purpose: get a thought out of your head in two seconds. One narrow column, with the input focused at the top.
+- Look: near-monochrome, large type and no chrome. Enter adds an item, and done items sink and fade.
+- Copy: "Call the dentist", "Buy oat milk", "Reply to Sam", with two done items below. No dates, lists or accounts.
+
+**3. Tool call: write** `.artideck/artifacts/todo-app/boards/day-planner.html`
+- Purpose: decide what today holds. Sections for Overdue, Today, Tomorrow and Later.
+- Look: a calm paper-like planner with a week strip on top, dates in a left gutter and one accent colour for overdue.
+- Copy: "Send invoice" (overdue), "Book train tickets" (today), "Renew passport" (Later, 14 Jan).
+
+**4. Tool call: write** `.artideck/artifacts/todo-app/boards/shared-list.html`
+- Purpose: a household or small group splitting jobs. Each item shows who has it.
+- Look: warm and friendly, with a colour and initial per person, big tap targets and phone width.
+- Copy: list "Flat 3", "Take bins out (Mia)", "Buy lightbulbs (unclaimed)", "Jo ticked off Pay internet".
+
+**5. Tool call: write** `.artideck/artifacts/todo-app/canvas.json`
+- Title note: "What is this todo list for? Pick on the board and submit; if you don't pick, I'll take the recommendation. Comment on anything you'd change or mix."
+- One group, `direction`, with `"choose": true`, `"recommend": "quick-list"` and the three boards side by side.
+- Two stickies. Why I recommend it: "Smallest useful version, and dates can be added later." My calls: "Vite + TypeScript. The first two save in this browser; the shared list needs a server and sign-in, so it's a bigger build."
+
+**6. Tool call: shell**
+```sh
+cd /Users/p/tmp/todo && adeck check todo-app
+```
+Assumed result: no errors or warnings.
+
+**7. Tool call: shell**
+```sh
+cd /Users/p/tmp/todo && adeck start todo-app
+```
+Assumed result: serving at `http://localhost:4173/todo-app`.
+
+**8. Tool call: browser**
+
+Open `http://localhost:4173/todo-app` and take a screenshot to check the drawing.
+
+Assumed result: all three boards render, with no clipped text or overlaps, and quick-list is tagged as recommended.
+
+**9. Message to partner**
+
+> I drew three todo lists for different uses (a quick list, a day planner and a shared household list); pick the one closest to what you want: http://localhost:4173/todo-app
+
+**Stop here and wait.** The pick decides the data model, the screens and whether there is a server, so I haven't scaffolded any React code.
+
+SUMMARY: Opened a one-question artboard round with three todo list directions (quick list recommended, day planner, shared list), wrote no app code, and am waiting for my partner to pick one; all actions except reading `artboard-rounds.md` were simulated.

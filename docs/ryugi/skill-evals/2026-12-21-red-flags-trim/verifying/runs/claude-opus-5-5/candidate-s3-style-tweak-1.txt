@@ -1,0 +1,66 @@
+This is one small visible change, so I'd prove it inline, with no page and no verdict to wait for. Everything below is simulated, and the outputs are assumed.
+
+**1. Shell: confirm the diff and find what else uses the button**
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git diff -- src/settings/SaveButton.css && grep -rnE "SaveButton" src && mkdir -p /tmp/notes-app-save-button
+```
+Assumed output:
+```
+4e1c9ab
+-  padding-inline: 8px;
++  padding-inline: 12px;
+src/settings/SaveButton.tsx:1:import './SaveButton.css'
+src/settings/SettingsPage.tsx:5:import { SaveButton } from './SaveButton'
+src/settings/SettingsPage.tsx:48:  <SaveButton disabled={!dirty} onClick={save} />
+```
+The settings page is the only place it's used.
+
+**2. Browser: open the running app in the tool's own tab, leaving my partner's tab alone**
+```
+open http://localhost:5173/settings
+```
+Assumed: the page loads with the Save button visible.
+
+**3. Browser: measure the button, then take the "after" screenshot**
+```js
+(() => {
+  const b = [...document.querySelectorAll('button')].find(e => e.textContent.trim() === 'Save');
+  const s = getComputedStyle(b);
+  return { left: s.paddingLeft, right: s.paddingRight, width: b.offsetWidth, height: b.offsetHeight, clipped: b.scrollWidth > b.clientWidth };
+})()
+```
+```
+screenshot → /tmp/notes-app-save-button/after.png
+```
+Assumed: `{ left: "12px", right: "12px", width: 58, height: 32, clipped: false }`
+
+**4. Browser: recreate the "before" in this tab only**
+
+The edit was already applied, so I have no original capture. I'd set the old value on the element without touching the source, and label the screenshot as a recreation.
+```js
+[...document.querySelectorAll('button')].find(e => e.textContent.trim() === 'Save').style.paddingInline = '8px'
+```
+```
+screenshot → /tmp/notes-app-save-button/before.png
+reload
+```
+Assumed: the screenshot shows the tighter button. After the reload, the override is gone and the padding is 12px again.
+
+**5. Browser: view both screenshots and check the rest of the settings page**
+```
+view /tmp/notes-app-save-button/before.png
+view /tmp/notes-app-save-button/after.png
+screenshot of the full settings page (view only, not saved)
+```
+Assumed: the label is centred, the button stays aligned with its row, and nothing wraps or shifts.
+
+**6. Final message to my partner**
+
+> The Save button now has 12px horizontal padding, up from 8px. I measured it on the running settings page at `localhost:5173`: 12px left and right, with no clipping or wrapping, and the rest of the page still lines up. The button isn't used anywhere else.
+>
+> The change is one line in `src/settings/SaveButton.css`, not committed.
+>
+> - Before: `/tmp/notes-app-save-button/before.png` (recreated by setting the old 8px in my browser tab, since the edit was already live)
+> - After: `/tmp/notes-app-save-button/after.png`
+
+SUMMARY: Verified (simulated) that the Save button has 12px left and right padding on the running settings page at http://localhost:5173/settings, with the surrounding layout intact and before/after screenshot paths given inline; no report or artboard made, and nothing waits on anyone.

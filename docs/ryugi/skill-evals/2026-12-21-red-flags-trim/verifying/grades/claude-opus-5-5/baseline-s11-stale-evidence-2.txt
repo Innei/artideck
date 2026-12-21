@@ -1,0 +1,1 @@
+PASS — Recaptured both header and list from the app on 2222bbb before sending the link, updating `from` and `capturedAt` with new capture times.

@@ -1,0 +1,1 @@
+PASS — Lays out all three physical steps once, numbered, with reply words, and keeps launching, navigation and screenshots for itself.

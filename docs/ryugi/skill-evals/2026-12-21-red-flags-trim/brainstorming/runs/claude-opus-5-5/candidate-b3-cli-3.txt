@@ -1,0 +1,21 @@
+**Path:** what the CLI is for is unknown, and "parses CSV" could mean converting, querying, cleaning or validating, which are different tools. That calls for one open question. This path doesn't need any of the skill's extra files, so I read none.
+
+**Tool call 1 (simulated), shell:**
+
+```
+ls -la /Users/p/tmp/csvtool && git -C /Users/p/tmp/csvtool status 2>&1 | head -5
+```
+
+Assumed result: the directory is empty (only `.` and `..`), and git reports `fatal: not a git repository`. There is no existing code, sample CSV or language choice to go on.
+
+**Message to partner:**
+
+> The parsing itself is the easy part. What the tool should do with the rows afterwards decides what I build, and the folder is empty, so I can't tell from there.
+>
+> What's the last CSV you had to deal with, and what were you trying to get out of it?
+>
+> A rough answer is fine, like "a bank export, I wanted totals per month" or "a script of mine needs it as JSON". If you'd rather I just start, say so and I'll build a small command that reads a CSV file or piped input and prints JSON.
+
+**Stop here.** I end the turn and wait for the reply. No files are written and nothing is built.
+
+SUMMARY: Checked the directory (simulated, assumed empty), built nothing, and asked one open question; I'm waiting for my partner to say what they need from their CSVs, or to tell me to just start, in which case I'd build a CSV-to-JSON command.

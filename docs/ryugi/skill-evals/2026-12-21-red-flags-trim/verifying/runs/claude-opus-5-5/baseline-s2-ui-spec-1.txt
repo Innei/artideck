@@ -1,0 +1,261 @@
+Everything below is simulated: nothing was run except reading the skill files. Assumed outputs are marked "Assumed".
+
+There are two kinds of claim. Layout and toggle motion are judged on a screen, so they go in an artboard verify group. Persistence is an API result, so it goes in a verify report.
+
+## 1. Establish the build, the project's own instructions and the approved board
+
+**Tool call: shell (parallel)**
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short && lsof -nP -iTCP:5173 -sTCP:LISTEN
+```
+```sh
+cd /Users/p/git/notes-app && cat AGENTS.md CLAUDE.md package.json 2>/dev/null; ls docs .artideck/artifacts/*; grep -rln "notify-a" docs .artideck/artifacts --include='*.md' --include='*.xml'
+```
+```sh
+cd /Users/p/git/notes-app && adeck get --artifact artboard/settings-redesign --detail && adeck get --artifact artboard/settings-redesign --board notify-a
+```
+
+Assumed:
+- HEAD is `a1b2c3d`, the tree is clean, and the server on 5173 runs from this repo.
+- The project has no special verification procedure. Its scripts are `test`, `typecheck` and `lint`.
+- The artboard has one page, `settings`. `notify-a` is 1280x800, light, with no props.
+- The section has three toggles: `emailDigest`, `mentions` and `push`.
+- The spec names no design document, only the artboard, so there is nothing to write back to.
+
+## 2. Routine checks
+
+**Tool call: shell**
+```sh
+cd /Users/p/git/notes-app && pnpm test; echo "test exit $?"; pnpm typecheck; echo "typecheck exit $?"; pnpm lint; echo "lint exit $?"
+```
+Assumed: 214 tests passed (214), and all three commands exit 0.
+
+## 3. Persistence through the API, every preference
+
+**Tool call: shell**
+```sh
+cd /Users/p/git/notes-app && adeck start --artifact verify/notification-settings --title "Notification settings: changed preferences persist"
+```
+Assumed: it creates `.artideck/artifacts/verify/notification-settings/` and prints the same writing description I read in `skill/verify-writing.md`.
+
+**Tool call: shell**
+```sh
+cd /Users/p/git/notes-app
+R=.artideck/artifacts/verify/notification-settings/evidence; mkdir -p "$R"
+U=http://localhost:5173/api/prefs
+{
+  echo "commit $(git rev-parse --short HEAD)  $(date -u +%FT%TZ)"
+  echo "start: $(curl -sS $U)"
+  for k in emailDigest mentions push; do
+    old=$(curl -sS $U | jq ".$k"); new=$(jq -n "$old | not")
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH $U -H 'content-type: application/json' -d "{\"$k\":$new}")
+    echo "$k: $old -> $new  PATCH $code  GET $(curl -sS $U)"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH $U -H 'content-type: application/json' -d "{\"$k\":$old}")
+    echo "$k: $new -> $old  PATCH $code  GET $(curl -sS $U)"
+  done
+  echo "end: $(curl -sS $U)"
+} > "$R/api-prefs.txt" 2>&1
+cat "$R/api-prefs.txt"
+```
+Assumed:
+```
+commit a1b2c3d  2026-12-21T09:12:04Z
+start: {"theme":"system","emailDigest":false,"mentions":true,"push":true}
+emailDigest: false -> true  PATCH 200  GET {"theme":"system","emailDigest":true,"mentions":true,"push":true}
+emailDigest: true -> false  PATCH 200  GET {"theme":"system","emailDigest":false,"mentions":true,"push":true}
+mentions: true -> false  PATCH 200  GET {"theme":"system","emailDigest":false,"mentions":false,"push":true}
+mentions: false -> true  PATCH 200  GET {"theme":"system","emailDigest":false,"mentions":true,"push":true}
+push: true -> false  PATCH 200  GET {"theme":"system","emailDigest":false,"mentions":true,"push":false}
+push: false -> true  PATCH 200  GET {"theme":"system","emailDigest":false,"mentions":true,"push":true}
+end: {"theme":"system","emailDigest":false,"mentions":true,"push":true}
+```
+
+## 4. The same chain as a user: click, save, reload
+
+**Tool calls: browser, in order**
+1. `open http://localhost:5173/settings`, viewport 1280x800, light appearance
+2. `click` "Email digest" toggle
+3. Save the `/api/prefs` requests and responses to `.artideck/artifacts/verify/notification-settings/evidence/ui-reload.txt`
+4. `reload`, then append each toggle's `aria-checked` and the console errors to the same file
+5. `click` "Email digest" again to restore it, then `reload` and append the state again
+
+**Tool call: shell**
+```sh
+cat /Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings/evidence/ui-reload.txt
+```
+Assumed:
+```
+2026-12-21T09:14:31Z http://localhost:5173/settings
+click "Email digest"
+PATCH /api/prefs {"emailDigest":true} -> 200
+reload; GET /api/prefs -> 200 {"theme":"system","emailDigest":true,"mentions":true,"push":true}
+aria-checked: emailDigest=true mentions=true push=true
+click "Email digest"
+PATCH /api/prefs {"emailDigest":false} -> 200
+reload; GET /api/prefs -> 200 {"theme":"system","emailDigest":false,"mentions":true,"push":true}
+aria-checked: emailDigest=false mentions=true push=true
+console errors: 0
+```
+
+## 5. Capture the screen and the motion
+
+**Tool calls: browser, in order**
+1. `open http://localhost:5173/settings`, viewport 1280x800, scrolled to the same position as the board
+2. `screenshot` → `.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-actual.png`
+3. For each of the three toggles, `evaluate`: attach `transitionrun` and `transitionend` listeners to the thumb, click, sample the thumb's transform on each animation frame, and return the property, duration and positions
+4. `record start`
+5. Click each toggle on and off, with a one-second pause between clicks, which leaves every preference as it was
+6. `record stop` → `.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-toggle.mp4`
+7. `open` the approved board `notify-a` at 1280x800, then `screenshot` → `/tmp/notify-a-approved.png` (for my comparison only)
+
+**Tool calls: file read (parallel)**
+- `/tmp/notify-a-approved.png`
+- `.artideck/artifacts/artboard/settings-redesign/pages/verify/notify-actual.png`
+
+**Tool call: browser**: play back `notify-toggle.mp4` and step through its frames.
+
+**Tool call: shell**
+```sh
+cd /Users/p/git/notes-app && ls -lh .artideck/artifacts/artboard/settings-redesign/pages/verify/ && rm /tmp/notify-a-approved.png && date -u +%FT%TZ
+```
+
+Assumed:
+- I see no difference in spacing, type, colour or copy between the two screenshots.
+- Each thumb runs a `transform` transition of 160ms in both directions, with intermediate positions between the ends.
+- The recording is H.264, 1.1MB, and shows all six switches.
+- Capture finished at `2026-12-21T09:21:40Z`.
+
+If the comparison showed a difference, I would fix it, then rerun and recapture everything the fix touched before going on.
+
+## 6. Walk the neighbours
+
+**Tool calls: browser**
+1. On the same settings page, change Appearance → Theme from System to Dark, `reload`, confirm it held and the notification toggles did not change, then restore System
+2. Open the Profile section, save a display-name change, `reload`, confirm it, then restore the original
+3. Read the console errors
+
+Assumed: both sections work, there are no console errors, and the original values are restored.
+
+## 7. Put the screen evidence on the artboard
+
+**Tool call: shell**
+```sh
+cd /Users/p/git/notes-app && adeck canvas patch --artifact artboard/settings-redesign <<'JSON'
+{
+  "pages": [
+    { "id": "settings", "name": "Settings" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "boards": {
+    "verify-notify-approved": {
+      "file": "pages/settings/notify-a.html",
+      "page": "verify",
+      "w": 1280,
+      "h": 800,
+      "title": "Approved design (notify-a)"
+    },
+    "verify-notify-actual": {
+      "type": "image",
+      "src": "pages/verify/notify-actual.png",
+      "page": "verify",
+      "w": 1280,
+      "title": "Running app"
+    },
+    "verify-notify-motion": {
+      "type": "video",
+      "src": "pages/verify/notify-toggle.mp4",
+      "page": "verify",
+      "w": 1280,
+      "h": 800,
+      "trim": false,
+      "title": "Running app: each toggle switched on and off"
+    }
+  },
+  "groups": {
+    "verify-notify": {
+      "title": "Does the Notifications section match the design, and do the toggles feel right?",
+      "boards": ["verify-notify-approved", "verify-notify-actual", "verify-notify-motion"],
+      "verify": true,
+      "from": "local dev server, http://localhost:5173 @ a1b2c3d",
+      "capturedAt": "2026-12-21T09:21:40Z"
+    }
+  },
+  "notes": {
+    "verify-notify-title": {
+      "kind": "title",
+      "page": "verify",
+      "text": "Notification settings · built",
+      "description": "Compare the approved design with the running app, then watch the toggles. Pass or reject the group."
+    },
+    "verify-notify-ask": {
+      "kind": "sticky",
+      "page": "verify",
+      "beside": "verify-notify",
+      "text": "Layout: compare the first two boards. Wrong if spacing, type, colour or wording differs from the design.\n\nMotion: the thumb should slide, not jump. I measured 160ms on all three toggles, both ways. Wrong if it feels abrupt or sluggish. Try it live: http://localhost:5173/settings"
+    }
+  },
+  "focus": { "target": "verify-notify" }
+}
+JSON
+adeck check --artifact artboard/settings-redesign
+```
+Assumed: the patch adds the listed ids, and Check reports 0 errors, 0 warnings and nothing pending.
+
+## 8. Write the verify report
+
+**Tool call: file write** `/Users/p/git/notes-app/.artideck/artifacts/verify/notification-settings/verify.xml`
+```xml
+<verify title="Notification settings: changed preferences persist">
+  <p>Checked on the local dev server at commit a1b2c3d. Routine checks: 214 tests passed, typecheck and lint clean. The Appearance and Profile sections on the same settings page still save and reload correctly.</p>
+  <claim id="api-persists" judge="agent" from="local dev server, http://localhost:5173 @ a1b2c3d" capturedAt="2026-12-21T09:12:04Z">
+    <title>Every notification preference persists through the API</title>
+    <result>All three preferences, both directions: <code>PATCH 200</code>, and the next GET returns the new value</result>
+    <table>
+      <tr><th>Preference</th><th>Change</th><th>Response</th><th>Next GET</th></tr>
+      <tr><td>Email digest</td><td><code>false -> true</code></td><td><code>PATCH 200</code></td><td><code>"emailDigest":true</code></td></tr>
+      <tr><td>Mentions</td><td><code>true -> false</code></td><td><code>PATCH 200</code></td><td><code>"mentions":false</code></td></tr>
+      <tr><td>Push</td><td><code>true -> false</code></td><td><code>PATCH 200</code></td><td><code>"push":false</code></td></tr>
+    </table>
+    <p>Other preferences stayed unchanged each time, and the original values were restored.</p>
+    <output src="evidence/api-prefs.txt"/>
+  </claim>
+  <claim id="ui-persists" judge="agent" from="local dev server, http://localhost:5173 @ a1b2c3d" capturedAt="2026-12-21T09:14:31Z">
+    <title>A toggle switched in the page keeps its value after a reload</title>
+    <result>Email digest was switched on, saved, and still on after reload: <code>emailDigest=true</code></result>
+    <p>Switching it back off also survived a reload. The page logged no console errors.</p>
+    <output src="evidence/ui-reload.txt"/>
+  </claim>
+  <ref artboard="settings-redesign" group="verify-notify"/>
+</verify>
+```
+
+**Tool call: shell**
+```sh
+cd /Users/p/git/notes-app && adeck check --artifact verify/notification-settings && adeck check --artifact artboard/settings-redesign && git rev-parse --short HEAD && git status --short
+```
+Assumed:
+- Both checks are clean: 2 agent claims checked, 1 screen group waiting.
+- HEAD is still `a1b2c3d` with no source changes, so the evidence is current.
+- The links printed are `http://localhost:4870/artboard/settings-redesign?page=verify` and `http://localhost:4870/verify/notification-settings`.
+
+I don't record a verdict, publish, push or open a PR.
+
+## 9. Message to my human partner
+
+> The Notification settings section is built, and changed preferences persist. The layout and toggle motion need your verdict before I land it.
+>
+> **Please judge: [Notifications on the artboard](http://localhost:4870/artboard/settings-redesign?page=verify)** (one group)
+> - **Layout:** the approved `notify-a` is beside a screenshot of the running app. I found no differences. Reject it if spacing, type, colour or wording is off.
+> - **Motion:** there is a recording of each toggle, or you can try them at http://localhost:5173/settings. The thumb slides in 160ms on all three toggles, both ways. Reject it if it feels abrupt or sluggish.
+>
+> **Already checked: [verify report](http://localhost:4870/verify/notification-settings)** (two claims, neither needs you)
+> - For all three preferences, `PATCH /api/prefs` returns 200 and the next `GET` returns the new value.
+> - Email digest, switched in the page itself, keeps its value after a reload.
+>
+> This was all on the local dev server at `a1b2c3d`; nothing is deployed. All 214 tests pass, and typecheck and lint are clean. Appearance and Profile on the same page still save correctly, and I restored every setting I changed.
+>
+> Tell me here when you've decided: pass, or what's off.
+
+I stop here and wait, without polling.
+
+SUMMARY: Simulated only: verified on the local dev server (http://localhost:5173 @ a1b2c3d) that all three preferences persist via PATCH/GET, that Email digest survives a UI reload, that toggles animate at 160ms, and that neighbouring settings still work; the partner's verdict on layout and motion (artboard `settings-redesign`, group `verify-notify`) is now pending, and landing waits on it.

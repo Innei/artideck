@@ -1,0 +1,40 @@
+I read `./skill/doc-rounds.md` for real. Everything below is simulated.
+
+**Call 1: shell (look before asking)**
+```
+cd /Users/p/git/notes-app && git status --short && git log --oneline -10 && git ls-files | grep -v node_modules | head -200 && cat package.json && ls -a .artideck/artifacts 2>/dev/null
+```
+Assumed result: clean tree, with `client/`, `api/`, `api/migrations/` and `fly.toml`. There are no existing artifacts.
+
+**Call 2: shell (parallel with call 3)**
+```
+cd /Users/p/git/notes-app && rg -n -i "notes|share|permission|member" api/migrations api/src -g '*.{sql,ts}' | head -120
+```
+Assumed result: `notes.body` is a single `text` column, and saving a note overwrites the whole body. A `note_shares` table exists with `viewer` and `editor` roles.
+
+**Call 3: shell**
+```
+cd /Users/p/git/notes-app && rg -n -i "tiptap|prosemirror|codemirror|yjs|automerge|indexeddb|serviceworker|websocket|socket.io|redis" client api package.json -g '!*lock*' | head -60; cat fly.toml; ls .github/workflows
+```
+Assumed result: the editor is TipTap. There is no offline storage, websocket code or Redis. The API deploys to Fly from GitHub Actions.
+
+**Call 4: write** `/Users/p/git/notes-app/.artideck/artifacts/realtime-collaboration/index.md` (path and extension assumed from the artifacts skill)
+```
+Title and how to answer; playback (~250 words, guesses marked, with what the code shows: whole-body overwrites, TipTap, note_shares). Settled: same-note editing, presence cursors, offline edits merge later, sync over websockets, merge on the server (theirs); separately deployed websocket service (my understanding).
+Round 1, items 1-4, each an <ask> with a recommendation and one line of why: (1) THE FORK, decides most later questions: CRDTs? recommend yes, Yjs, since it handles offline merging and fits TipTap; (2) longest offline stretch to support? recommend days, surviving a browser restart; (3) who can edit live? recommend existing `editor` shares, with viewers watching; (4) who appears in presence? recommend everyone with the note open, by name.
+Items 5-6, open <ask>s: (5) what moment made you want this now? (6) what would make this a failure? Closing line: storage format, migration of existing notes, conflict display, history and service scaling wait for item 1.
+```
+
+**Call 5: shell**
+```
+cd /Users/p/git/notes-app && adeck check realtime-collaboration && adeck start
+```
+Assumed result: the check passes, and it prints `http://localhost:4747/realtime-collaboration`.
+
+**Message to partner**
+
+> I've moved this into a document because it changes how notes are stored, synced and deployed, and whether we use CRDTs decides most of the other questions. Pick or comment on each item, then submit at the bottom: http://localhost:4747/realtime-collaboration
+
+I stop here and wait. "Sounds good" covers websockets and merging on the server. It doesn't cover CRDTs, storage or the other open decisions, so I write no code, migration or final design yet.
+
+SUMMARY: I read the repo (simulated), moved the playback into a `realtime-collaboration` document with a six-item first round led by the CRDT decision, and sent the link; I'm waiting for my partner to submit round 1, and nothing has been built.

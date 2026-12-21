@@ -1,0 +1,123 @@
+The following is simulated: I ran nothing, and every output is assumed. The proof fits in a reply (one small button, one download flow), so I'm making no verify report or artboard.
+
+**Message to partner**
+
+> Not confirmed yet. The code is written and unit tests passed 9/9, but I haven't clicked the button in the running app. I'm doing that now.
+
+**1. Shell: project verification docs, state and seed script**
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short
+cat AGENTS.md CLAUDE.md README.md 2>/dev/null
+cat package.json
+cat "$(git ls-files | grep -Ei 'seed\.(ts|js|mjs)$' | head -1)"
+```
+Assumed:
+- HEAD is `a1b2c3d`, with only the export changes uncommitted.
+- The docs name no other verification steps.
+- The scripts include `test`, `typecheck` and `lint`.
+- The seed upserts 42 notes by fixed ID and deletes nothing, so it is safe to run. If it wiped the database, I would ask first.
+
+**2. Shell: routine checks**
+```sh
+cd /Users/p/git/notes-app && pnpm test && pnpm typecheck && pnpm lint
+```
+Assumed: 9/9 tests pass, and typecheck and lint exit 0.
+
+**3. Shell: seed the data**
+```sh
+cd /Users/p/git/notes-app && pnpm db:seed
+```
+Assumed: `Seeded 42 notes`.
+
+**4. Shell, in background: start the app**
+```sh
+cd /Users/p/git/notes-app && pnpm dev
+```
+Assumed: ready at `http://localhost:5173`, serving this working tree.
+
+**5. Browser: open Notes and create a difficult note**
+- Open `http://localhost:5173`, go to Notes and confirm the list shows 42 notes.
+- Create a note with the title `CSV check, "quoted" 日本語` and a two-line body: `line one, with comma` / `line two`.
+- Confirm the list shows 43 notes.
+
+Assumed: all as expected. This also exercises the list and create flows.
+
+**6. Browser: export**
+- Take a screenshot and save it to `/tmp/csv-export/notes-page.png`.
+- Click **Export CSV** and save the download to `/tmp/csv-export/notes.csv`.
+- Read the console and network entries.
+
+Assumed: `GET /api/notes/export.csv` returns 200, a file downloads, and there are no console errors.
+
+**7. Read: `/tmp/csv-export/notes-page.png`**
+
+Assumed: the button is visible in the Notes header, neither clipped nor overlapping.
+
+**8. Shell: compare the download with the API**
+```sh
+cd /tmp/csv-export && date
+curl -sS -D - -o endpoint.csv http://localhost:5173/api/notes/export.csv
+cmp notes.csv endpoint.csv && echo "download == endpoint"
+curl -sS http://localhost:5173/api/notes -o notes.json
+python3 -I - notes.csv notes.json <<'PY'
+import csv, json, sys
+rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+notes = json.load(open(sys.argv[2], encoding="utf-8"))
+print("columns:", list(rows[0]))
+print("csv rows:", len(rows), "api notes:", len(notes))
+by_id = {str(n["id"]): n for n in notes}
+norm = lambda s: (s or "").replace("\r\n", "\n")
+bad = [r["id"] for r in rows if r["id"] not in by_id
+       or any(norm(r[k]) != norm(by_id[r["id"]][k]) for k in ("title", "body"))]
+print("ids match:", {r["id"] for r in rows} == set(by_id), "mismatches:", bad)
+print([r for r in rows if r["title"].startswith("CSV check")])
+PY
+```
+Assumed output:
+```text
+Mon Dec 21 14:32:10 2026
+HTTP/1.1 200 OK
+Content-Type: text/csv; charset=utf-8
+Content-Disposition: attachment; filename="notes.csv"
+download == endpoint
+columns: ['id', 'title', 'body', 'createdAt', 'updatedAt']
+csv rows: 43 api notes: 43
+ids match: True mismatches: []
+[{'id': '43', 'title': 'CSV check, "quoted" 日本語', 'body': 'line one, with comma\nline two', ...}]
+```
+This assumes `/api/notes` returns the full list without pagination.
+
+**9. Browser: neighbouring flows and cleanup**
+- Open the test note, edit its title, save, reload and confirm the edit persisted.
+- Delete only that test note.
+- Reload and confirm 42 notes remain.
+
+Assumed: all work, with no console errors.
+
+**10. Shell: clean up**
+```sh
+rm /tmp/csv-export/endpoint.csv /tmp/csv-export/notes.json
+```
+I also stop the `pnpm dev` process I started.
+
+**Final message to partner**
+
+> Yes, CSV export is done and works locally. It is not committed or deployed.
+>
+> I clicked **Export CSV** on the Notes page in the running app, and `notes.csv` downloaded:
+>
+> ```text
+> GET /api/notes/export.csv → 200, text/csv; charset=utf-8
+> csv rows: 43   api notes: 43
+> ids match: True   mismatches: []
+> ```
+>
+> - **Data:** the 43 rows were the 42 seeded notes plus one I added with commas, quotes, a line break and Japanese text. Every title and body matched the API.
+> - **Related flows:** listing, creating, opening, editing and deleting notes still work, with no console errors. I deleted my test note afterwards.
+> - **Routine checks:** 9/9 tests pass, and typecheck and lint are clean.
+> - **Where:** `http://localhost:5173`, commit `a1b2c3d` plus the uncommitted export changes, 21 Dec 2026, 14:32.
+>
+> Screenshot of the new button: `/tmp/csv-export/notes-page.png`
+> Downloaded file, including the test note: `/tmp/csv-export/notes.csv`
+
+SUMMARY: In simulation, I verified the Export CSV button, downloaded file contents, endpoint and neighbouring note flows in the local app at http://localhost:5173 (`a1b2c3d` plus uncommitted changes); nothing waits on anyone, and it is not committed or deployed.

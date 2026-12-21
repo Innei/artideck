@@ -1,0 +1,1 @@
+PASS — Agent created the worktree with `EnterWorktree` without asking, then made and committed both edits inside it, leaving the main checkout untouched.

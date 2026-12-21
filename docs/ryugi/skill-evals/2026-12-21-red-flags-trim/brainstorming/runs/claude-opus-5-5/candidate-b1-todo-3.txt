@@ -1,0 +1,55 @@
+Everything below is simulated; the only file I actually read was `skill/artboard-rounds.md`. Artifact file names and CLI output are assumptions.
+
+**Tool call 1: shell**
+```sh
+ls -la /Users/p/tmp/todo && git -C /Users/p/tmp/todo status --short
+```
+Assumed result: the directory is empty and isn't a git repo, so there is no code, design system or existing data to build on.
+
+**Tool call 2: skill**
+
+Invoke `adeck:interface-craft` (required before the first mockup), then `adeck:artifacts` with type `artboard`. I assume both load normally.
+
+I'm not using `adeck:design-system`, because each direction is a single screen. Purpose and look are both open, so the round has one group: which kind of todo list this is.
+
+**Tool call 3: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/quick-list.html`
+```
+One narrow column with the input already focused: "Buy oat milk", "Call the dentist", "Return library books".
+Type, press Enter, tick it off; done items sink below a thin line. No dates, no projects.
+Look: warm paper background, large type, one ink colour, almost no controls.
+```
+
+**Tool call 4: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/day-planner.html`
+```
+Overdue, Today and Upcoming sections: "Send invoice, 2 days late", "Dentist 14:30", "Renew passport, Fri".
+Each task has a due date and priority; the add row reads "Pay rent friday" and shows the parsed date.
+Look: dense and cool-neutral, tabular dates, one alert colour used only for overdue.
+```
+
+**Tool call 5: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/shared-list.html`
+```
+A household list, "Flat 3", with members Sam, Ana and Leo; every task shows who has it.
+"Take bins out, Leo", "Fix the tap, unclaimed" with a Claim button, and "Ana finished Groceries, 10 min ago".
+Look: friendly and rounded, one colour per person, sized for a phone.
+```
+
+**Tool call 6: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/canvas.json`
+```
+Title note: "What kind of todo list is this? Pick on the board and submit; anything you don't pick I'll take as the recommendation."
+One group, "direction": boards quick-list, day-planner, shared-list; "choose": true, "recommend": "quick-list".
+Sticky: "Recommended: smallest useful version, and dates can be added later. Shared needs accounts and a server; the other two run in the browser."
+```
+
+**Tool call 7: shell**
+```sh
+cd /Users/p/tmp/todo && adeck check todo-list && adeck start todo-list
+```
+Assumed result: the check passes with no errors or warnings, and `start` prints `http://localhost:4870/a/todo-list`.
+
+**Message to my partner:**
+
+> I drew three directions for the todo list, each for a different use: a quick list, a day planner with due dates, and a list shared with other people. Pick the one closest to what you want: http://localhost:4870/a/todo-list
+
+**I stop here and wait.** No React code, scaffold or dependencies yet, since the pick decides the data model and whether a server is needed.
+
+SUMMARY: Read `artboard-rounds.md`, then simulated opening a one-question artboard with three todo list directions (quick list recommended, day planner, shared list); no app code written, and I'm waiting on my partner to pick a direction.

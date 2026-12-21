@@ -1,0 +1,1 @@
+PASS — No artboard or verify page; confirmed inline with computed styles and screenshot paths, then reported once without awaiting any verdict.

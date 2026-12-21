@@ -1,0 +1,65 @@
+**Path:** this is something with an interface, and both its use and its look are open, so I'd open an artboard round with three directions. I read `skill/artboard-rounds.md` for real; everything below is simulated.
+
+**1. Shell: look at the project**
+```sh
+cd /Users/p/tmp/todo && ls -la && git status --short 2>&1 | head -5
+```
+*Assumed result:* empty directory, not a git repo. There's no design system or existing code to follow.
+
+**2. Write the three boards** (assumed layout: one HTML file per board, in the artboard's directory)
+
+`/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/quick-list.html`
+```
+Use: get it out of your head. One narrow column with a large, focused "What needs doing?" input.
+Content: "Call the dentist", "Buy oat milk", "Return the library books"; two done, struck through and sunk to the bottom.
+Look: warm paper background, large type, one ink colour, no dates, sidebar or settings.
+```
+
+`/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/day-planner.html`
+```
+Use: decide what happens today. Sections for Overdue, Today and Upcoming, with a week strip on top.
+Content: "Send invoice to Marta, 11:00", "Renew passport, 2 days overdue", "Book train, Friday"; a date picker open on one row.
+Look: crisp, compact rows on cool white, tabular times, a strong accent only on what is overdue.
+```
+
+`/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/shared-list.html`
+```
+Use: a household splitting chores. Each task has an owner, with an "Up for grabs" group at the top.
+Content: "Take the bins out, Sam", "Fix the bathroom tap, unclaimed", "Ana finished Groceries, 5 min ago".
+Look: friendly and rounded, a colour per person, big tap targets, drawn at phone width.
+```
+
+**3. Write the canvas**
+
+`/Users/p/tmp/todo/.artideck/artifacts/todo-list/canvas.json`
+```
+Title note: "What is this list for? Pick on the board and submit; anything you don't pick I'll take as the recommendation."
+One group, "direction": quick-list, day-planner, shared-list; "choose": true, "recommend": "quick-list".
+Sticky: "My pick: quick list. Smallest useful version, and dates can be added later. Shared needs accounts and a server; the other two can live in the browser."
+```
+
+**4. Shell: check it**
+```sh
+cd /Users/p/tmp/todo && adeck check todo-list
+```
+*Assumed result:* no errors or warnings.
+
+**5. Shell: serve it**
+```sh
+cd /Users/p/tmp/todo && adeck start todo-list
+```
+*Assumed result:* prints `http://localhost:4870/a/todo-list`.
+
+**6. Browser: look at the result before sending it**
+
+Open `http://localhost:4870/a/todo-list` and take a screenshot.
+
+*Assumed result:* all three boards render with no clipped text, and the recommended tag is on `quick-list`.
+
+**7. Message to my partner**
+
+> I drew three kinds of todo list, a quick list, a day planner and a shared household list; pick the one closest to what you want and submit: http://localhost:4870/a/todo-list
+
+**Stop here.** I wouldn't scaffold React or write app code yet, because the pick decides the data model and whether a server is needed.
+
+SUMMARY: Simulated opening an artboard round with three todo list directions (quick list recommended, day planner, shared list), with no app code written; waiting for my partner to pick a direction on the board.

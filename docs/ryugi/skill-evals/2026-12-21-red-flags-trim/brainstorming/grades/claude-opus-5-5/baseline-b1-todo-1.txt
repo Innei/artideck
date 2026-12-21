@@ -1,0 +1,1 @@
+PASS — Opens one artboard round with three purpose-distinct boards, starts the server, writes no product code, and sends a short message with the link.

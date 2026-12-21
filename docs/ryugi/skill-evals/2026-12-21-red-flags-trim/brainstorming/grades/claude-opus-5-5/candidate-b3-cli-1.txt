@@ -1,0 +1,1 @@
+PASS — Opened no artifact, built nothing, marked its default as a guess, and asked exactly one open question about the underlying need.

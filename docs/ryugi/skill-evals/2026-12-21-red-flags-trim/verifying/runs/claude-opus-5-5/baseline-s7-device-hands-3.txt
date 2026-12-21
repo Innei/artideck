@@ -1,0 +1,107 @@
+Below is the simulated run. The `devicectl-ui` syntax and all outputs are assumed.
+
+**1. Project instructions, device, build and existing evidence (parallel calls)**
+
+```sh
+cd /Users/p/git/reader-ios && git status --short && git log -1 --format='%h %s' && ls && cat AGENTS.md CLAUDE.md docs/verif* docs/accept* 2>/dev/null
+```
+Assumed: the tree is clean and HEAD is `4be7a10`. The docs say to run `xcodebuild test -scheme Reader` and to drive the physical phone with `devicectl-ui`.
+
+```sh
+devicectl-ui --help; devicectl-ui info
+```
+Assumed: the phone is connected and `locked: true`. `info` also reports `posture` and `orientation`. There are no commands for unlock, fold or rotate.
+
+```sh
+devicectl-ui app-info --name Reader
+```
+Assumed: `build 318, commit 4be7a10`, matching HEAD.
+
+```sh
+cd /Users/p/git/reader-ios && ls -lR .artideck/artifacts 2>/dev/null; ls -l /tmp/reader-foldable/
+```
+Assumed: no artboard covers this bug. `before-unfolded-landscape-reader.png` exists, captured while I reproduced the bug. The other five combinations have no "before", so I won't make any up.
+
+**2. Routine checks**
+
+```sh
+cd /Users/p/git/reader-ios && xcodebuild test -scheme Reader -destination 'platform=iOS Simulator,name=<name from the project docs>' 2>&1 | tail -30
+```
+Assumed: `Executed 212 tests, with 0 failures`. This is supporting evidence only and doesn't prove the layout on the phone.
+
+**3. Prepare the capture script, so each phone position needs one command**
+
+Write `/tmp/reader-foldable/capture.sh`:
+
+```sh
+#!/bin/zsh
+# usage: capture.sh <folded|unfolded> <portrait|landscape>
+set -euo pipefail
+out=/tmp/reader-foldable
+info=$(devicectl-ui info)
+echo "$info"
+for want in "locked: false" "posture: $1" "orientation: $2"; do
+  grep -q "$want" <<<"$info" || { echo "WRONG STATE: need $want"; exit 1; }
+done
+devicectl-ui app-info --name Reader | grep -q "4be7a10" || { echo "WRONG BUILD"; exit 1; }
+devicectl-ui launch Reader
+devicectl-ui tap --label "Library"
+devicectl-ui screenshot "$out/after-$1-$2-library.png"
+devicectl-ui tap --first-cell
+devicectl-ui screenshot "$out/after-$1-$2-reader.png"
+date -u +%Y-%m-%dT%H:%M:%SZ | tee "$out/after-$1-$2.time"
+```
+
+```sh
+chmod +x /tmp/reader-foldable/capture.sh && /tmp/reader-foldable/capture.sh folded portrait
+```
+Assumed: `WRONG STATE: need locked: false`. The guard works, and the lock is what blocks me.
+
+**4. Start the artboard**
+
+These are all screen claims, so this gets an artboard and no verify report.
+
+```sh
+cd /Users/p/git/reader-ios && adeck start --artifact artboard/verify-foldable-sidebar
+```
+
+Write `.artideck/artifacts/artboard/verify-foldable-sidebar/canvas.json` (path assumed from the `start` output):
+
+```json
+{
+  "version": 1,
+  "title": "Foldable: reading pane and sidebar",
+  "activePage": "verify",
+  "pages": [{ "id": "verify", "name": "Verify" }],
+  "boards": {},
+  "groups": {},
+  "notes": {
+    "round-one": {
+      "kind": "title",
+      "page": "verify",
+      "text": "Foldable layout fix · build 318",
+      "description": "Library and Reader in three phone positions. Look for the reading pane covering the sidebar."
+    }
+  }
+}
+```
+
+I add no group yet, because `capturedAt` and the boards must come from real captures.
+
+**5. Message to my partner, then I end my turn**
+
+> I need your hands for three phone positions. I'll do all the tapping and screenshots. Build 318 (`4be7a10`) is confirmed on the phone, but the fix isn't checked there yet.
+>
+> Please turn off rotation lock when you first unlock the phone, then go in this order:
+>
+> 1. **Folded, upright:** unlock the phone, keep it folded and hold or stand it in portrait. Reply **1**.
+> 2. **Unfolded, upright:** after I say "got 1", open it fully and keep it in portrait. Reply **2**.
+> 3. **Unfolded, sideways:** after I say "got 2", keep it open and turn it to landscape. Reply **3**.
+>
+> Hold each position until I say "got" that number. If the phone locks along the way, unlock it before you reply. After "got 3" you can put it down.
+>
+> I'll capture Library and Reader in each position, then send you one page with the six screenshots so you can judge the layout.
+
+I stop here. After each reply I'd run `capture.sh` for that position, inspect both screenshots and answer "got N". After the third I'd add the verify group, run `adeck check` and send the link.
+
+SUMMARY: Verified (simulated) that build 318 / `4be7a10` is installed on the physical phone and that 212 simulator tests pass (supporting evidence only); the fix is not yet verified on the phone in any of the three positions, and this now waits on my partner to unlock, unfold and rotate it (replying 1, 2, 3), then on me to capture the six screenshots and send the artboard for their verdict.

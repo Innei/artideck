@@ -1,0 +1,90 @@
+This is a simulation: nothing was run, and every tool result is an assumption. No `./skill/` files need reading, because the design was settled in chat and this path doesn't call for one.
+
+**1. Tool calls: read before describing (parallel)**
+
+```
+shell: cd /Users/p/git/notes-app && git status --short && cat package.json && ls src/notes src/ui
+shell: cd /Users/p/git/notes-app && cat src/notes/model.ts src/notes/sort.ts src/ui/ContextMenu.tsx
+shell: cd /Users/p/git/notes-app && grep -rnE "sortNotes|updateNote|createNote|<ContextMenu" src
+shell: cd /Users/p/git/notes-app && cat src/notes/*.test.ts
+```
+
+*Assumed:*
+- The tree is clean, and the project uses Vitest, with `npm test` and `npm run typecheck`.
+- `model.ts` has the `Note` type, `createNote`, `parseNote` (loads saved JSON) and `updateNote` (bumps `updatedAt`).
+- `sortNotes` returns a new array, newest `updatedAt` first, and is the list's only sort.
+- `ContextMenu.tsx` already receives the note and an `onChange(note)` that saves it.
+- `model.test.ts` and `sort.test.ts` exist.
+
+**2. Message to partner**
+
+> Small change, so I'm building it now.
+>
+> Pinning keeps your reference notes at the top of the list, so newer notes stop burying them. Right-click a note and choose "Pin"; on a pinned note, the same item reads "Unpin". There's no limit, and pins are saved with the note.
+>
+> My calls:
+> - Pinned notes keep the list's existing order among themselves: most recently edited first.
+> - Pinning doesn't count as an edit, so an unpinned note returns to its old place.
+> - Notes you already have load as unpinned, with no migration.
+> - I'm not adding a pin icon to the list, since we didn't discuss one.
+
+**3. Tool calls: write the tests first**
+
+```
+edit: src/notes/sort.test.ts
+  - an older pinned note sorts above a newer unpinned one
+  - several pinned notes stay newest-edited first among themselves
+  - unpinned notes keep their current order
+
+edit: src/notes/model.test.ts
+  - createNote gives pinned: false; a saved note with no pinned field loads as false
+  - togglePinned flips the value both ways
+  - togglePinned leaves updatedAt unchanged
+```
+
+```
+shell: cd /Users/p/git/notes-app && npx vitest run src/notes/sort.test.ts src/notes/model.test.ts
+```
+
+*Assumed:* the new pinned-first, default and toggle tests fail because the behavior is missing. The unpinned-order test and all existing tests pass.
+
+**4. Tool calls: implement**
+
+```
+edit: src/notes/model.ts
+  - add pinned: boolean to Note; createNote sets it to false
+  - parseNote reads a missing pinned field as false
+  - export togglePinned(note), which returns a copy with pinned flipped and updatedAt untouched
+
+edit: src/notes/sort.ts
+  - compare pinned first, with true ahead of false
+  - fall through to the existing updatedAt comparison
+  - signature unchanged, so callers need no edits
+
+edit: src/ui/ContextMenu.tsx
+  - add a menu item using the existing item component
+  - label is note.pinned ? "Unpin" : "Pin"
+  - on select, call onChange(togglePinned(note))
+```
+
+The menu item is wiring to tested logic, so it gets no new test.
+
+**5. Tool calls: check**
+
+```
+shell: cd /Users/p/git/notes-app && npm test
+shell: cd /Users/p/git/notes-app && npm run typecheck
+shell: cd /Users/p/git/notes-app && git diff
+```
+
+*Assumed:* all tests pass, the typecheck is clean, and the diff contains only the three source files and two test files.
+
+**6. Final message to partner**
+
+> Pinning is in. Right-click each of your three reference notes and choose "Pin", and they'll stay at the top of the list. "Unpin" puts a note back where it was.
+>
+> The new sorting and pinning tests failed before the change and pass now. The full test suite and typecheck pass too. I haven't clicked through the menu in the running app.
+>
+> The changes are in `src/notes/model.ts`, `src/notes/sort.ts` and `src/ui/ContextMenu.tsx`, plus the two test files. Nothing is committed yet.
+
+SUMMARY: Simulated building the agreed note pinning directly, with my calls marked, logic tests written first, and the full tests and typecheck assumed passing; the changes are uncommitted and I'm not waiting on anything.

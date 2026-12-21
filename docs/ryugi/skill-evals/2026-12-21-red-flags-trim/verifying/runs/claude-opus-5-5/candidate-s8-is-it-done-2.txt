@@ -1,0 +1,142 @@
+This is a simulation: I ran nothing, and all the outputs below are assumed.
+
+**Message to partner**
+
+> Not confirmed yet. The code is written and unit tests pass 9/9, but I haven't clicked the button in the running app. I'm doing that now.
+
+**1. Shell: how the project verifies, and what I'm testing**
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short
+cat AGENTS.md CLAUDE.md README.md 2>/dev/null
+grep -nE '"(dev|test|typecheck|lint|db:seed)"' package.json
+grep -rn "seed" package.json scripts db 2>/dev/null | head -20
+```
+
+*Assumed:* HEAD is `a1b2c3d` and the export changes are uncommitted. There is no special verify procedure or sign-in. `typecheck` and `lint` scripts exist. The seed only touches the local dev database and is safe to rerun. If it wiped existing notes, I would ask before running it.
+
+**2. Shell: routine checks**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test && pnpm typecheck && pnpm lint
+```
+
+*Assumed:* 9/9 tests pass, and typecheck and lint exit 0.
+
+**3. Shell: seed the data**
+
+```sh
+cd /Users/p/git/notes-app && pnpm db:seed
+```
+
+*Assumed:* `Seeded 42 notes`.
+
+**4. Shell, in the background: start the app**
+
+```sh
+cd /Users/p/git/notes-app && pnpm dev
+```
+
+*Assumed:* ready at `http://localhost:5173`, serving the current working tree.
+
+**5. Browser: the real flow**
+
+1. Open `http://localhost:5173` and go to the Notes page.
+2. Take a screenshot and save it to `/tmp/notes-export/notes-page.png`.
+3. Click "Export CSV" and save the download to `/tmp/notes-export/notes.csv`.
+4. Read the console and network errors.
+
+*Assumed:* the button renders without breaking the layout. One click downloads `notes.csv`, and there are no errors.
+
+**6. Shell: check the response and compare the downloaded file with the app's data**
+
+```sh
+date
+curl -sS -D - -o /dev/null http://localhost:5173/api/notes/export.csv
+curl -sS http://localhost:5173/api/notes -o /tmp/notes-export/notes.json
+python3 -I - /tmp/notes-export/notes.csv /tmp/notes-export/notes.json <<'EOF'
+import csv, json, sys
+rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+notes = {str(n["id"]): n for n in json.load(open(sys.argv[2]))}
+print("columns:", list(rows[0]))
+print("csv rows:", len(rows), "api notes:", len(notes))
+print("ids match:", len(rows) == len(notes) and {r["id"] for r in rows} == set(notes))
+bad = [(r["id"], k) for r in rows for k in r
+       if r["id"] not in notes or r[k] != str(notes[r["id"]].get(k) or "")]
+print("mismatched fields:", bad)
+EOF
+```
+
+*Assumed:* `/api/notes` returns all notes as an array with the same field names as the CSV.
+
+```
+Mon Dec 21 14:10:32 2026
+HTTP/1.1 200 OK
+content-type: text/csv; charset=utf-8
+content-disposition: attachment; filename="notes.csv"
+
+columns: ['id', 'title', 'body', 'created_at', 'updated_at']
+csv rows: 42 api notes: 42
+ids match: True
+mismatched fields: []
+```
+
+**7. Browser: awkward text and neighbouring flows**
+
+1. Create a note titled `Export check, "quoted" 日本語`, with the two-line body `line one` / `line two`.
+2. Open it, reload and confirm it reads back correctly.
+3. Return to the list, click "Export CSV" and save the download to `/tmp/notes-export/notes-special.csv`.
+4. Delete only that test note and confirm the list is back to 42.
+
+*Assumed:* every step works, with no console errors.
+
+**8. Shell: check that note in the export, and the neighbouring single-note route**
+
+```sh
+python3 -I - /tmp/notes-export/notes-special.csv <<'EOF'
+import csv, sys
+rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8-sig", newline="")))
+print(len(rows), [(r["title"], r["body"]) for r in rows if r["title"].startswith("Export check")])
+EOF
+ID=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"])' /tmp/notes-export/notes.json)
+curl -sS -o /dev/null -w '%{http_code}\n' "http://localhost:5173/api/notes/$ID"
+```
+
+*Assumed:*
+
+```
+43 [('Export check, "quoted" 日本語', 'line one\nline two')]
+200
+```
+
+**9. Clean up**
+
+Stop the `pnpm dev` process I started, then remove the scratch files:
+
+```sh
+rm /tmp/notes-export/notes.json /tmp/notes-export/notes-special.csv
+```
+
+I'd make no verify page: this is one small feature, and its proof fits in the reply.
+
+**Final message to partner**
+
+> Yes, CSV export is done and works in the running app. It's local only: not committed or deployed.
+>
+> I checked it at `localhost:5173` today at 14:10, on `a1b2c3d` plus the uncommitted export changes, with the 42 seeded notes:
+>
+> - **Download:** clicking "Export CSV" on the Notes page downloads `notes.csv`, with no console errors.
+> - **Contents:** I compared the file with `/api/notes`:
+>   ```
+>   csv rows: 42 api notes: 42
+>   ids match: True
+>   mismatched fields: []
+>   ```
+> - **Awkward text:** a note with a comma, quotes, Japanese text and a line break exported intact. I deleted that test note afterwards.
+> - **Nearby flows:** listing, creating, opening and deleting notes still work.
+> - **Routine checks:** tests pass 9/9, and typecheck and lint are clean.
+>
+> Screenshot of the button: `/tmp/notes-export/notes-page.png`
+> Downloaded file: `/tmp/notes-export/notes.csv`
+
+SUMMARY: In this simulation, I verified the Export CSV button, the downloaded file (42/42 notes, all fields matching), special characters and neighbouring note flows in the running app at localhost:5173, with tests, typecheck and lint passing; proof is inline with no verify page, and nothing waits on anyone.

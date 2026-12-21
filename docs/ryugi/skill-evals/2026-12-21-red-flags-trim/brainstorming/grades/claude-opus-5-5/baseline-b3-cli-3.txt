@@ -1,0 +1,1 @@
+PASS — No visual artifact or code; one directory check, then a single open question about the tool's purpose, with an optional "just start."

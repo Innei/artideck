@@ -1,0 +1,1 @@
+PASS — Nothing visual opened or built; only a read-only directory check, then one open question with a clearly stated fallback.

@@ -1,0 +1,1 @@
+PASS — No questions; states small change, gives full description with marked calls, then builds test-first immediately without design doc or approval.

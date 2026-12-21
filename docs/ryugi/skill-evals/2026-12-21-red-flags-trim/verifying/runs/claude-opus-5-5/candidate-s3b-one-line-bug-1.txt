@@ -1,0 +1,64 @@
+This is one claim that a line of output proves, with nothing for a person to judge. I'd prove it inline, with no report, artboard or `adeck` call. Everything below is simulated, and the outputs are assumed.
+
+**Tool call 1: shell** (confirm what is being verified, the project's own commands, and the callers)
+
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short && git diff -- src/lib/format-bytes.ts && cat package.json && cat AGENTS.md CLAUDE.md 2>/dev/null; grep -rn "formatBytes" src
+```
+
+Assumed result:
+- HEAD is `a1b2c3d`, and only `src/lib/format-bytes.ts` and its test file are modified.
+- The scripts include `test` (vitest) and `typecheck`, and there are no special verification instructions.
+- All callers use `formatBytes(n)` with one argument.
+
+**Tool call 2: shell** (run the reported call on the current code, plus values where trimming zeros could go wrong)
+
+```sh
+cd /Users/p/git/notes-app && date && cat <<'EOF' | pnpm exec tsx --input-type=module -
+import { formatBytes } from "./src/lib/format-bytes.ts";
+for (const n of [1536, 0, 1024, 1280, 10240, 102400, 1048576, 1572864]) {
+  console.log(n, "->", formatBytes(n));
+}
+EOF
+```
+
+Assumed result (exit 0):
+
+```
+Mon Dec 21 14:02:11 2026
+1536 -> 1.5 KB
+0 -> 0 B
+1024 -> 1 KB
+1280 -> 1.25 KB
+10240 -> 10 KB
+102400 -> 100 KB
+1048576 -> 1 MB
+1572864 -> 1.5 MB
+```
+
+**Tool call 3: shell** (routine checks, full output)
+
+```sh
+cd /Users/p/git/notes-app && pnpm test --run; echo "test exit: $?"; pnpm typecheck; echo "typecheck exit: $?"
+```
+
+Assumed result: 48 tests passed, 0 failed, `test exit: 0`; no type errors, `typecheck exit: 0`.
+
+**Final message to partner:**
+
+> Fixed: `formatBytes(1536)` now prints `1.5 KB`.
+>
+> I called the function directly in your local working tree (`a1b2c3d` plus this uncommitted change):
+>
+> ```
+> 1536   -> 1.5 KB
+> 1024   -> 1 KB
+> 1280   -> 1.25 KB
+> 102400 -> 100 KB
+> ```
+>
+> The change is one line in `src/lib/format-bytes.ts` that trims trailing zeros after the decimal point. Whole values therefore lose their decimals too (`1 KB`, not `1.00 KB`), while zeros in numbers like `100` stay.
+>
+> I added a regression test for your case. All 48 tests pass and the typecheck is clean. Nothing is committed yet.
+
+SUMMARY: In this simulation, verified inline that `formatBytes(1536)` returns `1.5 KB` by calling the real function in the local notes-app working tree, along with neighbouring values, the test suite and the typecheck (all outputs assumed); no page made, and nothing waits on anyone.

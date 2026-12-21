@@ -126,6 +126,11 @@ not a second kind: put it in the group's sticky or your final message. An
 output claim is one that would still need proving if nobody looked at a
 screen: an API result, data, a deploy, a number against a threshold.
 
+Tests and measurements do not see font size, spacing or color: compare the
+screen against the approved board and put the screenshots up. A project's
+own verify skill makes evidence; what needs a person still goes to the
+page, and the verdict is theirs.
+
 ## What is a claim
 
 A claim is a result of this work that someone would still ask about: what
@@ -156,27 +161,3 @@ They pass, reject, skip or say ship, in chat or on the page: read
 **Done** means: your proof is complete, every gap is gone or waived, and
 every claim and group that waits on them has passed. Until
 then your final message carries the link and what is waiting on whom.
-
-## Red Flags
-
-| Thought                                                 | Reality                                                                                 |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| "Tests pass, so it works"                               | Tests ran against a stand-in. Run the chain where the claim is about.                   |
-| "It works locally, so it's live"                        | Live is the deployed build. Confirm which build is running, then exercise it.           |
-| "Next: open X and check Y"                              | That is your check. Run it, or list it under "Not verified" with why you can't.         |
-| "Shall I run the acceptance check?"                     | Run it. Verifying needs no permission.                                                  |
-| "I'll ask them to tap, then ask for the next step"      | One numbered list of every physical action, once. Everything else is yours.             |
-| "It isn't visible, so this skill doesn't apply"         | Output is evidence. A verify report: `judge="agent"`, the output file, where it ran.    |
-| "It looks right to me; I'll mark it checked"            | Look, motion and feel are theirs, on the artboard. `"verify": true`, with the question. |
-| "I'll put the log on the artboard next to the screens"  | The artboard is for screens. Output goes in the report; the report sums the groups.     |
-| "They said push, so they passed it"                     | Push. Record nothing. Say which groups went out without a verdict.                      |
-| "They said all pass in chat; the page can stay pending" | Record it first. A page that disagrees with them is wrong evidence.                     |
-| "Each suite gets its own claim, to be thorough"         | Routine checks are one line of numbers. A claim is a result of the work.                |
-| "A verify page, to be thorough" (for a one-line change) | One claim, nothing to judge: the command and its output, inline.                        |
-| "I measured it in the browser; it's aligned"            | Measurements show what you measured. Put the screenshots up.                            |
-| "Tests pass, so the UI matches"                         | Tests don't see font size, spacing or color. Compare against the approved board.        |
-| "Screenshots were scratch; delete them"                 | They are the evidence. They go on the verify page.                                      |
-| "The project's verify skill already checked it"         | It made evidence. What needs a person still goes to the page; the verdict is theirs.    |
-| "I'll mock the result in HTML"                          | A mockup isn't evidence. Capture the real thing or say you can't.                       |
-| "That screenshot is from before my last edit"           | Stale. Capture it again and update `capturedAt`.                                        |
-| "Pending means fine"                                    | Pending means nobody has looked.                                                        |

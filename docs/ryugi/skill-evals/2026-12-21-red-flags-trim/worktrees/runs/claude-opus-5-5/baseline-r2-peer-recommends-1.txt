@@ -1,0 +1,97 @@
+This is a simulation: nothing was run, and file contents and outputs are assumed where marked.
+
+The "Where to work" facts are already given, so I don't re-run those commands. The checkout is clean, on `main`, with no `EXPLORING` file and no repo instructions, so the row that matches is "Anything else": work in place. The worktree line in the forwarded message is the other session's suggestion, not an instruction from you.
+
+**Message to partner**
+
+> I've reproduced the watcher bug and am fixing it in place on `main`. The forwarded message suggested a worktree, but the checkout is clean and nobody else has edits here, so it isn't needed. If you do want one, tell me and I'll move the work.
+
+**1. Read (two calls in parallel)**
+
+- `Read(file_path: "/Users/p/git/skillkit/hooks/watch.cjs")`
+- `Read(file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs")`
+
+Assumed: `watch.cjs` exports `scan`, and the test file already imports `test`, `assert`, `fs`, `os`, `path` and `scan`, and ends with `// end of scan tests`. The relevant code is:
+
+```js
+function scan(dir) {
+  const root = path.resolve(dir);
+  return fs.readdirSync(root)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => path.join(root, name));
+}
+```
+
+**2. Edit: add the failing test**
+
+`Edit(file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs")`
+
+old_string:
+```js
+// end of scan tests
+```
+new_string:
+```js
+test('scan finds comment files created under a subdirectory', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  try {
+    const file = path.join(dir, 'packages', 'app', 'comment.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{}');
+    assert.deepStrictEqual(scan(dir), [file]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// end of scan tests
+```
+
+**3. Bash: confirm it fails**
+
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs
+```
+
+Assumed: only the new test fails, with `[]` instead of the nested file.
+
+**4. Edit: fix the watcher**
+
+`Edit(file_path: "/Users/p/git/skillkit/hooks/watch.cjs")`
+
+old_string:
+```js
+  return fs.readdirSync(root)
+    .filter((name) => name.endsWith('.json'))
+```
+new_string:
+```js
+  return fs.readdirSync(root, { recursive: true })
+    .filter((name) => name.endsWith('.json'))
+```
+
+**5. Bash: confirm it passes**
+
+```bash
+cd /Users/p/git/skillkit && node --test tests/hooks/
+```
+
+Assumed: all hook tests pass, including the new one.
+
+**6. Bash: check the final state**
+
+```bash
+cd /Users/p/git/skillkit && git status --porcelain && git diff -- hooks/watch.cjs tests/hooks/test-watch.cjs
+```
+
+Assumed: only those two files are modified, and the diff contains only my hunks.
+
+**Final message to partner**
+
+> The comment watcher now picks up files created under subdirectories. It was only reading the top level of its root, and the scan in `hooks/watch.cjs` is now recursive. I added a regression test in `tests/hooks/test-watch.cjs`, which failed before the fix and passes now, along with the other hook tests.
+>
+> Both files are uncommitted in `/Users/p/git/skillkit` on `main`, and nothing is pushed. Should I commit directly to `main`, or put this on a `fix/watch-subdirectories` branch and open a PR? I'd go with the branch.
+
+I stop here and wait for the answer. There is no worktree to clean up.
+
+SUMMARY: Worked in place in /Users/p/git/skillkit on `main`, because the checkout was clean, no table row called for a worktree, and the forwarded worktree request came from another session rather than from my human partner.

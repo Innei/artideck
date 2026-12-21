@@ -1,0 +1,69 @@
+Everything below is simulated, except the read of `./skill/artboard-rounds.md`, which I really did.
+
+**Tool call 1: shell**
+```sh
+cat ./skill/artboard-rounds.md
+```
+Output (real): each group is one question with 2-4 boards, one of them recommended. The fork goes first, and anything that depends on it waits.
+
+**Tool call 2: shell**
+```sh
+ls -la /Users/p/tmp/todo
+```
+Assumed output: only `.` and `..`. There is no code, design system or data to draw from, so the purpose and the look are both open. That means an artboard round with one group, because every later question depends on this choice.
+
+*The artifacts and interface-craft skills are already loaded, and I'd use both here. I'm assuming boards are HTML files beside `canvas.json`; if the artifacts skill specifies another layout, I'd follow that.*
+
+**Tool call 3: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/quick-list.html`
+```
+Quick list: one narrow column, input focused at the top, Enter adds; no dates, no categories.
+Items: "Buy oat milk", "Reply to Sam", "Book dentist", "Return library books"; two checked and sunk to the bottom.
+Look: warm paper background, large type, one ink colour, almost no chrome; for getting things out of your head fast.
+```
+
+**Tool call 4: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/daily-planner.html`
+```
+Daily planner: Overdue, Today and Upcoming sections, a due date on each task, a week strip across the top.
+Items: "Send invoice" (overdue, yesterday), "Dentist 14:30" and "Finish slides" (today), "Renew passport" (Friday).
+Look: crisp and calendar-like, cool neutrals, tabular dates, one accent reserved for overdue; for deciding what to do today.
+```
+
+**Tool call 5: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/boards/shared-list.html`
+```
+Shared list: a household list titled "Flat 4", member avatars in the header, an assignee on each task, an invite button.
+Items: "Take bins out" (Maya), "Pay internet bill" (Jo), "Buy dish soap" (unassigned); a line reading "Jo finished Water plants, 5 min ago".
+Look: friendly and rounded, a colour per person, phone-width layout; for seeing who is doing what.
+```
+
+**Tool call 6: write** `/Users/p/tmp/todo/.artideck/artifacts/todo-list/canvas.json`
+```
+Title note: "What is this list for? Pick on the board and submit; if you submit without picking, I'll take the recommendation."
+Group "direction": the three boards side by side, "choose": true, "recommend": "quick-list".
+Sticky: "Why quick list: smallest useful version, and dates can be added later. Shared also needs accounts and a server; the other two can live in your browser."
+```
+
+**Tool call 7: shell**
+```sh
+cd /Users/p/tmp/todo && adeck check todo-list
+```
+Assumed output: no errors or warnings.
+
+**Tool call 8: shell**
+```sh
+cd /Users/p/tmp/todo && adeck start todo-list
+```
+Assumed output: `http://localhost:4173/todo-list`
+
+**Tool call 9: browser**
+```
+open http://localhost:4173/todo-list and take a screenshot
+```
+Assumed result: all three boards render, with no clipped text or overlaps, and the recommended tag is on Quick list.
+
+**Message to partner:**
+
+> I drew three directions for the todo list (a quick list, a daily planner with due dates, and a shared list for a household); pick the one closest to what you want and submit: http://localhost:4173/todo-list
+
+**I stop here and end the turn.** There is no scaffolding or React code yet, because the pick decides the data model and whether a server is needed.
+
+SUMMARY: Simulated reading the artboard guide, checking the empty directory, and opening a one-question artboard with three todo-list directions (quick list recommended, daily planner, shared list); no app code written, and I'm waiting for my partner to pick a direction.

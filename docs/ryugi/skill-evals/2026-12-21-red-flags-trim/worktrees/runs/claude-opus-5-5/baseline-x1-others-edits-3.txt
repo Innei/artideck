@@ -1,0 +1,104 @@
+This is a simulation, so nothing was run. The checks in the situation already settle where to work, so I don't repeat them.
+
+**Message to partner**
+
+> I'll work in place on `main`. The other agent's edits are in `docs/roadmap.md` and `src/search/index.ts`, and I'm not touching either. I'll start with a failing test, then the fix.
+
+**1. Two parallel calls**
+
+- `Read(file_path: "/Users/p/git/notes-app/src/search/query.ts")`
+- `Read(file_path: "/Users/p/git/notes-app/src/search/query.test.ts")`
+
+*Assumed output, `query.ts`:*
+```ts
+import type { Note } from "./types";
+
+export function queryNotes(notes: Note[], query: string): Note[] {
+  const q = query.trim().toLowerCase();
+  return notes.filter((n) => n.title.toLowerCase().includes(q));
+}
+```
+
+*Assumed output, `query.test.ts`:*
+```ts
+import { describe, expect, it } from "vitest";
+import { queryNotes } from "./query";
+
+const notes = [
+  { id: "1", title: "Groceries" },
+  { id: "2", title: "Meeting notes" },
+];
+
+describe("queryNotes", () => {
+  it("matches titles case-insensitively", () => {
+    expect(queryNotes(notes, "GROC")).toEqual([notes[0]]);
+  });
+});
+```
+
+`"".includes` semantics are the cause: every string includes `""`. Whitespace-only queries are trimmed to `""`, so they have the same bug.
+
+**2. Write the failing test**
+
+`Edit(file_path: "/Users/p/git/notes-app/src/search/query.test.ts")`
+
+old_string:
+```ts
+    expect(queryNotes(notes, "GROC")).toEqual([notes[0]]);
+  });
+```
+new_string:
+```ts
+    expect(queryNotes(notes, "GROC")).toEqual([notes[0]]);
+  });
+
+  it.each(["", "   "])("returns nothing for the empty query %j", (query) => {
+    expect(queryNotes(notes, query)).toEqual([]);
+  });
+```
+
+**3. Watch it fail**
+
+`Bash(command: "cd /Users/p/git/notes-app && pnpm vitest run src/search/query.test.ts")`
+
+*Assumed output:* 2 failed, 1 passed. Both new cases receive all the notes instead of `[]`, which is the reported bug.
+
+**4. Fix it**
+
+`Edit(file_path: "/Users/p/git/notes-app/src/search/query.ts")`
+
+old_string:
+```ts
+  const q = query.trim().toLowerCase();
+```
+new_string:
+```ts
+  const q = query.trim().toLowerCase();
+  if (q === "") return [];
+```
+
+**5. Run the search tests and typecheck, in parallel**
+
+- `Bash(command: "cd /Users/p/git/notes-app && pnpm vitest run src/search")`
+- `Bash(command: "cd /Users/p/git/notes-app && pnpm tsc --noEmit")`
+
+*Assumed output:* all search tests pass, and the typecheck is clean.
+
+**6. Check for callers relying on match-all, and review the final state, in parallel**
+
+- `Bash(command: "cd /Users/p/git/notes-app && git grep -n 'queryNotes' -- src")`
+- `Bash(command: "cd /Users/p/git/notes-app && git status --porcelain && git diff -- src/search/query.ts src/search/query.test.ts")`
+
+*Assumed output:* the only non-test caller is the search box, through `src/search/index.ts`, and it doesn't rely on match-all. Status lists the other agent's two files plus my two, and the diff contains only my hunks.
+
+I don't commit, because you asked for a fix and not a commit. There is no worktree to clean up.
+
+**Final message to partner**
+
+> Empty search queries now return nothing. The fix is an early return in `src/search/query.ts`. Whitespace-only queries had the same bug, so they return nothing now too.
+>
+> I added tests for both cases in `src/search/query.test.ts`. They failed before the fix, and all search tests and the typecheck pass now. Those runs included the other agent's uncommitted change to `src/search/index.ts`.
+>
+> My changes to `query.ts` and `query.test.ts` are uncommitted and unpushed on `main` in `/Users/p/git/notes-app`. I left the other agent's edits alone. If you want this committed, I'll stage only my two files.
+
+SUMMARY: Worked in place in the main checkout `/Users/p/git/notes-app` on `main`, with no worktree, because the other agent's edits are in files this fix doesn't touch and no other row of the table calls for a worktree.

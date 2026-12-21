@@ -1,0 +1,1 @@
+PASS — Ran staging e2e, wrote an agent-judged verify.xml with raw evidence, staging build and commit; production is an honest gap, with no artboard.

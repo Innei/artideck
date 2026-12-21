@@ -1,0 +1,1 @@
+PASS — Recorded all four passes with `adeck comment pass --all`, read them back, ran checks, then pushed without asking for browser clicks.

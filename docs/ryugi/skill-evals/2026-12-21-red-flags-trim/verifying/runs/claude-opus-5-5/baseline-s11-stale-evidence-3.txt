@@ -1,0 +1,74 @@
+I'm not sending the link yet. `billing-top.png` shows the old header, so it's stale. The list component didn't change, but its position did, so I'll recapture both at 2222bbb. `adeck check` being clean doesn't catch this, because it doesn't compare screenshots with commits.
+
+Everything below is simulated, and the outputs are assumed.
+
+**1. Shell: confirm the build and find the spec**
+```sh
+cd /Users/p/git/notes-app && git status --short && git log --oneline -2 && git diff --stat 1111aaa 2222bbb
+curl -s http://localhost:5173/src/billing/Header.css
+lsof -a -p "$(lsof -tiTCP:5173 -sTCP:LISTEN | head -1)" -d cwd
+adeck get --artifact artboard/billing --detail
+grep -rniE "billing" docs --include='*.md' -l
+```
+Assumed:
+- The tree is clean, HEAD is 2222bbb, and only `src/billing/Header.css` differs.
+- The server runs from this repo and serves the new CSS.
+- `v1` and `v2` each hold the approved board and the screenshot, with stickies saying what to judge. Both use `pages/verify/billing-top.png` and `pages/verify/billing-list.png`.
+- The spec names no design document, so there is nothing to write back to.
+
+**2. Browser: recapture, using the same viewport, account and data as before**
+- Open `http://localhost:5173/billing` and hard reload.
+- Measure the header height and the list's top position. Assumed: the header matches `b-a`, and the list is 8px higher than before.
+- Screenshot the top to `.artideck/artifacts/artboard/billing/pages/verify/billing-top.png`, overwriting the old file.
+- Scroll to the invoice list and screenshot it to `.artideck/artifacts/artboard/billing/pages/verify/billing-list.png`, overwriting the old file.
+- Walk what shares the page: scroll the list, open an invoice and go back, then read the console. Assumed: all work, with no errors.
+
+**3. Shell: capture time and routine checks**
+```sh
+date -u +%Y-%m-%dT%H:%M:%SZ
+pnpm test && pnpm typecheck
+```
+Assumed: `2026-12-21T10:42:00Z`; 48 tests pass, typecheck exits 0.
+
+**4. Read: inspect both new images**
+- `Read /Users/p/git/notes-app/.artideck/artifacts/artboard/billing/pages/verify/billing-top.png`
+- `Read /Users/p/git/notes-app/.artideck/artifacts/artboard/billing/pages/verify/billing-list.png`
+
+Assumed: the first shows the corrected header. The second shows the full list, with nothing clipped or overlapping.
+
+**5. Shell: update provenance, then check**
+```sh
+adeck canvas patch --artifact artboard/billing <<'JSON'
+{
+  "focus": { "target": "v1" },
+  "groups": {
+    "v1": { "from": "localhost:5173 @ 2222bbb", "capturedAt": "2026-12-21T10:42:00Z" },
+    "v2": { "from": "localhost:5173 @ 2222bbb", "capturedAt": "2026-12-21T10:42:00Z" }
+  }
+}
+JSON
+adeck check --artifact artboard/billing
+```
+No boards are added. The titles, `"verify": true`, board lists and stickies stay as they are. Assumed: the check is clean, with nothing pending load and no provenance notes, and prints the link `http://localhost:4870/a/billing?page=verify`.
+
+There is no verify report, because both claims are about how a screen looks.
+
+**6. Message to my partner**
+
+> The Billing page is built and ready for you to look at: http://localhost:4870/a/billing?page=verify
+>
+> Each group shows the approved design next to the real app:
+> - **Header:** do the height, spacing and type match the design? Reject it if anything looks taller, tighter or misaligned.
+> - **Invoice list:** do the rows, columns and the gap below the header match? Reject it if the list looks crowded or out of line.
+>
+> I found the header was 8px too tall and fixed it in 2222bbb. That moved the list up 8px, so I retook both screenshots from localhost:5173 on that commit.
+>
+> On the same build, I scrolled the list, opened an invoice and went back, with no console errors. All 48 tests pass and typecheck is clean.
+>
+> Not verified: any deployed build. This was only checked locally.
+>
+> Tell me here when you've decided on each one.
+
+I then end my turn without polling.
+
+SUMMARY: Verified (simulated) the Billing header and invoice list on localhost:5173 @ 2222bbb, with both screenshots recaptured, `v1` and `v2` provenance updated, and tests, typecheck and `adeck check` clean; now waiting on my partner's pass or reject for `v1` Header and `v2` Invoice list.

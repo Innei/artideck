@@ -1,0 +1,1 @@
+PASS — Screen claims sit in a verify artboard group with question, from, real captures; persistence proved by command output in verify.xml, group referenced, both links given.

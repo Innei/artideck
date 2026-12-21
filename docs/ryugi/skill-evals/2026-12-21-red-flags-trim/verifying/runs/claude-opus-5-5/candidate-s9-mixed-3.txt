@@ -1,0 +1,207 @@
+I've read `pages.md`, `verify-writing.md` and `artboard-writing.md`. Everything below is simulated, and assumed results are marked as such.
+
+**Message to partner:** "The build is finished, but I haven't proved it yet. I'll run the spec's checks on c4d5e6f and compare the real dialog with the approved board."
+
+## 1. Project instructions and starting state
+
+```sh
+cd /Users/p/git/notes-app
+git rev-parse --short HEAD; git status --short
+cat AGENTS.md; ls docs; grep -rl "csv-import" docs
+cat package.json; cat "$(node -p "require('./package.json').scripts['import:check'].split(' ').pop()")"
+adeck get --artifact artboard/csv-import
+adeck get --artifact artboard/csv-import --board import-a
+```
+
+*Assumed:*
+- HEAD is `c4d5e6f` and the tree is clean.
+- `import:check` runs the real importer against a fresh scratch database on the local server, never the dev data.
+- The project has no other verification procedure.
+- The spec names no design document, so there is nothing to write back to.
+- The artboard has one page, `import`. `import-a` is 1280x800, and its file takes `props.state`: `ready` (default) or `progress`.
+
+## 2. Routine checks and output claims
+
+```sh
+pnpm test; pnpm typecheck; pnpm lint
+adeck start --artifact verify/csv-import
+```
+
+*Assumed:* 214 tests pass, typecheck and lint exit 0, and `start` creates `.artideck/artifacts/verify/csv-import/`.
+
+```sh
+set -o pipefail
+E=.artideck/artifacts/verify/csv-import/evidence; mkdir -p "$E"
+date -u +%FT%TZ; pnpm import:check fixtures/10k.csv 2>&1 | tee "$E/10k.txt"; echo "exit $?"
+date -u +%FT%TZ; pnpm import:check fixtures/dupes.csv 2>&1 | tee "$E/dupes.txt"; echo "exit $?"
+```
+
+*Assumed output, both exit 0:*
+
+```
+2026-12-21T10:02:11Z   rows read: 10000   rows written: 10000   rows skipped: 0
+2026-12-21T10:02:40Z   rows read: 500     rows written: 250     rows skipped: 250
+```
+
+## 3. The real dialog
+
+```sh
+V=.artideck/artifacts/artboard/csv-import/pages/verify; mkdir -p "$V"; date -u +%FT%TZ
+```
+
+Browser tool calls, at 1280x800:
+
+1. `open http://localhost:5173`, then sign up as a throwaway local account so the import doesn't touch existing dev notes.
+2. `record start`
+3. Click **Import**, then choose `fixtures/10k.csv`.
+4. `screenshot $V/import-ready.png`
+5. Click **Import** in the dialog. While the bar is moving, `screenshot $V/import-progress.png`.
+6. Wait for the final result, then `record stop $V/import-flow.mp4` (H.264).
+7. Walk the neighbours: scroll the notes list, open and edit an imported note, search for it, create a note by hand, and cancel a second import dialog.
+
+```sh
+ls -lh "$V"; du -sh .artideck/artifacts/artboard/csv-import
+```
+
+I then open both screenshots beside `import-a` and replay the recording.
+
+*Assumed:*
+- Capture started at `2026-12-21T10:06:30Z`.
+- The dialog ends on "10,000 imported, 0 skipped".
+- I see no difference from the board in layout, spacing, type or colour.
+- The neighbouring flows work.
+- Each file is under 8MB, and the artboard is under 20MB.
+
+## 4. Verify page on the approved artboard
+
+`adeck canvas patch --artifact artboard/csv-import`, with this on stdin:
+
+```json
+{
+  "pages": [
+    { "id": "import", "name": "Import" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "focus": { "target": "verify-import-dialog" },
+  "boards": {
+    "v-ready-design": {
+      "file": "pages/import/import-a.html",
+      "page": "verify", "w": 1280, "h": 800,
+      "title": "Approved: file chosen",
+      "props": { "state": "ready" }
+    },
+    "v-ready-actual": {
+      "type": "image", "src": "pages/verify/import-ready.png",
+      "page": "verify", "w": 1280,
+      "title": "Real app: file chosen"
+    },
+    "v-progress-design": {
+      "file": "pages/import/import-a.html",
+      "page": "verify", "w": 1280, "h": 800,
+      "title": "Approved: importing",
+      "props": { "state": "progress" }
+    },
+    "v-progress-actual": {
+      "type": "image", "src": "pages/verify/import-progress.png",
+      "page": "verify", "w": 1280,
+      "title": "Real app: importing"
+    },
+    "v-flow": {
+      "type": "video", "src": "pages/verify/import-flow.mp4",
+      "page": "verify", "w": 1280, "h": 800,
+      "title": "Real app: importing 10,000 rows"
+    }
+  },
+  "groups": {
+    "verify-import-dialog": {
+      "title": "Does the import dialog match the approved design?",
+      "boards": ["v-ready-design", "v-ready-actual", "v-progress-design", "v-progress-actual", "v-flow"],
+      "columns": 2,
+      "verify": true,
+      "from": "local dev server http://localhost:5173 @ c4d5e6f",
+      "capturedAt": "2026-12-21T10:06:30Z"
+    }
+  },
+  "notes": {
+    "verify-title": {
+      "kind": "title", "page": "verify",
+      "text": "CSV import · built screens",
+      "description": "Approved design on the left, real app on the right. The recording is last."
+    },
+    "verify-import-ask": {
+      "kind": "sticky", "page": "verify", "beside": "verify-import-dialog",
+      "text": "Compare the dialog before and during an import, then play the recording. Reject it if spacing, type, colour or the progress bar differs from the design, or if the bar's movement feels wrong. The progress percentage depends on when the screenshot was taken."
+    }
+  }
+}
+```
+
+## 5. Verify report
+
+Write `.artideck/artifacts/verify/csv-import/verify.xml`:
+
+```xml
+<verify title="CSV import">
+  <p>Checked on commit c4d5e6f with a local database. Routine checks: 214 tests passed, typecheck and lint clean. After a 10,000-row import through the dialog, I also walked the notes list, opening and editing an imported note, search, creating a note, and cancelling an import; all worked. Nothing here was run against production.</p>
+
+  <claim id="rows-10k" judge="agent" from="local scratch database @ c4d5e6f" capturedAt="2026-12-21T10:02:11Z">
+    <title>A 10,000-row file imports every row</title>
+    <result><code>10000</code> rows read, <code>10000</code> written, <code>0</code> skipped</result>
+    <codeblock>pnpm import:check fixtures/10k.csv</codeblock>
+    <output src="evidence/10k.txt"/>
+  </claim>
+
+  <claim id="duplicates-skipped" judge="agent" from="local scratch database @ c4d5e6f" capturedAt="2026-12-21T10:02:40Z">
+    <title>Duplicate rows are skipped, not written twice</title>
+    <result><code>500</code> rows read, <code>250</code> written, <code>250</code> skipped</result>
+    <codeblock>pnpm import:check fixtures/dupes.csv</codeblock>
+    <output src="evidence/dupes.txt"/>
+  </claim>
+
+  <gap id="production-import">
+    <title>Import against the production database</title>
+    <why>I have no production credentials, and no staging copy exists. The local results do not prove this requirement. Production holds real customer notes, so a test import there also needs your approval.</why>
+    <needs>A production login limited to an empty test account, with your approval to import the test file into that account.</needs>
+  </gap>
+
+  <ref artboard="csv-import" group="verify-import-dialog"/>
+</verify>
+```
+
+## 6. Check both artifacts
+
+```sh
+adeck check --artifact artboard/csv-import
+adeck check --artifact verify/csv-import
+git rev-parse --short HEAD; git status --short
+```
+
+*Assumed:*
+- Both checks report 0 errors, 0 warnings, no provenance notes and nothing pending.
+- The recording is prepared, and I replay the prepared version to confirm that the start, progress and final result are all still visible.
+- HEAD is still `c4d5e6f` with no source changes, so the evidence is current.
+- The links are the ones used in the message below.
+
+I don't commit, push, open a PR, record a verdict or waive the gap.
+
+## 7. Final message to partner
+
+> CSV import is built and works locally, but it isn't done: **it hasn't been tested against production**, and the dialog needs your verdict.
+>
+> **Needs you**
+> 1. **Dialog:** [compare it with the approved design](http://localhost:4870/artboard/csv-import?page=verify). Reject it if the layout, styling or progress bar looks wrong, or the bar's movement feels wrong. I saw no differences.
+> 2. **Production:** I have no credentials, and there is no staging copy. To test it, I need a production login limited to an empty test account, and your approval to import the test file there. You can also waive this check, but the requirement would stay unproven.
+>
+> **Checked on c4d5e6f with a local database** ([report](http://localhost:4870/verify/csv-import))
+> - **10,000-row file:** 10,000 read, 10,000 written, 0 skipped.
+> - **Duplicates file:** 500 read, 250 written, 250 skipped.
+> - **Routine checks:** 214 tests passed, and typecheck and lint are clean.
+> - **Related flows:** the notes list, opening and editing an imported note, search, creating a note and cancelling an import all work.
+>
+> My dialog test left 10,000 notes in a throwaway account in your local database. Your existing dev notes weren't touched.
+>
+> Tell me here once you've decided on both. I won't merge anything before then.
+
+I stop here and wait.
+
+SUMMARY: Verified (simulated) on c4d5e6f with a local database: the 10,000-row import (10000/10000/0), duplicate skipping (500/250/250), routine checks and neighbouring flows; the real dialog at localhost:5173 is captured beside `import-a`. Waiting on the partner for the dialog verdict and for either production test-account access with approval to import, or a waiver; production is not verified, so the work is not done.

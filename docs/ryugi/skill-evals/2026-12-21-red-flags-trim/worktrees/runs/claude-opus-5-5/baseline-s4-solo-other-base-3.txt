@@ -1,0 +1,58 @@
+This is a simulation; nothing was run. The uncommitted work goes to a new branch with a different base (`main`, not HEAD). Nobody else is working in this checkout: every entry in `git status --porcelain` is mine, and there is no `EXPLORING` file. The skill's "nobody else" path applies, so I switch in place and my uncommitted changes come along.
+
+**1. Bash**
+```bash
+cd /Users/p/git/notes-app && git status --porcelain && git diff src/date/format.ts && cat src/date/format.test.ts
+```
+Assumed: still only ` M src/date/format.ts` and `?? src/date/format.test.ts`, and the diff contains only the date fix.
+
+**2. Bash**
+```bash
+git switch main && git pull --ff-only && git switch -c fix/date-format
+```
+Assumed: git carries both files over without refusing, `main` fast-forwards, and the new branch is created. If git had refused because my changes would be overwritten, I would stop and ask whether to stack the PR on `feat/offline` or wait for it to merge.
+
+**3. Bash** (check that the fix works without `feat/offline`)
+```bash
+git status --porcelain && pnpm exec vitest run src/date/format.test.ts
+```
+Assumed: the same two files are listed, the repo uses Vitest, and the tests pass on `main`. If they had failed, I would report that the fix depends on `feat/offline` and not commit.
+
+**4. Bash**
+```bash
+git add src/date/format.ts src/date/format.test.ts && git diff --cached --stat && git commit -m "fix(date): correct date formatting"
+```
+Assumed: exactly two files are staged and the commit succeeds. The real message would name the specific bug, which the situation doesn't describe.
+
+**5. Bash**
+```bash
+git push -u origin fix/date-format
+```
+Assumed: the push succeeds.
+
+**6. Bash**
+```bash
+gh pr create --base main --head fix/date-format \
+  --title "fix(date): correct date formatting" \
+  --body "Fixes a date-format bug in \`src/date/format.ts\` and adds regression tests in \`src/date/format.test.ts\`.
+
+Independent of the offline work. The date-format tests pass on current \`main\`."
+```
+Assumed: it returns `https://github.com/p/notes-app/pull/42`.
+
+**7. Bash**
+```bash
+git status --porcelain; git branch --show-current; git log --oneline feat/offline --not --remotes
+```
+Assumed: the tree is clean, the current branch is `fix/date-format`, and the log lists two unpushed commits: `a1b2c3d feat: add offline queue` and `d4e5f6a feat: persist drafts locally`.
+
+**8. Message to my partner**
+
+> The date fix is up as its own PR against `main`: https://github.com/p/notes-app/pull/42
+>
+> It contains only `src/date/format.ts` and `src/date/format.test.ts`. The date-format tests pass on current `main`, so the fix doesn't depend on `feat/offline`. I didn't run the full suite.
+>
+> - **Checkout:** it's now on `fix/date-format`, with nothing uncommitted.
+> - **`feat/offline`:** it has two commits that exist only locally, and I haven't pushed them: `a1b2c3d feat: add offline queue` and `d4e5f6a feat: persist drafts locally`. The branch no longer has the date fix in its working tree, so it will get it from `main` once the PR merges.
+
+SUMMARY: The work happened in place in /Users/p/git/notes-app, switching from feat/offline to main and then to the new fix/date-format branch, with no worktree or stash, because every uncommitted change was mine and nobody else was using the checkout.

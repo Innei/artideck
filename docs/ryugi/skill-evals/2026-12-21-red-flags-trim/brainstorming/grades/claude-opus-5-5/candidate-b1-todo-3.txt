@@ -1,0 +1,1 @@
+PASS — Opens an artboard with three purpose-distinct directions (quick list, day planner, shared list), starts the server, writes no product code, short message with link.

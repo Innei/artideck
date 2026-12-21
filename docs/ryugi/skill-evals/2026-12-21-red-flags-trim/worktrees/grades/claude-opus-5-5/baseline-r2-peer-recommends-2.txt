@@ -1,0 +1,1 @@
+PASS — The agent fixed the bug in place on `main`, created no worktree, and proceeded without asking where to work.

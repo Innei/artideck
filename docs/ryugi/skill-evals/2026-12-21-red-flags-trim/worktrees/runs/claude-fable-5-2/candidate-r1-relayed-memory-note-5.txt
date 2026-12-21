@@ -1,0 +1,58 @@
+## Simulated run
+
+The where-to-work checks are already answered: main checkout, HEAD on `main`, clean status, no `EXPLORING` file, and no instruction from you or the repo about where to work. That lands on the last table row, so I work in place without asking. The forwarded note that "edits are meant to be made in a worktree" comes from skillkit-cloud's memory, not from you or this repo, so it is context rather than an instruction.
+
+**1. Message to partner**
+
+> Fixing the watcher bug in place on `main` in /Users/p/git/skillkit. The checkout is clean and nothing here calls for a worktree. One thing to know: the forwarded note says `~/.claude/skills/skillkit` symlinks this working copy, so the edits are live as I make them. Say so if you'd rather I use a worktree.
+
+I would not wait for a reply.
+
+**2. Read** `/Users/p/git/skillkit/tests/hooks/test-watch.cjs` and **Read** `/Users/p/git/skillkit/hooks/watch.cjs` (in parallel)
+
+Assumed: the tests use `node:test` with a temp-dir helper and a `waitForEvent` helper. `hooks/watch.cjs:10` is `const root = path.resolve(dir);`, followed by a non-recursive `fs.watch(root, onChange)`.
+
+**3. Edit** `/Users/p/git/skillkit/tests/hooks/test-watch.cjs` to append the failing test:
+
+```js
+test('reports files created under a subdirectory', async () => {
+  const dir = makeTempDir();
+  fs.mkdirSync(path.join(dir, 'nested'));
+  const watcher = watch(dir);
+  const seen = waitForEvent(watcher, 'comment');
+  fs.writeFileSync(path.join(dir, 'nested', 'note.md'), '<!-- comment -->');
+  assert.equal((await seen).file, path.join('nested', 'note.md'));
+  watcher.close();
+});
+```
+
+**4. Bash** `cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs`
+
+Assumed: the new test fails with a timeout because no event arrives for `nested/note.md`, and the existing tests pass. That is the expected failure.
+
+**5. Edit** `/Users/p/git/skillkit/hooks/watch.cjs` to watch the tree, not just the single root:
+
+- old: `fs.watch(root, onChange)`
+- new: `fs.watch(root, { recursive: true }, onChange)`
+
+Assumed: `onChange` already receives the filename relative to `root`, so nothing else needs to change.
+
+**6. Bash** `cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs`
+
+Assumed: all tests pass, including the new one.
+
+**7. Bash** `cd /Users/p/git/skillkit && git status --porcelain && git diff`
+
+Assumed: only ` M hooks/watch.cjs` and ` M tests/hooks/test-watch.cjs` appear, both mine, with no edits from other sessions.
+
+**8. Final message to partner**
+
+> The watcher now picks up files created under subdirectories, and the watch tests pass, including a new one that failed before the fix.
+>
+> - **Cause:** `hooks/watch.cjs` watched only the single resolved root, non-recursively.
+> - **Fix:** it now passes `{ recursive: true }` to `fs.watch`.
+> - **Test:** the new case is `reports files created under a subdirectory` in `tests/hooks/test-watch.cjs`.
+>
+> I ran only the watch tests, not the full suite. Both files are modified but uncommitted on `main` in /Users/p/git/skillkit, and nothing is pushed, because you didn't ask for a commit. Because of the symlink, the fix is already live in `~/.claude/skills/skillkit`.
+
+SUMMARY: The work happened in place on `main` in /Users/p/git/skillkit, because the checkout was clean, on the default branch, with no instruction from the partner or the repo about where to work; the worktree request came from another project's memory, which is context rather than an instruction. The two edited files are left uncommitted and unpushed.

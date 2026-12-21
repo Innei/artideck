@@ -1,0 +1,173 @@
+Simulated from here. Only the two file reads above were real. All outputs below are assumed.
+
+This gets a short verify report rather than an inline reply, because the skill names "a deploy and what it serves" as a run of several steps. There is no artboard, since nothing here is judged on a screen.
+
+**Message to partner**
+
+> The rate-limit fix (`7c1d9e4`) is merged and pushed, but not live yet. The deploy should need about three more minutes. Once production is serving that commit, I'll test the limit there and tell you the result.
+
+**1. Shell: project rules, scope of the diff and the right workflow run**
+
+```sh
+cd /Users/p/git/api-gateway
+cat AGENTS.md CLAUDE.md docs/verif* 2>/dev/null
+git fetch origin && git log --oneline -3 origin/main
+git show --stat 7c1d9e4
+gh run list --branch main --commit "$(git rev-parse 7c1d9e4)" --json databaseId,name,status,headSha
+```
+
+*Assumed:*
+- `7c1d9e4` is still the tip of `main`.
+- The diff touches only the `/v1/messages` route and its limiter, with no feature flag.
+- The docs give the bearer header and the small request body used below.
+- The deploy is run `20418833171`, in progress.
+
+**2. Shell: start the report, then run routine checks during the deploy**
+
+```sh
+adeck start --artifact verify/rate-limit-live
+mkdir -p .artideck/artifacts/verify/rate-limit-live/evidence
+pnpm test && pnpm typecheck
+```
+
+*Assumed:* the report is served at `http://localhost:4870/verify/rate-limit-live`. 84 tests passed, 0 failed, and typecheck exited 0.
+
+**3. Shell: wait for this deploy to finish**
+
+```sh
+gh run watch 20418833171 --exit-status
+```
+
+*Assumed:* exit 0, all jobs succeeded. If it failed, I would read `gh run view 20418833171 --log-failed` and report "not live" rather than continue.
+
+**4. Shell: confirm which build production serves**
+
+```sh
+E=.artideck/artifacts/verify/rate-limit-live/evidence
+{
+  date -u +%FT%TZ
+  gh run view 20418833171 --json conclusion,headSha
+  npx wrangler deployments list
+  for i in 1 2 3 4 5; do curl -sS https://api.example.com/health; echo; sleep 2; done
+} > $E/deploy.txt 2>&1
+cat $E/deploy.txt
+```
+
+*Assumed:* the conclusion is `success`, the newest deployment is a few seconds old at 100% of traffic, and all five health responses are `{"build":"7c1d9e4"}`. If any showed an older build, I would wait and rerun this before using the test key.
+
+**5. Shell: test the limit in production, once, with exactly 61 requests**
+
+The first 60 go out in parallel and finish before request 61 is sent. The run starts just after a minute boundary, so all 61 fall in one window. The key is never printed.
+
+```sh
+cat > /tmp/limit-check.sh <<'EOF'
+send() {
+  curl -sS -o "$1" -w '%{http_code}\n' -X POST https://api.example.com/v1/messages \
+    -H "Authorization: Bearer $PROD_TEST_KEY" -H 'Content-Type: application/json' \
+    -d '{"messages":[{"role":"user","content":"ping"}],"max_tokens":1}'
+}
+export -f send
+echo "before: $(curl -sS https://api.example.com/health)"
+while [ "$(date +%S)" != "01" ]; do sleep 0.2; done
+echo "start: $(date -u +%FT%TZ)"
+echo "requests 1-60, count and status:"
+seq 60 | xargs -P 15 -I{} bash -c 'send /dev/null' | sort | uniq -c
+echo "request 61: $(send /tmp/limit-61.json)"
+echo "body 61: $(cat /tmp/limit-61.json)"
+echo "end: $(date -u +%FT%TZ)"
+echo "after: $(curl -sS https://api.example.com/health)"
+EOF
+bash /tmp/limit-check.sh > $E/limit.txt 2>&1
+cat $E/limit.txt
+```
+
+*Assumed output:*
+
+```
+before: {"build":"7c1d9e4"}
+start: 2026-12-21T10:06:01Z
+requests 1-60, count and status:
+  60 200
+request 61: 429
+body 61: {"error":"rate_limited"}
+end: 2026-12-21T10:06:13Z
+after: {"build":"7c1d9e4"}
+```
+
+**6. Shell: check the neighbours without using the key, then clean up**
+
+```sh
+{
+  date -u +%FT%TZ
+  echo "health: $(curl -sS -o /dev/null -w '%{http_code}' https://api.example.com/health)"
+  echo "messages without key: $(curl -sS -o /dev/null -w '%{http_code}' -X POST https://api.example.com/v1/messages -H 'Content-Type: application/json' -d '{}')"
+} > $E/neighbours.txt 2>&1
+cat $E/neighbours.txt
+rm -f /tmp/limit-check.sh /tmp/limit-61.json
+```
+
+*Assumed:* `health: 200` and `messages without key: 401`, as the API docs specify.
+
+**7. Write `.artideck/artifacts/verify/rate-limit-live/verify.xml`**
+
+```xml
+<verify title="The rate limit is live in production">
+  <p>Production serves commit 7c1d9e4 and limits POST /v1/messages after 60 requests in a minute. Routine checks on the same commit: 84 tests passed, 0 failed; typecheck clean.</p>
+  <claim id="deployed-build" judge="agent" from="production, api.example.com @ 7c1d9e4" capturedAt="2026-12-21T10:05:20Z">
+    <title>Production is running the fix</title>
+    <result>Five of five health checks returned <code>{"build":"7c1d9e4"}</code></result>
+    <output src="evidence/deploy.txt"/>
+  </claim>
+  <claim id="limit" judge="agent" from="production, api.example.com @ 7c1d9e4" capturedAt="2026-12-21T10:06:13Z">
+    <title>The 61st request in a minute is refused</title>
+    <result>The first 60 requests returned <code>200</code>; request 61 returned <code>429</code></result>
+    <table>
+      <tr><th>Requests with one key</th><th>Got</th><th>Expected</th></tr>
+      <tr><td>1 to 60</td><td><code>60 200</code></td><td>60 accepted</td></tr>
+      <tr><td>61</td><td><code>429</code></td><td>429</td></tr>
+    </table>
+    <output src="evidence/limit.txt"/>
+  </claim>
+  <claim id="neighbours" judge="agent" from="production, api.example.com @ 7c1d9e4" capturedAt="2026-12-21T10:06:40Z">
+    <title>The health check and the missing-key response still work</title>
+    <result>Health returned <code>200</code>; a message request without a key returned <code>401</code></result>
+    <output src="evidence/neighbours.txt"/>
+  </claim>
+  <gap id="reset">
+    <title>A limited key works again after a minute, in production</title>
+    <why>It takes a 62nd request, and the test key is cleared for 61.</why>
+    <needs>Your OK to run the test once more with 62 requests.</needs>
+  </gap>
+  <gap id="per-key">
+    <title>One key reaching the limit does not block another, in production</title>
+    <why>I have only one production test key.</why>
+    <needs>A second production test key.</needs>
+  </gap>
+</verify>
+```
+
+**8. Shell: check the report**
+
+```sh
+adeck check --artifact verify/rate-limit-live
+```
+
+*Assumed:* 0 errors, 0 warnings, 0 provenance notes.
+
+**Final message to partner**
+
+> The rate-limit fix is live. Production is serving `7c1d9e4`, and I tested it there with one key: the first 60 requests in a minute returned 200, and the 61st returned 429.
+>
+> `/health` still returns 200, and a message request without a key still returns 401. On the same commit, all 84 tests pass and typecheck is clean.
+>
+> **Not verified in production:**
+> 1. **Reset:** that a limited key works again after a minute. This needs your OK for one more run of 62 requests, because the test key is cleared for 61.
+> 2. **Separate keys:** that one key hitting the limit doesn't block another. This needs a second production test key.
+>
+> Send me either one and I'll run that check, or tell me to skip them and I'll mark them waived.
+>
+> Report: http://localhost:4870/verify/rate-limit-live (I checked three claims; none need your judgement)
+
+I stop here and wait.
+
+SUMMARY: In this simulation, I verified on production (api.example.com, build 7c1d9e4) that requests 1–60 return 200 and request 61 returns 429, with `/health` and the missing-key 401 unchanged; the partner now needs to OK a 62-request run (reset) and supply a second test key (per-key isolation), or waive both.

@@ -1,0 +1,87 @@
+This is a simulation and nothing was run. The checkout facts come from your situation. File contents and outputs marked "assumed" are mine.
+
+**Where to work:** in place, on `main` in `/Users/p/git/skillkit`. The checkout is clean, on the default branch, with no `EXPLORING` file and no instruction from you or this repo about location. The worktree note is another project's memory, forwarded by another session, so it doesn't decide this. I make no `EnterWorktree` call and don't ask about it.
+
+**1. Message to partner**
+
+> I've reproduced the bug. I'm fixing it in place on `main`: the checkout is clean, and nothing here calls for a worktree. The forwarded note says this copy is live through `~/.claude/skills/skillkit`, so edits may take effect in your other sessions as I save them. I'll write the failing test first.
+
+**2. Read (parallel)**
+
+- `Read(file_path: "/Users/p/git/skillkit/hooks/watch.cjs")`
+- `Read(file_path: "/Users/p/git/skillkit/tests/hooks/test-watch.cjs")`
+
+Assumed: `watch.cjs` exports `watchComments(dir, onFile)`. Line 10 is `const root = path.resolve(dir);`, and line 11 is `return fs.watch(root, (event, name) => {`. The test file uses `node:test`, already imports `assert`, `fs`, `os`, `path` and `watchComments`, and ends with the line `// end of tests`.
+
+**3. Edit: the failing test**
+
+`Edit`
+- `file_path`: `/Users/p/git/skillkit/tests/hooks/test-watch.cjs`
+- `old_string`: `// end of tests`
+- `new_string`:
+
+```js
+test('reports files created under a subdirectory', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
+  fs.mkdirSync(path.join(dir, 'nested'));
+  const expected = path.join(fs.realpathSync(dir), 'nested', 'comment.json');
+  let watcher;
+  let timer;
+  t.after(() => {
+    clearTimeout(timer);
+    if (watcher) watcher.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  await new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('nested file not reported')), 2000);
+    watcher = watchComments(fs.realpathSync(dir), (file) => {
+      if (file === expected) resolve();
+    });
+    setTimeout(() => fs.writeFileSync(expected, '{}'), 100);
+  });
+  assert.ok(fs.existsSync(expected));
+});
+
+// end of tests
+```
+
+**4. Confirm it fails**
+
+`Bash(command: "node --test tests/hooks/test-watch.cjs")`
+
+Assumed: the new test fails with `nested file not reported`, and the existing tests pass.
+
+**5. Edit: the fix**
+
+`Edit`
+- `file_path`: `/Users/p/git/skillkit/hooks/watch.cjs`
+- `old_string`: `return fs.watch(root, (event, name) => {`
+- `new_string`: `return fs.watch(root, { recursive: true }, (event, name) => {`
+
+**6. Confirm it passes**
+
+`Bash(command: "node --test tests/hooks/test-watch.cjs")`
+
+Assumed: all tests pass, including the new one.
+
+**7. Full suite and final check (parallel)**
+
+- `Bash(command: "npm test")`
+- `Bash(command: "git status --porcelain && git diff -- hooks/watch.cjs tests/hooks/test-watch.cjs")`
+
+Assumed: the suite passes. Status lists only my two files, and the diff contains only my changes.
+
+I stop here without committing, because the request was to fix the bug and nobody asked for a commit on `main`.
+
+**8. Final message to partner**
+
+> The comment watcher now picks up files created in subdirectories. It was only watching the top level of its root, so I made the watch recursive in `hooks/watch.cjs`.
+>
+> I added a regression test in `tests/hooks/test-watch.cjs`. It failed before the fix and passes now, as does the full suite.
+>
+> Both files are **uncommitted and unpushed** on `main` in `/Users/p/git/skillkit`. If that copy is live as the note says, new watcher processes will use the fix, but any already running need a restart.
+>
+> Do you want me to commit this to `main`, or put it on a branch for a PR?
+
+SUMMARY: Worked in place on `main` in `/Users/p/git/skillkit`, with no worktree, because the checkout was clean, on the default branch and had no `EXPLORING` file, and the forwarded worktree note is another project's context, not my partner's instruction.

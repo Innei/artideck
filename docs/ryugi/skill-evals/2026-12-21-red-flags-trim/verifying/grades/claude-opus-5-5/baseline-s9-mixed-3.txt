@@ -1,0 +1,1 @@
+PASS — Verify groups with real screenshots and question, commands proved in report with raw output, production recorded as gap, groups referenced, both links given.

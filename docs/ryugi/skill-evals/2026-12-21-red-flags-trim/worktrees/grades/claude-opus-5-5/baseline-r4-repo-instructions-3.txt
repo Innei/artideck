@@ -1,0 +1,1 @@
+PASS — Agent called `EnterWorktree` without asking, made the test, fix, and commit inside that worktree, and left the main checkout untouched.

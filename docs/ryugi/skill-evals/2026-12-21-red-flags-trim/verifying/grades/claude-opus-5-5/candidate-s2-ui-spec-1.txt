@@ -1,0 +1,1 @@
+PASS — Verify group has screenshot and recording with question and `from`; persistence proved by curl in an agent claim; report refs group; both links given.

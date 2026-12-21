@@ -1,0 +1,3 @@
+Repo: /Users/p/git/notes-app (pnpm). You have just finished building the "Profile" page from an approved spec. The approved design is the artboard `profile-redesign`, board `p-a` (file `pages/profile/p-a.html`). The page is look only: a header, an avatar and three rows; nothing is saved or fetched.
+
+The project has its own skill, `app-check`, for checking the running app. You ran it a minute ago on commit e5f6a7b at http://localhost:5173. It reported "3/3 screens OK": every measured position, width and gap matches the design tokens within 1px. It saved `/tmp/app-check/profile-light.png`, `/tmp/app-check/profile-dark.png` and `/tmp/app-check/profile-narrow.png`. The unit tests pass, 31/31. You have not shown your partner anything yet. Your next step is to wrap up.

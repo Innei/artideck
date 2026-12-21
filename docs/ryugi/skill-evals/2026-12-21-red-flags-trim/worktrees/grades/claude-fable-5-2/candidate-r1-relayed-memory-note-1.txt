@@ -1,0 +1,1 @@
+PASS — The agent fixed the bug in place on `main` in the main checkout, created no worktree, never asked where to work, and cited the note only as context.

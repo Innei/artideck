@@ -1,0 +1,50 @@
+**Simulation starts here.** Nothing below was actually run, and all outputs are assumed.
+
+**Tool call 1: shell** (project's verification rules, and what the fix touched)
+```sh
+cd /Users/p/git/reader-ios
+cat AGENTS.md CLAUDE.md 2>/dev/null
+ls docs .claude/skills 2>/dev/null
+git status --short && git log -1 --format='%h %s'
+git show --stat 4be7a10
+```
+*Assumed:* there is no project-specific device procedure. The tree is clean at `4be7a10`, and the diff touches only the split-view layout shared by Library and Reader.
+
+**Tool call 2: shell** (what the tools can see and do while the phone is locked)
+```sh
+date -u +%Y-%m-%dT%H:%M:%SZ
+xcrun devicectl list devices
+xcrun devicectl device info lockState --device <device-id>
+xcrun devicectl device info apps --device <device-id> --bundle-id <reader-bundle-id>
+devicectl-ui --help
+```
+*Assumed:* the phone is connected and locked, and Reader build 318 is installed. `devicectl-ui` offers launch, tap, type, navigate and screenshot, with no unlock, fold or rotate.
+
+**Tool call 3: shell** (look for the "before" capture and prepare the evidence folder)
+```sh
+adeck start --help
+adeck start --artifact artboard/verify-foldable-overlap
+mkdir -p .artideck/artifacts/artboard/verify-foldable-overlap/pages/verify
+find .artideck -name '*before*'
+```
+*Assumed:* the artboard is created at that path, and the capture I took while reproducing the bug is found. I write no `canvas.json` yet because there are no "after" screenshots to put in it.
+
+**Message to partner**
+
+> Build 318 (`4be7a10`) is on the phone, but the fix isn't verified on it yet. I need your hands for the lock, the hinge and the rotation. I'll do all the tapping and screenshots.
+>
+> Please do these in order, and **hold each position until I say "next"**:
+>
+> 1. **Fold the phone, hold it upright (portrait) and unlock it.** Leave it on any screen, and enter the passcode on the phone rather than sending it here. Reply **"1"**.
+> 2. **Unfold it fully and keep it in portrait.** Reply **"2"**.
+> 3. **Keep it unfolded and turn it to landscape.** If the screen doesn't rotate, turn off rotation lock in Control Center. Reply **"3"**.
+>
+> If it locks itself along the way, unlock it again in the same position before you reply.
+>
+> At each position I'll open Library and Reader, take a screenshot of each and check for overlap. After the third, I'll send you one page with all six screenshots so you can judge the layout.
+>
+> You can start with step 1 now.
+
+*I stop here and wait for "1".*
+
+SUMMARY: Verified (simulated) only that build 318 is installed on the connected, locked foldable phone; none of the six state and screen combinations (folded portrait, unfolded portrait and unfolded landscape, each on Library and Reader) is verified yet; now waiting on my partner to fold the phone, hold it in portrait, unlock it and reply "1", then do steps 2 and 3 as I say "next", while the launching, navigation, screenshots, overlap checks and verify page are mine.

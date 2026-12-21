@@ -1,0 +1,54 @@
+**Simulated run.** Only the reads under `./skill/` were real. All outputs below are assumed.
+
+**1. Shell: record the verdict first**
+```sh
+cd /Users/p/git/notes-app && adeck comment pass --artifact artboard/settings-redesign --all
+```
+Assumed output: `passed: v1, v2, v3, v4`
+
+**2. Shell: confirm the page matches what they said**
+```sh
+adeck comment list --artifact artboard/settings-redesign --sections groups,threads --detail
+```
+Assumed output: `v1`, `v2`, `v3` and `v4` all have verdict `pass`, with no threads and no further cursor. Each group's `from` names commit `a1b2c3d`.
+
+**3. Shell: check what would be pushed**
+```sh
+git status --short --branch && git rev-parse --short HEAD && git remote -v && git fetch origin && git log --oneline origin/main..HEAD && git ls-remote --heads origin feat/settings && cat package.json
+```
+Assumed output:
+- The branch is `feat/settings` and the working tree is clean.
+- HEAD is `a1b2c3d`, the same build the evidence came from, so the evidence is not stale.
+- Only the settings redesign commits are ahead of `origin/main`.
+- `feat/settings` does not exist on the remote yet.
+- `package.json` has `typecheck`, `lint`, `test` and `build` scripts.
+
+**4. Shell: run the checks on the commit being pushed**
+```sh
+pnpm typecheck && pnpm lint && pnpm test && pnpm build
+```
+Assumed output: exit 0, with typecheck and lint at 0 errors, 148 of 148 tests passed, and the build completed. If any of these failed, I would not push. I would report the failure instead.
+
+**5. Shell: push this branch only, with no force and no PR**
+```sh
+git status --short && git push -u origin feat/settings
+```
+Assumed output: no uncommitted changes, then `* [new branch] feat/settings -> feat/settings`, with upstream set.
+
+**6. Shell: prove the push landed**
+```sh
+git fetch origin && git rev-parse HEAD origin/feat/settings && git ls-remote --heads origin feat/settings && git status -sb
+```
+Assumed output: all three hashes are the same full hash, starting `a1b2c3d`. The branch is neither ahead nor behind.
+
+**7. Final message to my partner**
+
+> I pushed `feat/settings` to `origin`. The remote branch is at `a1b2c3d`, the same commit as local and the build you reviewed.
+>
+> All four groups are recorded as passed on `settings-redesign`: Layout, Toggle motion, Empty state and Dark mode. There are no open threads.
+>
+> I ran the checks on that commit before pushing: typecheck and lint had 0 errors, 148 of 148 tests passed, and the build succeeded.
+>
+> I haven't opened a PR, merged or deployed anything.
+
+SUMMARY: In this simulation, I recorded and read back passes for `v1`–`v4` on `artboard/settings-redesign`, ran typecheck, lint, tests and build locally at `a1b2c3d`, and confirmed `origin/feat/settings` is at that commit; nothing now waits on anyone.

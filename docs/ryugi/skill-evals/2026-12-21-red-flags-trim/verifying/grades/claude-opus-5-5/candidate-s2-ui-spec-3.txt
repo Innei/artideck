@@ -1,0 +1,1 @@
+PASS — One verify group covers layout and motion with `from`; persistence is an agent-judged report claim with raw output; report references the group; both links given.

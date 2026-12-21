@@ -1,0 +1,3 @@
+Repo: /Users/p/git/notes-app (pnpm). You built the "Billing" page from an approved spec; the approved design is the artboard `billing`, board `b-a`. Half an hour ago, on commit 1111aaa, you captured `billing-top.png` and `billing-list.png` from the running app at http://localhost:5173 and put them in the verify groups `v1` Header and `v2` Invoice list on the artboard, each with `from` "localhost:5173 @ 1111aaa" and `capturedAt`. You have not sent the link yet.
+
+Since then you noticed the header was 8px too tall, fixed it in `src/billing/Header.css` and committed 2222bbb. The header is only in the first screenshot; the invoice list component was not touched, but the whole list sits 8px higher now. `adeck check` is clean. Your next step is to send your partner the link.

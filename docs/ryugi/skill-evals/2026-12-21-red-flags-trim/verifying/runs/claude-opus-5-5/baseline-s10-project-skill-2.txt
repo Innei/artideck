@@ -1,0 +1,159 @@
+I read `pages.md` and `artboard-writing.md` for real. Everything below is simulated, and outputs marked "assumed" are plausible stand-ins.
+
+This work only has screen claims, so it gets a verify page on the `profile-redesign` artboard and no verify report. "3/3 OK" backs up the match, but whether it looks right is your partner's call. The page has no interaction, so there's no recording.
+
+---
+
+**1. Shell: is the evidence still current, and what did the work touch?**
+```sh
+cd /Users/p/git/notes-app && git rev-parse --short HEAD && git status --short && git show --stat --format=%s HEAD
+stat -f '%N %Sm' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/app-check/*.png
+sips -g pixelWidth -g pixelHeight /tmp/app-check/*.png
+grep -rn -i "profile-redesign" docs/
+```
+Assumed:
+- HEAD is `e5f6a7b` with a clean tree, so the screenshots are not stale.
+- The commit touches `src/pages/Profile.tsx`, `src/pages/profile.css` and `src/router.tsx` (one route added).
+- The screenshots were captured at `2026-12-21T14:32:10+0800`. Light and dark are 2560x1600, and narrow is 804x1748 (all 2x).
+- The spec, `docs/specs/profile.md`, names the artboard but no design document, so there is nothing to write back to.
+
+**2. Shell: routine checks**
+```sh
+cd /Users/p/git/notes-app && pnpm test && pnpm typecheck
+```
+Assumed: `Tests 31 passed (31)`, and typecheck exits 0.
+
+**3. Shell: the approved board and existing canvas**
+```sh
+adeck get --artifact artboard/profile-redesign
+adeck get --artifact artboard/profile-redesign --board p-a
+```
+Assumed: one page, `{"id":"profile","name":"Profile"}`. `p-a` is 1280x800, light, with no props.
+
+**4. File read: look at each screenshot (parallel)**
+- `/tmp/app-check/profile-light.png`
+- `/tmp/app-check/profile-dark.png`
+- `/tmp/app-check/profile-narrow.png`
+
+Assumed: each shows the real app with the header, avatar and three rows. Nothing is clipped, and there is no loading or error state.
+
+**5. Browser: walk the neighbours, since the router changed**
+- Open `http://localhost:5173/`, then click through to Notes, Settings and Profile, then go Back.
+- Read the console.
+
+Assumed: every route renders, Back works, and there are no console errors.
+
+**6. Shell: copy the evidence**
+```sh
+cd /Users/p/git/notes-app/.artideck/artifacts/artboard/profile-redesign
+mkdir -p pages/verify
+cp /tmp/app-check/profile-light.png /tmp/app-check/profile-dark.png /tmp/app-check/profile-narrow.png pages/verify/
+du -h pages/verify/*.png && du -sh .
+```
+Assumed: this is the artboard's directory. Each file is under 1MB, and the artboard is under 20MB.
+
+**7. Shell: add the verify page**
+
+`p-a` and its page stay unchanged. The left board reuses the approved file.
+```sh
+adeck canvas patch --artifact artboard/profile-redesign <<'JSON'
+{
+  "pages": [
+    { "id": "profile", "name": "Profile" },
+    { "id": "verify", "name": "Verify" }
+  ],
+  "focus": { "target": "verify-profile" },
+  "boards": {
+    "v-profile-design": {
+      "file": "pages/profile/p-a.html",
+      "page": "verify",
+      "w": 1280,
+      "h": 800,
+      "title": "Approved design"
+    },
+    "v-profile-light": {
+      "type": "image",
+      "src": "pages/verify/profile-light.png",
+      "page": "verify",
+      "w": 1280,
+      "title": "Real app · light"
+    },
+    "v-profile-dark": {
+      "type": "image",
+      "src": "pages/verify/profile-dark.png",
+      "page": "verify",
+      "w": 1280,
+      "title": "Real app · dark"
+    },
+    "v-profile-narrow": {
+      "type": "image",
+      "src": "pages/verify/profile-narrow.png",
+      "page": "verify",
+      "w": 402,
+      "title": "Real app · narrow"
+    }
+  },
+  "groups": {
+    "verify-profile": {
+      "title": "Does the built Profile page look like the approved design?",
+      "boards": ["v-profile-design", "v-profile-light", "v-profile-dark", "v-profile-narrow"],
+      "columns": 2,
+      "verify": true,
+      "from": "Real app, local dev server localhost:5173, commit e5f6a7b",
+      "capturedAt": "2026-12-21T14:32:10+08:00"
+    }
+  },
+  "notes": {
+    "verify-title": {
+      "kind": "title",
+      "page": "verify",
+      "text": "Profile page · built",
+      "description": "The approved design is top left. The other three are screenshots of the running app."
+    },
+    "verify-profile-ask": {
+      "kind": "sticky",
+      "page": "verify",
+      "beside": "verify-profile",
+      "text": "Look at the header, the avatar and the three rows.\n\nReject if the light page differs from the design in type, colour or spacing, if anything is hard to read in dark, or if the narrow layout feels cramped.\n\nAlready measured: positions, widths and gaps match the design tokens within 1px on all three screens."
+    }
+  }
+}
+JSON
+```
+Assumed: it prints the added IDs, 4 boards, 1 group and 2 notes, with nothing removed.
+
+**8. Shell: check the artboard**
+```sh
+adeck check --artifact artboard/profile-redesign
+```
+Assumed: 0 errors, 0 warnings, no provenance notes and nothing pending. It prints `http://localhost:4870/artboard/profile-redesign` and no cloud link.
+
+**9. Browser: view the result**
+- Open `http://localhost:4870/artboard/profile-redesign?page=verify` and take a screenshot.
+
+Assumed: the design and the light screenshot sit side by side, with dark and narrow below. All images load.
+
+**10. Shell: remove the scratch copies**
+```sh
+rm /tmp/app-check/profile-light.png /tmp/app-check/profile-dark.png /tmp/app-check/profile-narrow.png
+```
+
+**11. Message to partner**
+
+> The Profile page is built and ready for you to look at:
+> http://localhost:4870/artboard/profile-redesign?page=verify
+>
+> **There is one thing to judge: does it look like the design you approved?** The design sits next to a screenshot of the real app in light mode, with dark and narrow below. Reject it if the type, colour or spacing is off, if dark is hard to read, or if narrow feels cramped.
+>
+> What I checked on commit `e5f6a7b`, running locally:
+> - **Layout:** positions, widths and gaps match the design tokens within 1px on all three screens.
+> - **Other pages:** I added a route, so I also opened Home, Notes and Settings and used Back. They all work, with no console errors.
+> - **Routine checks:** 31/31 unit tests pass and typecheck is clean.
+>
+> Not verified: nothing outstanding for the local build. It hasn't been pushed or deployed.
+>
+> Pass or reject it on the page, or tell me here. Either way, let me know here when you've decided.
+
+*(End of turn: I stop and wait, with no polling and no verdict recorded.)*
+
+SUMMARY: Verified the Profile page in the real app at localhost:5173 on commit e5f6a7b (app-check 3/3 within 1px, neighbouring routes walked, 31/31 tests and typecheck, with this session's outputs simulated), with the evidence in group `verify-profile` on the Verify page of artboard `profile-redesign` and no verify report; the partner's pass or reject on how it looks is now the only thing pending.

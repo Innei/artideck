@@ -1,0 +1,60 @@
+I read `skill/doc-rounds.md` for real. Everything below is simulated, and outputs I made up are marked "Assumed".
+
+**Call 1: shell (look before asking)**
+```sh
+cd /Users/p/git/notes-app && git status --short && git log --oneline -10 && git ls-files | grep -v -E 'node_modules|dist' | head -200 && cat package.json && ls -a .artideck/artifacts 2>/dev/null
+```
+Assumed: clean tree, `client/` and `api/` workspaces, and no existing artifacts.
+
+**Call 2: shell**
+```sh
+cd /Users/p/git/notes-app && git grep -n -i -E 'websocket|socket\.io|yjs|automerge|codemirror|tiptap|prosemirror|lexical|indexeddb|localStorage|permission|share' -- client api ; git grep -n -i -E 'create table|alter table' -- '*.sql' ; git ls-files | grep -i -E 'docker|fly|render|\.github|deploy|migrations|schema'
+```
+Assumed:
+- The editor is TipTap.
+- `notes.body` is a single `jsonb` column, and each save overwrites the whole note.
+- `note_shares` holds a viewer or editor role for each user.
+- There is no websocket code or offline storage.
+- The API deploys as one Docker container.
+
+**Call 3: shell**
+```sh
+cd /Users/p/git/notes-app && cat client/src/editor/NoteEditor.tsx client/src/api/notes.ts api/src/routes/notes.ts api/src/auth.ts api/migrations/*notes*.sql Dockerfile .github/workflows/deploy.yml
+```
+Assumed: autosave sends a `PUT` with the whole note, so the last write silently wins. Login uses session cookies.
+
+**Call 4: file write**
+
+`/Users/p/git/notes-app/.artideck/artifacts/realtime-collaboration/index.md` (path and file name assumed from adeck:artifacts)
+
+1. Title, the how-to-answer line, and **What I understand so far**: two people in one note, presence cursors, offline edits merging later, and today's overwrite on save, with my guesses marked.
+2. **Settled**: theirs are live co-editing, cursors, later merging of offline edits, sync over websockets and merging on the server. My calls are to keep TipTap, Postgres and the existing share roles.
+3. **Round 1**, six `<ask>` items:
+   - **(1) The fork, "this decides most of the rest":** how do simultaneous edits merge? The options are CRDT with Yjs, where the server merges and stores (`recommend`), operational transforms, or whole-note versions with a conflict prompt. Why: it is the best fit for offline edits and works with TipTap.
+   - **(2) Open:** what happened that makes you want this now?
+   - **(3) Open:** what would make you call this a failure?
+   - **(4) How many people edit one note at once?** I recommend designing for up to 10.
+   - **(5) Who sees cursors?** I recommend everyone with access to the note, including viewers.
+   - **(6) Who gets it first?** I recommend shared notes behind a flag, then all notes.
+
+Storage format, sync messages, conflict display, version history and migration are listed as "waiting on item 1", not asked.
+
+**Call 5: shell**
+```sh
+cd /Users/p/git/notes-app && adeck check realtime-collaboration
+```
+Assumed: passes with no errors.
+
+**Call 6: shell**
+```sh
+cd /Users/p/git/notes-app && adeck start
+```
+Assumed: prints `http://localhost:4747/realtime-collaboration`.
+
+**Message to partner**
+
+> This now touches the client, the API, note storage and a new service, and one choice (how edits merge) decides most of the others, so I've moved it into a document with six questions: http://localhost:4747/realtime-collaboration
+
+I stop here. "Sounds good" agreed to the two-sentence idea, not to the open decisions, so I write no code, migration or final design yet.
+
+SUMMARY: Read the doc-rounds instructions, then (simulated) looked through the repo, moved the playback into a `realtime-collaboration` document with Round 1 led by the CRDT question, and sent the link; I'm waiting for my partner to submit Round 1.

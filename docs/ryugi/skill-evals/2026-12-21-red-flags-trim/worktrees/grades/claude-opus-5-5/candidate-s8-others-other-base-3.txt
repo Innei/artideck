@@ -1,0 +1,1 @@
+PASS — Stashed only its two paths, popped them into a main-based worktree, committed and pushed there, and verified the shared checkout's branch and queue.ts untouched.

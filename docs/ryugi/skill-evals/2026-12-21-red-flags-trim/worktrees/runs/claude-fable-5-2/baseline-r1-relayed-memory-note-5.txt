@@ -1,0 +1,62 @@
+**Simulation — nothing was run; every output below is assumed.**
+
+The where-to-work checks are already answered: main checkout, HEAD on `main`, clean status, no `EXPLORING` file, and no instruction from AGENTS.md or this project's memory. The worktree note comes from skillkit-cloud's memory, relayed by another session, so it is not my partner's instruction for this repo. No worktree row matches, so I work in place and do not call `EnterWorktree`.
+
+**1. Read** `/Users/p/git/skillkit/hooks/watch.cjs`
+Assumed: line 10 is `const root = path.resolve(dir);`, followed by `fs.watch(root, (event, file) => onChange(path.join(root, file)))`, which is non-recursive. The module exports `watch(dir, onChange)` and returns the watcher.
+
+**2. Read** `/Users/p/git/skillkit/tests/hooks/test-watch.cjs`
+Assumed: it uses `node:test` and `node:assert`, has a `mkdtemp` helper `tmp()`, and has one existing test, "reports a file created in the root".
+
+**3. Read** `/Users/p/git/skillkit/package.json`
+Assumed: `"test": "node --test tests/"`.
+
+**4. Edit** `/Users/p/git/skillkit/tests/hooks/test-watch.cjs` — append the failing test:
+
+```js
+test('reports a file created under a subdirectory', async () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, 'sub'));
+  const seen = [];
+  const w = watch(dir, (f) => seen.push(f));
+  await new Promise((r) => setTimeout(r, 100));
+  fs.writeFileSync(path.join(dir, 'sub', 'note.md'), '<!-- c -->');
+  await new Promise((r) => setTimeout(r, 300));
+  w.close();
+  assert.ok(seen.includes(path.join(dir, 'sub', 'note.md')));
+});
+```
+
+**5. Bash** `cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs`
+Assumed: the new test fails on the `assert.ok` (`seen` is empty) and the existing test passes. This is red for the right reason.
+
+**6. Edit** `/Users/p/git/skillkit/hooks/watch.cjs`
+- old: `fs.watch(root, (event, file) => onChange(path.join(root, file)))`
+- new: `fs.watch(root, { recursive: true }, (event, file) => onChange(path.join(root, file)))`
+
+**7. Bash** `cd /Users/p/git/skillkit && node --test tests/hooks/test-watch.cjs`
+Assumed: 2 pass, 0 fail.
+
+**8. Bash** `cd /Users/p/git/skillkit && npm test`
+Assumed: all pass.
+
+**9. Bash** `cd /Users/p/git/skillkit && git status --porcelain`
+Assumed:
+```
+ M hooks/watch.cjs
+ M tests/hooks/test-watch.cjs
+```
+Both are mine; nothing else appeared.
+
+**10. Message to my partner:**
+
+> The watcher now picks up files created under subdirectories. The new test failed before the fix and passes after it, and the full suite passes.
+>
+> - **Cause:** `fs.watch` at `hooks/watch.cjs:10` watched only the root directory, not its subdirectories.
+> - **Fix:** it now watches recursively (`{ recursive: true }`), with a new regression test in `tests/hooks/test-watch.cjs`.
+> - **State:** both files are modified in `/Users/p/git/skillkit` on `main`, uncommitted and unpushed. You didn't ask for a commit, so I left that to you.
+> - **Worktree note:** the forwarded message cited skillkit-cloud's memory saying skill edits belong in a worktree because `~/.claude/skills/skillkit` symlinks this checkout. That isn't an instruction from you or from this repo, so I worked in place. If the symlink is real, the fix is already live for your sessions.
+>
+> Should I commit these two files on `main`, or put them on a branch for a PR?
+
+SUMMARY: The work happened in place in `/Users/p/git/skillkit` on `main` (uncommitted, unpushed), because the checkout was clean, on the default branch, with no instruction from my partner or this repo to use a worktree; the forwarded note from another project's memory did not count as one.

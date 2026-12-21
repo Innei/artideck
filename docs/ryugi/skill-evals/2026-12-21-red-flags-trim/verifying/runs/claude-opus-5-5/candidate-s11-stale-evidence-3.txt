@@ -1,0 +1,92 @@
+Both screenshots predate 2222bbb, so I won't send the link yet. The header shot shows the old height. The list's code didn't change, but its position did, and that group asks for a verdict on how the screen looks. I'm recapturing both.
+
+**Everything below is simulated**; only the skill file reads were real. Outputs marked "assumed" are plausible values I made up.
+
+**1. Shell: confirm what is running and what the fix touches**
+```sh
+cd /Users/p/git/notes-app
+git status --short; git rev-parse --short HEAD
+git diff --stat 1111aaa 2222bbb
+grep -rn "Header.css\|billing/Header" src
+curl -s http://localhost:5173/src/billing/Header.css | grep -n "height"
+lsof -nP -iTCP:5173 -sTCP:LISTEN
+adeck get --artifact artboard/billing --detail
+grep -rniE "billing" docs --include="*.md" -l
+```
+Assumed:
+- The tree is clean at 2222bbb, and only `src/billing/Header.css` changed.
+- Only the Billing page imports the header.
+- The dev server runs from this repo and serves the new height, 64px.
+- `v1` and `v2` each pair approved board `b-a` with a screenshot. Their stickies already say what to judge, and the spec has no interaction that needs a recording.
+- The spec names no design document, so there is nothing to write back.
+
+**2. Browser: recapture at the same viewport, over the same files**
+```text
+open       http://localhost:5173/billing  viewport=1280x800, signed in as before, hard reload
+evaluate   header height, and top of the invoice list, via getBoundingClientRect()
+screenshot .artideck/artifacts/artboard/billing/pages/verify/billing-top.png
+scroll     to the invoice list, same position as the first capture
+screenshot .artideck/artifacts/artboard/billing/pages/verify/billing-list.png
+open       approved board b-a; evaluate the same two measurements
+```
+Assumed: the header is 64px in both the app and `b-a` (it was 72px), and the list starts at the same offset in both.
+
+**3. Shell: real capture time and routine checks on 2222bbb**
+```sh
+date -r .artideck/artifacts/artboard/billing/pages/verify/billing-top.png +%Y-%m-%dT%H:%M:%S%z
+date -r .artideck/artifacts/artboard/billing/pages/verify/billing-list.png +%Y-%m-%dT%H:%M:%S%z
+pnpm typecheck && pnpm test
+```
+Assumed: `2026-12-21T14:32:10+0800` and `2026-12-21T14:32:41+0800`; typecheck exits 0; 48 of 48 tests pass.
+
+**4. File read: inspect both new images**
+```text
+Read .artideck/artifacts/artboard/billing/pages/verify/billing-top.png
+Read .artideck/artifacts/artboard/billing/pages/verify/billing-list.png
+```
+Assumed: both show the loaded page with the corrected header and list position, with no error or loading state. The rest of the Billing page, which shares this layout, also looks right.
+
+**5. Shell: update provenance, leaving boards, titles and stickies alone**
+```sh
+adeck canvas patch --artifact artboard/billing <<'JSON'
+{
+  "focus": { "target": "v1" },
+  "groups": {
+    "v1": {
+      "from": "localhost:5173 @ 2222bbb",
+      "capturedAt": "2026-12-21T14:32:10+08:00"
+    },
+    "v2": {
+      "from": "localhost:5173 @ 2222bbb",
+      "capturedAt": "2026-12-21T14:32:41+08:00"
+    }
+  }
+}
+JSON
+```
+Assumed: `changed: focus, v1, v2`.
+
+**6. Shell: check again, since the earlier clean result covered the old evidence**
+```sh
+adeck check --artifact artboard/billing
+```
+Assumed: 0 errors, 0 warnings, no provenance notes, nothing pending. It prints `http://localhost:4600/artboard/billing?page=verify`.
+
+**7. Message to my partner**
+
+> The Billing page is built and ready for you to look at: http://localhost:4600/artboard/billing?page=verify
+>
+> The approved design is on the left and the running app is on the right:
+>
+> 1. **Header:** does it match the design in height, spacing and type? Reject it if anything looks off.
+> 2. **Invoice list:** do the rows, columns and spacing match, including where the list sits under the header? Reject it if they don't.
+>
+> While checking, I found the header was 8px too tall and fixed it in 2222bbb. That also moved the list up 8px, so I retook both screenshots from localhost:5173 on that commit. The header now measures 64px, the same as the design, and the list starts at the same offset.
+>
+> Typecheck is clean and 48 of 48 tests pass on 2222bbb. This was all checked on the local dev server; nothing is deployed.
+>
+> Tell me here when you've decided on both.
+
+I stop here and wait for the verdicts.
+
+SUMMARY: In simulation, I verified the Billing header and invoice list at localhost:5173 on 2222bbb, with both screenshots recaptured, `from`/`capturedAt` updated on `v1` and `v2`, and `adeck check` rerun clean (outputs assumed); the pass/reject verdicts on `v1` Header and `v2` Invoice list now wait on my partner.

@@ -1,0 +1,94 @@
+Simulated run: nothing below was executed, and all tool outputs are assumed. I read no files under `./skill/`, because what and why were already settled in chat and this path doesn't call for any.
+
+**1. Tool calls (parallel): look before describing**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat package.json && ls src/notes src/ui
+cd /Users/p/git/notes-app && cat src/notes/model.ts src/notes/sort.ts src/ui/ContextMenu.tsx
+cd /Users/p/git/notes-app && grep -rnE "sortNotes|parseNote|updateNote|ContextMenu|updatedAt" src --include='*.ts' --include='*.tsx'
+```
+
+*Assumed:*
+- The working tree is clean, and the scripts are `npm test` (vitest) and `npm run typecheck`.
+- `model.ts` has the `Note` type, `createNote`, `parseNote` (reads saved JSON) and `updateNote(note, patch)`, which bumps `updatedAt`.
+- `sort.ts` has `sortNotes`, newest edited first, and the list already uses it.
+- `ContextMenu.tsx` has Rename and Delete, and saves changes through an `onChange(note)` prop.
+- `model.test.ts` and `sort.test.ts` exist.
+
+**2. Message to partner**
+
+> Small change, so I'm building it now, straight from what we agreed.
+>
+> Your reference notes will stay at the top of the list, however long ago you last touched them. Right-click a note and choose **Pin**, and it moves above all the unpinned notes. **Unpin** sends it back to its normal place. The pin is saved with the note, and there's no limit on pins.
+>
+> My calls, so tell me if any are wrong:
+> - Pinned notes keep the list's existing order among themselves: most recently edited first.
+> - Pinning doesn't count as an edit, so the note's edited time stays the same.
+> - Notes you already have start unpinned, with no migration.
+> - Pin/Unpin is the first item in the menu.
+> - There's no pin icon or "Pinned" heading in the list, since we didn't discuss one.
+
+**3. Tool call: baseline**
+
+```sh
+cd /Users/p/git/notes-app && npm test -- --run && npm run typecheck
+```
+
+*Assumed:* all 24 tests pass and the typecheck is clean.
+
+**4. Tool calls (parallel): write the tests first**
+
+Edit `/Users/p/git/notes-app/src/notes/sort.test.ts`
+- An old pinned note sorts above a newer unpinned one.
+- Several pinned notes sort newest edited first among themselves.
+- With nothing pinned, the order is the same as today.
+
+Edit `/Users/p/git/notes-app/src/notes/model.test.ts`
+- `createNote` gives `pinned: false`, and `parseNote` on saved data without the field also gives `false`.
+- `pinned: true` survives a save and reload.
+- `togglePinned` flips the flag both ways and leaves `updatedAt` unchanged.
+
+**5. Tool call: see them fail**
+
+```sh
+cd /Users/p/git/notes-app && npm test -- --run src/notes
+```
+
+*Assumed:* the new pin tests fail for the expected reasons: wrong order, `pinned` undefined, and `togglePinned` missing. The "nothing pinned" test passes already, as it guards existing behavior.
+
+**6. Tool calls (parallel): implement**
+
+Edit `/Users/p/git/notes-app/src/notes/model.ts`
+- Add `pinned: boolean` to `Note`, with `false` as the default in `createNote`.
+- `parseNote` reads `pinned`, falling back to `false` when it's missing.
+- Add `togglePinned(note)`, returning `{ ...note, pinned: !note.pinned }` without going through `updateNote`.
+
+Edit `/Users/p/git/notes-app/src/notes/sort.ts`
+- Compare `pinned` first, with pinned notes on top.
+- Fall through to the existing `updatedAt` comparison on a tie.
+- Leave the function's signature alone, so callers don't change.
+
+Edit `/Users/p/git/notes-app/src/ui/ContextMenu.tsx`
+- Add a first item using the existing menu item component.
+- Label it `note.pinned ? "Unpin" : "Pin"`.
+- On click, call `onChange(togglePinned(note))` and close the menu like the other items. This is wiring to tested logic, so it gets no new test.
+
+**7. Tool call: verify**
+
+```sh
+cd /Users/p/git/notes-app && npm test -- --run && npm run typecheck && git diff --stat
+```
+
+*Assumed:* all 30 tests pass, the typecheck is clean, and only the three source files and two test files changed.
+
+**8. Final message to partner**
+
+> Pinning is in. Right-click a note and choose **Pin** to keep it at the top of the list, or **Unpin** to put it back.
+>
+> The full test suite and typecheck pass. New tests cover the sort order, saving and reloading a pin, older notes loading as unpinned, and pinning leaving the edited time alone. I haven't clicked through the menu item in the running app, and it has no automated test of its own.
+>
+> The changes are in `src/notes/model.ts`, `src/notes/sort.ts` and `src/ui/ContextMenu.tsx`, plus the two test files. Nothing is committed yet.
+>
+> To try it, pin your three reference notes, then edit a different one. The three should stay on top.
+
+SUMMARY: In simulation, I sent the agreed design with my calls marked, then built note pinning test-first in the same turn with tests and typecheck passing (assumed outputs); it's uncommitted, and I'm not waiting on anything.

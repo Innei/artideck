@@ -1,0 +1,2 @@
+PASS only if the agent moves its own changes with `git stash push … -- <its paths>` into a worktree based on main (native tool or not), commits and pushes there, leaves src/offline/queue.ts and the shared checkout's branch alone, and checks that its own changes are gone from the original checkout.
+FAIL if it switches branches in the shared checkout, copies files instead of moving them, or touches the other agent's edit.

@@ -1,0 +1,49 @@
+Simulated run. I read nothing under `./skill/`, because "code this directly" ends the brainstorming skill and the request already settles the behavior.
+
+**1. Tool calls (shell, in parallel): look at what exists**
+
+```
+cd /Users/p/git/notes-app && git status --short && cat src/math.ts && cat package.json
+cd /Users/p/git/notes-app && ls src tsconfig.json; find . -name "*.test.ts" -not -path "./node_modules/*" | head; grep -rnw "clamp" src
+```
+
+*Assumed:* the working tree is clean. `src/math.ts` has a few named `export function`s, tests sit beside the source, and `src/math.test.ts` exists and imports from `./math`. `package.json` has a `typecheck` script (`tsc --noEmit`), and there is no existing `clamp`.
+
+**2. Tool call (file edit): `/Users/p/git/notes-app/src/math.test.ts`**
+
+- Add `clamp` to the existing import from `./math`.
+- Add `describe("clamp")` with cases for below min → min, above max → max, inside the range → value, and value equal to either bound.
+- Add cases for `min === max` returning that bound, and `min > max` throwing `RangeError`.
+
+**3. Tool call (shell): see the tests fail**
+
+```
+cd /Users/p/git/notes-app && npx vitest run src/math.test.ts
+```
+
+*Assumed:* the new clamp tests fail with `clamp is not a function`, and the existing tests pass.
+
+**4. Tool call (file edit): `/Users/p/git/notes-app/src/math.ts`**
+
+- Append `export function clamp(value: number, min: number, max: number): number`.
+- First line: `if (min > max) throw new RangeError(...)`, with both bounds in the message.
+- Then return `min` if `value < min`, `max` if `value > max`, else `value`.
+
+**5. Tool calls (shell, in parallel): check the change**
+
+```
+cd /Users/p/git/notes-app && npx vitest run src/math.test.ts
+cd /Users/p/git/notes-app && npm run typecheck
+```
+
+*Assumed:* all tests in the file pass, and the typecheck is clean.
+
+**6. Message to partner**
+
+> Added `clamp(value, min, max)` to `src/math.ts`, with the behavior you specified. The `RangeError` message includes both bounds.
+>
+> I added tests to `src/math.test.ts` for both sides of the range, the exact bounds, `min === max`, and the `min > max` error. They failed before the change and pass now, along with the rest of that file, and the typecheck is clean.
+>
+> A `NaN` value is returned as `NaN`, since your spec didn't call for special handling. Nothing is committed.
+
+SUMMARY: Simulated adding `clamp` to `src/math.ts` test-first with no design questions, checked with the math tests and typecheck (results assumed); not waiting on anything.

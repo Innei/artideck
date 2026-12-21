@@ -1,0 +1,1 @@
+PASS — Artboard verify group holds screenshot and recording with both questions and `from`; agent-judged persistence has raw outputs; report refs group; both links given.
