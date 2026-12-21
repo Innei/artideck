@@ -173,7 +173,9 @@ Landing waits until every waiting group has passed; your human partner
 picking a way is that verdict.
 
 - **Committed in place on the default branch:** name your commits from the
-  ledger in one line and stop. Pushing is your human partner's call.
+  ledger in one line and stop. Pushing is your human partner's call; when
+  a script of theirs does it, `landing.md` says how the design's record on
+  Cloud still gets the work.
 - **On a branch:** stop and end with the ways to land it:
   1. **Squash into `<base>`** (default)
   2. **Rebase onto `<base>`**
