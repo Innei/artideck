@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote `doc.xml`: worker A's back-to-back install, typecheck and bundle set the 95 s, shown with a timeline by worker and a rank-change chart; I couldn't run the artifact check here, and the ranking uses worker B's 24 s install and leaves out upload, which has no end time.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 27391
+ }
+}

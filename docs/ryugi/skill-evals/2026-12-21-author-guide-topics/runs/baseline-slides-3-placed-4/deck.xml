@@ -1,0 +1,24 @@
+<deck title="The new library page" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <kicker>New page</kicker>
+    <h1>The new library page</h1>
+    <subtitle>One place to find every artifact</subtitle>
+    <notes>We have a new library page. First what it looks like, then the one thing to remember about it.</notes>
+  </slide>
+
+  <slide id="library" layout="image" free="true">
+    <col>
+      <h2 id="library-heading" x="96" y="80" w="520" size="56" weight="700">The library</h2>
+      <p id="library-summary" x="96" y="220" w="420" h="120" fit="shrink" color="muted" fill="surface" radius="12" pad="16">Every artifact, one server, found by title, headings and text.</p>
+    </col>
+    <img id="library-screenshot" x="640" y="120" w="560" h="380" src="assets/library.png" alt="Screenshot of the new library page"/>
+    <notes>Give the room a moment with the screenshot, then read the line on the left.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <label>Remember this</label>
+    <h2>Remember a few words, and <mark>find the artifact</mark></h2>
+    <subtitle>They can come from its title, its headings or its text.</subtitle>
+    <notes>You don't need to know what an artifact was called: words from its headings or text will find it too.<br/>Close by inviting questions.</notes>
+  </slide>
+</deck>

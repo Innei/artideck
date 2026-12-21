@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the bundle document in `doc.xml`, with a before/after chart, a savings table (945 KB, or 25%, saved in total), the cause and fix, and the next step; it hasn't been run through Artideck's check.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 17320
+ }
+}

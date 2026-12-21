@@ -1,0 +1,21 @@
+<deck title="The new library page" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <kicker>Artideck · New page</kicker>
+    <h1>The new library page</h1>
+    <subtitle>One place to find every artifact</subtitle>
+    <notes>We have a new library page. I'll show the page itself, then the one thing to remember about it.</notes>
+  </slide>
+
+  <slide id="library" free="true">
+    <h2 id="library-title" x="96" y="80" w="520" size="56" weight="700">The library</h2>
+    <p id="library-text" x="96" y="220" w="420" h="120" fit="shrink" size="32" color="muted" fill="surface" radius="12" pad="16">Every artifact, one server, found by title, headings and text.</p>
+    <img id="library-shot" x="640" y="120" w="560" h="380" src="assets/library.png" alt="Screenshot of the new library page"/>
+    <notes>This is the page. Everything on the server is listed here.<br/>Search covers titles, headings and the text inside each artifact.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <h2>Remember a phrase? <mark>That's enough to find it.</mark></h2>
+    <subtitle>You don't need the exact title: headings and text are searched too.</subtitle>
+    <notes>Close on the habit to build: start in the library and type whatever you remember.</notes>
+  </slide>
+</deck>

@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the CI build document in `doc.xml`, with a timeline by worker and a rank-change chart; it hasn't been run through Artideck's check, and it assumes last month's 41 s install was for one worker (compared with worker B's 24 s now).",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 26164
+ }
+}

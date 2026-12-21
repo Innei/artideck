@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the mail settings prototype in `index.html` with everything you listed, plus a small live inbox preview; it hasn't been run in a browser. Export downloads the settings as JSON, Delete account only opens a mock confirmation, and since changes already apply at once, I worded Save as keeping them for next time.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 39867
+ }
+}

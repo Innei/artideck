@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The six-slide deck is written in `deck.xml`, with speaker notes timed to ten minutes; I couldn't run `check` here, so the layout is untested, and the `backoff` function is my own version of the policy, so swap in your real code if it differs.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 32121
+ }
+}

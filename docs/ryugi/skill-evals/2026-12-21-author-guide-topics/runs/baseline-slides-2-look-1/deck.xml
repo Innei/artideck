@@ -1,0 +1,52 @@
+<deck title="Harbor launch" lang="en" canvases="wide tall" cover="cover">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" info="#5eead4" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <kicker>Launch</kicker>
+    <h1>Harbor</h1>
+    <subtitle>The tide table, as an app</subtitle>
+    <notes>Say the name, then what it is: a tide-table app.<br/>Pause before moving on.</notes>
+  </slide>
+
+  <slide id="why" layout="statement">
+    <h2>The tide won’t wait. <mark>Know it before you go.</mark></h2>
+    <notes>Ask who in the room has been caught out by a tide.<br/>Harbor is for the moment before you set off.</notes>
+  </slide>
+
+  <slide id="the-day" layout="two-cols">
+    <h2>The questions a tide table answers</h2>
+    <col>
+      <ul steps="true">
+        <li><b>When</b> is high water?</li>
+        <li><b>When</b> is low water?</li>
+        <li><b>How high</b> will it get?</li>
+        <li><b>Which way</b> is it moving now?</li>
+      </ul>
+    </col>
+    <col>
+      <html src="parts/tide-curve.html"/>
+    </col>
+    <notes>Bring the questions in one at a time and point to each on the curve.<br/>The curve is an illustration, not a real port or a screenshot of the app.</notes>
+  </slide>
+
+  <slide id="pricing" layout="two-cols">
+    <h2>Free, or $4 a month offline</h2>
+    <col>
+      <h3>Harbor</h3>
+      <p size="80" weight="600" leading="1.1">Free</p>
+      <p>The tide-table app.</p>
+    </col>
+    <col>
+      <h3>With offline tides</h3>
+      <p size="80" weight="600" leading="1.1" color="info">$4</p>
+      <p>A month, for tides without a signal.</p>
+      <p id="pricing-footnote" size="18" color="muted" tall-hidden="true">The $4 plan is billed monthly. Offline tides are not part of the free plan.</p>
+    </col>
+    <notes>Two prices, one reason to pay: offline tides.</notes>
+  </slide>
+
+  <slide id="end" layout="end">
+    <h1>Catch the tide with Harbor</h1>
+    <notes>Tell people where to get the app, then take questions.</notes>
+  </slide>
+</deck>

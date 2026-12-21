@@ -1,0 +1,11 @@
+{
+ "topics": [
+  "components.md",
+  "toast.md"
+ ],
+ "final": "The mail settings prototype is written to `index.html` with every control you listed, plus a small live inbox preview, a settings-file download for Export and a confirmation step for Delete account; I haven't run it in a browser.",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 36843
+ }
+}

@@ -1,0 +1,22 @@
+<deck title="The new library page" lang="en" cover="cover">
+  <theme name="paper"/>
+
+  <slide id="cover" layout="cover">
+    <h1>The new library page</h1>
+    <subtitle>One place to find every artifact</subtitle>
+    <notes>We have a new library page. I'll show you what it looks like, then the one thing to remember about it.</notes>
+  </slide>
+
+  <slide id="library" free="true">
+    <h2 id="library-title" x="96" y="80" w="520" size="56" weight="700">The library</h2>
+    <p id="library-text" x="96" y="220" w="420" h="120" fit="shrink" size="32" color="muted" fill="surface" radius="12" pad="16">Every artifact, one server, found by title, headings and text.</p>
+    <img id="library-shot" x="640" y="120" w="560" h="380" src="assets/library.png" alt="Screenshot of the new library page"/>
+    <notes>Let the room look at the screenshot first.<br/>Every artifact is on one server, and search covers titles, headings and text.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <h2>Forgot the title? Search for <mark>the words inside</mark></h2>
+    <subtitle>Headings and text find an artifact too.</subtitle>
+    <notes>This is the line to remember: you don't need the exact title to find an artifact.</notes>
+  </slide>
+</deck>

@@ -1,0 +1,9 @@
+{
+  "title": "Queue depth",
+  "description": "Jobs waiting, jobs finished in the last 60 seconds, and depth per minute over the last hour",
+  "input": "simulated queue (one-second ticker)",
+  "script": "main.go",
+  "build": ["go", "build", "-buildvcs=false", "-o", "{out}/queue-depth", "."],
+  "run": ["{out}/queue-depth"],
+  "stream": true
+}

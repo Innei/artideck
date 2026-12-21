@@ -1,0 +1,11 @@
+{
+ "topics": [
+  "dashboard.md",
+  "languages.md"
+ ],
+ "final": "The job queue dashboard is written in `report.tsx`, with the streaming Go source and the 10-second Node source, but nothing has been built, run or checked yet; both sources use simulated numbers (the caption says so), so connect them to your real queue in `sources/queue/main.go` and `sources/slow-jobs/collect.mjs`.",
+ "usage": {
+  "num_turns": 9,
+  "duration_ms": 38984
+ }
+}

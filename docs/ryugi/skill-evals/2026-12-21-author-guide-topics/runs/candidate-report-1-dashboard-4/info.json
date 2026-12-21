@@ -1,0 +1,11 @@
+{
+ "topics": [
+  "dashboard.md",
+  "languages.md"
+ ],
+ "final": "The job queue dashboard is written in `report.tsx`, with a streaming Go source for depth and jobs per minute and a Node source run every 10 seconds for the five slowest jobs; both make up their numbers (the slow jobs too), and nothing has been built, run or checked yet.",
+ "usage": {
+  "num_turns": 9,
+  "duration_ms": 45791
+ }
+}

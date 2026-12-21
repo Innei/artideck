@@ -1,0 +1,58 @@
+<deck title="Harbor launch" lang="en" cover="cover" canvases="wide tall">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <h1>Harbor</h1>
+    <subtitle>The tide table, in your pocket</subtitle>
+    <notes>Introduce Harbor in one sentence: it is an app for reading tide tables.</notes>
+  </slide>
+
+  <slide id="why" layout="statement">
+    <h2>The tide <mark>won’t wait</mark> while you look it up</h2>
+    <subtitle>Harbor puts the next high and low water in front of you.</subtitle>
+    <notes>Ask who here has misjudged a tide. Pause, then move on.</notes>
+  </slide>
+
+  <slide id="reading-the-day" layout="two-cols">
+    <h2>Read the day at a glance</h2>
+    <col>
+      <ul steps="true">
+        <li>When the water turns</li>
+        <li>How high or low it gets</li>
+        <li>How long you have until then</li>
+      </ul>
+    </col>
+    <col>
+      <table>
+        <tr><th>Tide</th><th>Time</th><th>Height</th></tr>
+        <tr><td>Low</td><td>05:12</td><td>0.6 m</td></tr>
+        <tr><td><b>High</b></td><td><b>11:24</b></td><td><b>4.1 m</b></td></tr>
+        <tr><td>Low</td><td>17:38</td><td>0.8 m</td></tr>
+        <tr><td><b>High</b></td><td><b>23:49</b></td><td><b>3.9 m</b></td></tr>
+      </table>
+      <p size="18" color="muted">Sample day, for illustration</p>
+    </col>
+    <notes>Each list item appears on a click. Point at the matching column in the table as you go.<br/>The figures are a made-up sample, not a real port.</notes>
+  </slide>
+
+  <slide id="pricing" layout="two-cols">
+    <h2>Pay only to take tides offline</h2>
+    <col>
+      <h3>Harbor</h3>
+      <p size="72" weight="600" leading="1.1">Free</p>
+      <p>Tide tables while you are connected.</p>
+    </col>
+    <col>
+      <h3>Harbor with offline tides</h3>
+      <p size="72" weight="600" leading="1.1">$4 a month</p>
+      <p>Tide tables when the signal is gone.</p>
+      <p id="pricing-footnote" size="18" color="muted" tall-hidden="true">The $4 price is per month and covers offline tides.</p>
+    </col>
+    <notes>Free first, then the one reason to pay: offline tides, $4 a month.</notes>
+  </slide>
+
+  <slide id="end" layout="end">
+    <h1>Catch the next tide with Harbor</h1>
+    <notes>Say where to get the app, then take questions.</notes>
+  </slide>
+</deck>

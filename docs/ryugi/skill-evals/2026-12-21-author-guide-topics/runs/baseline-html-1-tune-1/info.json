@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the card shadow tuner to `index.html` with all the controls you listed, a live card, the resulting CSS with an added copy button, and a reset button; it hasn't been run in a browser yet.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 34799
+ }
+}

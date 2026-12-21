@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The job queue dashboard is written, with depth, jobs per minute, a 30-minute depth line and the five slowest jobs, but I haven't built, run or checked it; both the Go stream and the 10-second Node script make up their numbers, so it's captioned \"Sample data\" until you connect them to your real queue.",
+ "usage": {
+  "num_turns": 7,
+  "duration_ms": 38113
+ }
+}

@@ -1,0 +1,58 @@
+<doc>
+  <h1>Why the CI build takes 95 seconds</h1>
+  <p>The 95 seconds are worker A's three steps run back to back: install (22 s), typecheck (29 s), then bundle (44 s). Worker B finishes its unit tests at 78 s, so speeding up lint or tests would not bring the 95 s down.</p>
+  <alert type="warning">
+    <p><b>95 s is the last recorded finish, not a confirmed end of the build.</b> Upload started on worker B at 78 s and never finished in the traced run, so its duration is unknown.</p>
+  </alert>
+  <h2>What runs when</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "waterfall",
+  "title": "Bundle starts at 51 s and finishes last",
+  "subtitle": "Seconds from build start, one lane per worker",
+  "x": "step",
+  "rowKey": "id",
+  "lane": "worker",
+  "group": "step",
+  "series": [{"key": "start", "label": "Start"}, {"key": "end", "label": "End"}],
+  "format": {"unit": "s"},
+  "refs": [{"y": 95, "label": "Bundle ends, 95 s"}],
+  "note": "Upload has no recorded end.",
+  "data": [
+    {"id": "a-install", "step": "install", "worker": "Worker A", "start": 0, "end": 22},
+    {"id": "b-install", "step": "install", "worker": "Worker B", "start": 0, "end": 24},
+    {"id": "a-typecheck", "step": "typecheck", "worker": "Worker A", "start": 22, "end": 51},
+    {"id": "b-lint", "step": "lint", "worker": "Worker B", "start": 24, "end": 33},
+    {"id": "b-unit-tests", "step": "unit tests", "worker": "Worker B", "start": 33, "end": 78},
+    {"id": "a-bundle", "step": "bundle", "worker": "Worker A", "start": 51, "end": 95},
+    {"id": "b-upload", "step": "upload", "worker": "Worker B", "start": 78, "end": null}
+  ]
+}]]></chart>
+  <p>Neither worker has an idle gap between steps. Both spend their first 22–24 s on install, and bundle then waits another 29 s for typecheck to finish on the same worker.</p>
+  <h2>What changed since last month</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "slope",
+  "title": "Unit tests are now the longest step; install fell from first to fourth",
+  "subtitle": "Step duration in seconds, ranked longest first",
+  "x": "step",
+  "series": [{"key": "before", "label": "Last month"}, {"key": "now", "label": "Traced run"}],
+  "format": {"unit": "s"},
+  "note": "Install in the traced run is worker B's 24 s, the slower of the two; worker A took 22 s. Upload is left out: it has no duration.",
+  "data": [
+    {"step": "install", "before": 41, "now": 24},
+    {"step": "bundle", "before": 40, "now": 44},
+    {"step": "unit tests", "before": 30, "now": 45},
+    {"step": "typecheck", "before": 18, "now": 29},
+    {"step": "lint", "before": 9, "now": 9}
+  ]
+}]]></chart>
+  <p>Install got 17 s faster, but typecheck grew by 11 s and bundle by 4 s, both on the worker that sets the build time. Unit tests grew the most, by 15 s, and moved from third to first. Bundle stayed second and lint fifth.</p>
+  <p>The install comparison assumes last month's 41 s is for one worker. If it adds both workers together, the matching figure now is 46 s: install would have grown and would still rank first. Which is it? <ask id="install-baseline" recommend="one-worker"><option value="one-worker">One worker's install</option><option value="both-workers">Both workers added together</option></ask></p>
+  <h2>What to do next</h2>
+  <ol>
+    <li><b>Find out why upload never finished.</b> Until it has an end time, the real build length is unknown.</li>
+    <li><b>Stop bundle waiting for typecheck</b>, if bundle does not need its result. With typecheck on a third worker, bundle would end at about 66 s, and unit tests would become the last to finish at 78 s. That saves about 17 s before upload, assuming step times stay the same.</li>
+    <li><b>Then shorten unit tests.</b> They only limit the build once worker A finishes before 78 s.</li>
+  </ol>
+</doc>

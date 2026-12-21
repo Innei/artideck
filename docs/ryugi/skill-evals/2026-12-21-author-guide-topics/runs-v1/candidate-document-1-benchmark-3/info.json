@@ -1,0 +1,10 @@
+{
+ "topics": [
+  "charts.md"
+ ],
+ "final": "I wrote the document in `doc.xml`, with a before/after chart, a table with the savings I calculated (945 KB, or 25%, overall), the cause and fix, and the next step; it hasn't been checked or rendered.",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 16671
+ }
+}

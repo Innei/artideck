@@ -1,0 +1,10 @@
+{
+  "title": "Queue depth and throughput",
+  "description": "Jobs waiting, jobs finished in the last 60 seconds, and depth per minute for the last hour",
+  "input": "simulated queue (1 s ticker)",
+  "script": "main.go",
+  "build": ["go", "build", "-buildvcs=false", "-o", "{out}/queue", "."],
+  "run": ["{out}/queue"],
+  "stream": true,
+  "memoryMb": 128
+}

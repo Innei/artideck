@@ -1,0 +1,10 @@
+{
+ "topics": [
+  "charts.md"
+ ],
+ "final": "I wrote the CI build document in `doc.xml`, with a worker timeline and a rank-change chart; it explains that worker A's install, typecheck and bundle fill the 95 s and flags that upload never finished, but it hasn't been checked or rendered.",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 27738
+ }
+}

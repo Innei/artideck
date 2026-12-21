@@ -1,0 +1,11 @@
+{
+ "topics": [
+  "components.md",
+  "toast.md"
+ ],
+ "final": "The mail settings prototype is written to `index.html` but not yet run in a browser; I also added a small live inbox preview, a JSON download for Export, and a confirmation for Delete account (nothing is really saved or deleted).",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 35878
+ }
+}

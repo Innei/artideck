@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The five-slide Harbor deck is in `deck.xml` with your theme, prices and tall cards (pricing footnote left off), but I couldn't run `check` or preview it here, so look at how the teal reads on the dark background, and confirm the copy I wrote, especially the footnote's claim that offline tides are the only paid feature.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 20402
+ }
+}

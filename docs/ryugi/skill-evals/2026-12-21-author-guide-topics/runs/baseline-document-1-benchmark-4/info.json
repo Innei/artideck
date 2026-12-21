@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the bundle-size document in `doc.xml`, with a before/after chart, the cause and the next step; it hasn't been checked or rendered, since neither is possible here.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 12000
+ }
+}

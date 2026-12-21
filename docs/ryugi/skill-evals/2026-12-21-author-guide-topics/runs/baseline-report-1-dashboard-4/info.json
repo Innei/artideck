@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The job queue dashboard is written, with a streaming Go source for depth, jobs per minute and history, and a Node source for the five slowest jobs every 10 seconds; both sources use made-up numbers (labelled as simulated), and nothing has been built, run or checked yet.",
+ "usage": {
+  "num_turns": 7,
+  "duration_ms": 41746
+ }
+}

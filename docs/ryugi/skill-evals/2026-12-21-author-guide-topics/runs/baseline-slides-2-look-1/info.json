@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The five-slide Harbor deck is written in `deck.xml` (tide illustration in `parts/tide-curve.html`), with your dark teal look, push and rise motion, no glow, and tall cards that drop the pricing footnote; I couldn't run `check` here, so look over both canvases for overflow, and confirm the footnote's wording, which is mine.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 24233
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "topics": [
+  "charts.md"
+ ],
+ "final": "I wrote the bundle document in `doc.xml`, with a before/after chart, a table of exact savings (945 KB, or 25%, overall), the icon cause and fix, and the editor split as the next step; I haven't run the Artideck check on it.",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 17412
+ }
+}

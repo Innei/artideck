@@ -1,0 +1,34 @@
+<doc>
+  <h1>Rendering icons on demand cut our bundles by 25%</h1>
+  <p>The four bundles together went from 3,850 KB to 2,905 KB, a saving of 945 KB. The viewer and the runtime account for 890 KB of that. The viewer is still the largest bundle, so it is where we work next.</p>
+  <h2>Sizes before and after</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "horizontal": true,
+  "title": "Bundle size by package",
+  "x": "bundle",
+  "series": [
+    { "key": "before", "label": "Before" },
+    { "key": "after", "label": "After" }
+  ],
+  "format": { "unit": "KB" },
+  "data": [
+    { "bundle": "viewer", "before": 1840, "after": 1210 },
+    { "bundle": "cli", "before": 960, "after": 910 },
+    { "bundle": "runtime", "before": 640, "after": 380 },
+    { "bundle": "extension", "before": 410, "after": 405 }
+  ]
+}]]></chart>
+  <table>
+    <tr><th>Bundle</th><th>Before (KB)</th><th>After (KB)</th><th>Saved (KB)</th><th>Change</th></tr>
+    <tr><td>viewer</td><td>1,840</td><td>1,210</td><td>630</td><td>−34%</td></tr>
+    <tr><td>cli</td><td>960</td><td>910</td><td>50</td><td>−5%</td></tr>
+    <tr><td>runtime</td><td>640</td><td>380</td><td>260</td><td>−41%</td></tr>
+    <tr><td>extension</td><td>410</td><td>405</td><td>5</td><td>−1%</td></tr>
+  </table>
+  <h2>Cause and fix</h2>
+  <p>Icons were bundled whole, so the bundles carried the full icon set. Icons are now rendered on demand instead.</p>
+  <h2>Next step</h2>
+  <p>Split the editor out of the viewer. At 1,210 KB, the viewer is 42% of the remaining total.</p>
+</doc>

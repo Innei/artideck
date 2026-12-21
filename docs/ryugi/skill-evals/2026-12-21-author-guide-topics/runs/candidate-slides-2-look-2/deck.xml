@@ -1,0 +1,47 @@
+<deck title="Harbor" lang="en" cover="cover" canvases="wide tall">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <kicker color="muted">Launch</kicker>
+    <h1>Harbor</h1>
+    <subtitle>Tide tables in your pocket</subtitle>
+    <notes>Welcome everyone. Harbor is a tide-table app, and it launches today.</notes>
+  </slide>
+
+  <slide id="no-signal" layout="statement">
+    <h2>The tide doesn’t wait for <mark type="underline">a signal</mark></h2>
+    <subtitle>Coverage can stop at the shore. The water keeps moving.</subtitle>
+    <notes>Ask who has stood on a beach or a slipway trying to load a page.<br/>This is why offline tides matter. The price comes in two slides.</notes>
+  </slide>
+
+  <slide id="tide-table">
+    <h2>Three answers before you set out</h2>
+    <ul steps="true" size="36">
+      <li><b>When is high water?</b> Time your launch.</li>
+      <li><b>When is low water?</b> Know when the beach is widest.</li>
+      <li><b>How high, how low?</b> Check the depth you will have.</li>
+    </ul>
+    <notes>One click per question. Give a short example for each.</notes>
+  </slide>
+
+  <slide id="pricing" layout="two-cols">
+    <h2>Start free. Add offline for $4.</h2>
+    <col>
+      <h3>Harbor</h3>
+      <p size="88" weight="600" leading="1.1">Free</p>
+      <p>Tide tables while you’re connected.</p>
+    </col>
+    <col>
+      <h3>Harbor with offline tides</h3>
+      <p size="88" weight="600" leading="1.1">$4</p>
+      <p>A month, for tides without a signal.</p>
+      <p id="pricing-footnote" size="18" color="muted" tall-hidden="true">Offline tides are tide tables kept on your phone, so they open with no connection.</p>
+    </col>
+    <notes>Two prices: free, and $4 a month for offline tides.</notes>
+  </slide>
+
+  <slide id="end" layout="end">
+    <h1>Know the water before you go</h1>
+    <notes>Thank everyone, then take questions.</notes>
+  </slide>
+</deck>

@@ -1,0 +1,58 @@
+<deck title="Harbor launch" lang="en" canvases="wide tall" cover="cover">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <h1>Harbor</h1>
+    <subtitle>The tide table that fits in your pocket</subtitle>
+    <notes>Welcome everyone. Harbor is a tide-table app, and it launches today.<br/>One line to land: open it, see the tide, get on with your day.</notes>
+  </slide>
+
+  <slide id="why" layout="statement">
+    <h2>The tide won’t wait for <mark type="underline" step="true">a signal</mark></h2>
+    <subtitle>The places you most need a tide table are often the places your phone goes quiet.</subtitle>
+    <notes>Ask who has stood on a beach or a slipway with no bars.<br/>Advance once to underline "a signal". This sets up offline tides on the pricing slide.</notes>
+  </slide>
+
+  <slide id="the-app" layout="two-cols">
+    <h2>The whole day at a glance</h2>
+    <col>
+      <ul steps="true">
+        <li>High and low water, in order</li>
+        <li>A time and a height for each</li>
+        <li>Offline tides when you lose signal</li>
+      </ul>
+    </col>
+    <col>
+      <h3>Sample day</h3>
+      <table>
+        <tr><th>Tide</th><th>Time</th><th>Height</th></tr>
+        <tr><td>High</td><td>04:12</td><td>3.1 m</td></tr>
+        <tr><td>Low</td><td>10:26</td><td>0.7 m</td></tr>
+        <tr><td>High</td><td>16:38</td><td>3.3 m</td></tr>
+        <tr><td>Low</td><td>22:51</td><td>0.6 m</td></tr>
+      </table>
+    </col>
+    <notes>The table is an illustration, not a real port or date.<br/>Three steps: the order, the numbers, then offline.</notes>
+  </slide>
+
+  <slide id="pricing" layout="two-cols">
+    <h2>Start free. Go offline for $4.</h2>
+    <col>
+      <h3>Harbor</h3>
+      <p size="80" weight="600" leading="1.1">Free</p>
+      <p>Tide tables whenever you’re connected.</p>
+    </col>
+    <col>
+      <h3>With offline tides</h3>
+      <p size="80" weight="600" leading="1.1">$4</p>
+      <p>A month, for tide tables with or without a signal.</p>
+      <p id="pricing-footnote" size="18" color="muted" tall-hidden="true">Offline tides are the only paid feature. Everything else in Harbor is free.</p>
+    </col>
+    <notes>Two prices: free, and $4 a month for offline tides.<br/>The footnote shows on the wide slides only; the tall cards leave it out.</notes>
+  </slide>
+
+  <slide id="close" layout="end">
+    <h1>Know the tide before you go</h1>
+    <notes>Thank everyone, then take questions.</notes>
+  </slide>
+</deck>

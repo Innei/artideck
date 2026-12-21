@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the three-slide deck in `deck.xml`, with the second slide placed exactly to your measurements; I haven't run `check` or seen it rendered, because neither is available here.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 8642
+ }
+}

@@ -1,0 +1,48 @@
+<deck title="Harbor" lang="en" cover="cover" canvases="wide tall">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <kicker>Launch</kicker>
+    <h1>Harbor</h1>
+    <subtitle>The tide table, in your pocket</subtitle>
+    <notes>Say the name, then what it is: Harbor is a tide-table app.<br/>Move on quickly; the next slide is the reason it exists.</notes>
+  </slide>
+
+  <slide id="why" layout="statement">
+    <h2>The tide won’t wait. <mark type="underline" step="true">Know when it turns.</mark></h2>
+    <subtitle>One question, answered before you leave the shore.</subtitle>
+    <notes>Ask who has ever been caught out by the tide. Pause.<br/>Next step draws the underline.</notes>
+  </slide>
+
+  <slide id="what-you-get">
+    <label>The app</label>
+    <h2>A tide table you can read at a glance</h2>
+    <ul steps="true">
+      <li><b>When</b>: the times of high and low water</li>
+      <li><b>How much</b>: the height of each tide</li>
+      <li><b>Anywhere</b>: offline tides, for when the signal goes</li>
+    </ul>
+    <notes>Three steps, one line each.<br/>The last one, offline tides, leads into the price.</notes>
+  </slide>
+
+  <slide id="pricing" layout="two-cols">
+    <h2>Start free. Pay to go offline.</h2>
+    <col>
+      <h3>Harbor</h3>
+      <p size="80" weight="600" leading="1.1">Free</p>
+      <p>Tide tables while you’re connected.</p>
+    </col>
+    <col>
+      <h3>Harbor with offline tides</h3>
+      <p size="80" weight="600" leading="1.1">$4</p>
+      <p>A month. Your tides, with no signal needed.</p>
+      <p id="pricing-footnote" size="18" color="muted" tall-hidden="true">Offline tides are the only paid feature. Everything else stays in the free app.</p>
+    </col>
+    <notes>Two prices: free, and $4 a month for offline tides.<br/>The footnote is left off the tall cards.</notes>
+  </slide>
+
+  <slide id="end" layout="end">
+    <h1>Catch the next tide with Harbor</h1>
+    <notes>Leave this up for questions.</notes>
+  </slide>
+</deck>

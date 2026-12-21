@@ -1,0 +1,10 @@
+{
+ "topics": [
+  "charts.md"
+ ],
+ "final": "I wrote `doc.xml`: a short document with a before/after chart of the four bundles (3,850 KB to 2,905 KB in total, down 25%), the icon cause, and splitting the editor out of the viewer as the next step; it has not been run through the check command.",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 13367
+ }
+}

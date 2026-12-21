@@ -1,0 +1,76 @@
+<deck title="Why webhook deliveries now retry" lang="en" cover="cover">
+  <theme name="paper"/>
+
+  <slide id="cover" layout="cover">
+    <kicker>Webhooks · Team talk</kicker>
+    <h1>Why webhook deliveries now retry</h1>
+    <subtitle>Three retries with exponential backoff, instead of failing at once</subtitle>
+    <notes>About 1 minute.<br/>Until this change, one failed request meant a failed delivery.<br/>I'll cover what that cost us, what we do now, the code, and the numbers since.</notes>
+  </slide>
+
+  <slide id="problem" layout="fact">
+    <big value="412" unit="failed deliveries last month"/>
+    <fact value="18,300" label="deliveries in total"/>
+    <fact value="2.25%" label="failure rate"/>
+    <fact value="0" label="retries before giving up"/>
+    <notes>About 2 minutes.<br/>412 of 18,300 is roughly one delivery in 44.<br/>Each of these had exactly one attempt. We never found out whether a second one would have worked.</notes>
+  </slide>
+
+  <slide id="policy" layout="two-cols">
+    <h2>A failed request now gets three more chances</h2>
+    <col>
+      <ul steps="true">
+        <li><b>Retry</b>, because a brief fault can clear by itself</li>
+        <li><b>Double the wait</b>, so a struggling receiver gets more room each time</li>
+        <li><b>Stop after three</b>, so a dead endpoint fails after 3.5 s of waiting</li>
+      </ul>
+    </col>
+    <col>
+      <table>
+        <tr><th>Retry</th><th>Wait before it</th><th>Total wait</th></tr>
+        <tr><td>1</td><td>500 ms</td><td>0.5 s</td></tr>
+        <tr><td>2</td><td>1 s</td><td>1.5 s</td></tr>
+        <tr><td>3</td><td>2 s</td><td>3.5 s</td></tr>
+      </table>
+    </col>
+    <notes>About 2 minutes.<br/>Three retries come after the first attempt, so a delivery makes at most four requests.<br/>The 3.5 s is waiting time only; the time the requests take comes on top.<br/>Likely question: duplicates. If a receiver did the work but its response was lost, a retry sends the same event again, so receivers should handle repeats.</notes>
+  </slide>
+
+  <slide id="backoff" layout="code">
+    <h2>The wait doubles from 500 ms</h2>
+    <codeblock lang="ts" lines="all|1-2|5|6|9-11"><![CDATA[
+      const BASE_MS = 500;
+      const MAX_RETRIES = 3;
+
+      function backoff(retry: number): number | null {
+        if (retry > MAX_RETRIES) return null; // give up
+        return BASE_MS * 2 ** (retry - 1);
+      }
+
+      backoff(1); // 500
+      backoff(2); // 1000
+      backoff(3); // 2000
+    ]]></codeblock>
+    <notes>About 2 minutes. The highlight moves with each step.<br/>1. The two numbers that make up the policy.<br/>2. Past the third retry there is no delay to return: the delivery is marked failed.<br/>3. Retries count from 1, so the first wait is the base itself.<br/>4. The three waits it produces.</notes>
+  </slide>
+
+  <slide id="result">
+    <label>Result</label>
+    <h2>Failures fell from 412 to <mark type="circle" step="true">9</mark></h2>
+    <table>
+      <tr><th></th><th>Failing at once</th><th>Three retries</th></tr>
+      <tr><td>Deliveries</td><td>18,300</td><td>17,900</td></tr>
+      <tr><td>Failed</td><td>412</td><td><b>9</b></td></tr>
+      <tr><td>Failure rate</td><td>2.25%</td><td><b>0.05%</b></td></tr>
+    </table>
+    <p color="muted">Similar volume, about 45 times fewer failures per delivery.</p>
+    <notes>About 2 minutes.<br/>Volume is close enough to compare, and the rate accounts for the difference.<br/>This compares two periods and is not a controlled test, but the size of the drop suggests most of the old failures were short-lived.<br/>The 9 that remain failed all their attempts, so they are worth looking at one by one.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <label>To remember</label>
+    <h2>Most failed deliveries only needed <mark>another try</mark></h2>
+    <subtitle>Three retries, at most 3.5 seconds of waiting, 0.05% failures</subtitle>
+    <notes>About 1 minute, then questions.<br/>A failed delivery now means something: the receiver was still failing after four attempts.</notes>
+  </slide>
+</deck>

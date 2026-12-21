@@ -1,0 +1,11 @@
+{
+ "topics": [
+  "components.md",
+  "toast.md"
+ ],
+ "final": "The settings page is written in `index.html` with everything you listed, plus a small live inbox preview; Export downloads the settings as JSON, Save and Delete account are only simulated, and I haven't run it in a browser.",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 38129
+ }
+}

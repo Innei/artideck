@@ -1,0 +1,12 @@
+{
+ "topics": [
+  "canvases.md",
+  "placing.md",
+  "theme.md"
+ ],
+ "final": "I wrote the five-slide Harbor deck in `deck.xml` with your theme, motion and 3:4 card settings, and the pricing footnote is left off the tall cards; I haven't run `check` or seen it rendered, and the copy beyond your prices is mine, so give it a read.",
+ "usage": {
+  "num_turns": 5,
+  "duration_ms": 21361
+ }
+}

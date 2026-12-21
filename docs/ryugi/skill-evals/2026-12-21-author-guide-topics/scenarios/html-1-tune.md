@@ -1,0 +1,1 @@
+Make a page to tune a card shadow: blur (0-60), offset (0-30), opacity (0-60 %), a choice between soft, crisp and none, a switch for a hairline border, and a list to pick the card radius from 8, 12, 16 and 24. Show the card live and the resulting CSS, and a button that resets everything.

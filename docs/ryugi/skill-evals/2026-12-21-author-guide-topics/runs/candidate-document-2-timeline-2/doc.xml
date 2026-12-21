@@ -1,0 +1,62 @@
+<doc>
+  <h1>Why the CI build takes 95 seconds</h1>
+  <p>The 95 seconds are worker A's three steps run back to back: install (22 s), typecheck (29 s) and bundle (44 s). Worker A is never idle, so the total only drops if one of those steps gets shorter or moves off that worker.</p>
+  <p>One caveat: the upload step on worker B never finished in the traced run. 95 s is when the last <i>completed</i> step ended, and the full build may take longer.</p>
+  <h2>What runs when</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "waterfall",
+  "title": "Worker A's chain sets the 95 s finish",
+  "subtitle": "Seconds since the build started, one row per worker",
+  "x": "step",
+  "rowKey": "id",
+  "lane": "worker",
+  "group": "path",
+  "rest": "Other steps",
+  "series": [
+    { "key": "start", "label": "Start" },
+    { "key": "end", "label": "End" }
+  ],
+  "format": { "unit": "s" },
+  "refs": [{ "y": 95, "label": "Bundle ends, 95 s" }],
+  "note": "Upload started at 78 s and has no recorded end.",
+  "data": [
+    { "id": "a-install", "step": "install", "worker": "Worker A", "path": "Sets the 95 s", "start": 0, "end": 22 },
+    { "id": "b-install", "step": "install", "worker": "Worker B", "path": "Other steps", "start": 0, "end": 24 },
+    { "id": "a-typecheck", "step": "typecheck", "worker": "Worker A", "path": "Sets the 95 s", "start": 22, "end": 51 },
+    { "id": "b-lint", "step": "lint", "worker": "Worker B", "path": "Other steps", "start": 24, "end": 33 },
+    { "id": "b-unit-tests", "step": "unit tests", "worker": "Worker B", "path": "Other steps", "start": 33, "end": 78 },
+    { "id": "a-bundle", "step": "bundle", "worker": "Worker A", "path": "Sets the 95 s", "start": 51, "end": 95 },
+    { "id": "b-upload", "step": "upload", "worker": "Worker B", "path": "Other steps", "start": 78, "end": null }
+  ]
+}]]></chart>
+  <p>Worker B finishes its unit tests at 78 s, 17 s before the bundle is done. Speeding up lint or unit tests would therefore not bring the 95 s down. Both workers also run their own install, so that work is done twice.</p>
+  <h2>What changed since last month</h2>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "slope",
+  "title": "Install fell from slowest step to fourth",
+  "subtitle": "Step duration in seconds, with the change in rank",
+  "x": "step",
+  "series": [
+    { "key": "before", "label": "Last month" },
+    { "key": "now", "label": "Traced run" }
+  ],
+  "format": { "unit": "s" },
+  "note": "Install in the traced run is worker B's 24 s, the slower of the two; worker A took 22 s. Upload is left out: it has no end time and no figure for last month.",
+  "data": [
+    { "step": "install", "before": 41, "now": 24 },
+    { "step": "bundle", "before": 40, "now": 44 },
+    { "step": "unit tests", "before": 30, "now": 45 },
+    { "step": "typecheck", "before": 18, "now": 29 },
+    { "step": "lint", "before": 9, "now": 9 }
+  ]
+}]]></chart>
+  <p>Unit tests grew the most, by 15 s, and are now the slowest step. On worker A's chain, typecheck grew by 11 s and bundle by 4 s, which offsets most of the time saved on install. This assumes last month's 41 s is one worker's install; if it is both workers added together, the comparable figure now is 46 s and install is still the slowest step.</p>
+  <h2>What to do next</h2>
+  <ol>
+    <li><p><b>Find out why upload did not finish.</b> Until it has an end time, the real build time is unknown.</p></li>
+    <li><p><b>Stop bundle waiting for typecheck.</b> If bundle does not need typecheck's output, move typecheck to a third worker. Bundle would then end at about 66 s, and unit tests at 78 s would become the limit: about 17 s saved, before upload.</p></li>
+    <li><p><b>Then look at the unit tests.</b> They only become worth shortening or splitting once worker A finishes before 78 s.</p></li>
+  </ol>
+</doc>

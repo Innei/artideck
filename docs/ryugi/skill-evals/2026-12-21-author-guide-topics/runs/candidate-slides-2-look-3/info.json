@@ -1,0 +1,12 @@
+{
+ "topics": [
+  "canvases.md",
+  "placing.md",
+  "theme.md"
+ ],
+ "final": "The five-slide Harbor deck is written in `deck.xml` with your theme, motion and prices, and the tall 3:4 cards leave out the pricing footnote; I couldn't run `check` here, so look over both canvases, and confirm two things I wrote myself: the sample tide times on slide 3, and the footnote's claim that offline tides are the only paid feature.",
+ "usage": {
+  "num_turns": 5,
+  "duration_ms": 26803
+ }
+}

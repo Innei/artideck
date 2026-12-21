@@ -1,0 +1,20 @@
+<deck title="The new library page" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <h1>The new library page</h1>
+    <subtitle>One place to find every artifact</subtitle>
+    <notes>Say what the library page is for: one page that lists every artifact.<br/>The next slide shows it.</notes>
+  </slide>
+
+  <slide id="library" free="true">
+    <h2 id="library-title" x="96" y="80" w="520" size="56" weight="700">The library</h2>
+    <p id="library-summary" x="96" y="220" w="420" h="120" fit="shrink" color="muted" fill="surface" radius="12" pad="16">Every artifact, one server, found by title, headings and text.</p>
+    <img id="library-shot" x="640" y="120" w="560" h="380" src="assets/library.png" alt="Screenshot of the new library page"/>
+    <notes>Walk through the screenshot.<br/>Point out that search covers titles, headings and text.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <h2>Remember a <mark type="underline" step="true">few words</mark>, and you can find the artifact</h2>
+    <subtitle>They can come from its title, a heading or its text.</subtitle>
+    <notes>The point to leave with: nobody has to remember where an artifact was put.<br/>Take questions here.</notes>
+  </slide>
+</deck>

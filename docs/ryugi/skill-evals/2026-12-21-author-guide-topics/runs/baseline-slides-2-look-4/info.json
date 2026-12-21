@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the five-slide Harbor deck in `deck.xml` with your dark teal theme, motion and tall-card settings; I haven't run `check` or seen it rendered, and the tide times on slide 3 are made-up samples, labelled as such, to swap for real ones if you like.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 22779
+ }
+}

@@ -1,0 +1,1 @@
+Write a short document on our bundle work. Sizes in KB, before and after: viewer 1840 to 1210, cli 960 to 910, runtime 640 to 380, extension 410 to 405. The cause was icons bundled whole; they are now rendered on demand. Next step: split the editor out of the viewer.

@@ -1,0 +1,21 @@
+<deck title="The new library page" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <kicker>New page</kicker>
+    <h1>The new library page</h1>
+    <subtitle>One page for every artifact on the server</subtitle>
+    <notes>Say what the library page is for, then go straight to the page itself.</notes>
+  </slide>
+
+  <slide id="library" free="true">
+    <h2 id="library-title" x="96" y="80" w="520" size="56" weight="700">The library</h2>
+    <p id="library-summary" x="96" y="220" w="420" h="120" fit="shrink" color="muted" fill="surface" radius="12" pad="16">Every artifact, one server, found by title, headings and text.</p>
+    <img id="library-shot" x="640" y="120" w="560" h="380" src="assets/library.png" alt="Screenshot of the library page"/>
+    <notes>Walk through the screenshot, then point out what search covers: titles, headings and text.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <h2>Remember a word from it, and you can <mark>find it in the library</mark></h2>
+    <subtitle>Search covers titles, headings and text</subtitle>
+    <notes>Close by asking which artifact people would look for first.</notes>
+  </slide>
+</deck>

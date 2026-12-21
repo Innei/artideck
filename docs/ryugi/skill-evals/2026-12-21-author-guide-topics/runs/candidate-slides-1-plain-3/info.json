@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The six-slide deck is in `deck.xml`, with speaker notes timed to ten minutes; I haven't checked it or seen it rendered, and I wrote the TypeScript backoff function from your description, so compare it with your real code before presenting.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 25742
+ }
+}

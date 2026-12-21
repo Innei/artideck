@@ -1,0 +1,20 @@
+<deck title="The new library page" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <kicker>Artideck</kicker>
+    <h1>The new library page</h1>
+    <subtitle>One place to find every artifact</subtitle>
+    <notes>Introduce the page in one sentence, then go straight to the screenshot.</notes>
+  </slide>
+
+  <slide id="library" free="true">
+    <h2 id="library-title" x="96" y="80" w="520" size="56" weight="700">The library</h2>
+    <p id="library-promise" x="96" y="220" w="420" h="120" fit="shrink" color="muted" fill="surface" radius="12" pad="16">Every artifact, one server, found by title, headings and text.</p>
+    <img id="library-shot" x="640" y="120" w="560" h="380" src="assets/library.png" alt="Screenshot of the new library page"/>
+    <notes>Walk through the screenshot, then point out what search covers: titles, headings and text.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <h2>Remember a <mark>title, a heading or a phrase</mark>, and you can find the artifact</h2>
+    <notes>Close on search: any of the three is enough. Then take questions.</notes>
+  </slide>
+</deck>

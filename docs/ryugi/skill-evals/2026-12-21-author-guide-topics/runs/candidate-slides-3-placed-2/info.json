@@ -1,0 +1,10 @@
+{
+ "topics": [
+  "placing.md"
+ ],
+ "final": "I wrote the three-slide deck in `deck.xml` (cover, \"The library\" placed to your exact measurements, closing takeaway); it hasn't been checked or rendered, and I set the paragraph's x to 96 to line up with the heading, its corner radius to 12 px and its starting text size to 32 px, since you didn't specify them.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 12934
+ }
+}

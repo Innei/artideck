@@ -1,0 +1,7 @@
+{
+  "title": "Slowest jobs",
+  "description": "The five running jobs with the longest elapsed time, read every 10 seconds",
+  "input": "simulated workers, derived from the clock",
+  "script": "collect.mjs",
+  "interval": 10
+}

@@ -1,0 +1,32 @@
+<doc>
+  <h1>Bundle size: 3850 KB to 2905 KB</h1>
+  <p>The four bundles are together <b>945 KB (25%) smaller</b>. The viewer and the runtime account for 890 KB of that; the cli and the extension barely moved.</p>
+  <chart><![CDATA[{
+  "version": 1,
+  "type": "bar",
+  "title": "Bundle size before and after",
+  "x": "bundle",
+  "series": [
+    { "key": "before", "label": "Before" },
+    { "key": "after", "label": "After" }
+  ],
+  "data": [
+    { "bundle": "viewer", "before": 1840, "after": 1210 },
+    { "bundle": "cli", "before": 960, "after": 910 },
+    { "bundle": "runtime", "before": 640, "after": 380 },
+    { "bundle": "extension", "before": 410, "after": 405 }
+  ],
+  "format": { "unit": "KB" }
+}]]></chart>
+  <table>
+    <tr><th>Bundle</th><th>Saved</th><th>Change</th></tr>
+    <tr><td>viewer</td><td>630 KB</td><td>−34%</td></tr>
+    <tr><td>cli</td><td>50 KB</td><td>−5%</td></tr>
+    <tr><td>runtime</td><td>260 KB</td><td>−41%</td></tr>
+    <tr><td>extension</td><td>5 KB</td><td>−1%</td></tr>
+  </table>
+  <h2>Cause and fix</h2>
+  <p>Icons were bundled whole. They are now rendered on demand.</p>
+  <h2>Next step</h2>
+  <p>Split the editor out of the viewer. At 1210 KB, the viewer is still the largest of the four bundles.</p>
+</doc>

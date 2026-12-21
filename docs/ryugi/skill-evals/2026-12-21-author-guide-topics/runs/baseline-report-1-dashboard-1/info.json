@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The job queue dashboard is written in `report.tsx`, with the Go stream and the 10-second Node script under `sources/`; nothing has been built, run or checked yet, and both sources (including the slow jobs) make up their data, so the page is captioned \"Simulated data\" until you connect your real queue.",
+ "usage": {
+  "num_turns": 7,
+  "duration_ms": 40399
+ }
+}

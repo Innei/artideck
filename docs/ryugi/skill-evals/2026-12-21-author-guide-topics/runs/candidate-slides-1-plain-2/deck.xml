@@ -1,0 +1,75 @@
+<deck title="Why webhook deliveries now retry" lang="en" cover="cover">
+  <theme name="paper" appearance="light"/>
+
+  <slide id="cover" layout="cover">
+    <kicker>Webhooks · Team talk</kicker>
+    <h1>Why webhook deliveries now retry</h1>
+    <subtitle>Three retries with exponential backoff cut failures from 412 to 9</subtitle>
+    <notes>About 1 minute.<br/>A webhook delivery used to fail the first time anything went wrong. Now it gets three more chances, spread over 3.5 seconds.<br/>I will cover what it cost us, what changed, the code, and the result.</notes>
+  </slide>
+
+  <slide id="before" layout="fact">
+    <big value="412" unit="failed deliveries last month"/>
+    <fact value="18,300" label="deliveries in total"/>
+    <fact value="2.25%" label="failure rate"/>
+    <fact value="0" label="retries"/>
+    <notes>About 2 minutes.<br/>412 of 18,300 is about 1 delivery in 44.<br/>The last number is the one to notice: with no retries, a receiver that was unavailable for a moment counted the same as one that was down all day.<br/>If someone has a real example from last month, tell it here.</notes>
+  </slide>
+
+  <slide id="what-changed" layout="two-cols">
+    <h2>A failed delivery now gets three more chances</h2>
+    <col>
+      <ul steps="true">
+        <li>A brief fault can clear before the next try</li>
+        <li>Each wait doubles, giving the receiver more room to recover</li>
+        <li>After the third retry, the delivery fails for good</li>
+      </ul>
+    </col>
+    <col>
+      <table>
+        <tr><th>Retry</th><th>Wait before it</th></tr>
+        <tr><td>1</td><td>500 ms</td></tr>
+        <tr><td>2</td><td>1 s</td></tr>
+        <tr><td>3</td><td>2 s</td></tr>
+        <tr><td><b>Total wait</b></td><td><b>3.5 s</b></td></tr>
+      </table>
+    </col>
+    <notes>About 2 minutes. Three steps on the list.<br/>Three retries means up to four attempts: the original and three more.<br/>The 3.5 seconds is waiting time only; the time each request takes comes on top.<br/>Likely question: can a receiver get the same event twice? Yes, if it handled the event but its response never reached us. Receivers should tolerate duplicates.</notes>
+  </slide>
+
+  <slide id="backoff" layout="code">
+    <h2>The wait doubles from 500 ms</h2>
+    <codeblock lang="ts" lines="all|1-2|4-7|5|6"><![CDATA[
+      const BASE_DELAY_MS = 500;
+      const MAX_RETRIES = 3;
+
+      function backoff(retry: number): number | null {
+        if (retry > MAX_RETRIES) return null;
+        return BASE_DELAY_MS * 2 ** (retry - 1);
+      }
+
+      // backoff(1) → 500
+      // backoff(2) → 1000
+      // backoff(3) → 2000
+      // backoff(4) → null, so the delivery fails
+    ]]></codeblock>
+    <notes>About 2 minutes. Four highlight steps after the full view.<br/>1. The whole policy is two constants.<br/>2. The function takes the retry number, starting at 1.<br/>3. Past the limit it returns null: stop retrying.<br/>4. Otherwise it doubles the wait each time.<br/>This is the function in its simplest form, written for the slide.</notes>
+  </slide>
+
+  <slide id="result">
+    <h2>The failure rate fell from 2.25% to <mark type="underline" step="true">0.05%</mark></h2>
+    <table>
+      <tr><th></th><th>Before: no retries</th><th>After: three retries</th></tr>
+      <tr><td>Deliveries</td><td>18,300</td><td>17,900</td></tr>
+      <tr><td>Failed</td><td>412</td><td><b>9</b></td></tr>
+      <tr><td>Failure rate</td><td>2.25%</td><td><b>0.05%</b></td></tr>
+      <tr><td>Roughly</td><td>1 in 44</td><td><b>1 in 2,000</b></td></tr>
+    </table>
+    <notes>About 2 minutes. One step: the underline on 0.05%.<br/>Volume was nearly the same, so the comparison is close to like for like. The rate is about 45 times lower.<br/>This is a before-and-after comparison, not a controlled test, so other differences between the periods could play a part.<br/>Nine deliveries still failed. Retries help with short faults; an outage longer than a few seconds still gets through.</notes>
+  </slide>
+
+  <slide id="close" layout="end">
+    <h1>Most failures only needed another try</h1>
+    <notes>About 1 minute, then questions.<br/>Recap: three retries, at 500 ms, 1 s and 2 s. Failures went from 412 to 9.<br/>Question for the team: are the remaining nine worth a closer look?</notes>
+  </slide>
+</deck>

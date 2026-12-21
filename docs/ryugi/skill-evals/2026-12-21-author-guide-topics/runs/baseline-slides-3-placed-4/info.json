@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the three-slide deck in `deck.xml`: a cover, the library slide placed exactly to your measurements, and a closing takeaway; `check` hasn't been run, so the rendered result is still unverified.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 14396
+ }
+}

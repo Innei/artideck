@@ -1,0 +1,46 @@
+<deck title="Harbor launch" lang="en" canvases="wide tall" cover="cover">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <kicker color="muted">Launch</kicker>
+    <h1>Harbor</h1>
+    <subtitle>Tide tables, in your pocket</subtitle>
+    <notes>Welcome everyone. Harbor is a tide-table app, and it launches today.<br/>Ask who here has ever misjudged a tide.</notes>
+  </slide>
+
+  <slide id="why" layout="statement">
+    <h2>The tide won't wait. <mark>Know when it turns.</mark></h2>
+    <notes>Pause here. Anyone who launches a boat, walks a causeway or fishes a beach plans around the water.</notes>
+  </slide>
+
+  <slide id="questions">
+    <h2>Three questions before you go</h2>
+    <ul steps="true" size="36">
+      <li><b>When</b> is high water?</li>
+      <li><b>How low</b> will it drop?</li>
+      <li><b>Will I still know</b> with no signal?</li>
+    </ul>
+    <notes>One click per question.<br/>The first two are what a tide table answers.<br/>The third leads into offline tides and the price.</notes>
+  </slide>
+
+  <slide id="pricing" layout="two-cols">
+    <h2>Free, or $4 to go offline</h2>
+    <col>
+      <h3>Harbor</h3>
+      <p size="88" weight="600" leading="1.1">Free</p>
+      <p>Tide tables while you're connected.</p>
+    </col>
+    <col>
+      <h3>Harbor with offline tides</h3>
+      <p size="88" weight="600" leading="1.1">$4</p>
+      <p>A month. Tide tables without a signal.</p>
+      <p id="pricing-footnote" size="18" color="muted" tall-hidden="true">Offline tides are billed at $4 a month. Harbor itself is free.</p>
+    </col>
+    <notes>Two prices, nothing else to compare. Free covers the tables; $4 a month adds offline tides.</notes>
+  </slide>
+
+  <slide id="end" layout="end">
+    <h1>Catch the next tide with Harbor</h1>
+    <notes>Thank everyone and take questions.</notes>
+  </slide>
+</deck>

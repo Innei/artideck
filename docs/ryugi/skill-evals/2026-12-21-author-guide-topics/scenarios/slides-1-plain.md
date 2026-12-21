@@ -1,0 +1,1 @@
+Write a six-slide deck for a ten-minute team talk: why our webhook deliveries now retry three times with exponential backoff (500 ms, 1 s, 2 s) instead of failing at once. Last month 412 of 18,300 deliveries failed; after the change 9 of 17,900 did. Points should appear one by one where there is a list. Show the backoff function in TypeScript.

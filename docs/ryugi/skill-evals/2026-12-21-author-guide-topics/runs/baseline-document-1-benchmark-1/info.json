@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the bundle-size document in `doc.xml`, with a before/after chart, the icon cause and the next step of splitting out the editor; it hasn't been through Artideck's check.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 13058
+ }
+}

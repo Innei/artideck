@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Card shadow tuner</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1040px;
+        padding: 24px;
+        font: 14px/1.5 var(--adeck-font-family, system-ui);
+        color: var(--adeck-color-text);
+        background: var(--adeck-color-bg);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.3;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 32px;
+        align-items: start;
+      }
+      .controls {
+        display: grid;
+        gap: 20px;
+      }
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .label {
+        font-weight: 500;
+      }
+      .unit {
+        color: var(--adeck-color-text-secondary);
+        font-weight: 400;
+      }
+      .hint {
+        margin: 0;
+        min-height: 3em;
+        font-size: 13px;
+        color: var(--adeck-color-text-secondary);
+      }
+      .result {
+        display: grid;
+        gap: 16px;
+        min-width: 0;
+      }
+      /* The stage stays light in both themes: a black shadow cannot be judged on a dark ground. */
+      .stage {
+        display: grid;
+        place-items: center;
+        min-height: 400px;
+        padding: 64px 24px;
+        border-radius: 12px;
+        background: #f3f4f6;
+      }
+      #card {
+        width: 100%;
+        max-width: 300px;
+        padding: 24px;
+        background: #fff;
+        color: #18181b;
+      }
+      #card h2 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+      #card p {
+        margin: 0;
+        color: #5b5b66;
+      }
+      pre {
+        margin: 0;
+        min-height: 152px;
+        padding: 16px;
+        border-radius: 12px;
+        background: var(--adeck-color-surface);
+        border: 1px solid var(--adeck-color-line-soft);
+        font: 13px/1.7 var(--adeck-font-family-code, monospace);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 760px) {
+        body {
+          padding: 16px;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 24px;
+        }
+        .result {
+          order: -1;
+        }
+        .stage {
+          min-height: 280px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Card shadow tuner</h1>
+      <ryugi-button id="reset" icon="rotate-ccw">Reset</ryugi-button>
+    </header>
+
+    <main>
+      <section class="controls" aria-label="Controls">
+        <div class="field">
+          <span class="label">Shadow style</span>
+          <ryugi-segmented id="kind" value="soft" block aria-label="Shadow style">
+            <ryugi-segment value="soft">Soft</ryugi-segment>
+            <ryugi-segment value="crisp">Crisp</ryugi-segment>
+            <ryugi-segment value="none">None</ryugi-segment>
+          </ryugi-segmented>
+          <p class="hint" id="hint"></p>
+        </div>
+        <div class="field">
+          <span class="label">Blur <span class="unit">px</span></span>
+          <ryugi-slider-input id="blur" value="24" min="0" max="60" step="1" aria-label="Blur in pixels"></ryugi-slider-input>
+        </div>
+        <div class="field">
+          <span class="label">Vertical offset <span class="unit">px</span></span>
+          <ryugi-slider-input id="offset" value="8" min="0" max="30" step="1" aria-label="Vertical offset in pixels"></ryugi-slider-input>
+        </div>
+        <div class="field">
+          <span class="label">Opacity <span class="unit">%</span></span>
+          <ryugi-slider-input id="opacity" value="12" min="0" max="60" step="1" aria-label="Opacity in percent"></ryugi-slider-input>
+        </div>
+        <div class="row">
+          <span class="label">Hairline border</span>
+          <ryugi-switch id="border" aria-label="Hairline border"></ryugi-switch>
+        </div>
+        <div class="row">
+          <span class="label">Card radius</span>
+          <ryugi-select id="radius" value="12" style="width: 120px" aria-label="Card radius">
+            <ryugi-option value="8">8 px</ryugi-option>
+            <ryugi-option value="12">12 px</ryugi-option>
+            <ryugi-option value="16">16 px</ryugi-option>
+            <ryugi-option value="24">24 px</ryugi-option>
+          </ryugi-select>
+        </div>
+      </section>
+
+      <section class="result" aria-label="Result">
+        <div class="stage">
+          <article id="card">
+            <h2>Weekly summary</h2>
+            <p>Twelve tasks closed, three still open. The next review is on Thursday.</p>
+          </article>
+        </div>
+        <pre><code id="css"></code></pre>
+      </section>
+    </main>
+
+    <script>
+      const defaults = { kind: 'soft', blur: 24, offset: 8, opacity: 12, border: false, radius: '12' };
+      const state = { ...defaults };
+      const $ = (id) => document.getElementById(id);
+
+      const hints = {
+        soft: 'One blurred layer, using your values as they are.',
+        crisp: 'Your blurred layer plus a tight 1px edge under the card.',
+        none: 'No shadow. Blur, offset and opacity are kept for later.',
+      };
+
+      const shadow = () => {
+        if (state.kind === 'none') return 'none';
+        const color = `rgb(0 0 0 / ${state.opacity}%)`;
+        const main = `0 ${state.offset}px ${state.blur}px ${color}`;
+        return state.kind === 'crisp' ? `0 1px 1px ${color}, ${main}` : main;
+      };
+
+      const render = () => {
+        const rules = [
+          ['border-radius', `${state.radius}px`],
+          ['border', state.border ? '1px solid rgb(0 0 0 / 10%)' : 'none'],
+          ['box-shadow', shadow()],
+        ];
+        for (const [property, value] of rules) $('card').style.setProperty(property, value);
+        $('css').textContent =
+          '.card {\n' +
+          rules
+            .map(([p, v]) => `  ${p}: ${v.includes(', ') ? '\n    ' + v.replace(', ', ',\n    ') : v};`.replace(': \n', ':\n'))
+            .join('\n') +
+          '\n}';
+        $('hint').textContent = hints[state.kind];
+        for (const id of ['blur', 'offset', 'opacity']) {
+          $(id).toggleAttribute('disabled', state.kind === 'none');
+        }
+      };
+
+      document.addEventListener('ryugi-change', ({ target, detail }) => {
+        if (!(target.id in state)) return;
+        const value = target.id === 'border' ? detail.checked : detail.value;
+        // A cleared number field reports null; keep the last valid value.
+        if (value === null || value === undefined) return;
+        state[target.id] = value;
+        render();
+      });
+
+      document.addEventListener(
+        'ryugi-ui:ready',
+        () => {
+          $('reset').addEventListener('click', () => {
+            Object.assign(state, defaults);
+            for (const [id, value] of Object.entries(defaults)) {
+              if (id === 'border') $(id).checked = value;
+              else $(id).value = value;
+            }
+            render();
+          });
+          render();
+        },
+        { once: true },
+      );
+
+      render();
+    </script>
+  </body>
+</html>

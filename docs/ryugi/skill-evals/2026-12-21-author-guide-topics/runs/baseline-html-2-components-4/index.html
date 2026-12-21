@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mail settings prototype</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px 20px 48px;
+        background: var(--adeck-color-bg);
+        color: var(--adeck-color-text);
+        font: 14px/1.5 var(--adeck-font-family, system-ui, sans-serif);
+      }
+      main { max-width: 640px; margin: 0 auto; display: grid; gap: 24px; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      h1 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; }
+      h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+      .row {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr);
+        gap: 8px 24px;
+        align-items: center;
+        padding: 16px 0;
+        border-top: 1px solid var(--adeck-color-line-soft);
+      }
+      .row:last-child { border-bottom: 1px solid var(--adeck-color-line-soft); }
+      .label { font-weight: 500; }
+      .control { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .muted { color: var(--adeck-color-text-secondary); }
+
+      .preview {
+        --row-pad: 10px;
+        border: 1px solid var(--adeck-color-line);
+        border-radius: var(--adeck-radius-card);
+        background: var(--adeck-color-surface);
+        overflow: hidden;
+      }
+      .preview[data-density="compact"] { --row-pad: 4px; }
+      .preview[data-density="roomy"] { --row-pad: 18px; }
+      .mail {
+        display: grid;
+        grid-template-columns: 130px minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: center;
+        padding: var(--row-pad) 16px;
+        border-bottom: 1px solid var(--adeck-color-line-soft);
+        transition: padding 0.15s;
+      }
+      .mail > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sender { font-weight: 500; }
+      .mail-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+      .mail-label::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--label-color);
+      }
+      .sent { margin: 0; padding: 10px 16px; overflow-wrap: anywhere; }
+
+      footer { display: flex; justify-content: flex-end; }
+      dialog {
+        max-width: 380px;
+        padding: 24px;
+        border: 1px solid var(--adeck-color-line);
+        border-radius: var(--adeck-radius-card);
+        background: var(--adeck-color-bg);
+        color: var(--adeck-color-text);
+      }
+      dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+      dialog h2 { font-size: 16px; }
+      dialog p { margin: 0 0 20px; }
+      .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+      @media (max-width: 520px) {
+        .row { grid-template-columns: minmax(0, 1fr); }
+        .mail { grid-template-columns: 90px minmax(0, 1fr) auto; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mail { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Mail settings</h1>
+        <ryugi-menu id="more" label="More" icon="ellipsis">
+          <ryugi-menu-item value="export" icon="download">Export</ryugi-menu-item>
+          <ryugi-menu-item value="delete" icon="trash-2">Delete account</ryugi-menu-item>
+        </ryugi-menu>
+      </header>
+
+      <ryugi-alert
+        type="info"
+        showIcon
+        title="Changes apply at once"
+        description="You'll see each change in this window as you make it. Save keeps your settings for next time."
+      ></ryugi-alert>
+
+      <section aria-label="Settings">
+        <div class="row">
+          <span class="label">Display name</span>
+          <div class="control">
+            <ryugi-input id="display-name" name="display-name" value="Robin Vale" placeholder="Your name" aria-label="Display name" style="width: 100%"></ryugi-input>
+          </div>
+        </div>
+        <div class="row" role="group" aria-labelledby="density-label">
+          <span class="label" id="density-label">Density</span>
+          <div class="control">
+            <ryugi-radio-group id="density" value="cozy" horizontal>
+              <ryugi-radio value="compact">Compact</ryugi-radio>
+              <ryugi-radio value="cozy">Cozy</ryugi-radio>
+              <ryugi-radio value="roomy">Roomy</ryugi-radio>
+            </ryugi-radio-group>
+          </div>
+        </div>
+        <div class="row" role="group" aria-label="Undo send, in seconds">
+          <div class="label">
+            <ryugi-tooltip id="undo-tip" content="How long you can take back a message after pressing Send. Set 0 to send immediately." placement="top">Undo send</ryugi-tooltip>
+          </div>
+          <div class="control">
+            <ryugi-input-number id="undo-seconds" value="10" min="0" max="30" step="1" precision="0" controls style="width: 110px"></ryugi-input-number>
+            <span class="muted">seconds (0–30)</span>
+          </div>
+        </div>
+        <div class="row" role="group" aria-labelledby="color-label">
+          <span class="label" id="color-label">Label colour</span>
+          <div class="control">
+            <ryugi-color-picker id="label-color" value="#2f7d6b" defaultFormat="hex" trigger="field"></ryugi-color-picker>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="preview-title">
+        <h2 id="preview-title">Preview</h2>
+        <div class="preview" id="preview" data-density="cozy" style="--label-color: #2f7d6b">
+          <div class="mail">
+            <span class="sender">Mina Okafor</span><span>Floor plan, second draft</span><span class="mail-label">Studio</span>
+          </div>
+          <div class="mail">
+            <span class="sender">City Library</span><span>Your reserved book is ready</span><span></span>
+          </div>
+          <div class="mail">
+            <span class="sender">Jonas Lind</span><span>Thursday's site visit</span><span class="mail-label">Studio</span>
+          </div>
+          <p class="sent muted" id="sent-line"></p>
+        </div>
+      </section>
+
+      <footer>
+        <ryugi-button id="save" type="primary">Save</ryugi-button>
+      </footer>
+    </main>
+
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <h2 id="delete-title">Delete this account?</h2>
+      <p class="muted">Your mail and settings would be permanently removed. In this prototype, nothing is deleted.</p>
+      <div class="actions">
+        <ryugi-button id="delete-cancel">Cancel</ryugi-button>
+        <ryugi-button id="delete-confirm" variant="outlined" style="--adeck-color-text: var(--adeck-color-negative)">Delete account</ryugi-button>
+      </div>
+    </dialog>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const state = {
+        'display-name': 'Robin Vale',
+        density: 'cozy',
+        'undo-seconds': 10,
+        'label-color': '#2f7d6b',
+      };
+
+      const render = () => {
+        const preview = $('preview');
+        preview.dataset.density = state.density;
+        preview.style.setProperty('--label-color', state['label-color'] || 'transparent');
+        const name = String(state['display-name'] ?? '').trim() || 'No display name';
+        const seconds = Number(state['undo-seconds'] ?? 0);
+        const undo =
+          seconds === 0
+            ? 'sent immediately, no undo'
+            : `undo available for ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+        $('sent-line').textContent = `From ${name}: ${undo}`;
+      };
+
+      const handleMenu = (value) => {
+        if (value === 'export') {
+          window.ryugiToast.info({
+            id: 'export-result',
+            title: 'Export selected',
+            description: 'This prototype does not create a file.',
+          });
+        } else if (value === 'delete') {
+          $('delete-dialog').showModal();
+        }
+      };
+
+      document.addEventListener('ryugi-change', (event) => {
+        const { id } = event.target;
+        if (id === 'more') return handleMenu(event.detail.value);
+        if (!(id in state)) return;
+        state[id] = event.detail.value;
+        render();
+      });
+
+      document.addEventListener(
+        'ryugi-ui:ready',
+        () => {
+          for (const id of Object.keys(state)) {
+            const { value } = $(id);
+            if (value !== undefined) state[id] = value;
+          }
+          render();
+
+          // The fixed id refreshes a single toast on repeated presses.
+          $('save').addEventListener('click', () => {
+            window.ryugiToast.success({ id: 'save-result', title: 'Settings saved' });
+          });
+          $('delete-cancel').addEventListener('click', () => $('delete-dialog').close());
+          $('delete-confirm').addEventListener('click', () => {
+            $('delete-dialog').close();
+            window.ryugiToast.info({
+              id: 'delete-result',
+              title: 'Nothing was deleted',
+              description: 'Account deletion is only simulated here.',
+            });
+          });
+        },
+        { once: true },
+      );
+
+      render();
+    </script>
+  </body>
+</html>

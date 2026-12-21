@@ -1,0 +1,56 @@
+<deck title="Why webhook deliveries now retry" lang="en" cover="cover">
+  <theme name="paper" appearance="light" accent="#c2410c" glow-opacity="0.5"/>
+
+  <slide id="cover" layout="cover">
+    <kicker>Webhook delivery</kicker>
+    <h1>Why webhook deliveries now retry</h1>
+    <subtitle>Three retries with exponential backoff cut failures from 412 to 9</subtitle>
+    <notes>About 1 minute.<br/>We used to give up on a webhook at the first error. Now we retry up to three times, waiting longer each time.<br/>I'll cover what it cost us, how the retries work, the function behind them, and the result.</notes>
+  </slide>
+
+  <slide id="before" layout="fact">
+    <big value="412" unit="webhook deliveries failed last month"/>
+    <fact value="18,300" label="deliveries in total"/>
+    <fact value="2.25%" label="failure rate"/>
+    <fact value="1" label="attempt per delivery"/>
+    <notes>About 2 minutes.<br/>412 out of 18,300 is roughly one delivery in 44.<br/>Each had a single attempt. Any error at that moment, however brief, made the delivery a failure.</notes>
+  </slide>
+
+  <slide id="schedule">
+    <h2>Each delivery now gets three more chances</h2>
+    <html src="parts/schedule.html"/>
+    <ul steps="true">
+      <li>A brief fault, such as a restart, can clear within seconds</li>
+      <li>Doubling the wait gives a struggling receiver more room</li>
+      <li>After the third retry we stop, having waited 3.5 s in total</li>
+    </ul>
+    <notes>About 2 minutes.<br/>The line is to scale: waits of 500 ms, 1 s and 2 s. The time each request takes comes on top.<br/>Three retries means up to four attempts, counting the first. The first success ends the sequence.<br/>Likely question: can a receiver get the same event twice? With retries in general, yes, if it handled the event but its reply was lost.</notes>
+  </slide>
+
+  <slide id="backoff" layout="code">
+    <h2>The wait doubles with every retry</h2>
+    <codeblock lang="ts" lines="all|1-2|6|7"><![CDATA[
+      const MAX_RETRIES = 3;
+      const BASE_DELAY_MS = 500;
+
+      // retry 1 → 500 ms, retry 2 → 1 s, retry 3 → 2 s
+      function backoffDelay(retry: number): number | null {
+        if (retry > MAX_RETRIES) return null; // give up
+        return BASE_DELAY_MS * 2 ** (retry - 1);
+      }
+    ]]></codeblock>
+    <notes>About 2 minutes.<br/>Step 1: the two numbers that set the policy.<br/>Step 2: past the third retry there is no next delay, so the delivery is marked failed.<br/>Step 3: retry counts from 1, so the exponent starts at 0 and the first wait is exactly 500 ms.</notes>
+  </slide>
+
+  <slide id="result">
+    <h2>The failure rate fell from 2.25% to 0.05%</h2>
+    <html src="parts/result.html"/>
+    <notes>About 2 minutes.<br/>9 of 17,900 deliveries failed after the change. That is about one in 2,000, against one in 44 before.<br/>The totals are close but not equal, so compare the rates: about 45 times lower.<br/>This is a before-and-after comparison, not a controlled test. The size of the drop suggests most of the old failures were brief.</notes>
+  </slide>
+
+  <slide id="takeaway" layout="statement">
+    <h2>One failed attempt is <mark>no longer a failed delivery</mark></h2>
+    <subtitle>Up to three retries, after 500 ms, 1 s and 2 s</subtitle>
+    <notes>About 1 minute, then questions.<br/>For 3.5 seconds of waiting at worst, we went from 412 failures to 9.</notes>
+  </slide>
+</deck>

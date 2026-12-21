@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The live job queue dashboard is written in `report.tsx`, with a streaming Go source and a 10-second Node source, but nothing has been built, run or checked yet, and both sources (including the slow jobs) use made-up data.",
+ "usage": {
+  "num_turns": 7,
+  "duration_ms": 37810
+ }
+}

@@ -1,0 +1,65 @@
+<deck title="Why webhook deliveries now retry" lang="en" cover="cover">
+  <theme name="paper" appearance="light"/>
+
+  <slide id="cover" layout="cover">
+    <kicker>Webhook deliveries</kicker>
+    <h1>Fail later, fail less</h1>
+    <subtitle>Why a failed delivery now gets three retries</subtitle>
+    <notes>About 1 minute.<br/>We used to give up on a webhook the first time it failed. Now we retry three times, waiting longer each time.<br/>I will cover what it cost us, what changed, the code, and the result.</notes>
+  </slide>
+
+  <slide id="problem" layout="fact">
+    <big value="412" unit="failed deliveries last month"/>
+    <fact value="18,300" label="deliveries in total"/>
+    <fact value="2.25%" label="failure rate"/>
+    <fact value="1" label="attempt per delivery"/>
+    <notes>About 2 minutes.<br/>412 of 18,300 is 2.25%, or roughly one delivery in 44.<br/>The number to notice is the last one: each delivery had a single attempt. If it failed, for any reason, the delivery had failed.</notes>
+  </slide>
+
+  <slide id="what-changes">
+    <h2>Each retry waits twice as long</h2>
+    <mermaid><![CDATA[
+      flowchart LR
+        A["First attempt"] -->|500 ms| B["Retry 1"]
+        B -->|1 s| C["Retry 2"]
+        C -->|2 s| D["Retry 3"]
+    ]]></mermaid>
+    <ul steps="true">
+      <li><b>Retry</b>, so a brief fault no longer decides the outcome</li>
+      <li><b>Back off</b>, so a struggling receiver gets room to recover</li>
+      <li><b>Stop after three</b>, so we add at most 3.5 s of waiting</li>
+    </ul>
+    <notes>About 2 minutes.<br/>Walk the diagram first: we only move right when an attempt fails. A success at any point ends it.<br/>Three retries means up to four attempts, counting the first.<br/>The 3.5 s is the waiting between attempts: 500 ms + 1 s + 2 s. Time spent on the requests themselves comes on top.</notes>
+  </slide>
+
+  <slide id="backoff" layout="code">
+    <h2>The schedule is one small function</h2>
+    <codeblock lang="ts" lines="all|1-2|6|5"><![CDATA[
+      const BASE_DELAY_MS = 500;
+      const MAX_RETRIES = 3;
+
+      export function backoff(retry: number): number | null {
+        if (retry > MAX_RETRIES) return null;
+        return BASE_DELAY_MS * 2 ** (retry - 1);
+      }
+    ]]></codeblock>
+    <notes>About 2 minutes.<br/>Step 1: two constants hold the whole policy.<br/>Step 2: retry counts from 1, so the delays are 500, 1000 and 2000 ms.<br/>Step 3: past the third retry it returns null, and the delivery is marked as failed.</notes>
+  </slide>
+
+  <slide id="result">
+    <h2>Failures fell from 412 to <mark type="circle" step="true">9</mark></h2>
+    <table>
+      <tr><th></th><th>Before</th><th>After</th></tr>
+      <tr><td>Deliveries</td><td>18,300</td><td>17,900</td></tr>
+      <tr><td>Failed</td><td>412</td><td><b>9</b></td></tr>
+      <tr><td>Failure rate</td><td>2.25%</td><td><b>0.05%</b></td></tr>
+    </table>
+    <p step="true">At the old rate, 17,900 deliveries would have meant about 403 failures.</p>
+    <notes>About 2 minutes.<br/>Volume was nearly the same, so the comparison is fair on size. The failure rate is about 45 times lower.<br/>This is a before-and-after comparison, not a controlled test.<br/>The 9 that remain failed on the first attempt and on all three retries.</notes>
+  </slide>
+
+  <slide id="close" layout="end">
+    <h1>One failed attempt is no longer a failed delivery</h1>
+    <notes>About 1 minute, then questions.<br/>Three retries, at most 3.5 s of added waiting, and 9 failures where we would have expected about 403.</notes>
+  </slide>
+</deck>

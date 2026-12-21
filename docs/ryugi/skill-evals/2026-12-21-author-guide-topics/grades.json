@@ -1,0 +1,660 @@
+[
+ {
+  "variant": "baseline",
+  "scenario": "document-1-benchmark",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "bar"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-1-benchmark",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "bar"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-1-benchmark",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "bar"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-1-benchmark",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "bar"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-2-timeline",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-2-timeline",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-2-timeline",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "document-2-timeline",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-1-tune",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-1-tune",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-1-tune",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-1-tune",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-2-components",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-2-components",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-2-components",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "html-2-components",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "report-1-dashboard",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "report-1-dashboard",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "report-1-dashboard",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "report-1-dashboard",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-1-plain",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-1-plain",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-1-plain",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-1-plain",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-2-look",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-2-look",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-2-look",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-2-look",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-3-placed",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-3-placed",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-3-placed",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "baseline",
+  "scenario": "slides-3-placed",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-1-benchmark",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "bar"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-1-benchmark",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "bar"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-1-benchmark",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "bar"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-1-benchmark",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [],
+  "types": "bar"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-2-timeline",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-2-timeline",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-2-timeline",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "document-2-timeline",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "charts.md"
+  ],
+  "types": "waterfall,slope"
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-1-tune",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-1-tune",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-1-tune",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "components.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-1-tune",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-2-components",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "components.md",
+   "toast.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-2-components",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "components.md",
+   "toast.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-2-components",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "components.md",
+   "toast.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "html-2-components",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "components.md",
+   "toast.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "report-1-dashboard",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "dashboard.md",
+   "languages.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "report-1-dashboard",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "dashboard.md",
+   "languages.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "report-1-dashboard",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "dashboard.md",
+   "languages.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "report-1-dashboard",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "dashboard.md",
+   "languages.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-1-plain",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-1-plain",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-1-plain",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": []
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-1-plain",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "theme.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-2-look",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "canvases.md",
+   "placing.md",
+   "theme.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-2-look",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "canvases.md",
+   "placing.md",
+   "theme.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-2-look",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "canvases.md",
+   "placing.md",
+   "theme.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-2-look",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "canvases.md",
+   "placing.md",
+   "theme.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-3-placed",
+  "rep": "1",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "placing.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-3-placed",
+  "rep": "2",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "placing.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-3-placed",
+  "rep": "3",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "placing.md"
+  ]
+ },
+ {
+  "variant": "candidate",
+  "scenario": "slides-3-placed",
+  "rep": "4",
+  "ok": true,
+  "issues": [],
+  "missing": [],
+  "topics": [
+   "placing.md"
+  ]
+ }
+]

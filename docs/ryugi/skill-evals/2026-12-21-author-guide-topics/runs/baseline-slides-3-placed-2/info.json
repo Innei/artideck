@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the three-slide deck in `deck.xml`, with slide 2 placed exactly to your coordinates; I couldn't run `check` or view the slides here, so the layout is unverified.",
+ "usage": {
+  "num_turns": 2,
+  "duration_ms": 12460
+ }
+}

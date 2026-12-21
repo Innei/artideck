@@ -1,0 +1,7 @@
+{
+  "title": "Slowest jobs",
+  "description": "The five running jobs with the longest run time so far",
+  "input": "simulated jobs",
+  "script": "collect.mjs",
+  "interval": 10
+}

@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "The six-slide deck is in `deck.xml`, with speaker notes and a retry timeline in `parts/timeline.html`; I haven't run `check`, and I wrote the `backoffMs` function for the slide, so compare it with your real code before the talk.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 40161
+ }
+}

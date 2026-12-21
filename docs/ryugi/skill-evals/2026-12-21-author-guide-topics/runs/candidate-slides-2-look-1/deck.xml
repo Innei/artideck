@@ -1,0 +1,41 @@
+<deck title="Harbor launch" lang="en" canvases="wide tall" cover="cover">
+  <theme name="paper" appearance="dark" accent="#0f766e" on-accent="#ffffff" transition="slide-left" fragment="rise" glow="off"/>
+
+  <slide id="cover" layout="cover">
+    <h1>Harbor</h1>
+    <subtitle>The tide table, in your pocket</subtitle>
+    <notes>Harbor is a tide-table app, and it launches today.<br/>Ask who here has ever been caught out by the tide.</notes>
+  </slide>
+
+  <slide id="tide-questions">
+    <h2>Three questions before you go out</h2>
+    <ul steps="true">
+      <li><b>When does it turn?</b> The times of high and low water.</li>
+      <li><b>How far will it move?</b> The height at each turn.</li>
+      <li><b>How long have I got?</b> The hours until the next one.</li>
+    </ul>
+    <notes>One step per question. Pause after each.<br/>A tide table answers all three, and that is the whole job of the app.</notes>
+  </slide>
+
+  <slide id="no-signal" layout="statement">
+    <h2>The tide doesn’t wait for <mark type="underline" step="true">a signal</mark></h2>
+    <subtitle>Offline tides keep the table with you when the network drops.</subtitle>
+    <notes>Read the line, then step to draw the underline.<br/>This sets up the paid plan on the next slide.</notes>
+  </slide>
+
+  <slide id="pricing">
+    <h2>Start free. Pay to go offline.</h2>
+    <table>
+      <tr><th>Plan</th><th>Price</th><th>For</th></tr>
+      <tr><td>Harbor</td><td><b>Free</b></td><td>Checking the tides with a connection</td></tr>
+      <tr><td>Harbor with offline tides</td><td><b>$4 a month</b></td><td>Checking the tides anywhere</td></tr>
+    </table>
+    <p size="20" color="muted" tall-hidden="true">Offline tides are the difference between the two plans.</p>
+    <notes>Two prices: free, and $4 a month for offline tides.</notes>
+  </slide>
+
+  <slide id="end" layout="end">
+    <h1>Know the tide before you go</h1>
+    <notes>Leave this up during questions.</notes>
+  </slide>
+</deck>

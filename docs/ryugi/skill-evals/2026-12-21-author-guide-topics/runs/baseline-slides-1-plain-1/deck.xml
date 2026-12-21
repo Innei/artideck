@@ -1,0 +1,71 @@
+<deck title="Why webhook deliveries now retry" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <kicker>Webhooks · Team talk</kicker>
+    <h1>Why webhook deliveries now retry</h1>
+    <subtitle>Three retries with exponential backoff, instead of failing at once</subtitle>
+    <notes>About 1 minute.<br/>We used to give each delivery one chance. Now it gets three more, spaced further and further apart.<br/>I'll cover what it cost us, why we chose this policy, the code, and what changed.</notes>
+  </slide>
+
+  <slide id="before" layout="fact">
+    <big value="412" unit="failed deliveries last month"/>
+    <fact value="18,300" label="deliveries in total"/>
+    <fact value="2.25%" label="failure rate"/>
+    <fact value="0" label="retries per delivery"/>
+    <notes>About 2 minutes.<br/>412 of 18,300 is roughly 1 delivery in 44.<br/>With no retry, a single failed request was a failed delivery, however short the problem was.</notes>
+  </slide>
+
+  <slide id="why-backoff">
+    <h2>Why retry, and why wait longer each time</h2>
+    <ol steps="true">
+      <li><b>A brief fault can clear.</b> A second request may succeed where the first did not.</li>
+      <li><b>An instant retry can hit the same fault.</b> So we wait 500 ms first.</li>
+      <li><b>A struggling receiver needs room.</b> So each wait is double the last.</li>
+      <li><b>Some failures are permanent.</b> So we stop after three retries.</li>
+    </ol>
+    <notes>About 2 minutes. Four steps, one per point.<br/>Points 1 and 2 explain the retry and the first wait. Point 3 explains the doubling. Point 4 explains the limit.</notes>
+  </slide>
+
+  <slide id="schedule" layout="two-cols">
+    <h2>A delivery fails only after <mark type="underline" step="true">four attempts</mark></h2>
+    <col>
+      <table>
+        <tr><th>Attempt</th><th>Wait before it</th><th>Total wait</th></tr>
+        <tr><td>First try</td><td>None</td><td>0 s</td></tr>
+        <tr><td>Retry 1</td><td>500 ms</td><td>0.5 s</td></tr>
+        <tr><td>Retry 2</td><td>1 s</td><td>1.5 s</td></tr>
+        <tr><td>Retry 3</td><td>2 s</td><td>3.5 s</td></tr>
+      </table>
+    </col>
+    <col>
+      <h3>The cost is small</h3>
+      <p>Backoff adds at most <b>3.5 seconds</b> of waiting, plus the time the requests take.</p>
+      <p>A delivery that succeeds first time waits for nothing.</p>
+    </col>
+    <notes>About 2 minutes. One step: the underline on "four attempts".<br/>Three retries means four attempts, because the first try is not a retry.<br/>The totals count backoff only, not request time or timeouts.</notes>
+  </slide>
+
+  <slide id="backoff-code" layout="code">
+    <h2>The wait doubles; the fourth retry never happens</h2>
+    <codeblock lang="ts" numbers="true" lines="all|5|6|9-10"><![CDATA[
+      const BASE_MS = 500;
+      const MAX_RETRIES = 3;
+
+      function backoff(retry: number): number | null {
+        if (retry > MAX_RETRIES) return null;
+        return BASE_MS * 2 ** (retry - 1);
+      }
+
+      // backoff(1) → 500, backoff(2) → 1000
+      // backoff(3) → 2000, backoff(4) → null
+    ]]></codeblock>
+    <notes>About 2 minutes. Three steps after the full view.<br/>Line 5: past the limit, null tells the caller to mark the delivery as failed.<br/>Line 6: retries count from 1, so the first wait is 500 ms.<br/>Lines 9-10: the same schedule as the previous slide.</notes>
+  </slide>
+
+  <slide id="result" layout="fact">
+    <big value="9" unit="failed deliveries after the change"/>
+    <fact value="17,900" label="deliveries in total"/>
+    <fact value="0.05%" label="failure rate, was 2.25%"/>
+    <fact value="45×" label="lower failure rate"/>
+    <notes>About 1 minute, then questions.<br/>9 of 17,900, against 412 of 18,300 before. Volume was similar, so the comparison is reasonable, though it is a before-and-after and not a controlled test.<br/>Close: three retries and at most 3.5 seconds of waiting took us from 412 failures to 9.</notes>
+  </slide>
+</deck>

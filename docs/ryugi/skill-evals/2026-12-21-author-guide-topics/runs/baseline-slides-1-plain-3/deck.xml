@@ -1,0 +1,64 @@
+<deck title="Why webhook deliveries now retry" lang="en" cover="cover">
+  <slide id="cover" layout="cover">
+    <kicker>Webhook deliveries</kicker>
+    <h1>Three retries before we call it a failure</h1>
+    <subtitle>Why a failed delivery now waits 500 ms, 1 s, then 2 s</subtitle>
+    <notes>About 1 minute.<br/>A webhook delivery used to get one chance. Now it gets the first attempt plus up to three retries.<br/>I'll cover what it was costing us, why we wait between retries, the code, and what changed.</notes>
+  </slide>
+
+  <slide id="failures-before" layout="fact">
+    <big value="412" unit="deliveries failed last month"/>
+    <fact value="18,300" label="deliveries sent"/>
+    <fact value="2.25%" label="failure rate"/>
+    <fact value="1" label="attempt per delivery"/>
+    <notes>About 1.5 minutes.<br/>412 of 18,300 is roughly one delivery in 44.<br/>With a single attempt, any error was final: a brief blip counted the same as an endpoint that was really down.</notes>
+  </slide>
+
+  <slide id="why-back-off">
+    <h2>Why retry, and why wait longer each time</h2>
+    <ul steps="true">
+      <li><b>Some failures are brief.</b> A dropped connection or a restart can clear in moments.</li>
+      <li><b>An instant retry can hit the same fault.</b> A short wait gives it time to pass.</li>
+      <li><b>Doubling the wait eases the load.</b> A struggling receiver gets more room each time.</li>
+      <li><b>Three retries set a limit.</b> An endpoint that is really down still fails, within seconds.</li>
+    </ul>
+    <notes>About 2 minutes. Four points, one click each.<br/>The first two explain why we retry after a wait. The third explains why the wait grows. The fourth explains why we stop.<br/>If someone asks about duplicates: a receiver may have processed a delivery whose response we never got, so a retry can reach it twice. Receivers should handle the same delivery arriving more than once.</notes>
+  </slide>
+
+  <slide id="schedule">
+    <h2>The waits add at most 3.5 seconds</h2>
+    <table>
+      <tr><th>Attempt</th><th>Wait before it</th><th>Total wait so far</th></tr>
+      <tr><td>First attempt</td><td>None</td><td>0 s</td></tr>
+      <tr><td>Retry 1</td><td>500 ms</td><td>0.5 s</td></tr>
+      <tr><td>Retry 2</td><td>1 s</td><td>1.5 s</td></tr>
+      <tr><td>Retry 3</td><td>2 s</td><td><b>3.5 s</b></td></tr>
+    </table>
+    <p color="muted">Any success ends the sequence. If retry 3 fails, the delivery is marked failed.</p>
+    <notes>About 2 minutes.<br/>Three retries means up to four attempts in total.<br/>A delivery that works first time is not slowed down at all.<br/>The 3.5 seconds is waiting time only; the time each request takes comes on top.</notes>
+  </slide>
+
+  <slide id="backoff-code" layout="code">
+    <h2>The delay doubles, then we stop</h2>
+    <codeblock lang="ts" lines="all|1-2|5|6"><![CDATA[
+      const BASE_DELAY_MS = 500;
+      const MAX_RETRIES = 3;
+
+      function backoff(retry: number): number | null {
+        if (retry > MAX_RETRIES) return null;
+        return BASE_DELAY_MS * 2 ** (retry - 1);
+      }
+
+      // backoff(1) → 500, backoff(2) → 1000
+      // backoff(3) → 2000, backoff(4) → null
+    ]]></codeblock>
+    <notes>About 2 minutes. Three clicks after the full view.<br/>Click 1: the two numbers that define the policy.<br/>Click 2: null tells the caller to give up and mark the delivery failed.<br/>Click 3: retry counts from 1, so the exponent starts at 0 and the first wait is 500 ms.</notes>
+  </slide>
+
+  <slide id="result" layout="statement">
+    <label>After the change</label>
+    <h2>Failed deliveries fell from 412 to <mark>just 9</mark></h2>
+    <subtitle>9 of 17,900 deliveries failed: 0.05%, down from 2.25%</subtitle>
+    <notes>About 1.5 minutes, then questions.<br/>Volume was close in both periods, 18,300 and 17,900, so the comparison is fair on rate as well as count: about 45 times lower.<br/>The 9 that remain failed all four attempts, so they are the ones worth looking into.</notes>
+  </slide>
+</deck>

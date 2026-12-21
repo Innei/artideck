@@ -1,0 +1,10 @@
+{
+ "topics": [
+  "charts.md"
+ ],
+ "final": "I wrote `doc.xml` with a timeline of both workers, a chart of rank changes since last month and suggested cuts; it hasn't been checked or rendered, and it assumes last month's 41 s install is per worker (if it's the total for both, install still ranks slowest).",
+ "usage": {
+  "num_turns": 4,
+  "duration_ms": 29683
+ }
+}

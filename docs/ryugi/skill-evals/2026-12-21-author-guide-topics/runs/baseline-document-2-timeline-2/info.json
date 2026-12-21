@@ -1,0 +1,8 @@
+{
+ "topics": [],
+ "final": "I wrote the CI build document in `doc.xml`, with a timeline by worker and a rank-change chart; it hasn't been checked or rendered, and the install ranking assumes last month's 41 s is for one worker, not both.",
+ "usage": {
+  "num_turns": 3,
+  "duration_ms": 26700
+ }
+}
