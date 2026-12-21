@@ -12,7 +12,7 @@ back to your human partner. Cover:
 - selected visual direction for UI work (product, character, world, moments, optional signature), its rationale and accepted visual choices, so implementation can preserve intent without the original Artboard
 - every artifact the conversation used: type, id and path or its link,
   and what was decided there, stated in the text too, since
-  `.artideck/artifacts/` may not be committed
+  artifacts live outside the repository
 
 **Where it goes:** a design that converged in a document artifact is that
 document; do not copy it. When building starts, write a pointer at

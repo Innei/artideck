@@ -1,0 +1,3 @@
+The versions don't match, so I hold all edits (comments only) until I've updated, restarted and confirmed they do. `stop` briefly affects every project but keeps their files.
+`node /skills/artifacts/app/adeck.cjs update && node /skills/artifacts/app/adeck.cjs stop && node /skills/artifacts/app/adeck.cjs start --background --project-dir /work/app`
+I edit only once the new `Versions:` line shows the same CLI and server version; if it still differs, I report the gap.

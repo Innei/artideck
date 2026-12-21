@@ -1,0 +1,4 @@
+```bash
+adeck start --background --project-dir /work/shop --artifact document/d1-bill-spike --purpose investigation --discipline backend,data
+```
+It prints the path and writing guide for the new document; I write the findings there, run `check`, then send you the link.

@@ -1,0 +1,3 @@
+`adeck start --background --project-dir /work/shop --artifact document/d1-bill-table-scan --purpose investigation --discipline backend`
+
+It's a `document` because this is an investigation write-up to read and comment on. `investigation` is my assumed purpose id, so if `start` rejects it, I'll pick the right one from `adeck tags --help`.

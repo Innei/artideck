@@ -30,14 +30,7 @@ Nested radius: `inner = outer − padding`, never below 4. Not everything is a p
 
 ## Type
 
-One interface family, plus at most one partner: a mono for figures and meta, or a display face for large headlines only.
-
-| Character                | Interface                          | Optional partner                                        |
-| ------------------------ | ---------------------------------- | ------------------------------------------------------- |
-| Precise, technical, calm | Geist, Inter, IBM Plex Sans        | Geist Mono, IBM Plex Mono, JetBrains Mono               |
-| Warm, human, friendly    | Instrument Sans, DM Sans, Figtree  | Instrument Serif, Newsreader (headlines only)           |
-| Editorial, crafted       | Inter, Instrument Sans             | Newsreader, Instrument Serif, Fraunces (headlines only) |
-| Playful, bold            | Space Grotesk, Bricolage Grotesque | a mono for small labels                                 |
+One interface family, plus at most one partner: a mono for figures and meta, or a display face for large headlines only. Pick them from the **Character**, not from habit.
 
 | Use                        | Size                        | Line height | Weight                            |
 | -------------------------- | --------------------------- | ----------- | --------------------------------- |

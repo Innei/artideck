@@ -39,17 +39,19 @@ The project's tokens, brand and accepted direction win. When they do not exist, 
 
 ## Audit before judging
 
-Read [signs](references/signs.md) and list what you find, one line each, as `location — sign — fix`. Classify each finding:
+Read [signs](references/signs.md) and list what you find, one line each, as `location — sign — fix`. Before fixing a defect, capture the broken state: a screenshot, a measurement or the element rectangles that prove it. Classify each finding:
 
 - **Objective defect** — clipped or covered text, overlap, broken alignment, contrast below 4.5:1, a control that does not work.
 - **Design hypothesis** — hierarchy, density, or a missing moment. Worth proposing, not fixing unasked.
-- **Preference** — taste. Never a bug.
+- **Preference** — taste. Never a bug; report it only when asked.
+
+A request to critique returns findings, not edits. Never replace a selected board or a settled direction with another style: that is a new question for the Artboard, not a fix.
 
 If the screen is already effective, say so and stop, with at most two or three exact refinements. Do not redesign to justify the skill.
 
 ## Fix in ordered passes
 
-Read [evaluation](references/evaluation.md). Apply one pass across the whole screen before starting the next, in this order: **spacing → color → icons → copy → type → layout → details → visuals → motion.** Spacing first because it changes how everything reads; copy before type and layout because headline length decides size and position; visuals and motion last because they must fit a screen that already works.
+Apply one pass across the whole screen before starting the next, in this order: **spacing → color → icons → copy → type → layout → details → visuals → motion.** Spacing first because it changes how everything reads; copy before type and layout because headline length decides size and position; visuals and motion last because they must fit a screen that already works. In the spacing pass check the navigation first, it breaks most often; the layout pass keeps the sections and their order and fixes composition inside them.
 
 ## Check what can fail
 

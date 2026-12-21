@@ -1,0 +1,2 @@
+`adeck start --background --project-dir /work/shop --artifact document/d1-cost-spike --purpose investigation --discipline backend`
+`backend` appears in the skill's example, but `investigation` is my assumption. If it's rejected, I'll run `adeck tags --help` and use the closest listed purpose.

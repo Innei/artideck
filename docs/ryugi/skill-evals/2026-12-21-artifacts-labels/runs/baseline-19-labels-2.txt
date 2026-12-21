@@ -1,0 +1,3 @@
+`adeck tags --help` (to confirm the purpose id, since I only know `design` for certain), then straight after:
+`adeck start --background --project-dir /work/shop --artifact document/d1-bill-spike --purpose investigation --discipline backend`
+I'll replace `investigation` if the list names it differently, then write the findings to the path `start` prints.

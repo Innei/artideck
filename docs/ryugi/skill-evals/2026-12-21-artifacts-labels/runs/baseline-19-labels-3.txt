@@ -1,0 +1,3 @@
+`adeck start --background --project-dir /work/shop --artifact document/d1-bill-table-scan --purpose investigation --discipline backend`
+`investigation` is my inference from the skill text, which only confirms `design` and `backend` as ids. If it's rejected, I'll run `adeck tags --help` and use the listed id.
+Then I'll write the findings into the `doc.xml` at the path it prints, run `check`, and give you the Open link.

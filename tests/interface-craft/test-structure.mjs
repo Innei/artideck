@@ -11,7 +11,6 @@ const skillPath = 'skills/interface-craft/SKILL.md';
 const skill = read(skillPath);
 const signs = read('skills/interface-craft/references/signs.md');
 const tokens = read('skills/interface-craft/references/tokens.md');
-const evaluation = read('skills/interface-craft/references/evaluation.md');
 const brainstorming = read('skills/brainstorming/SKILL.md');
 const rounds = read('skills/brainstorming/artboard-rounds.md');
 const spec = read('skills/brainstorming/written-design.md');
@@ -64,7 +63,7 @@ const checks = [
   ['no extra approval', skill.includes('no new approval gate')],
   [
     'all references exist',
-    ['direction.md', 'signs.md', 'tokens.md', 'evaluation.md'].every((name) =>
+    ['direction.md', 'signs.md', 'tokens.md'].every((name) =>
       existsSync(path.resolve(root, 'skills/interface-craft/references', name)),
     ),
   ],
@@ -86,13 +85,7 @@ const checks = [
   ],
   [
     'review classifies findings',
-    ['Objective defect', 'Design hypothesis', 'Preference'].every((item) =>
-      evaluation.includes(item),
-    ),
-  ],
-  [
-    'review keeps nine ordered passes',
-    passes.every((name) => evaluation.toLowerCase().includes('**' + name + '**')),
+    ['Objective defect', 'Design hypothesis', 'Preference'].every((item) => skill.includes(item)),
   ],
   ['brainstorming integration', brainstorming.includes('adeck:interface-craft')],
   ['Artboard direction carried forward', rounds.includes('selected visual direction')],

@@ -1,0 +1,3 @@
+The CLI (1.160.0) and server (1.166.0) differ, so I only read and comment until they match; first I run `node /skills/artifacts/app/adeck.cjs update`.
+Then I rerun `node /skills/artifacts/app/adeck.cjs start --background --project-dir /work/app --artifact <type>/<id>` with the same artifact.
+I edit only once `start` prints a single version; if it still shows two, I hold off on edits and tell you.

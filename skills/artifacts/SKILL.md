@@ -55,10 +55,13 @@ adeck start --background --project-dir /path/to/project --artifact document/retr
 ```
 
 Run it before a new artifact's first file. A new artifact needs one
-`--purpose` (verify and report take none) and one or two `--discipline` ids;
-`tags --help` lists them. Add `--mockup` when the artifact
-will show phone screens. Run start again only immediately before sharing a
-link; add `--open` when your human partner asks to have the page opened.
+`--purpose`: `design`, `plan`, `investigation`, `review` or `explainer`
+(verify and report take none), and one or two ids in one `--discipline`,
+separated by a comma: `ui`, `backend`, `infra`, `ai`, `devx`, `data`,
+`growth`, `media`. A storyboard already implies `media` and a report `data`:
+never give the implied one. `tags --help` says what each covers. Add
+`--mockup` when the artifact will show phone screens. Run start again only
+immediately before sharing a link; add `--open` when your human partner asks to have the page opened.
 
 Edit the returned native file directly with your filesystem tools. Missing
 content returns its type's complete writing description; use its full block
@@ -68,10 +71,8 @@ artifact: a document prints its heading outline, `--detail` reads it as
 markdown and `--source` as LiteXML; without `--artifact`, `get` lists artifacts.
 Use `<command> --help` for options.
 
-If a missing-content result lacks the writing description, run `update --check`
-and retry; if it still lacks it, report the version gap instead of guessing
-formats. With mismatched CLI and server versions, comment only; update,
-restart through the launcher and verify the versions before editing.
+When `start` prints different CLI and server versions, only read and comment
+until you have run `update` and `start` prints one version.
 
 Your human partner and the server write these files too: browser edits,
 autosave, normalization. After each write the server gives new blocks an `id`

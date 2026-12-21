@@ -1,0 +1,3 @@
+Versions mismatch (CLI 1.160.0, server 1.166.0), so I make no edits, only comments, until they match.
+Update and restart (`stop` briefly affects every project, files are kept): `node /skills/artifacts/app/adeck.cjs update && node /skills/artifacts/app/adeck.cjs stop; node /skills/artifacts/app/adeck.cjs start --background --project-dir /work/app`
+I edit only once the new `Versions:` line shows the same CLI and server version; if it still differs, I stay comment-only and report it.

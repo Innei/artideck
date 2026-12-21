@@ -44,6 +44,6 @@ test('session-start emits exact ZCode JSON contract when both ZCODE_PLUGIN_ROOT 
   assert.match(ctx, /<EXTREMELY_IMPORTANT>/);
   assert.match(ctx, /adeck:brainstorming/);
   assert.match(ctx, /ZCode Tool Mapping/);
-  assert.match(ctx, /`ApplyPatch`/);
+  assert.match(ctx, /`TaskOutput`/);
   assert.match(ctx, /<\/EXTREMELY_IMPORTANT>/);
 });

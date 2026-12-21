@@ -1,0 +1,3 @@
+`adeck start --background --project-dir /work/shop --artifact document/d1-bill-spike --purpose investigation --discipline backend`
+It's a `document` because this is a written investigation to read and comment on; `start` prints the path and writing format before I write anything.
+The skill text doesn't confirm `investigation` as a purpose id, so if it's rejected I'll run `adeck tags --help` and use the listed one.

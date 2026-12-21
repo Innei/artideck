@@ -1,0 +1,3 @@
+The CLI and server versions differ, so I only read and comment until they match. First I run `node /skills/artifacts/app/adeck.cjs update`.
+Then I rerun `node /skills/artifacts/app/adeck.cjs start --background --project-dir /work/app --artifact <type>/<id>`, with your artifact's type and ID filled in.
+I start editing only once `start` prints a single version.
