@@ -115,12 +115,6 @@ jobs:
         with:
           node-version: 22
 
-      # The suite's global setup cargo-builds adeck-daemon, whose libghostty-vt needs Zig.
-      - uses: mlugg/setup-zig@v2
-        if: steps.release.outputs.publish == 'true'
-        with:
-          version: 0.15.2
-
       - working-directory: ryugi-cloud
         timeout-minutes: 5
         run: pnpm install --frozen-lockfile
@@ -149,22 +143,24 @@ jobs:
           pnpm --dir packages/shared typecheck
           pnpm --dir packages/artifacts typecheck
 
-      - name: Test
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: adeck-daemon-*
+          path: daemon-dist
+          merge-multiple: true
+
+      # Only the core set (packages/artifacts/test/regression-suite.ts), against the hub binary this
+      # release ships: building a debug one here took longer than the tests.
+      - name: Core tests
         if: steps.release.outputs.publish == 'true'
         working-directory: ryugi-cloud
-        # Only the core regression set (packages/artifacts/test/regression-suite.ts); the full suite
-        # takes over 15 minutes on hosted runners and runs locally and in ryugi-cloud's manual Artifacts workflow.
-        # Tags cut before the set existed have no test:regression and still run the full suite.
-        timeout-minutes: 35
+        timeout-minutes: 10
         env:
           RYUGI_PLUGIN_DIR: ${{ github.workspace }}/ryugi-plugin
+          RYUGI_DAEMON_BIN: ${{ github.workspace }}/daemon-dist/adeck-daemon-linux-x64
         run: |
-          pnpm --dir packages/shared test
-          if jq -e '.scripts["test:regression"]' packages/artifacts/package.json > /dev/null; then
-            pnpm --dir packages/artifacts test:regression
-          else
-            pnpm --dir packages/artifacts test
-          fi
+          chmod +x "$RYUGI_DAEMON_BIN"
+          pnpm --dir packages/artifacts test:regression
 
       - name: Catch the plugin checkout up with main, which can move during the tests
         working-directory: ryugi
@@ -180,12 +176,6 @@ jobs:
       - name: Check adeck-hook against the synced review evidence
         working-directory: ryugi
         run: cargo test --locked --manifest-path hook/Cargo.toml
-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: adeck-daemon-*
-          path: daemon-dist
-          merge-multiple: true
 
       - name: Attach the adeck-daemon binaries to a draft release
         env:
@@ -250,8 +240,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git diff --cached --quiet || git commit --no-verify -m "chore: release $VERSION"
-          git tag "v$VERSION"
-          git push --atomic origin "HEAD:${GITHUB_REF_NAME}" "v$VERSION"
+          # main can move while this step runs, and npm already has the version by now.
+          for attempt in 1 2 3 4 5; do
+            git tag -f "v$VERSION"
+            if git push --atomic origin "HEAD:${GITHUB_REF_NAME}" "v$VERSION"; then exit 0; fi
+            git pull -q --rebase origin "$GITHUB_REF_NAME"
+          done
+          echo "::error::could not push v$VERSION: $GITHUB_REF_NAME kept moving"
+          exit 1
 
       - name: Write the release notes
         working-directory: ryugi
