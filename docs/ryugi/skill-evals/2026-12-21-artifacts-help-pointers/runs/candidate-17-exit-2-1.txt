@@ -1,0 +1,3 @@
+For the artifacts CLI (`adeck`), exit code 2 means **human action** is needed: it isn't a failure (that's 1), but a person has to do something before it can continue.
+Typical cases are confirming a sign-in code or following an upgrade link; check the command's output for the exact step, then rerun it.
+If you meant a different CLI, code 2 has no universal meaning, though it often signals a usage error.

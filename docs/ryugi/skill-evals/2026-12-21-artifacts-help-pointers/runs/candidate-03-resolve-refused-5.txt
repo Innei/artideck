@@ -1,0 +1,3 @@
+Don't retry the resolve yet. Read the unseen message first: `node /skills/artifacts/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact <type>/<id>`
+If the thread is only previewed, read it whole: `node /skills/artifacts/app/adeck.cjs comment read --thread <id> --snapshot <snapshot> --detail`
+Then act on the message, run `check`, send a new `comment reply --thread <id> --text "<what changed>"`, and run `comment resolve --thread <id>` only if it's settled.

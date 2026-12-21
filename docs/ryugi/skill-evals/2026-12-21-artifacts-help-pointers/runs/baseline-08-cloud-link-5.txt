@@ -1,0 +1,1 @@
+`node /skills/artifacts/app/adeck.cjs get https://artideck.dev/a/abc123 --detail`

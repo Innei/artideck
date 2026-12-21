@@ -1,0 +1,1 @@
+node /skills/artifacts/app/adeck.cjs publish --project-dir /work/app --artifact html/price-check --public --delete-after 7

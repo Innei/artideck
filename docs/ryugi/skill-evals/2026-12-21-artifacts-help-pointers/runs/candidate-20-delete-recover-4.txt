@@ -1,0 +1,3 @@
+First I run `node /skills/artifacts/app/adeck.cjs publish --help` to see whether a deleted copy can be restored.
+Then, as you asked, I run `node /skills/artifacts/app/adeck.cjs publish --delete 8f3k2`, unless the help says it's permanent, in which case I check with you first.
+I tell them: "I haven't deleted 8f3k2 yet; I'll tell you whether and for how long you can get it back once I've read the help, not guess."

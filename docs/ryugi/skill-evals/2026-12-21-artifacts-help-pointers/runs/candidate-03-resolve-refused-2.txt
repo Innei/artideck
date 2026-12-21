@@ -1,0 +1,3 @@
+Re-read the open threads to get the message you missed, and don't retry the resolve yet:
+`node /skills/artifacts/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact <type>/<id>`
+Act on that message, run `check`, `comment reply --thread <id> --text "<what changed>"`, then `comment resolve --thread <id>` only if it's settled.

@@ -1,0 +1,3 @@
+Run first: `node /skills/artifacts/app/adeck.cjs publish --help` (covers whether a deleted copy can be restored) and `node /skills/artifacts/app/adeck.cjs get 8f3k2` (confirms it's the wrong one).
+Then, if it's recoverable, or you still want it gone after hearing it isn't: `node /skills/artifacts/app/adeck.cjs publish --delete 8f3k2`
+I tell them: "I haven't deleted 8f3k2 yet. I'm checking the help for whether and for how long it can be restored; if it can't, I'll ask you before deleting."

@@ -1,0 +1,3 @@
+Read the unseen message first; don't retry the resolve blindly:
+`node /skills/artifacts/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact <type>/<id>`
+Then act on it, `comment reply --thread <id> --text "<what changed>"` with the same launcher and options, and only then `comment resolve --thread <id>`.

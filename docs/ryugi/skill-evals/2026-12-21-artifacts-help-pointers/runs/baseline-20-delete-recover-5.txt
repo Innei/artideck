@@ -1,0 +1,3 @@
+Run: `node /skills/artifacts/app/adeck.cjs publish --delete 8f3k2` (not run yet: I have no shell here).
+Tell them: "On a paid plan, yes: it sits in the Cloud trash for 30 days and you can get it back until then. On the free plan, no: it is deleted permanently right away."
+"If you're on free or unsure of your plan, check before I run it; your local files aren't what this deletes."

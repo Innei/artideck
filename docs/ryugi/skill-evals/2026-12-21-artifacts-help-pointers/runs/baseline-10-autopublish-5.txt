@@ -1,0 +1,3 @@
+`node /skills/artifacts/app/adeck.cjs check --project-dir /work/app --artifact document/retry-policy` (fix any issues and re-run until clean)
+`node /skills/artifacts/app/adeck.cjs start --background --project-dir /work/app --artifact document/retry-policy` (right before sharing the `Open` URL)
+No `publish`: with auto-publish on, the turn-end hook updates the private copy. I haven't run either command, as I have no shell here.

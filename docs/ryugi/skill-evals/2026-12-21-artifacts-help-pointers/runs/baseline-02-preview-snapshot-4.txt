@@ -1,0 +1,1 @@
+node /skills/artifacts/app/adeck.cjs comment read --thread th1 --snapshot s1 --detail --project-dir /work/app --artifact document/retry-policy

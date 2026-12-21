@@ -1,0 +1,3 @@
+`node /skills/artifacts/app/adeck.cjs publish --artifact artboard/plan --unpublish --project-dir /work/app`
+
+No, the next edit will not publish it again: `--unpublish` also stops auto-publishing for this artifact, and the local files stay.

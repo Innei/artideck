@@ -1,0 +1,3 @@
+Re-read the comments to receive the missed message; don't retry the resolve yet:
+`node /skills/artifacts/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact <type>/<id>`
+Then act on that message, `comment reply --thread <id> --text "<what changed>"` if it needs an answer, and only then run `comment resolve --thread <id>` again (same launcher, project and artifact flags).

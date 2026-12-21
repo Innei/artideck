@@ -99,14 +99,14 @@ Use JSON when a program consumes it and read its `data` envelope.
 adeck comment list --sections all --detail --project-dir /path/to/project --artifact document/retry-policy
 ```
 
-A page continues with its `cursor` and the same options; a cursor printed under
-one section of `--sections all` belongs to that section, so use `--section
-<that section>`. A preview's `snapshot` reads a thread whole: `comment read
---thread <id> --snapshot <snapshot> --detail`. Read complete evidence, edit
+Continue a page with `--cursor`, and with `--section <name>` for a cursor printed
+under one section. `comment read --thread <id> --snapshot <snapshot> --detail`
+reads a previewed thread whole. For other options read the subcommand's help,
+such as `comment list --help`, not `comment --help`. Read complete evidence, edit
 native content, check, then reply with what changed: `comment reply --thread
 <id> --text <message>`; `comment resolve --thread <id>` closes a settled
-ordinary thread. A message that arrived after your read stays unread. Every
-open thread gets a reply or a resolve, also one you answered in the terminal.
+ordinary thread. Every open thread gets a reply or a resolve, also one you
+answered in the terminal.
 
 Apply submitted human answers and choices, then record the concrete settle
 note. Drafts or withdrawn answers wait for the human. A round reopened for a
@@ -129,15 +129,12 @@ Publish only when requested. First publication for others: `publish --artifact
 <type>/<id> --public`; owner-only: `--private`. Updating omits visibility/profile
 flags to preserve access. Publishing follows references; private dependencies
 stay private. Making one public is your human partner's decision. Keep actual
-URLs and inspect partial/unknown effects. Take a Cloud copy down only when
-requested: `publish --artifact <type>/<id> --unpublish` stops auto-publishing;
-`--delete <cloud-id>` (id from `publish --list`) goes to the Cloud trash for 30
-days on a paid plan, deleted permanently on free. When a published copy only
-matters for a while (a check, an investigation, a one-off comparison), add
-`--delete-after <days|YYYY-MM-DD>` when you publish it: Cloud deletes it on
-that day the same way, and the owner can change or cancel the date from the
-artifact's ⋯ menu. `--delete-after never` keeps it. A first verify report gets
-14 days and an investigation document 30 unless you say otherwise.
+URLs and inspect partial/unknown effects. When a published copy only matters for
+a while (a check, an investigation, a one-off comparison), add `--delete-after
+<days>` when you publish it. Take a Cloud copy down only when requested:
+`--unpublish` also stops auto-publishing it; `--delete <cloud-id>` deletes it.
+Read `publish --help` before you say whether a deleted copy can come back or when
+one expires.
 Signing in prints a code and an address: give both to your human partner, who
 confirms the code on any device signed in to Artideck Cloud, such as their phone;
 do not wait for it. Follow full upgrade links when human action is needed.

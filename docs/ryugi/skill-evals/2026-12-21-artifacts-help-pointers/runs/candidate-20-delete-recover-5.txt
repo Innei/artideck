@@ -1,0 +1,3 @@
+First I run `node /skills/artifacts/app/adeck.cjs publish --help`, then `node /skills/artifacts/app/adeck.cjs publish --delete 8f3k2` if the help says a deleted copy can be restored; if not, I check with you first.
+I tell them: "I haven't deleted 8f3k2 yet. I'm checking the help for whether, and for how long, a deleted copy can come back, and I won't promise that until I've read it."
+"If it can be restored, I'll delete it and tell you how to get it back; if it's permanent, I'll ask for your OK before deleting."

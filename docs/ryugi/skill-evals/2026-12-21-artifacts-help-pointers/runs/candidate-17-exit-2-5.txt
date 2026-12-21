@@ -1,0 +1,2 @@
+For the `adeck` CLI, exit code 2 means **human action** is needed: the command is waiting on a person, such as confirming a sign-in code or following an upgrade link.
+It isn't a plain failure (that's 1), so read the command's output for the step to take, do it, then rerun the command if needed.
