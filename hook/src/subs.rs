@@ -182,18 +182,34 @@ pub fn unbind_codex_session(session: &str) {
     }
 }
 
+fn contexts_dir() -> PathBuf {
+    binding_file("unused").parent().map(Path::to_path_buf).unwrap_or_default()
+}
+
+fn fresh_binding(context: &Value, now: f64) -> bool {
+    context["session"].as_str().is_some_and(is_uuid)
+        && context["updatedAt"].as_str().and_then(crate::wake::parse_date).is_some_and(|t| now - t < 86_400_000.0)
+}
+
+/// A proof whose binding the hook still keeps: the session is bound, only not to this process tree.
+fn proof_is_live(dir: &Path, proof: &str, now: f64) -> bool {
+    let Some((session, token)) = proof.split_once(':') else { return false };
+    if !is_uuid(session) || !is_uuid(token) {
+        return false;
+    }
+    read_json(&dir.join(format!("{session}.json")))
+        .is_some_and(|c| c["session"].as_str() == Some(session) && c["token"].as_str() == Some(token) && fresh_binding(&c, now))
+}
+
 fn bound_codex_session(proof: Option<&str>) -> Result<Option<String>, String> {
-    let dir = binding_file("unused").parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir = contexts_dir();
     let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(None) };
     let now = crate::input::now_ms() as f64;
     let contexts: Vec<Value> = entries
         .flatten()
         .filter(|e| is_uuid(e.file_name().to_string_lossy().strip_suffix(".json").unwrap_or("")))
         .filter_map(|e| read_json(&e.path()))
-        .filter(|c| {
-            c["session"].as_str().is_some_and(is_uuid)
-                && c["updatedAt"].as_str().and_then(crate::wake::parse_date).is_some_and(|t| now - t < 86_400_000.0)
-        })
+        .filter(|c| fresh_binding(c, now))
         .collect();
     for owner in lineage() {
         let mut candidates: Vec<&Value> = contexts
@@ -276,8 +292,13 @@ fn identity(proof: Option<&str>) -> Result<Option<(String, String, String)>, Str
         if let Some(session) = bound_codex_session(proof)? {
             return found("codex", session);
         }
-        if proof.is_some() {
-            return Err("Artifact feedback session binding is no longer active.".into());
+        if let Some(proof) = proof {
+            return Err(if proof_is_live(&contexts_dir(), proof, crate::input::now_ms() as f64) {
+                "This command did not run inside the Codex session its --ryugi-session belongs to: another process, such as a terminal service, started it. Run the bound launcher from that Codex session itself."
+            } else {
+                "This --ryugi-session binding is no longer active: its Codex session ended or was bound again. Use the bound launcher from the session's latest Artideck hook message."
+            }
+            .into());
         }
     }
     if env("ANTIGRAVITY_AGENT").is_some() {
@@ -415,7 +436,7 @@ pub fn launch_prepare(args: &[String]) {
     if custom.is_some() || proof.is_some() || has_marker() {
         match subscription_for(rest, proof) {
             Ok(s) => subscription = s,
-            Err(e) => report(&e),
+            Err(e) => report(&format!("No comment subscription was made, so new comments on this artifact will not reach this session. {e}")),
         }
     }
     let project = option(rest, "--project-dir").map(str::to_string);
@@ -550,6 +571,25 @@ mod tests {
         assert_eq!(name("claude", &[("OMPCODE", "1")]), "Claude Code");
         assert_eq!(name("codex", &[("AI_AGENT", "claude-code_1"), ("CLAUDECODE", "1")]), "Codex");
         assert_eq!(name("antigravity", &[]), "Antigravity");
+    }
+
+    #[test]
+    fn a_proof_is_live_only_while_its_binding_is_kept() {
+        let dir = crate::testdir::TestDir::new("subs-proof");
+        let session = "11111111-1111-4111-8111-111111111111";
+        let token = "22222222-2222-4222-8222-222222222222";
+        let now = crate::input::now_ms() as f64;
+        let bind = |updated: &str| {
+            dir.write(&format!("{session}.json"), &json!({"session": session, "token": token, "owner": {"pid": 412, "started": "Mon Nov 23 10:00:01 2026"}, "updatedAt": updated}).to_string());
+        };
+        let recent = crate::ids::iso_now();
+        bind(&recent);
+        assert!(proof_is_live(dir.path(), &format!("{session}:{token}"), now));
+        assert!(!proof_is_live(dir.path(), &format!("{session}:33333333-3333-4333-8333-333333333333"), now));
+        assert!(!proof_is_live(dir.path(), "44444444-4444-4444-8444-444444444444:22222222-2222-4222-8222-222222222222", now));
+        assert!(!proof_is_live(dir.path(), session, now));
+        assert!(!proof_is_live(dir.path(), "../escape:x", now));
+        assert!(!proof_is_live(dir.path(), &format!("{session}:{token}"), now + 86_400_000.0));
     }
 
     #[test]
