@@ -126,6 +126,21 @@ public final class ArtboardStore {
     onChange?()
   }
 
+  /// What the link names decides the page, then the agent's focus, which on a finished artboard is a
+  /// verify group while the last design page is still the active one.
+  public static func openingPage(_ payload: ArtboardPayload, target: [String: String]) -> String {
+    let pages = payload.canvas.pages.map(\.id)
+    let holding = { (id: String?) -> String? in
+      guard let id else { return nil }
+      return payload.canvas.boards[id]?.page ?? pages.first { page in
+        let layout = payload.layout.pages[page]
+        return layout?.groups[id] != nil || layout?.notes[id] != nil
+      }
+    }
+    let wanted = [holding(target["board"]), holding(target["group"]), target["page"], holding(payload.canvas.focus)]
+    return wanted.compactMap { $0 }.first(where: pages.contains) ?? firstPage(payload)
+  }
+
   public static func firstPage(_ payload: ArtboardPayload) -> String {
     let pages = payload.canvas.pages.map(\.id)
     if let active = payload.canvas.activePage, pages.contains(active) { return active }

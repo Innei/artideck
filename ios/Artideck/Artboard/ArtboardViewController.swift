@@ -31,8 +31,7 @@ final class ArtboardViewController: UIViewController {
     self.link = link
     self.follow = follow
     let contentBase = base.hasSuffix("/") ? base : base + "/"
-    let targetPage = link.target["board"].flatMap { payload.canvas.boards[$0]?.page } ?? link.target["page"].flatMap { page in payload.canvas.pages.contains { $0.id == page } ? page : nil }
-    store = ArtboardStore(link: link, payload: payload, contentBase: contentBase, client: AppSession.shared.client, page: targetPage ?? ArtboardStore.firstPage(payload), otherTitle: String(localized: "artboard.other"))
+    store = ArtboardStore(link: link, payload: payload, contentBase: contentBase, client: AppSession.shared.client, page: ArtboardStore.openingPage(payload, target: link.target), otherTitle: String(localized: "artboard.other"))
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -146,11 +145,8 @@ final class ArtboardViewController: UIViewController {
 
   func moreMenu() -> UIMenu {
     var children: [UIMenuElement] = [UIAction(title: String(localized: "artifact.share"), image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.share() }]
-    let pages = store.payload.canvas.pages
-    if pages.count > 1 {
-      children.append(UIMenu(title: String(localized: "artboard.pages"), image: UIImage(systemName: "rectangle.stack"), children: pages.map { page in
-        UIAction(title: page.name.isEmpty ? page.id : page.name, state: page.id == store.page ? .on : .off) { [weak self] _ in self?.switchPage(page.id) }
-      }))
+    if store.payload.canvas.pages.count > 1 {
+      children.append(ArtboardPages.menu(store) { [weak self] page in self?.switchPage(page) })
     }
     if player == nil, flowHere != nil {
       children.insert(UIAction(title: String(localized: "artboard.flow.play"), image: UIImage(systemName: "play")) { [weak self] _ in self?.playFlow(at: self?.current) }.identified("artboard.flow.play"), at: 0)
@@ -165,7 +161,7 @@ final class ArtboardViewController: UIViewController {
     prefersPager = false
     playing = []
     store.show(page: page)
-    rebuild(focus: nil)
+    rebuild(focus: store.payload.canvas.focus)
     navigationItem.rightBarButtonItems?.first?.menu = moreMenu()
   }
 
@@ -342,7 +338,11 @@ final class ArtboardViewController: UIViewController {
   }
 
   func showQuestions() {
-    QuestionListSheet.present(from: self, store: store, current: current) { [weak self] board in self?.go(to: board) }
+    QuestionListSheet.present(from: self, store: store, current: current) { [weak self] board in
+      self?.go(to: board)
+    } onPage: { [weak self] page in
+      self?.switchPage(page)
+    }
   }
 
   func showComments(_ target: BoardCommentsSheet.Target?) {
