@@ -650,12 +650,15 @@ test('the app pipe is reached by the hook process itself under the app runtime, 
   app.recover();
   const launches = appRuntime(f);
   const watcher = f.start();
-  await f.push('document/plan');
-  await f.push('document/plan');
-  await until(
-    () => app.calls.length > 1,
-    () => `desktop comments never arrived: ${JSON.stringify(f.state())} ${f.errors.join('')}`,
-  );
+  // One at a time: a second event for the artifact would replace the first while it waits.
+  for (const delivery of [1, 2]) {
+    await f.push('document/plan');
+    await until(
+      () => app.calls.length >= delivery,
+      () =>
+        `desktop comment ${delivery} never arrived: ${JSON.stringify(f.state())} ${f.errors.join('')}`,
+    );
+  }
   assert.deepEqual(launches(), [`${watcher.pid} ${process.pid}`]);
 });
 

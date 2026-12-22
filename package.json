@@ -29,6 +29,7 @@
   "main": ".opencode/plugins/ryugi.js",
   "scripts": {
     "lint": "eslint . --fix",
+    "test:hooks": "bash tests/docker/run.sh",
     "prepare": "simple-git-hooks || true"
   },
   "simple-git-hooks": {

@@ -45,6 +45,7 @@ Skills, harness integrations and docs are under Artideck License 1.1 (`LICENSE`)
 
 - Plugin-infrastructure tests live in `tests/`; run the relevant `run-*.sh` or test script for what you changed.
 - `docs/testing.md` lists what each suite covers.
+- Tests that run `adeck-hook` (`tests/hooks/`, `tests/dsh/`, `tests/pi/`) run in a container that is deleted afterwards: `pnpm test:hooks`, or `tests/docker/run.sh <file>...` for some of them. They refuse to run on the machine itself, where a watcher could leave a real hub running under its sign-in.
 - A test whose agent sessions could act on Artideck Cloud follows `.claude/skills/isolated-agent-eval/`.
 
 ## iOS App

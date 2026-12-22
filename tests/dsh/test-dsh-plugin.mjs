@@ -146,6 +146,7 @@ async function until(check, explanation, timeout = 5000) {
 
 test('dsh comment watch runs in adeck-hook and wakes the session', async (t) => {
   const { fakeHub } = require('../hooks/fake-hub.cjs');
+  const { seedFakeRelease } = require('../hooks/fake-artifacts-release.cjs');
   const hook = require('../hooks/hook-bin.cjs').hookBin();
   const hub = fakeHub(t);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-dsh-hook-'));
@@ -155,10 +156,15 @@ test('dsh comment watch runs in adeck-hook and wakes the session', async (t) => 
   fs.writeFileSync(wrapper, `#!/bin/sh\necho "$@" >> '${spawned}'\nexec '${hook}' "$@"\n`, {
     mode: 0o755,
   });
+  // The watcher lists the comments of each event through the launcher; the released CLI would start
+  // a real hub in the fake hub's home to answer.
+  const cache = path.join(scratch, 'cache');
+  seedFakeRelease(cache);
+  const env = { ...hub.env, RYUGI_HOOK_BIN: wrapper, XDG_CACHE_HOME: cache };
   const saved = { ...process.env };
-  Object.assign(process.env, hub.env, { RYUGI_HOOK_BIN: wrapper });
+  Object.assign(process.env, env);
   t.after(() => {
-    for (const key of [...Object.keys(hub.env), 'RYUGI_HOOK_BIN']) {
+    for (const key of Object.keys(env)) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }
@@ -218,7 +224,7 @@ test('dsh comment watch runs in adeck-hook and wakes the session', async (t) => 
     },
   });
   await until(() => woken.length === 1, 'the hub event never woke the dsh agent');
-  assert.match(JSON.stringify(woken[0]), /Smaller header/);
+  assert.match(JSON.stringify(woken[0]), /Comment list: artboard\/home · fake threads/);
   await until(() => hub.delivered().includes(1), 'the delivery was not acknowledged');
 });
 
