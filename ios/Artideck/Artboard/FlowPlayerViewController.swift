@@ -9,7 +9,7 @@ final class FlowPlayerViewController: UIViewController {
   var start: String
   let dock = FlowDock()
   var marking: MarkSession?
-  private let holder = UIView()
+  private let holder = BoardClip(radius: 0, card: .black, screen: .black)
   private let capsule = UIButton(configuration: .glass())
   private var web: BoardWebView?
   private var media: MediaBoardView?
@@ -44,8 +44,7 @@ final class FlowPlayerViewController: UIViewController {
     super.viewDidLoad()
     view.backgroundColor = .black
     view.accessibilityIdentifier = "artboard.flow"
-    holder.clipsToBounds = true
-    holder.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tappedMedia)))
+    holder.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tappedMedia(_:))))
     view.addSubview(holder)
     spinner.color = .white
     spinner.hidesWhenStopped = true
@@ -153,6 +152,8 @@ final class FlowPlayerViewController: UIViewController {
       let warm = spec.isMedia || host.pool.existing(board)?.address == url
       dropCover()
       if !warm { spinner.startAnimating() }
+      web?.endZoom()
+      media?.endZoom()
       if let previous = web, previous.boardId != board { previous.stopPlaying() }
       web = nil
       media?.removeFromSuperview()
@@ -162,17 +163,16 @@ final class FlowPlayerViewController: UIViewController {
       if spec.isMedia {
         let view = MediaBoardView()
         view.show(spec, url: url)
-        holder.subviews.forEach { $0.removeFromSuperview() }
-        holder.addSubview(view)
+        view.onZoom = { [weak self] on in self?.zoomed(on) }
+        holder.show(view)
         media = view
       } else {
         let view = host.pool.view(for: board, keeping: [board])
         view.show(boardId: board, board: spec, url: url, runtimeVersion: store.payload.runtimeVersion)
         view.onEvent = { [weak self] event in self?.received(event, from: board) }
-        view.onZoom = nil
+        view.onZoom = { [weak self] on in self?.zoomed(on) }
         view.onPin = { [weak self] thread in self?.host?.showComments(.thread(thread)) }
-        holder.subviews.filter { $0 !== view }.forEach { $0.removeFromSuperview() }
-        holder.addSubview(view)
+        holder.show(view)
         view.play(edges: edges)
         web = view
       }
@@ -223,15 +223,23 @@ final class FlowPlayerViewController: UIViewController {
     guard let spec = store.payload.canvas.boards[walk.current], spec.rect.w > 0, spec.rect.h > 0 else { return }
     let bounds = view.bounds
     let size = CGSize(width: spec.rect.w, height: spec.rect.h)
+    var card = bounds
     if size.width > size.height || bounds.width > bounds.height {
       let scale = min(bounds.width / size.width, bounds.height / size.height)
       let fitted = CGSize(width: size.width * scale, height: size.height * scale)
-      holder.frame = CGRect(x: (bounds.width - fitted.width) / 2, y: (bounds.height - fitted.height) / 2, width: fitted.width, height: fitted.height)
-    } else {
-      holder.frame = bounds
+      card = CGRect(x: (bounds.width - fitted.width) / 2, y: (bounds.height - fitted.height) / 2, width: fitted.width, height: fitted.height)
     }
-    holder.subviews.forEach { $0.frame = holder.bounds }
-    spinner.center = CGPoint(x: holder.frame.midX, y: holder.frame.midY)
+    holder.place(screen: bounds, card: card, boardSize: size, covered: view.window?.safeAreaInsets ?? view.safeAreaInsets)
+    spinner.center = CGPoint(x: card.midX, y: card.midY)
+  }
+
+  private func zoomed(_ on: Bool) {
+    fade?.cancel()
+    UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) { [self] in
+      dock.alpha = on ? 0 : 1
+      if on { capsule.alpha = 0 }
+    }
+    if !on { reveal() }
   }
 
   private func update() {
@@ -258,7 +266,7 @@ final class FlowPlayerViewController: UIViewController {
 
   private func reveal() {
     fade?.cancel()
-    guard marking == nil else { return }
+    guard marking == nil, !holder.isOpen else { return }
     if capsule.alpha < 1 { UIView.animate(withDuration: 0.2) { self.capsule.alpha = 1 } }
     guard !flow.exits(from: walk.current).isEmpty else { return }
     let work = DispatchWorkItem { [weak self] in UIView.animate(withDuration: 0.4) { self?.capsule.alpha = 0 } }
@@ -306,7 +314,7 @@ final class FlowPlayerViewController: UIViewController {
     holder.accessibilityValue = "flashed"
     for hotspot in rects {
       let frame = web.viewRect(hotspot.rect).insetBy(dx: -4, dy: -4)
-      guard frame.width > 0, frame.intersects(holder.bounds) else { continue }
+      guard frame.width > 0, frame.intersects(web.bounds) else { continue }
       let ring = UIView(frame: frame)
       ring.isUserInteractionEnabled = false
       ring.layer.cornerRadius = 10
@@ -315,15 +323,15 @@ final class FlowPlayerViewController: UIViewController {
       ring.layer.borderColor = Palette.accent.cgColor
       ring.backgroundColor = Palette.accent.withAlphaComponent(0.14)
       ring.alpha = 0
-      holder.addSubview(ring)
+      web.addSubview(ring)
       UIView.animate(withDuration: 0.18) { ring.alpha = 1 } completion: { _ in
         UIView.animate(withDuration: 0.5, delay: 0.5) { ring.alpha = 0 } completion: { _ in ring.removeFromSuperview() }
       }
     }
   }
 
-  @objc private func tappedMedia() {
-    guard media != nil, marking == nil else { return }
+  @objc private func tappedMedia(_ tap: UITapGestureRecognizer) {
+    guard media != nil, marking == nil, holder.bounds.contains(tap.location(in: holder)) else { return }
     let exits = flow.exits(from: walk.current)
     if exits.count == 1 { take(exits[0]) }
   }

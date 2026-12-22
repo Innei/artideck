@@ -120,6 +120,43 @@ final class ArtboardUITests: XCTestCase {
     shot("11-pinned")
   }
 
+  func testAPinchedBoardFillsTheScreenAndGoesBackToItsCard() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"], let id = env["E2E_ARTBOARD"] else {
+      throw XCTSkip("needs E2E_ORIGIN, E2E_TOKEN and E2E_ARTBOARD")
+    }
+    app = XCUIApplication()
+    app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    app.launchEnvironment = ["ARTIDECK_ORIGIN": origin, "ARTIDECK_TOKEN": token]
+    app.launch()
+    app.open(try XCTUnwrap(URL(string: "artideck://a/\(id)?board=layout-row")))
+    let title = app.staticTexts["artboard.bar.title"]
+    waitFor(title, label: "Layout", timeout: 30)
+    let board = app.webViews.element(boundBy: 0)
+    XCTAssertTrue(board.waitForExistence(timeout: 30))
+    sleep(3)
+    let paper = (244, 239, 230)
+    let screen = app.windows.firstMatch
+    let whole = pixels(of: screen, near: (0, 0, 0), within: 256)
+    let resting = pixels(of: screen, near: paper, within: 6)
+    shot("zoom-1-card")
+    XCTAssertLessThan(Double(resting), Double(whole) * 0.75, "at rest the board is a card")
+
+    board.pinch(withScale: 3, velocity: 3)
+    sleep(1)
+    shot("zoom-2-screen")
+    XCTAssertGreaterThan(Double(pixels(of: screen, near: paper, within: 6)), Double(whole) * 0.9, "zoomed in, the board covers the screen")
+    XCTAssertFalse(title.isHittable, "the bar is out of the way")
+
+    board.pinch(withScale: 0.2, velocity: -3)
+    sleep(1)
+    shot("zoom-3-back")
+    XCTAssertTrue(title.isHittable, "the bar is back")
+    XCTAssertEqual(Double(pixels(of: screen, near: paper, within: 6)), Double(resting), accuracy: Double(resting) * 0.02, "the board is back in its card")
+    app.collectionViews["artboard.pager"].swipeLeft()
+    XCTAssertTrue(app.descendants(matching: .any)["artboard.page.layout-wall"].waitForExistence(timeout: 5), "and the pager swipes again")
+  }
+
   func testBoardsFollowRotation() throws {
     let env = ProcessInfo.processInfo.environment
     guard let origin = env["E2E_ORIGIN"], let token = env["E2E_TOKEN"], let id = env["E2E_ARTBOARD"] else {
@@ -140,7 +177,7 @@ final class ArtboardUITests: XCTestCase {
     XCTAssertGreaterThan(app.webViews.element(boundBy: 0).frame.width, portrait + 200, "the board widens with the screen")
   }
 
-  private func pixels(of element: XCUIElement, near color: (Int, Int, Int)) -> Int {
+  private func pixels(of element: XCUIElement, near color: (Int, Int, Int), within reach: Int = 30) -> Int {
     guard let image = element.screenshot().image.cgImage else { return 0 }
     let width = image.width, height = image.height
     var data = [UInt8](repeating: 0, count: width * height * 4)
@@ -151,7 +188,7 @@ final class ArtboardUITests: XCTestCase {
     }
     guard drawn else { return 0 }
     var count = 0
-    for offset in stride(from: 0, to: data.count, by: 4) where abs(Int(data[offset]) - color.0) < 30 && abs(Int(data[offset + 1]) - color.1) < 30 && abs(Int(data[offset + 2]) - color.2) < 30 {
+    for offset in stride(from: 0, to: data.count, by: 4) where abs(Int(data[offset]) - color.0) < reach && abs(Int(data[offset + 1]) - color.1) < reach && abs(Int(data[offset + 2]) - color.2) < reach {
       count += 1
     }
     return count

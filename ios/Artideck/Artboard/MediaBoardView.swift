@@ -2,7 +2,7 @@ import ArtideckKit
 import AVFoundation
 import UIKit
 
-final class MediaBoardView: UIView, UIScrollViewDelegate {
+final class MediaBoardView: UIView, UIScrollViewDelegate, StagedBoard {
   private let scroll = UIScrollView()
   private let content = UIView()
   private let imageView = UIImageView()
@@ -12,25 +12,28 @@ final class MediaBoardView: UIView, UIScrollViewDelegate {
   private let doubleTap = UITapGestureRecognizer()
   private var loading: Task<Void, Never>?
   private(set) var address: URL?
-  var onZoom: ((Bool) -> Void)?
+  private lazy var zoom = BoardZoom(scroll, of: self)
+  var onZoom: ((Bool) -> Void)? {
+    get { zoom.onChange }
+    set { zoom.onChange = newValue }
+  }
 
   var zoomable: Bool {
     get { scroll.pinchGestureRecognizer?.isEnabled ?? false }
     set {
       scroll.pinchGestureRecognizer?.isEnabled = newValue
       doubleTap.isEnabled = newValue
-      if !newValue { resetZoom() }
+      if !newValue { endZoom() }
     }
   }
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    backgroundColor = .secondarySystemBackground
     scroll.frame = bounds
     scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     scroll.delegate = self
     scroll.minimumZoomScale = 1
-    scroll.maximumZoomScale = 4
+    scroll.maximumZoomScale = 5
     scroll.bouncesZoom = true
     scroll.showsHorizontalScrollIndicator = false
     scroll.showsVerticalScrollIndicator = false
@@ -39,8 +42,7 @@ final class MediaBoardView: UIView, UIScrollViewDelegate {
     content.frame = scroll.bounds
     scroll.addSubview(content)
     imageView.contentMode = .scaleAspectFit
-    imageView.frame = content.bounds
-    imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    imageView.backgroundColor = .secondarySystemBackground
     content.addSubview(imageView)
     playerLayer.videoGravity = .resizeAspect
     content.layer.addSublayer(playerLayer)
@@ -53,38 +55,38 @@ final class MediaBoardView: UIView, UIScrollViewDelegate {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    if zoom.stage == nil { arrange() }
+  }
+
+  func place(on stage: BoardStage?) {
+    if zoom.lay(out: stage) { arrange() }
+  }
+
+  func endZoom() { zoom.end(animated: false) }
+
+  private func arrange() {
     guard scroll.zoomScale == scroll.minimumZoomScale else { return }
-    content.frame = scroll.bounds
-    scroll.contentSize = scroll.bounds.size
-    playerLayer.frame = content.bounds
+    let page = zoom.stage?.page ?? bounds.size
+    content.frame = CGRect(origin: .zero, size: page)
+    scroll.contentSize = page
+    imageView.frame = zoom.stage?.board ?? bounds
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    playerLayer.frame = imageView.frame
+    CATransaction.commit()
   }
 
   func viewForZooming(in scrollView: UIScrollView) -> UIView? { content }
+  func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { zoom.began() }
+  func scrollViewDidZoom(_ scrollView: UIScrollView) { zoom.changed() }
+  func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { zoom.ended() }
 
-  func scrollViewDidZoom(_ scrollView: UIScrollView) {
-    onZoom?(scrollView.zoomScale > scrollView.minimumZoomScale + 0.01)
-  }
-
-  @objc private func toggleZoom(_ tap: UITapGestureRecognizer) {
-    if scroll.zoomScale > scroll.minimumZoomScale + 0.01 {
-      scroll.setZoomScale(scroll.minimumZoomScale, animated: true)
-      return
-    }
-    let point = tap.location(in: content)
-    let scale: CGFloat = 2.5
-    let size = CGSize(width: scroll.bounds.width / scale, height: scroll.bounds.height / scale)
-    scroll.zoom(to: CGRect(origin: CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2), size: size), animated: true)
-  }
-
-  private func resetZoom() {
-    guard scroll.zoomScale != scroll.minimumZoomScale else { return }
-    scroll.setZoomScale(scroll.minimumZoomScale, animated: false)
-  }
+  @objc private func toggleZoom(_ tap: UITapGestureRecognizer) { zoom.toggle(at: tap.location(in: self)) }
 
   func show(_ board: BoardSpec, url: URL) {
     guard address != url else { return }
     address = url
-    resetZoom()
+    endZoom()
     loading?.cancel()
     player?.pause()
     player = nil

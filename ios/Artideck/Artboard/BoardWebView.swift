@@ -27,9 +27,13 @@ private final class WeakMessages: NSObject, WKScriptMessageHandler {
   }
 }
 
-final class BoardWebView: UIView, WKNavigationDelegate {
+final class BoardWebView: UIView, WKNavigationDelegate, UIScrollViewDelegate, UIGestureRecognizerDelegate, StagedBoard {
   var onEvent: ((BoardWebEvent) -> Void)?
-  var onZoom: ((Bool) -> Void)?
+  private lazy var zoom = BoardZoom(webView.scrollView, of: self)
+  var onZoom: ((Bool) -> Void)? {
+    get { zoom.onChange }
+    set { zoom.onChange = newValue }
+  }
   private(set) var boardId: String?
   private(set) var address: URL?
 
@@ -65,7 +69,11 @@ final class BoardWebView: UIView, WKNavigationDelegate {
     webView.frame = bounds
     webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     addSubview(webView)
-    webView.scrollView.pinchGestureRecognizer?.addTarget(self, action: #selector(pinched))
+    webView.scrollView.delegate = self
+    let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
+    doubleTap.numberOfTapsRequired = 2
+    doubleTap.delegate = self
+    addGestureRecognizer(doubleTap)
     webView.load(URLRequest(url: BoardHostPage.url))
   }
 
@@ -74,10 +82,42 @@ final class BoardWebView: UIView, WKNavigationDelegate {
     set { webView.scrollView.pinchGestureRecognizer?.isEnabled = newValue }
   }
 
-  @objc private func pinched() {
-    let scroll = webView.scrollView
-    onZoom?(scroll.zoomScale > scroll.minimumZoomScale + 0.01)
+  func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { zoom.began() }
+
+  func scrollViewDidZoom(_ scrollView: UIScrollView) {
+    zoom.changed()
     placePins()
+  }
+
+  func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { zoom.ended() }
+
+  func place(on stage: BoardStage?) {
+    guard zoom.lay(out: stage) else { return }
+    if hostReady { layPage() }
+    placePins()
+  }
+
+  func endZoom() { zoom.end(animated: false) }
+
+  @objc private func toggleZoom(_ tap: UITapGestureRecognizer) { zoom.toggle(at: tap.location(in: self)) }
+
+  /// A board that takes taps itself keeps both of them.
+  override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+    zoomable && !interactive && playing == nil
+  }
+
+  func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+  private func layPage() {
+    guard let stage = zoom.stage else { return call("__board.place", NSNull()) }
+    call("__board.place", ["left": stage.board.minX, "top": stage.board.minY, "width": stage.board.width, "height": stage.page.height])
+  }
+
+  /// Where the board starts in the page and how large its pixels are there, at the current zoom.
+  var placement: (origin: CGPoint, scale: CGFloat) {
+    let board = zoom.stage?.board ?? CGRect(origin: .zero, size: webView.bounds.size)
+    let scale = webView.scrollView.zoomScale
+    return (CGPoint(x: board.minX * scale, y: board.minY * scale), boardSize.width > 0 ? board.width / boardSize.width * scale : 0)
   }
 
   func showPins(_ pins: [(thread: String, number: Int, x: Double, y: Double)]) {
@@ -98,12 +138,12 @@ final class BoardWebView: UIView, WKNavigationDelegate {
   }
 
   private func placePins() {
-    guard boardSize.width > 0 else { return }
-    let scale = webView.bounds.width / boardSize.width * webView.scrollView.zoomScale
+    let (origin, scale) = placement
+    guard scale > 0 else { return }
     for pin in pinViews {
       pin.view.sizeToFit()
       pin.view.bounds.size = CGSize(width: max(24, pin.view.bounds.width), height: 24)
-      pin.view.center = CGPoint(x: pin.x * scale, y: pin.y * scale)
+      pin.view.center = CGPoint(x: origin.x + pin.x * scale, y: origin.y + pin.y * scale)
     }
   }
 
@@ -161,10 +201,9 @@ final class BoardWebView: UIView, WKNavigationDelegate {
   }
 
   func viewRect(_ rect: CGRect) -> CGRect {
-    guard boardSize.width > 0 else { return .zero }
-    let scroll = webView.scrollView
-    let scale = webView.bounds.width / boardSize.width * scroll.zoomScale
-    return CGRect(x: rect.minX * scale - scroll.contentOffset.x, y: rect.minY * scale - scroll.contentOffset.y, width: rect.width * scale, height: rect.height * scale)
+    let (origin, scale) = placement
+    let offset = webView.scrollView.contentOffset
+    return CGRect(x: origin.x + rect.minX * scale - offset.x, y: origin.y + rect.minY * scale - offset.y, width: rect.width * scale, height: rect.height * scale)
   }
 
   func sendTweaks(_ values: [String: TweakValue]) {
@@ -182,12 +221,12 @@ final class BoardWebView: UIView, WKNavigationDelegate {
     connection = nil
     session = nil
     onEvent = nil
+    endZoom()
     onZoom = nil
     onPin = nil
     playing = nil
     interactive = false
     showPins([])
-    webView.scrollView.setZoomScale(webView.scrollView.minimumZoomScale, animated: false)
     perform { [weak self] in self?.webView.evaluateJavaScript("__board.clear()") }
   }
 
@@ -206,6 +245,7 @@ final class BoardWebView: UIView, WKNavigationDelegate {
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     guard webView.url?.scheme == BoardHostPage.scheme else { return }
     hostReady = true
+    layPage()
     queued?()
     queued = nil
   }

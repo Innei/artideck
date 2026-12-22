@@ -16,7 +16,7 @@ final class MarkOverlay: UIView {
   init(board: BoardWebView, boardSize: CGSize) {
     self.board = board
     self.boardSize = boardSize
-    super.init(frame: board.frame)
+    super.init(frame: board.superview?.bounds ?? board.frame)
     accessibilityIdentifier = "artboard.mark.overlay"
     outline.strokeColor = Palette.accent.cgColor
     outline.fillColor = Palette.accent.withAlphaComponent(0.1).cgColor
@@ -45,9 +45,11 @@ final class MarkOverlay: UIView {
   required init?(coder: NSCoder) { nil }
 
   private var mapping: (offset: CGPoint, scale: Double)? {
-    guard let web = board?.webView, boardSize.width > 0 else { return nil }
-    let scroll = web.scrollView
-    return (scroll.contentOffset, Double(web.bounds.width / boardSize.width * scroll.zoomScale))
+    guard let board, boardSize.width > 0 else { return nil }
+    let (origin, scale) = board.placement
+    let scrolled = board.webView.scrollView.contentOffset
+    let offset = CGPoint(x: scrolled.x + frame.minX - board.frame.minX - origin.x, y: scrolled.y + frame.minY - board.frame.minY - origin.y)
+    return (offset, Double(scale))
   }
 
   private func boardPoint(_ point: CGPoint) -> MarkPoint? {

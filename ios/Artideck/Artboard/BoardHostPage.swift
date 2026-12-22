@@ -11,9 +11,11 @@ enum BoardHostPage {
   <html>
   <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes">
+  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
   <style>
   html,body{margin:0;padding:0;background:transparent;overflow-x:hidden;-webkit-user-select:none;user-select:none}
+  html{touch-action:manipulation}
+  body{box-sizing:border-box}
   #stage{position:relative;overflow:hidden;width:100%}
   iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0;background:#fff}
   </style>
@@ -28,10 +30,15 @@ enum BoardHostPage {
     let size = { w: 1, h: 1 };
     let interactive = false;
     let playing = null;
+    let placed = null;
     const plain = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
     const fit = () => {
+      const width = placed ? placed.width : document.documentElement.clientWidth;
+      document.body.style.padding = placed ? placed.top + 'px 0 0 ' + placed.left + 'px' : '0';
+      document.body.style.height = placed ? placed.height + 'px' : 'auto';
+      stage.style.width = width + 'px';
       if (!frame) return;
-      const k = document.documentElement.clientWidth / size.w;
+      const k = width / size.w;
       frame.style.transform = 'scale(' + k + ')';
       stage.style.height = size.h * k + 'px';
     };
@@ -41,6 +48,10 @@ enum BoardHostPage {
       return { version: schema.version, entries: plain(schema.controls) ? Object.entries(schema.controls) : null };
     };
     window.__board = {
+      place(spec) {
+        placed = spec;
+        fit();
+      },
       load(spec) {
         if (frame) frame.remove();
         size = { w: spec.w, h: spec.h };

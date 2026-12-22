@@ -5,11 +5,13 @@ final class BoardPageCell: UICollectionViewCell {
   static let identifier = "board-page"
   let header = UILabel()
   let card = UIView()
+  let clip = BoardClip(radius: 12, card: Palette.background, screen: Palette.surface)
   let play = UIButton(type: .system)
   var board: String?
   var onPlay: (() -> Void)?
   private var boardSize = CGSize.zero
-  private var bottom: CGFloat = 0
+  private var insets = UIEdgeInsets.zero
+  private var covered = UIEdgeInsets.zero
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -28,6 +30,7 @@ final class BoardPageCell: UICollectionViewCell {
     contentView.addSubview(header)
     contentView.addSubview(play)
     contentView.addSubview(card)
+    contentView.addSubview(clip)
   }
 
   required init?(coder: NSCoder) { nil }
@@ -49,14 +52,13 @@ final class BoardPageCell: UICollectionViewCell {
     setNeedsLayout()
   }
 
-  func content() -> UIView? { card.subviews.first }
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    if !play.isHidden, !clip.isOpen, play.frame.contains(point) { return play }
+    return super.hitTest(point, with: event)
+  }
 
-  func place(_ view: UIView) {
-    for old in card.subviews where old !== view { old.removeFromSuperview() }
-    if view.superview !== card { card.addSubview(view) }
-    view.layer.cornerRadius = 12
-    view.layer.cornerCurve = .continuous
-    view.clipsToBounds = true
+  func place(_ board: any StagedBoard) {
+    clip.show(board)
     setNeedsLayout()
   }
 
@@ -65,30 +67,34 @@ final class BoardPageCell: UICollectionViewCell {
     place()
   }
 
-  func layout(boardSize: CGSize, bottom: CGFloat) {
+  func layout(boardSize: CGSize, insets: UIEdgeInsets, covered: UIEdgeInsets) {
     self.boardSize = boardSize
-    self.bottom = bottom
+    self.insets = insets
+    self.covered = covered
     place()
   }
 
   private func place() {
     let inset: CGFloat = 16
     let button: CGFloat = play.isHidden ? 0 : 32
-    header.frame = CGRect(x: inset, y: 8, width: bounds.width - inset * 2 - button, height: 24)
-    play.frame = CGRect(x: bounds.width - inset - 32, y: 4, width: 32, height: 32)
+    header.frame = CGRect(x: inset, y: insets.top + 8, width: bounds.width - inset * 2 - button, height: 24)
+    play.frame = CGRect(x: bounds.width - inset - 32, y: insets.top + 4, width: 32, height: 32)
     let width = bounds.width - inset * 2
-    let available = max(0, bounds.height - 44 - bottom)
+    let available = max(0, bounds.height - insets.top - 44 - insets.bottom)
     let scaled = boardSize.width > 0 ? boardSize.height * width / boardSize.width : available
-    card.frame = CGRect(x: inset, y: 40, width: width, height: min(available, scaled))
+    card.frame = CGRect(x: inset, y: insets.top + 40, width: width, height: min(available, scaled))
     card.layer.shadowPath = UIBezierPath(roundedRect: card.bounds, cornerRadius: 12).cgPath
-    card.subviews.first?.frame = card.bounds
+    guard card.bounds.width > 0, card.bounds.height > 0 else { return }
+    clip.place(screen: bounds, card: card.frame, boardSize: boardSize, covered: covered)
   }
 }
 
 final class PagerView: UIView, UICollectionViewDataSource, UICollectionViewDelegate {
   private(set) var pages: [PagerPage] = []
   private(set) var index = 0
-  var bottomInset: CGFloat = 0 { didSet { collection.collectionViewLayout.invalidateLayout() } }
+  /// What the bars above and below the card take, and what the screen itself covers.
+  private var insets = UIEdgeInsets.zero
+  private var covered = UIEdgeInsets.zero
   var onPage: ((Int) -> Void)?
   var configure: ((BoardPageCell, PagerPage) -> Void)?
   var boardSize: ((String) -> CGSize)?
@@ -106,6 +112,7 @@ final class PagerView: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     collection.showsHorizontalScrollIndicator = false
     collection.backgroundColor = .clear
     collection.contentInsetAdjustmentBehavior = .never
+    collection.topEdgeEffect.isHidden = true
     collection.register(BoardPageCell.self, forCellWithReuseIdentifier: BoardPageCell.identifier)
     collection.dataSource = self
     collection.delegate = self
@@ -149,8 +156,23 @@ final class PagerView: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     if !animated { onPage?(index) }
   }
 
+  func inset(_ insets: UIEdgeInsets, covered: UIEdgeInsets) {
+    guard abs(insets.top - self.insets.top) > 1 || abs(insets.bottom - self.insets.bottom) > 1 || covered != self.covered else { return }
+    self.insets = insets
+    self.covered = covered
+    collection.collectionViewLayout.invalidateLayout()
+    for case let cell as BoardPageCell in collection.visibleCells {
+      guard let board = cell.board else { continue }
+      cell.layout(boardSize: boardSize?(board) ?? .zero, insets: insets, covered: covered)
+    }
+  }
+
   func setPaging(_ on: Bool) {
     collection.isScrollEnabled = on
+  }
+
+  func endZoom() {
+    for case let cell as BoardPageCell in collection.visibleCells { cell.clip.board?.endZoom() }
   }
 
   func refreshVisible() {
@@ -166,14 +188,14 @@ final class PagerView: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     let cell = collectionView.dequeueReusableCell(withReuseIdentifier: BoardPageCell.identifier, for: indexPath) as! BoardPageCell
     let page = pages[indexPath.item]
     configure?(cell, page)
-    cell.layout(boardSize: boardSize?(page.board) ?? .zero, bottom: bottomInset)
+    cell.layout(boardSize: boardSize?(page.board) ?? .zero, insets: insets, covered: covered)
     return cell
   }
 
   func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
     guard let cell = cell as? BoardPageCell, pages.indices.contains(indexPath.item) else { return }
     configure?(cell, pages[indexPath.item])
-    cell.layout(boardSize: boardSize?(pages[indexPath.item].board) ?? .zero, bottom: bottomInset)
+    cell.layout(boardSize: boardSize?(pages[indexPath.item].board) ?? .zero, insets: insets, covered: covered)
   }
 
   func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { settle() }

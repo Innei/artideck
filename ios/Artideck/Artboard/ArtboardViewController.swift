@@ -16,6 +16,7 @@ final class ArtboardViewController: UIViewController {
   let swipeHint = UILabel()
   private lazy var dotsY = pageControl.centerYAnchor.constraint(equalTo: view.topAnchor, constant: 0)
   private var showsProvenance = false
+  private var isZoomed = false
   var marking: MarkSession?
   var live: ArtboardLive?
   private let titleLabel = UILabel()
@@ -63,7 +64,7 @@ final class ArtboardViewController: UIViewController {
     view.addSubview(swipeHint)
     view.addSubview(bar)
     NSLayoutConstraint.activate([
-      pager.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      pager.topAnchor.constraint(equalTo: view.topAnchor),
       pager.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       pager.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       pager.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -96,7 +97,7 @@ final class ArtboardViewController: UIViewController {
     Task { await store.load() }
   }
 
-  override var prefersStatusBarHidden: Bool { player != nil }
+  override var prefersStatusBarHidden: Bool { player != nil || isZoomed }
 
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
@@ -105,6 +106,7 @@ final class ArtboardViewController: UIViewController {
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    pager.endZoom()
     if player != nil, isMovingFromParent || isBeingDismissed { showPlayerChrome(false) }
   }
 
@@ -115,8 +117,10 @@ final class ArtboardViewController: UIViewController {
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
-    let covered = view.bounds.height - bar.frame.minY + 24
-    if abs(pager.bottomInset - covered) > 1 { pager.bottomInset = covered }
+    // Hiding the bars must not move the board under the fingers.
+    guard !isZoomed else { return }
+    let window = view.window?.safeAreaInsets ?? view.safeAreaInsets
+    pager.inset(UIEdgeInsets(top: view.safeAreaInsets.top, left: 0, bottom: view.bounds.height - bar.frame.minY + 24, right: 0), covered: window)
     placeDots()
   }
 
@@ -165,7 +169,22 @@ final class ArtboardViewController: UIViewController {
     navigationItem.rightBarButtonItems?.first?.menu = moreMenu()
   }
 
+  /// A zoomed board has the screen to itself, and panning it to its edge does not leave the artboard.
+  private func zoomed(_ on: Bool) {
+    pager.setPaging(!on && marking == nil)
+    guard player == nil else { return }
+    isZoomed = on
+    navigationController?.interactivePopGestureRecognizer?.isEnabled = !on
+    navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = !on
+    UIView.animate(withDuration: 0.2, delay: 0, options: .beginFromCurrentState) { [self] in
+      for chrome in [bar, pageControl, swipeHint] as [UIView] { chrome.alpha = on ? 0 : 1 }
+      setNeedsStatusBarAppearanceUpdate()
+    }
+    navigationController?.setNavigationBarHidden(on, animated: true)
+  }
+
   func rebuild(focus: String?) {
+    pager.endZoom()
     let start = current.flatMap { store.model.round(containing: $0) != nil ? $0 : nil } ?? store.model.startBoard(focus: focus)
     guard let start else {
       pager.reload([], at: 0)
@@ -253,14 +272,14 @@ final class ArtboardViewController: UIViewController {
       let view = media[page.board] ?? MediaBoardView()
       media[page.board] = view
       view.show(spec, url: url)
-      view.onZoom = { [weak self] zoomed in self?.pager.setPaging(!zoomed && self?.marking == nil) }
+      view.onZoom = { [weak self] on in self?.zoomed(on) }
       cell.place(view)
       return
     }
     let web = pool.view(for: page.board, keeping: pager.visibleBoards)
     web.show(boardId: page.board, board: spec, url: url, runtimeVersion: store.payload.runtimeVersion)
     web.onEvent = { [weak self] event in self?.received(event, from: page.board) }
-    web.onZoom = { [weak self] zoomed in self?.pager.setPaging(!zoomed && self?.marking == nil) }
+    web.onZoom = { [weak self] on in self?.zoomed(on) }
     web.onPin = { [weak self] thread in self?.showComments(.thread(thread)) }
     web.setInteractive(playing.contains(page.board))
     web.showPins(pins(on: page.board))
