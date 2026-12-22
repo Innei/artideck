@@ -168,6 +168,38 @@ before the rename keep working. Use the Artideck names everywhere else.
 Project files live in `.artideck/` and user files in `~/.artideck/`; `adeck migrate`
 moves anything still left in `.ryugi`.
 
+## Where Artideck keeps your files
+
+Artifacts, the browser extension and the hub's files are in `~/.artideck/`. To keep
+them out of your home folder, set the XDG variables:
+
+| Variable | What goes to its `artideck` folder |
+| --- | --- |
+| `XDG_DATA_HOME` | Artifacts of every project, the browser extension, the hub and hook binaries |
+| `XDG_STATE_HOME` | The hub's state: its key, log, registered projects and sessions |
+
+```bash
+export XDG_DATA_HOME="$HOME/.local/share"
+export XDG_STATE_HOME="$HOME/.local/state"
+```
+
+- A variable that is unset, empty or not an absolute path keeps its files in
+  `~/.artideck/`, so set both to have nothing there. This holds on macOS and Linux;
+  Windows always uses `~/.artideck/`.
+- Set them before the first `adeck` command. When `~/.artideck/` is already in use it
+  stays in use; run `adeck migrate` with the variables set to move it. The command says
+  when the browser extension has to be loaded again from its new folder.
+- Agents started from the Dock do not see variables set in a shell profile. `adeck`
+  writes the folders it uses to `~/.config/ryugi/dirs.json`, and they read them there.
+  If `XDG_CONFIG_HOME` names another folder, the record is in that one, and such agents
+  find your folders only while the hub runs.
+- After changing a variable, run `adeck migrate` to move the files. Until then the
+  recorded folders stay in use.
+- `adeck migrate` asks you to update Artideck's plugins first when one of them is too
+  old to look anywhere but `~/.artideck/`.
+- Each project still gets a `.artideck` link to its artifacts. A project in your home
+  folder itself keeps them in `~/.artideck/artifacts/`.
+
 ## Antigravity
 
 ```bash

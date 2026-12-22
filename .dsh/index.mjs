@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -48,18 +49,9 @@ function resolveHookCandidate(basePath) {
   return null;
 }
 
-// ~/.artideck, or ~/.ryugi until the CLI moves it there.
-function userStore(home = os.homedir()) {
-  const isDir = (dir) => {
-    try {
-      return fs.statSync(dir).isDirectory();
-    } catch {
-      return false;
-    }
-  };
-  const store = path.join(home, '.artideck');
-  const legacy = path.join(home, '.ryugi');
-  return !isDir(store) && isDir(legacy) ? legacy : store;
+function userData(home) {
+  const bundle = path.join(skillsRoot, 'artifacts', 'app', 'output-bootstrap.cjs');
+  return createRequire(import.meta.url)(bundle).userDirsOf(home).data;
 }
 
 export function hookBin(home = os.homedir()) {
@@ -73,7 +65,7 @@ export function hookBin(home = os.homedir()) {
   } catch {
     return null;
   }
-  const cached = resolveHookCandidate(path.join(userStore(home), 'hook', String(version), 'adeck-hook'));
+  const cached = resolveHookCandidate(path.join(userData(home), 'hook', String(version), 'adeck-hook'));
   if (cached) return cached;
   if (!installRequested) {
     installRequested = true;

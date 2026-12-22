@@ -970,16 +970,16 @@ const STORE_DIR = ".artideck";
 const LEGACY_STORE_DIR = ".ryugi";
 const storeOf = (project) => node_path.default.join(project, STORE_DIR);
 const legacyStoreOf = (project) => node_path.default.join(project, LEGACY_STORE_DIR);
-const isDir = (file) => {
+const isDir$1 = (file) => {
 	try {
 		return node_fs.default.statSync(file).isDirectory();
 	} catch {
 		return false;
 	}
 };
-const readableStoreOf = (base) => !isDir(storeOf(base)) && isDir(legacyStoreOf(base)) ? legacyStoreOf(base) : storeOf(base);
+const readableStoreOf = (base) => !isDir$1(storeOf(base)) && isDir$1(legacyStoreOf(base)) ? legacyStoreOf(base) : storeOf(base);
 const readableRootOf = (project) => node_path.default.join(readableStoreOf(project), "artifacts");
-const hasStore = (dir) => isDir(node_path.default.join(storeOf(dir), "artifacts")) || isDir(node_path.default.join(legacyStoreOf(dir), "artifacts"));
+const hasStore = (dir) => isDir$1(node_path.default.join(storeOf(dir), "artifacts")) || isDir$1(node_path.default.join(legacyStoreOf(dir), "artifacts"));
 // src/core/cli/output/normalize.ts
 var OutputError = class extends Error {
 	error;
@@ -1633,6 +1633,99 @@ function renderFailure(wire, options, code = 1, covered = /* @__PURE__ */ new Se
 		fields: void 0
 	}, void 0, [], code, covered);
 }
+// src/core/server/registry.ts
+function registryDir(env = process.env, platform = process.platform, uid = process.getuid?.() ?? -1, tmpdir = node_os.default.tmpdir()) {
+	if (env.RYUGI_RUNTIME_DIR) return node_path.default.join(env.RYUGI_RUNTIME_DIR, "servers");
+	if (platform === "win32") return node_path.default.join(tmpdir, "ryugi", "servers");
+	return `/tmp/ryugi-${uid}/servers`;
+}
+// src/core/server/user-dirs.ts
+const DIRS_FILE = "dirs.json";
+const APP = "artideck";
+const isDir = (dir) => {
+	try {
+		return node_fs.default.statSync(dir).isDirectory();
+	} catch {
+		return false;
+	}
+};
+const absolute = (value) => typeof value === "string" && node_path.default.isAbsolute(value);
+function readDirs(file, home) {
+	try {
+		const value = JSON.parse(node_fs.default.readFileSync(file, "utf8"));
+		return value?.home === home && absolute(value.data) && absolute(value.state) ? value : null;
+	} catch {
+		return null;
+	}
+}
+const recordFile = (home, env) => node_path.default.join(env.XDG_CONFIG_HOME || node_path.default.join(home, ".config"), "ryugi", DIRS_FILE);
+function recorded(home, env) {
+	const found = readDirs(recordFile(home, env), home);
+	return found && isDir(found.data) ? {
+		data: found.data,
+		state: found.state
+	} : null;
+}
+const alive = (pid) => {
+	if (!Number.isInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
+const heard = /* @__PURE__ */ new Map();
+function runningHub(runtime, home, uid) {
+	try {
+		const stat = node_fs.default.lstatSync(runtime);
+		if (!stat.isDirectory() || stat.uid !== uid || stat.mode & 18) return null;
+	} catch {
+		return null;
+	}
+	const found = readDirs(node_path.default.join(runtime, DIRS_FILE), home);
+	return found && alive(found.pid) ? {
+		data: found.data,
+		state: found.state
+	} : null;
+}
+function fromHub(home, env, uid) {
+	const runtime = node_path.default.dirname(registryDir(env));
+	const key = `${runtime}\0${home}`;
+	const dirs = runningHub(runtime, home, uid) ?? heard.get(key) ?? null;
+	if (dirs) heard.set(key, dirs);
+	return dirs;
+}
+const variable = (env, name) => absolute(env[name]) ? node_path.default.join(env[name], APP) : null;
+const dirsByVariable = (env, platform = process.platform) => ({
+	data: platform === "win32" ? null : variable(env, "XDG_DATA_HOME"),
+	state: platform === "win32" ? null : variable(env, "XDG_STATE_HOME")
+});
+const homeInUse = (home) => [STORE_DIR, LEGACY_STORE_DIR].some((store) => ["server", "projects"].some((name) => isDir(node_path.default.join(home, store, name))));
+/**
+* Where this user's data and state live: ~/.artideck, unless XDG_DATA_HOME or XDG_STATE_HOME put
+* them elsewhere. Programs started from the desktop do not see those variables, so the hub that
+* runs and the user's record are asked first. The hub, the hook binary and hook-bin.sh follow the
+* same order; test/user-dirs-cases.json holds all four to it.
+*/
+function userDirsOf(home, options = {}) {
+	const env = options.env ?? process.env;
+	const platform = options.platform ?? process.platform;
+	const store = readableStoreOf(home);
+	const plain = {
+		data: store,
+		state: store
+	};
+	if (platform === "win32") return plain;
+	const variables = dirsByVariable(env, platform);
+	const known = fromHub(home, env, options.uid ?? process.getuid?.() ?? -1) ?? recorded(home, env);
+	if (known) return known;
+	if (homeInUse(home)) return plain;
+	return {
+		data: variables.data ?? store,
+		state: variables.state ?? store
+	};
+}
 // src/core/cli/output/bootstrap/index.ts
 function resolveSelection(argv) {
 	return selectOutput(argv, {
@@ -2139,3 +2232,4 @@ function reportFailure(argv, error, selection) {
 }
 exports.reportFailure = reportFailure;
 exports.resolveSelection = resolveSelection;
+exports.userDirsOf = userDirsOf;

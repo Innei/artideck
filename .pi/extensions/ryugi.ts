@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -132,18 +133,9 @@ function resolveHookCandidate(basePath: string): string | null {
   return null;
 }
 
-// ~/.artideck, or ~/.ryugi until the CLI moves it there.
-function userStore(): string {
-  const isDir = (dir: string) => {
-    try {
-      return statSync(dir).isDirectory();
-    } catch {
-      return false;
-    }
-  };
-  const store = join(homedir(), '.artideck');
-  const legacy = join(homedir(), '.ryugi');
-  return !isDir(store) && isDir(legacy) ? legacy : store;
+function userData(): string {
+  const bundle = join(skillsDir, 'artifacts', 'app', 'output-bootstrap.cjs');
+  return createRequire(import.meta.url)(bundle).userDirsOf(homedir()).data;
 }
 
 function hookBin(): string | null {
@@ -157,7 +149,7 @@ function hookBin(): string | null {
   } catch {
     return null;
   }
-  return resolveHookCandidate(join(userStore(), 'hook', String(version), 'adeck-hook'));
+  return resolveHookCandidate(join(userData(), 'hook', String(version), 'adeck-hook'));
 }
 
 function requestHookInstall() {

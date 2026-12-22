@@ -1341,6 +1341,21 @@ function testOfflinePageNeverFallsBackToHubHome() {
   );
 }
 
+function testFindsAHubInTheStateDirectory() {
+  const top = makeTempDir('ryugi-sidecar-xdg-');
+  const env = { XDG_STATE_HOME: path.join(top, 'state'), RYUGI_RUNTIME_DIR: path.join(top, 'run') };
+  const info = path.join(env.XDG_STATE_HOME, 'artideck', 'server', 'server-info');
+  fs.mkdirSync(path.dirname(info), { recursive: true });
+  fs.writeFileSync(info, JSON.stringify({ host: '127.0.0.1', port: 27319, pid: process.pid }));
+  const home = process.env.HOME;
+  process.env.HOME = path.join(top, 'home');
+  try {
+    assert.notEqual(resolveUpstream(env).kind, 'offline', 'the hub under XDG_STATE_HOME must be found');
+  } finally {
+    process.env.HOME = home;
+  }
+}
+
 function testInjectSidecarThemeBridge() {
   const sample =
     '<!doctype html><html><head lang="en"><script>document.documentElement.dataset.theme="light"</script></head><body></body></html>';
@@ -1519,6 +1534,7 @@ async function main() {
   testRewriteLocation();
   testRewriteLoopbackHeaders();
   testResolveLandingPath();
+  testFindsAHubInTheStateDirectory();
   testInjectSidecarThemeBridge();
   await testLiveHttpAndWebSocketProxy();
   await testKeepAliveAndUpstreamCache();

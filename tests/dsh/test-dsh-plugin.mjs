@@ -317,4 +317,18 @@ test('hasArtifacts detects .artideck and .ryugi stores, hookBin resolves ~/.arti
   const artideckBin = path.join(artideckDir, binName);
   fs.writeFileSync(artideckBin, 'fake', { mode: 0o755 });
   assert.equal(mod.hookBin(fakeHome), artideckBin);
+
+  const moved = path.join(fakeHome, 'share', 'artideck');
+  const movedBin = path.join(moved, 'hook', pkg.version, binName);
+  fs.mkdirSync(path.dirname(movedBin), { recursive: true });
+  fs.writeFileSync(movedBin, 'fake', { mode: 0o755 });
+  const config = process.env.XDG_CONFIG_HOME;
+  delete process.env.XDG_CONFIG_HOME;
+  t.after(() => {
+    if (config !== undefined) process.env.XDG_CONFIG_HOME = config;
+  });
+  const record = path.join(fakeHome, '.config', 'ryugi', 'dirs.json');
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(record, JSON.stringify({ version: 1, data: moved, state: moved, home: fakeHome }));
+  assert.equal(mod.hookBin(fakeHome), movedBin);
 });

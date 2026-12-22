@@ -30,7 +30,7 @@ The status pill in the top bar shows the version, the cloud relay and an "Update
 
 `npx artideck stop` stops the server for every project; `--project-dir` is accepted and ignored. A `start` with a different version identity replaces the running server on the same port; an identical version reuses it. Server-wide options (`--host`, `--url-host`, `--port`, `RYUGI_CLOUD_ORIGIN`) that differ from the running server's replace it too.
 
-The server keeps its state in `~/.artideck/server/` (`RYUGI_SERVER_HOME` moves it): `projects.json`, the key, the log and `server-info`. Each registered project also gets `.artideck/artifacts/.state/server-info` pointing at it. The first `start` of this release stops per-project servers from earlier releases; reload their open tabs once, because the port changes.
+The server keeps its state in `~/.artideck/server/`, or in `$XDG_STATE_HOME/artideck/server/` when that variable is set ([where Artideck keeps your files](install.md#where-artideck-keeps-your-files)); `RYUGI_SERVER_HOME` runs a separate server with its own state: `projects.json`, the key, the log and `server-info`. Each registered project also gets `.artideck/artifacts/.state/server-info` pointing at it. The first `start` of this release stops per-project servers from earlier releases; reload their open tabs once, because the port changes.
 
 A project that still has `.ryugi/` from before the Artideck rename moves to `.artideck/` the first time a command opens it, and `~/.ryugi` moves to `~/.artideck` before the server starts. Files already present in both places stay in `.ryugi/` and are listed. `adeck migrate` does both on request; when git tracks the old directory, commit the rename with `git add -A .ryugi .artideck .gitignore`.
 

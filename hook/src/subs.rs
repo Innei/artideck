@@ -481,7 +481,7 @@ pub fn subscribe() {
     let Some(project) = subscription["project"].as_str().map(PathBuf::from) else { return };
     record_in(&cache_dir(), &subscription);
     crate::hub::post_to_server(&crate::paths::hub_project_of(&project), "/api/agent/subscribe", Some(&subscription));
-    let default_home = crate::paths::user_store().join("server");
+    let default_home = crate::user_dirs::user_dirs().server_home();
     if let Some(own) = env("RYUGI_SERVER_HOME") {
         let own = crate::event::resolve(&std::env::current_dir().unwrap_or_default(), &own);
         if own != default_home {

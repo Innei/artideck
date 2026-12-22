@@ -18,6 +18,7 @@ case "$0" in
 esac
 PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 . "${SCRIPT_DIR}/../skills/artifacts/app/hook-bin.sh"
+ryugi_user_dirs
 hook_bin="$(ryugi_hook_bin "$PLUGIN_ROOT")" || hook_bin=""
 if [ -z "$hook_bin" ] && [ -z "${CURSOR_PLUGIN_ROOT:-}" ] && command -v node > /dev/null 2>&1; then
   node "${PLUGIN_ROOT}/skills/artifacts/app/ryugi.cjs" hook-install < /dev/null > /dev/null 2>&1 &
@@ -152,8 +153,7 @@ fi
 
 if [ -n "$legacy_id" ]; then
   session_context="${session_context}\n\nThis session loaded Artideck under its old id ${legacy_id}, so its skills are named ryugi:<skill>. Where a skill says adeck:<skill>, use ryugi:<skill>. Artideck moves this install to adeck@ryugi-dev on its own."
-  migration_state="${HOME:-}/.artideck/plugin-migration.json"
-  [ -d "${HOME:-}/.artideck" ] || migration_state="${HOME:-}/.ryugi/plugin-migration.json"
+  migration_state="$ryugi_state_dir/plugin-migration.json"
   if [ -r "$migration_state" ] && [[ "$(< "$migration_state")" == *'"notice": true'* ]]; then
     session_context="${session_context}\n\nMoving it failed three times. Ask the user to run: claude plugin install adeck@ryugi-dev --scope user, then claude plugin uninstall ${legacy_id} --scope user."
   fi
@@ -166,13 +166,15 @@ fi
 
 # Artifacts live outside the project, so Claude Code asks before each edit there until the
 # folder is one of its additional directories.
-projects_dir="${HOME:-}/.artideck/projects"
-grant_asked="${HOME:-}/.artideck/grant-asked"
+projects_dir="$ryugi_data_dir/projects"
+grant_asked="$ryugi_state_dir/grant-asked"
+projects_tilde="$projects_dir"
+case "$projects_dir" in "${HOME:-}"/*) projects_tilde="~${projects_dir#"${HOME:-}"}" ;; esac
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -z "${CURSOR_PLUGIN_ROOT:-}" ] && [ -d "$projects_dir" ] && [ ! -e "$grant_asked" ]; then
   claude_settings="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/settings.json"
   settings_text=""
   [ -r "$claude_settings" ] && settings_text="$(< "$claude_settings")"
-  if [[ "$settings_text" != *"$projects_dir"* ]] && [[ "$settings_text" != *"~/.artideck/projects"* ]]; then
+  if [[ "$settings_text" != *"$projects_dir"* ]] && [[ "$settings_text" != *"$projects_tilde"* ]]; then
     : > "$grant_asked" 2>/dev/null || true
     projects_escaped=$(escape_for_json "$projects_dir")
     session_context="${session_context}\n\nArtideck keeps artifacts in ${projects_escaped}, outside this project, so Claude Code asks before each edit there. Ask the user once whether to allow that folder: running adeck install again offers it, or they can add ${projects_escaped} to permissions.additionalDirectories in their Claude Code settings."

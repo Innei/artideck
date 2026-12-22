@@ -42,7 +42,11 @@ impl Drop for TempHome {
 }
 
 fn installed_copy(home: &std::path::Path) -> std::path::PathBuf {
-    let dir = home.join(".artideck/hook/1.2.3");
+    installed_in(&home.join(".artideck"))
+}
+
+fn installed_in(data: &std::path::Path) -> std::path::PathBuf {
+    let dir = data.join("hook/1.2.3");
     std::fs::create_dir_all(&dir).unwrap();
     let copy = dir.join("adeck-hook");
     std::fs::copy(env!("CARGO_BIN_EXE_adeck-hook"), &copy).unwrap();
@@ -74,6 +78,26 @@ fn an_installed_binary_marks_its_version_used_at_most_hourly() {
     let stale = modified(&used);
     run();
     assert!(modified(&used) > stale);
+}
+
+#[test]
+fn a_binary_in_a_recorded_data_directory_marks_its_version_used() {
+    let home = TempHome::new("used-elsewhere");
+    let data = home.path().join("share/artideck");
+    let copy = installed_in(&data);
+    let run = || {
+        let mut hook = Command::new(&copy);
+        hook.arg("--version").env("HOME", home.path()).env_remove("XDG_CONFIG_HOME");
+        assert!(hook.status().unwrap().success());
+    };
+    run();
+    assert!(!data.join("hook/1.2.3/last-used").exists());
+    let config = home.path().join(".config/ryugi");
+    std::fs::create_dir_all(&config).unwrap();
+    let record = serde_json::json!({ "version": 1, "data": data, "state": data, "home": home.path() });
+    std::fs::write(config.join("dirs.json"), record.to_string()).unwrap();
+    run();
+    assert!(data.join("hook/1.2.3/last-used").exists());
 }
 
 #[test]

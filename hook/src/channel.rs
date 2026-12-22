@@ -63,7 +63,12 @@ fn env(name: &str) -> Option<String> {
 }
 
 fn default_server_home() -> PathBuf {
-    crate::paths::user_store().join("server")
+    crate::user_dirs::user_dirs().server_home()
+}
+
+pub fn runtime_dir(env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
+    let named = env("RYUGI_RUNTIME_DIR").filter(|dir| !dir.is_empty());
+    PathBuf::from(named.unwrap_or_else(|| format!("/tmp/ryugi-{}", crate::sys::uid())))
 }
 
 pub fn hub_socket_path() -> PathBuf {
@@ -80,17 +85,20 @@ pub fn hub_socket_path() -> PathBuf {
         }
         _ => String::new(),
     };
-    let runtime = env("RYUGI_RUNTIME_DIR").unwrap_or_else(|| format!("/tmp/ryugi-{}", crate::sys::uid()));
-    PathBuf::from(runtime).join(format!("hub{own}.sock"))
+    runtime_dir(&env).join(format!("hub{own}.sock"))
 }
 
-fn safe_socket_dir(socket: &Path) -> bool {
+// /tmp is shared: only a directory nobody else can write to speaks for this user.
+pub fn own_dir(dir: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let Some(dir) = socket.parent() else { return true };
     match std::fs::symlink_metadata(dir) {
         Ok(m) => m.is_dir() && m.uid() == crate::sys::uid() && m.mode() & 0o022 == 0,
         Err(_) => true,
     }
+}
+
+fn safe_socket_dir(socket: &Path) -> bool {
+    socket.parent().is_none_or(own_dir)
 }
 
 pub fn valid_artifact(artifact: &str) -> bool {

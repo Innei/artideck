@@ -7,6 +7,8 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 
+const { userDirsOf } = require('../../skills/artifacts/app/output-bootstrap.cjs');
+
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const ARTIFACT = /^(?:document|artboard|whiteboard|slides|storyboard|report|html|verify|preview)\/[a-z0-9][a-z0-9-]*$/;
 const ARTIFACT_ID = /^[\w-]{8,64}$/;
@@ -244,7 +246,7 @@ function readableStore(dir) {
 }
 
 function serverHome(env = process.env) {
-  return env.RYUGI_SERVER_HOME || path.join(readableStore(os.homedir()), 'server');
+  return env.RYUGI_SERVER_HOME || path.join(userDirsOf(os.homedir(), { env }).state, 'server');
 }
 
 function isPidAlive(pid) {

@@ -671,6 +671,25 @@ else
   fail "a Claude Code session is told once to ask for the artifact folder, and not when it is allowed"
 fi
 
+xdg_home="$(make_home xdg)"
+xdg_projects="$xdg_home/share/artideck/projects"
+xdg_session() {
+  env -i PATH="${PATH:-}" HOME="$xdg_home" RYUGI_RUNTIME_DIR="$xdg_home/run" XDG_DATA_HOME="$xdg_home/share" XDG_STATE_HOME="$xdg_home/state" \
+    CLAUDE_PLUGIN_ROOT="$REPO_ROOT" bash "$HOOK_UNDER_TEST" 2>&1
+}
+mkdir -p "$xdg_projects" "$xdg_home/state/artideck" "$xdg_home/.claude"
+printf '{"permissions":{"additionalDirectories":["~/share/artideck/projects"]}}' > "$xdg_home/.claude/settings.json"
+xdg_granted_out="$(xdg_session)"
+printf '{}' > "$xdg_home/.claude/settings.json"
+xdg_out="$(xdg_session)"
+xdg_again_out="$(xdg_session)"
+if [[ "$xdg_granted_out" != *"$xdg_projects"* ]] && [[ "$xdg_out" == *"$xdg_projects"* ]] && [[ "$xdg_again_out" != *"$xdg_projects"* ]] \
+  && [ -e "$xdg_home/state/artideck/grant-asked" ] && [ ! -e "$xdg_home/.artideck" ]; then
+  pass "with XDG directories the folder asked for is the one in XDG_DATA_HOME, and ~/.artideck is not created"
+else
+  fail "with XDG directories the folder asked for is the one in XDG_DATA_HOME, and ~/.artideck is not created"
+fi
+
 if [[ "$FAILURES" -gt 0 ]]; then
   echo "STATUS: FAILED ($FAILURES failure(s))"
   exit 1

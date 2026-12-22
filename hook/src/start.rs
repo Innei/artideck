@@ -12,10 +12,10 @@ fn truthy(v: Option<&Value>) -> bool {
     crate::input::truthy(v)
 }
 
-pub fn server_home() -> PathBuf {
+fn server_home() -> PathBuf {
     match std::env::var("RYUGI_SERVER_HOME").ok().filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
-        None => crate::paths::user_store().join("server"),
+        None => crate::user_dirs::user_dirs().server_home(),
     }
 }
 

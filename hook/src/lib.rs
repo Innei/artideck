@@ -27,6 +27,7 @@ pub mod text;
 pub mod turn;
 pub mod title;
 pub mod usage;
+pub mod user_dirs;
 #[cfg(test)]
 pub mod testdir;
 

@@ -1,0 +1,350 @@
+[
+  {
+    "name": "nothing set, nothing there",
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "nothing set, a home not yet moved from ~/.ryugi",
+    "dirs": ["~/.ryugi"],
+    "want": {
+      "data": "~/.ryugi",
+      "state": "~/.ryugi"
+    }
+  },
+  {
+    "name": "both set on a fresh home",
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "only the data variable set",
+    "env": {
+      "XDG_DATA_HOME": "$T/data"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "only the state variable set",
+    "env": {
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "relative and empty values count as not set",
+    "env": {
+      "XDG_DATA_HOME": "data",
+      "XDG_STATE_HOME": ""
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "both set, ~/.artideck in use through its hub",
+    "dirs": ["~/.artideck/server"],
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "both set, ~/.artideck in use through its projects",
+    "dirs": ["~/.artideck/projects"],
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "both set, ~/.ryugi in use",
+    "dirs": ["~/.ryugi/server"],
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "~/.ryugi",
+      "state": "~/.ryugi"
+    }
+  },
+  {
+    "name": "both set, an older plugin only left a hook behind",
+    "dirs": ["~/.artideck/hook/1.0.0"],
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "the record wins over a ~/.artideck an older CLI made again",
+    "dirs": ["~/.artideck/server"],
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~"
+    },
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "only the state variable was set, and projects have been stored since",
+    "dirs": ["~/.artideck/projects"],
+    "recorded": {
+      "data": "~/.artideck",
+      "state": "$T/state/artideck",
+      "home": "~"
+    },
+    "env": {
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "a program that does not see the variables reads the record",
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "only the data variable was set, and a program does not see it",
+    "dirs": ["~/.artideck/server"],
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "~/.artideck",
+      "home": "~"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "the recorded directories have a space in their path",
+    "recorded": {
+      "data": "$T/my data/artideck",
+      "state": "$T/my state/artideck",
+      "home": "~"
+    },
+    "want": {
+      "data": "$T/my data/artideck",
+      "state": "$T/my state/artideck"
+    }
+  },
+  {
+    "name": "the record is with the other settings in XDG_CONFIG_HOME",
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~"
+    },
+    "env": {
+      "XDG_CONFIG_HOME": "$T/config"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "recorded directories stay in use when a variable changes",
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~"
+    },
+    "env": {
+      "XDG_DATA_HOME": "$T/other"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "another home's record says nothing",
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "$T/someone"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "settings copied from another machine do not hide the ~/.artideck in use here",
+    "dirs": ["~/.artideck/server"],
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~",
+      "missing": true
+    },
+    "env": {
+      "XDG_DATA_HOME": "$T/data",
+      "XDG_STATE_HOME": "$T/state"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "a record with a relative path says nothing",
+    "recorded": {
+      "data": "$T/data/artideck",
+      "state": "state/artideck",
+      "home": "~"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "files that come with a project cannot say where the directories are",
+    "dirs": ["$T/work/app/.x/projects/p", "$T/work/app/src"],
+    "links": {
+      "$T/work/app/.artideck": "$T/work/app/.x/projects/p"
+    },
+    "planted": ["$T/work/app/.x", "$T/work/app/.x/projects/p", "$T/work/app/src"],
+    "cwd": "$T/work/app/src",
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "no variables, the hub that runs says where",
+    "hub": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~",
+      "pid": "alive"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "the hub that runs wins over the variables",
+    "hub": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~",
+      "pid": "alive"
+    },
+    "env": {
+      "XDG_DATA_HOME": "$T/other",
+      "XDG_STATE_HOME": "$T/other"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  },
+  {
+    "name": "a hub that stopped says nothing",
+    "hub": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~",
+      "pid": "dead"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "another home's hub says nothing",
+    "hub": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "$T/someone",
+      "pid": "alive"
+    },
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "a runtime directory others can write to says nothing",
+    "hub": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~",
+      "pid": "alive"
+    },
+    "runtimeMode": "777",
+    "want": {
+      "data": "~/.artideck",
+      "state": "~/.artideck"
+    }
+  },
+  {
+    "name": "the hub that runs wins over the record",
+    "hub": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck",
+      "home": "~",
+      "pid": "alive"
+    },
+    "recorded": {
+      "data": "$T/other/artideck",
+      "state": "$T/state/artideck",
+      "home": "~"
+    },
+    "want": {
+      "data": "$T/data/artideck",
+      "state": "$T/state/artideck"
+    }
+  }
+]

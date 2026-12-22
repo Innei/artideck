@@ -134,9 +134,8 @@ pub fn has_store(dir: &Path) -> bool {
 }
 
 pub fn is_hook_home(dir: &Path, home: &Path) -> bool {
-    [STORE_DIR, LEGACY_STORE_DIR]
-        .iter()
-        .any(|name| dir == home.join(name).join("hook"))
+    let Some(data) = dir.parent().filter(|_| dir.ends_with("hook")) else { return false };
+    [STORE_DIR, LEGACY_STORE_DIR].iter().any(|name| data == home.join(name)) || data == crate::user_dirs::user_dirs_in(home).data
 }
 
 pub fn store(project: &Path) -> PathBuf {
@@ -145,14 +144,6 @@ pub fn store(project: &Path) -> PathBuf {
 
 pub fn artifacts_root(project: &Path) -> PathBuf {
     store(project).join("artifacts")
-}
-
-pub fn user_store_in(home: &Path) -> PathBuf {
-    readable(home)
-}
-
-pub fn user_store() -> PathBuf {
-    user_store_in(&home().unwrap_or_default())
 }
 
 pub fn server_info(project: &Path) -> PathBuf {
@@ -235,11 +226,11 @@ mod tests {
     #[test]
     fn the_user_store_is_the_old_home_only_until_it_moves() {
         let t = TestDir::new("user-store");
-        assert_eq!(user_store_in(t.path()), t.path().join(".artideck"));
+        assert_eq!(store(t.path()), t.path().join(".artideck"));
         t.mkdir(".ryugi");
-        assert_eq!(user_store_in(t.path()), t.path().join(".ryugi"));
+        assert_eq!(store(t.path()), t.path().join(".ryugi"));
         t.mkdir(".artideck");
-        assert_eq!(user_store_in(t.path()), t.path().join(".artideck"));
+        assert_eq!(store(t.path()), t.path().join(".artideck"));
     }
 
     #[test]
