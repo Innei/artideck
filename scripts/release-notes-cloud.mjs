@@ -27,8 +27,19 @@ export const CLOUD_HIDDEN_SCOPES = new Set([
   'worker',
 ]);
 
+// Follows ryugi-cloud's layout: update it when a module moves there.
 const INTERNAL_PATH =
-  /^(?:src\/(?:admin|analytics|campaigns|lifecycle|maintenance|monitor|og|waitlist)\/|(?:web|packages\/[^/]+)\/(?:test|tests)\/)/;
+  /^(?:src\/monitor\/|src\/modules\/(?:admin|analytics|maintenance|og|growth\/campaigns|identity\/waitlist|messaging\/lifecycle)\/|(?:web|packages\/[^/]+)\/(?:test|tests)\/)/;
+const ADMIN_PATH = /^(?:admin|packages\/admin-ui|src\/modules\/admin)\//;
+// The admin site is for the people who run Artideck Cloud. "A team admin" is a reader.
+const ADMIN_WORDS =
+  /\b(?:our|internal|ops) admin\b|\badmin (?:area|console|dashboard|overview|page|panel|section|site|tools?)\b|管理后台|运营后台|后台管理/i;
+
+/** Whether part of a commit is about the internal admin site, next to what readers see. */
+export const touchesAdmin = (files) => files.some((file) => ADMIN_PATH.test(file));
+
+/** The words by which a note talks about the internal admin site, or null. */
+export const adminWords = (text) => (ADMIN_WORDS.exec(text) ?? /\bOps\b/.exec(text))?.[0] ?? null;
 
 function pathArea(file) {
   if (!CLOUD_SHIPPED_PATHS.some((p) => file.startsWith(`${p}/`))) return null;

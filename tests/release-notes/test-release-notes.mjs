@@ -138,13 +138,52 @@ before(() => {
     'admin/src/overview.tsx': 'export const overview = 1;\n',
   });
   shas.analytics = commit(cloud, 'feat(artifacts): count publishes per surface', {
-    'src/analytics/publish.ts': 'export const count = 1;\n',
+    'src/modules/analytics/publish.ts': 'export const count = 1;\n',
   });
   commit(cloud, 'chore(artifacts): release 1.1.0', {
     'packages/artifacts/package.json': '{"version":"1.1.0"}\n',
   });
   git(cloud, 'tag', 'artifacts-v1.1.0');
+
+  commit(pub, 'chore: release 1.3.0', { 'package.json': '{"version":"1.3.0"}\n' });
+  git(pub, 'tag', 'v1.3.0');
+  commit(cloud, 'feat(billing): plan changes ask first, and the admin runs refunds', {
+    'web/src/plan-change.tsx': 'export const ask = 1;\n',
+    'admin/src/refunds.tsx': 'export const refunds = 1;\n',
+    'src/modules/admin/payments.ts': 'export const payments = 1;\n',
+  });
+  const internal = {
+    'src/modules/admin/users.ts': 'feat(team): staff list every team',
+    'src/modules/analytics/funnel.ts': 'feat(web): count the funnel by week',
+    'src/modules/growth/campaigns/codes.ts': 'feat(billing): codes are read from a list',
+    'src/modules/identity/waitlist/list.ts': 'feat(auth): the waiting list closes',
+    'src/modules/maintenance/jobs.ts': 'feat(cloud): jobs run hourly',
+    'src/modules/messaging/lifecycle/mails.ts': 'feat(cloud): mails go out weekly',
+  };
+  for (const [file, subject] of Object.entries(internal))
+    commit(cloud, subject, { [file]: 'export const internal = 1;\n' });
+  git(cloud, 'tag', 'artifacts-v1.3.0');
 });
+
+const MIXED = ['--tag', 'v1.3.0', '--previous', 'v1.1.0', '--cloud', cloud];
+const mixedNote = (en = '', zh = '') => `## Artifacts
+
+- **Late fix** — The late fix works. ([${shas.late.slice(0, 7)}](https://github.com/Innei/ryugi/commit/${shas.late}))
+
+## Artideck Cloud
+
+- **Confirm plan changes** — A plan change shows its price first. [p1]${en}
+
+---
+
+## 作品
+
+- **延迟修复** — 修复已生效。([${shas.late.slice(0, 7)}](https://github.com/Innei/ryugi/commit/${shas.late}))
+
+## Artideck Cloud
+
+- **改套餐先确认** — 改套餐前先显示价格。[p1]${zh}
+`;
 
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -614,4 +653,63 @@ test('a bilingual maintenance one-liner passes validation', async () => {
     server.close();
     git(pub, 'tag', '-d', 'v1.2.1');
   }
+});
+
+test('a cloud commit in internal modules alone reaches neither note', async () => {
+  const server = await stub(() => mixedNote());
+  try {
+    const { code } = await run([...MIXED, '--ai-strict'], aiEnv(server));
+    assert.equal(code, 0);
+    const { commits } = JSON.parse(server.requests[0].messages[0].content);
+    assert.deepEqual(
+      commits.filter((c) => c.private).map((c) => [c.id, c.partlyInternal]),
+      [['p1', true]],
+    );
+  } finally {
+    server.close();
+  }
+});
+
+test('an AI note about the internal admin is sent back, in either language', async () => {
+  const leaks = [
+    mixedNote('\n- **Refunds** — The admin area runs refunds. [p1]', '\n- **退款** — 可以处理退款。[p1]'),
+    mixedNote('\n- **Refunds** — Refunds are listed. [p1]', '\n- **退款** — 管理后台可处理退款。[p1]'),
+    mixedNote('\n- **Team list** — Ops lists teams. [p1]', '\n- **团队列表** — 可以查看团队。[p1]'),
+  ];
+  for (const leak of leaks) {
+    const server = await stub((request) => (request.messages.length === 1 ? leak : mixedNote()));
+    try {
+      const { code, stdout } = await run([...MIXED, '--ai-strict'], aiEnv(server));
+      assert.equal(code, 0);
+      assert.equal(server.requests.length, 2);
+      assert.match(server.requests[1].messages[2].content, /internal/);
+      assert.match(stdout, /Confirm plan changes/);
+      assert.doesNotMatch(stdout, /Refunds|退款|Team list/);
+    } finally {
+      server.close();
+    }
+  }
+});
+
+test('a team admin is not the internal admin', async () => {
+  const note = mixedNote(
+    '\n- **Invites** — A team admin can invite people. [p1]',
+    '\n- **邀请** — 团队管理员可以邀请成员。[p1]',
+  );
+  const server = await stub(() => note);
+  try {
+    const { code, stdout } = await run([...MIXED, '--ai-strict'], aiEnv(server));
+    assert.equal(code, 0);
+    assert.equal(server.requests.length, 1);
+    assert.match(stdout, /A team admin can invite people/);
+  } finally {
+    server.close();
+  }
+});
+
+test('the template note leaves out a commit that also changes the internal admin', async () => {
+  const { code, stdout } = await run(MIXED);
+  assert.equal(code, 0);
+  assert.doesNotMatch(stdout, /refunds|every team|funnel|codes|waiting list|jobs|mails/);
+  assert.match(stdout, /The late fix keeps its diff/);
 });

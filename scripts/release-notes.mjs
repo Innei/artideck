@@ -25,7 +25,13 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
-import { CLOUD_HIDDEN_SCOPES, CLOUD_SHIPPED_PATHS, privateArea } from './release-notes-cloud.mjs';
+import {
+  adminWords,
+  CLOUD_HIDDEN_SCOPES,
+  CLOUD_SHIPPED_PATHS,
+  privateArea,
+  touchesAdmin,
+} from './release-notes-cloud.mjs';
 
 const REPO = 'Innei/ryugi';
 const URL = `https://github.com/${REPO}`;
@@ -182,6 +188,8 @@ Artideck is several products. Put each change under the product where the reader
 - Detect agent (Detect agent), Docs (文档), Other (其他): as their names say.
 
 Each commit is either public (it has a sha, stat and diff) or private (marked "private": true, with an id such as "p3" and only its subject and body). Private commits come from a closed repository: describe them from their subject and body only, never invent a link or an identifier for them. A commit may carry an "area": the product its changed files belong to. Follow it unless the subject and body clearly show the reader meets the change somewhere else.
+
+Never write about the internal admin site, also called Ops (管理后台), or anything else only the people who run Artideck Cloud can open: reviewing accounts, refunds and disputes, revenue and usage figures, campaigns, maintenance jobs. Readers cannot reach it. A commit marked "partlyInternal": true mixes such work with changes readers do see: write only what readers see and leave the rest out without a word. If nothing in a commit is for readers, cite it in the closing "Under the hood" bullet and do not say what it does. The admin of a reader's own team is not this: roles and settings inside a team are for readers.
 
 Output structure (bilingual):
 - Output the English version first, then a single horizontal rule line \`---\`, then the localized Simplified Chinese version.
@@ -410,6 +418,8 @@ function renderDeterministic({ tag, from, rows, scope, privateRows = [] }) {
     const parsed = parseSubject(row.subject);
     if (!parsed) continue;
     if (row.private && parsed.type === 'docs') continue;
+    // One subject cannot be split into what readers see and what they do not.
+    if (row.private && touchesAdmin(row.files) && /\b(?:admin|ops)\b/i.test(parsed.subject)) continue;
     if (!TYPE_LABEL[parsed.type] && parsed.type !== 'docs') continue;
     const area = row.private
       ? privateArea(parsed, row.files, SCOPE_AREA)
@@ -460,7 +470,14 @@ function aiCommitPayload(row) {
   const parsed = parseSubject(row.subject);
   if (row.private) {
     const area = privateArea(parsed ?? { scope: '' }, row.files, SCOPE_AREA);
-    return { private: true, id: row.id, area, subject: row.subject, body: row.body };
+    return {
+      private: true,
+      ...(touchesAdmin(row.files) ? { partlyInternal: true } : {}),
+      id: row.id,
+      area,
+      subject: row.subject,
+      body: row.body,
+    };
   }
   let diff = git('show', '--format=', '--unified=2', '--no-color', row.sha);
   if (diff.length > 8000) diff = `${diff.slice(0, 8000)}\n[…diff truncated…]`;
@@ -591,6 +608,11 @@ function normalizeAi(text, rows, privateRows) {
   if (out.includes('```')) throw new Error('code fence in output');
   if (/full changelog/i.test(out)) throw new Error('model wrote its own Full Changelog');
   if (/ryugi-cloud|ryugi-dev/i.test(out)) throw new Error('output names the private repository');
+  const internal = adminWords(out);
+  if (internal)
+    throw new Error(
+      `"${internal}" is about the internal admin site, which readers cannot open; leave that out and keep what readers see`,
+    );
   for (const row of privateRows) {
     if (out.includes(row.sha.slice(0, 7)))
       throw new Error(`output carries private commit ${row.sha.slice(0, 7)}`);
