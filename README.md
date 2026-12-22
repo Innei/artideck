@@ -36,7 +36,7 @@ Install Artideck from https://github.com/Innei/artideck. Follow "Installing with
 <p align="center"><sub>Works with <a href="https://artideck.dev/for/claude-code">Claude Code</a> · <a href="https://artideck.dev/for/codex">Codex</a> · <a href="https://artideck.dev/for/cursor">Cursor</a> · <a href="https://artideck.dev/for/gemini-cli">Gemini CLI</a> · <a href="https://artideck.dev/for/opencode">OpenCode</a> · <a href="https://artideck.dev/for/copilot-cli">Copilot CLI</a> · Pi · <a href="https://artideck.dev/for/antigravity">Antigravity</a> · Kimi Code · Qwen Code · Devin · Droid</sub></p>
 
 <p align="center">
-  <a href="docs/install.md">Harnesses</a> · <a href="docs/artifacts-cli.md">CLI</a> · <a href="docs/workflow.md">Full workflow</a> · <a href="https://artideck.dev/vs/claude-artifacts">vs Claude Artifacts</a> · <a href="https://artideck.dev">Artideck Cloud</a> · <a href="https://discord.gg/gfurvXWtx">Discord</a>
+  <a href="docs/install.md">Harnesses</a> · <a href="docs/artifacts-cli.md">CLI</a> · <a href="docs/workflow.md">Full workflow</a> · <a href="docs/integrations.md">Integrations</a> · <a href="https://artideck.dev/vs/claude-artifacts">vs Claude Artifacts</a> · <a href="https://artideck.dev">Artideck Cloud</a> · <a href="https://discord.gg/gfurvXWtx">Discord</a>
 </p>
 
 ## What the agent can draw
@@ -253,6 +253,78 @@ this key at the top level of `~/.claude/settings.json` and leave your other sett
 | ZCode            | `zcode plugins marketplace add /path/to/artideck` then `zcode plugins install adeck@ryugi-dev` ([detail](docs/README.zcode.md)) |
 
 Updates and caveats for each one: [docs/install.md](docs/install.md).
+
+## Inside other agent apps
+
+An app that runs coding agents can open artifacts next to its own conversations and pass your
+feedback back to them. [Artideck for LobeHub](https://github.com/ryugi-dev/artideck-lobehub) does
+both. For another app, add the panel, write a plugin, or both. You need Artideck 2.3.6 or later.
+
+### Add the panel over MCP
+
+The local server is also an MCP server. Start it with `adeck`, then add it to the app:
+
+```json
+{
+  "mcpServers": {
+    "artideck": {
+      "type": "http",
+      "url": "http://127.0.0.1:27319/mcp"
+    }
+  }
+}
+```
+
+VS Code with Copilot reads this from `~/.copilot/mcp-config.json`; add `"tools": ["*"]` to the entry
+there. An app with a settings form needs only the URL and the transport, Streamable HTTP. If
+`adeck` prints another port, use that one.
+
+The server has one tool for the model, `open_artifact`, which shows an artifact in a panel. So the app
+has to support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) and run on the
+same computer; claude.ai in a browser can't reach it. Agents still write artifacts with `adeck`, and a
+terminal agent such as Claude Code doesn't need this server. We have tried the panel in LobeHub's
+desktop app only.
+
+### Write a plugin
+
+A plugin is a folder with an `integration.json` and a command:
+
+```json
+{
+  "manifest": 1,
+  "name": "acme",
+  "label": "Acme",
+  "command": ["node", "main.mjs"],
+  "panel": true,
+  "conversation": {
+    "id": "ACME_CHAT_ID",
+    "turn": "ACME_TURN_ID",
+    "envPrefix": "ACME_"
+  }
+}
+```
+
+`id` and `turn` name environment variables your app sets for its agents. They tell Artideck which
+conversation made an artifact. When something happens to that artifact, Artideck runs the command with
+the event's name as the last argument and the data as JSON on stdin:
+
+| Event      | When                                                  | What to do                                            |
+| ---------- | ----------------------------------------------------- | ----------------------------------------------------- |
+| `feedback` | You commented or submitted answers                    | Send `prompt` to the conversation                     |
+| `waiting`  | The agent stopped and something waits for your answer | Show it, and print JSON to get back later as `state`  |
+| `settled`  | Nothing waits any more                                | Take away what `waiting` showed                       |
+| `checked`  | The agent checked an artifact during its turn         | Show a link to it                                     |
+
+Exit with `0` when done, or `75` when the conversation is busy and Artideck should try again.
+
+```bash
+adeck integration add ./acme     # again after every change: it copies the folder
+adeck integration list
+adeck integration remove acme
+```
+
+The command runs as you, so add only plugins you trust. [docs/integrations.md](docs/integrations.md)
+has every field, the data of each event and a complete `main.mjs`.
 
 ## Installing with an AI agent
 

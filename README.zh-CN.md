@@ -32,7 +32,7 @@ npx artideck install
 <p align="center"><sub>支持 <a href="https://artideck.dev/for/claude-code">Claude Code</a> · <a href="https://artideck.dev/for/codex">Codex</a> · <a href="https://artideck.dev/for/cursor">Cursor</a> · <a href="https://artideck.dev/for/gemini-cli">Gemini CLI</a> · <a href="https://artideck.dev/for/opencode">OpenCode</a> · <a href="https://artideck.dev/for/copilot-cli">Copilot CLI</a> · Pi · <a href="https://artideck.dev/for/antigravity">Antigravity</a> · Kimi Code · Qwen Code · Devin · Droid</sub></p>
 
 <p align="center">
-  <a href="docs/install.md">支持的 Agent 工具</a> · <a href="docs/artifacts-cli.md">CLI</a> · <a href="docs/workflow.md">完整流程</a> · <a href="https://artideck.dev/vs/claude-artifacts">对比 Claude Artifacts</a> · <a href="https://artideck.dev">Artideck Cloud</a> · <a href="https://discord.gg/gfurvXWtx">Discord</a>
+  <a href="docs/install.md">支持的 Agent 工具</a> · <a href="docs/artifacts-cli.md">CLI</a> · <a href="docs/workflow.md">完整流程</a> · <a href="docs/integrations.md">接入其他应用</a> · <a href="https://artideck.dev/vs/claude-artifacts">对比 Claude Artifacts</a> · <a href="https://artideck.dev">Artideck Cloud</a> · <a href="https://discord.gg/gfurvXWtx">Discord</a>
 </p>
 
 ## Agent 能画的九种格式
@@ -216,6 +216,67 @@ Claude Code 自带云端托管的 Artifacts，而 Artideck 把作品以本地文
 | DeepSeek Harness | `dsh plugin --profile <profile> add github:Innei/artideck#path:.dsh`（[详情](docs/README.dsh.md)）                                 |
 
 各工具的更新方式与注意事项见 [docs/install.md](docs/install.md)。
+
+## 接入其他 Agent 应用
+
+能运行编程 Agent 的应用，可以在自己的对话旁边直接打开作品，并把你的反馈送回原来的对话。[Artideck for LobeHub](https://github.com/ryugi-dev/artideck-lobehub) 两样都做好了。要接别的应用，可以加面板、写插件，或者两个都做。需要 Artideck 2.3.6 或更高版本。
+
+### 用 MCP 加上面板
+
+本地服务同时也是一个 MCP 服务。先用 `adeck` 启动它，再把它加进应用的配置：
+
+```json
+{
+  "mcpServers": {
+    "artideck": {
+      "type": "http",
+      "url": "http://127.0.0.1:27319/mcp"
+    }
+  }
+}
+```
+
+VS Code 的 Copilot 从 `~/.copilot/mcp-config.json` 读取这份配置，条目里还要加上 `"tools": ["*"]`。如果应用用表单添加，只需填 URL，传输方式选 Streamable HTTP。如果 `adeck` 打印的是别的端口，就换成那个端口。
+
+它只给模型提供一个工具 `open_artifact`，用来在面板里显示作品。所以应用必须支持 [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)，并且和 Artideck 跑在同一台电脑上；浏览器里的 claude.ai 连不到它。Agent 写作品仍然用 `adeck`，Claude Code 这类终端 Agent 不需要加这个服务。目前我们只在 LobeHub 桌面端试过这个面板。
+
+### 编写插件
+
+插件就是一个文件夹，里面有一份 `integration.json` 和一条命令：
+
+```json
+{
+  "manifest": 1,
+  "name": "acme",
+  "label": "Acme",
+  "command": ["node", "main.mjs"],
+  "panel": true,
+  "conversation": {
+    "id": "ACME_CHAT_ID",
+    "turn": "ACME_TURN_ID",
+    "envPrefix": "ACME_"
+  }
+}
+```
+
+`id` 和 `turn` 填环境变量的名字，由你的应用在启动 Agent 时设置，Artideck 靠它们知道作品出自哪个对话。之后这个作品一有动静，Artideck 就会运行这条命令：最后一个参数是事件名，数据以 JSON 从标准输入传入。
+
+| 事件       | 什么时候触发                       | 插件该做什么                                         |
+| ---------- | ---------------------------------- | ---------------------------------------------------- |
+| `feedback` | 你写了评论，或提交了答案           | 把 `prompt` 发到对话里                               |
+| `waiting`  | Agent 停下了，有内容等你回答       | 提醒用户，并输出一段 JSON，之后会作为 `state` 传回来 |
+| `settled`  | 没有内容在等你了                   | 撤掉 `waiting` 时显示的提醒                          |
+| `checked`  | Agent 在自己这一轮里检查了某个作品 | 显示作品链接                                         |
+
+处理完以 `0` 退出；对话正忙、需要 Artideck 稍后重试时，以 `75` 退出。
+
+```bash
+adeck integration add ./acme     # 会复制整个文件夹，每次改完都要重新运行
+adeck integration list
+adeck integration remove acme
+```
+
+这条命令以你的身份运行，所以只装你信得过的插件。全部字段、每个事件的数据和一份完整的 `main.mjs` 见 [docs/integrations.md](docs/integrations.md)（英文）。
 
 ## 让 AI Agent 帮你安装
 

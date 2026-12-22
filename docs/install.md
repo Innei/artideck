@@ -416,4 +416,4 @@ Start a fresh ZCode session after installing or updating. `.zcode-plugin/plugin.
 
 ## Writing a new integration
 
-See [porting-to-a-new-harness.md](porting-to-a-new-harness.md).
+To make the skills load in a new harness, see [porting-to-a-new-harness.md](porting-to-a-new-harness.md). To show artifacts inside an app that runs agents and send feedback back to its conversations, see [integrations.md](integrations.md).
