@@ -53,6 +53,9 @@ function pathArea(file) {
   return /^packages\/artifacts\/[^/]+$/.test(file) ? 'CLI' : 'Artifacts';
 }
 
+/** Whether a ryugi-cloud file ships to readers: not internal, not a test, not outside what is released. */
+export const shipsToReaders = (file) => pathArea(file) !== null;
+
 export function privateArea(parsed, files, scopeArea) {
   const counts = new Map();
   for (const f of files) {

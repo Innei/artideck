@@ -60,9 +60,9 @@ function stub(reply) {
       headers.push(req.headers);
       res.setHeader('Content-Type', 'application/json');
       const out = reply(requests.at(-1));
-      const { content, stop_reason = 'end_turn' } =
+      const { content, stop_reason = 'end_turn', blocks } =
         typeof out === 'string' ? { content: out } : out;
-      res.end(JSON.stringify({ content: [{ type: 'text', text: content }], stop_reason }));
+      res.end(JSON.stringify({ content: blocks ?? [{ type: 'text', text: content }], stop_reason }));
     });
   });
   return new Promise((resolve) =>
@@ -384,6 +384,47 @@ test('an AI bullet about a private change carries its marker, which the note dro
       stdout,
       /\*\*Full Changelog\*\*: https:\/\/github\.com\/Innei\/ryugi\/compare\/v1\.0\.0\.\.\.v1\.1\.0/,
     );
+  } finally {
+    server.close();
+  }
+});
+
+test('the AI reads the diff of a commit through a tool, a private one by its id', async () => {
+  const asked = (request) => {
+    const commits = JSON.parse(request.messages[0].content).commits;
+    const id = (text) => commits.find((c) => c.subject.includes(text)).id;
+    return [
+      { type: 'tool_use', id: 't1', name: 'commit_diff', input: { commit: id('hub restarts') } },
+      { type: 'tool_use', id: 't2', name: 'commit_diff', input: { commit: shas.skills.slice(0, 7) } },
+      { type: 'tool_use', id: 't3', name: 'commit_diff', input: { commit: 'p99' } },
+      { type: 'tool_use', id: 't4', name: 'commit_diff', input: { commit: id('plan changes ask first') } },
+    ];
+  };
+  const range = ['--tag', 'v1.3.0', '--previous', 'v1.0.0', '--cloud', cloud, '--ai'];
+  const server = await stub((request) =>
+    request.messages.length === 1
+      ? { blocks: asked(request), stop_reason: 'tool_use' }
+      : 'Version bump only.\n\n---\n\n仅版本号更新。',
+  );
+  try {
+    const { code } = await run(range, aiEnv(server));
+    assert.equal(code, 0);
+    assert.deepEqual(
+      server.requests[0].tools.map((tool) => tool.name),
+      ['commit_diff'],
+    );
+    const [, second] = server.requests;
+    assert.deepEqual(second.messages[1].content, asked(server.requests[0]));
+    const results = Object.fromEntries(
+      second.messages[2].content.map((block) => [block.tool_use_id, block]),
+    );
+    assert.match(results.t1.content, /export const restart = 1;/);
+    assert.doesNotMatch(results.t1.content, new RegExp(shas.hub.slice(0, 7)));
+    assert.doesNotMatch(results.t1.content, /^index /m);
+    assert.match(results.t2.content, /one question/);
+    assert.equal(results.t3.is_error, true);
+    assert.match(results.t4.content, /web\/src\/plan-change\.tsx/);
+    assert.doesNotMatch(results.t4.content, /admin\/src\/refunds|src\/modules\/admin/);
   } finally {
     server.close();
   }

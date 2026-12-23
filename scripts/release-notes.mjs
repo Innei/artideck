@@ -30,6 +30,7 @@ import {
   CLOUD_HIDDEN_SCOPES,
   CLOUD_SHIPPED_PATHS,
   privateArea,
+  shipsToReaders,
   touchesAdmin,
 } from './release-notes-cloud.mjs';
 
@@ -166,6 +167,24 @@ const TYPE_LABEL = { feat: 'New', fix: 'Fix', perf: 'Improved', style: 'Improved
 const AI_HIDDEN_TYPES = new Set(['ci', 'test', 'build']);
 const AI_REQUIRED_TYPES = new Set(['feat', 'fix', 'perf']);
 const AI_DIFF_BUDGET = 40000;
+// The model reads any commit's diff on demand; this caps one answer and how many rounds of asking it gets.
+const AI_TOOL_DIFF_MAX = 12000;
+const AI_TOOL_ROUNDS = 6;
+const AI_TOOLS = [
+  {
+    name: 'commit_diff',
+    description:
+      'The diff of one commit of this release: a public commit by its sha (7 characters or more), a private one by its id such as p3. Use it when the subject and body leave unclear what a reader now sees or can do. A private diff shows only the files that ship to readers.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        commit: { type: 'string', description: 'sha of a public commit, or id of a private one' },
+        path: { type: 'string', description: 'only this file or folder of the commit' },
+      },
+      required: ['commit'],
+    },
+  },
+];
 
 // The one historical commit whose subject git truncated. Its diff adds the
 // storyboard type and makes comment watchers wake an agent on a storyboard.
@@ -187,7 +206,7 @@ Artideck is several products. Put each change under the product where the reader
 - Agent plugin (Agent 插件): what your coding agent does with Artideck. Its skills (brainstorming, specs, verifying), comments reaching the agent, and setup for each supported agent (Claude Code, Codex, Cursor and others).
 - Detect agent (Detect agent), Docs (文档), Other (其他): as their names say.
 
-Each commit is either public (it has a sha, stat and diff) or private (marked "private": true, with an id such as "p3" and only its subject and body). Private commits come from a closed repository: describe them from their subject and body only, never invent a link or an identifier for them. A commit may carry an "area": the product its changed files belong to. Follow it unless the subject and body clearly show the reader meets the change somewhere else.
+Each commit is either public (it has a sha, stat and diff) or private (marked "private": true, with an id such as "p3" and only its subject and body). Private commits come from a closed repository: describe them from their subject, their body and, when you read it with the commit_diff tool, their diff; never invent a link or an identifier for them. Public diffs that arrive cut short can be read whole the same way. Read a diff only when the subject and body leave the reader-facing change unclear. A commit may carry an "area": the product its changed files belong to. Follow it unless the subject and body clearly show the reader meets the change somewhere else.
 
 Never write about the internal admin site, also called Ops (管理后台), or anything else only the people who run Artideck Cloud can open: reviewing accounts, refunds and disputes, revenue and usage figures, campaigns, maintenance jobs. Readers cannot reach it. A commit marked "partlyInternal": true mixes such work with changes readers do see: write only what readers see and leave the rest out without a word. If nothing in a commit is for readers, cite it in the closing "Under the hood" bullet and do not say what it does. The admin of a reader's own team is not this: roles and settings inside a team are for readers.
 
@@ -514,18 +533,35 @@ function aiRequest(tag, from, commits) {
   return JSON.stringify({ tag, previous: from, commits: payload });
 }
 
-async function callAi(messages) {
-  if (!AI_KEY) throw new Error('no API key (set RELEASE_NOTES_API_KEY)');
-  const body = {
-    model: AI_MODEL,
-    system: AI_SYSTEM_PROMPT,
-    messages,
-    max_tokens: 8000,
-    temperature: 0.2,
-    // hy4-flash reasons at high effort by default, and that reasoning counts
-    // against the completion budget meant for the note.
-    thinking: { type: 'disabled' },
+/** Answers commit_diff for the commits of this release: public ones from this repo, private ones from --cloud. */
+export function diffReader(publicRows, privateRows, cloudDir) {
+  const find = (ref) => {
+    const key = String(ref ?? '').trim();
+    const priv = privateRows.find((row) => row.id === key);
+    if (priv) return { row: priv, dir: cloudDir };
+    if (!/^[0-9a-f]{7,40}$/i.test(key)) return null;
+    const matches = publicRows.filter((row) => row.sha.startsWith(key.toLowerCase()));
+    return matches.length === 1 ? { row: matches[0], dir: root } : null;
   };
+  return ({ commit, path } = {}) => {
+    const found = find(commit);
+    if (!found) return { error: `no commit ${commit} in this release; use a listed sha or private id` };
+    const { row, dir } = found;
+    let files = row.files ?? changedFiles(dir, row.sha);
+    // A private diff shows only what ships to readers, never the internal admin.
+    if (row.private) files = files.filter((file) => shipsToReaders(file) && !touchesAdmin([file]));
+    if (path) files = files.filter((file) => file === path || file.startsWith(`${path.replace(/\/$/, '')}/`));
+    if (!files.length) return { text: 'This commit changes no files readers get that match.' };
+    let diff = gitIn(dir, 'show', '--format=', '--unified=3', '--no-color', row.sha, '--', ...files)
+      .split('\n')
+      .filter((line) => !line.startsWith('index '))
+      .join('\n');
+    if (diff.length > AI_TOOL_DIFF_MAX) diff = `${diff.slice(0, AI_TOOL_DIFF_MAX)}\n[…diff truncated; ask for one path…]`;
+    return { text: diff };
+  };
+}
+
+async function postAi(body) {
   const response = await fetch(AI_URL, {
     method: 'POST',
     headers: {
@@ -537,15 +573,51 @@ async function callAi(messages) {
     signal: AbortSignal.timeout(240_000),
   });
   if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);
-  const data = await response.json();
-  if (data.stop_reason === 'max_tokens')
-    throw new Error('completion stopped at the token limit');
-  const content = data.content
-    ?.filter((block) => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n');
-  if (!content) throw new Error('empty completion');
-  return content;
+  return response.json();
+}
+
+/** Asks for the note; tool calls are answered with readDiff and added to messages, so a retry keeps them. */
+async function callAi(messages, readDiff) {
+  if (!AI_KEY) throw new Error('no API key (set RELEASE_NOTES_API_KEY)');
+  const base = {
+    model: AI_MODEL,
+    system: AI_SYSTEM_PROMPT,
+    max_tokens: 8000,
+    temperature: 0.2,
+    // hy4-flash reasons at high effort by default, and that reasoning counts
+    // against the completion budget meant for the note.
+    thinking: { type: 'disabled' },
+  };
+  for (let round = 0; ; round++) {
+    const tools = readDiff
+      ? { tools: AI_TOOLS, ...(round >= AI_TOOL_ROUNDS ? { tool_choice: { type: 'none' } } : {}) }
+      : {};
+    const data = await postAi({ ...base, ...tools, messages });
+    if (data.stop_reason === 'max_tokens')
+      throw new Error('completion stopped at the token limit');
+    const calls = (data.content ?? []).filter((block) => block.type === 'tool_use');
+    if (data.stop_reason === 'tool_use' && calls.length && readDiff) {
+      messages.push(
+        { role: 'assistant', content: data.content },
+        {
+          role: 'user',
+          content: calls.map((call) => {
+            const answer = call.name === 'commit_diff' ? readDiff(call.input) : { error: `no tool ${call.name}` };
+            return answer.error
+              ? { type: 'tool_result', tool_use_id: call.id, content: answer.error, is_error: true }
+              : { type: 'tool_result', tool_use_id: call.id, content: answer.text };
+          }),
+        },
+      );
+      continue;
+    }
+    const content = data.content
+      ?.filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n');
+    if (!content) throw new Error('empty completion');
+    return content;
+  }
 }
 
 function normalizeLanguagePart(raw, { lang, allowedHeadings, oneLinerPattern, allowed, markers, rows, privateRows }) {
@@ -691,7 +763,8 @@ async function main() {
     const messages = [
       { role: 'user', content: aiRequest(args.tag, from, [...commits, ...privateForAi]) },
     ];
-    const first = await callAi(messages);
+    const readDiff = diffReader(commits, privateForAi, args.cloud);
+    const first = await callAi(messages, readDiff);
     let content;
     try {
       content = normalizeAi(first, commits, privateForAi);
@@ -704,7 +777,7 @@ async function main() {
           content: `The note failed a check: ${error.message}. Fix that and output the whole note again.`,
         },
       );
-      content = normalizeAi(await callAi(messages), commits, privateForAi);
+      content = normalizeAi(await callAi(messages, readDiff), commits, privateForAi);
     }
     process.stdout.write(`${content}\n\n${footer(from, args.tag)}\n`);
   } catch (error) {
