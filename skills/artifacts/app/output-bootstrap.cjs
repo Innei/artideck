@@ -1884,7 +1884,8 @@ function resolveSelection(argv) {
 		"pair": { "type": "string" },
 		"binary": { "type": "string" },
 		"label": { "type": "string" },
-		"plugin": { "type": "string" }
+		"plugin": { "type": "string" },
+		"restart": { "type": "boolean" }
 	}, configuredEnvironment(argv, {
 		"format": { "type": "string" },
 		"json": { "type": "boolean" },
@@ -2041,7 +2042,8 @@ function resolveSelection(argv) {
 		"pair": { "type": "string" },
 		"binary": { "type": "string" },
 		"label": { "type": "string" },
-		"plugin": { "type": "string" }
+		"plugin": { "type": "string" },
+		"restart": { "type": "boolean" }
 	}));
 }
 function reportFailure(argv, error, selection) {
@@ -2205,7 +2207,8 @@ function reportFailure(argv, error, selection) {
 			"pair": { "type": "string" },
 			"binary": { "type": "string" },
 			"label": { "type": "string" },
-			"plugin": { "type": "string" }
+			"plugin": { "type": "string" },
+			"restart": { "type": "boolean" }
 		});
 	}
 	const message = error instanceof Error ? error.message : String(error);
