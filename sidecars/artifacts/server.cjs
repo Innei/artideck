@@ -15,7 +15,9 @@ const ARTIFACT_ID = /^[\w-]{8,64}$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const PLUGIN_ORIGIN = /^plugin:\/\/[a-z0-9._-]+$/;
 const FRAME_ANCESTORS = 'frame-ancestors plugin: http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*';
+const ARTBOARD_META_PATH = /^\/api\/artifacts\/artboard\/[^/]+\/?$/;
 const MAX_HTML_REWRITE_BYTES = 2 * 1024 * 1024;
+const MAX_JSON_REWRITE_BYTES = 8 * 1024 * 1024;
 
 const THEME_BRIDGE_JS = `/* Artideck Antigravity sidecar theme bridge
  * Runs synchronously at the top of <head> before Artideck's own inline theme
@@ -403,7 +405,68 @@ function isValidNonce(candidate, expected) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function rewriteSingleCsp(value) {
+function isArtboardMetaPath(pathname) {
+  return typeof pathname === 'string' && ARTBOARD_META_PATH.test(pathname);
+}
+
+function rewriteBoardPortJson(raw, upstreamBoardPort, sidecarBoardPort) {
+  if (
+    typeof raw !== 'string' ||
+    !isValidPort(upstreamBoardPort) ||
+    !isValidPort(sidecarBoardPort)
+  ) {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    Array.isArray(parsed) ||
+    parsed.boardPort !== upstreamBoardPort
+  ) {
+    return null;
+  }
+  parsed.boardPort = sidecarBoardPort;
+  return JSON.stringify(parsed);
+}
+
+function rewriteBoardOriginsInDirective(part, boardRewrite) {
+  if (
+    !boardRewrite ||
+    !isValidPort(boardRewrite.upstreamBoardPort) ||
+    !isValidPort(boardRewrite.sidecarBoardPort)
+  ) {
+    return part;
+  }
+  const tokens = part.split(/\s+/);
+  const directive = tokens[0].toLowerCase();
+  if (directive !== 'connect-src' && directive !== 'frame-src') {
+    return part;
+  }
+  const suffix = `:${boardRewrite.upstreamBoardPort}`;
+  const replacementSuffix = `:${boardRewrite.sidecarBoardPort}`;
+  return tokens
+    .map((token, index) => {
+      if (index === 0) return token;
+      const lower = token.toLowerCase();
+      if (
+        lower === `http://localhost${suffix}` ||
+        lower === `http://127.0.0.1${suffix}` ||
+        lower === `http://[::1]${suffix}`
+      ) {
+        return `${token.slice(0, -suffix.length)}${replacementSuffix}`;
+      }
+      return token;
+    })
+    .join(' ');
+}
+
+function rewriteSingleCsp(value, boardRewrite) {
   if (typeof value !== 'string') return '';
   let seenFrameAncestors = false;
   const directives = [];
@@ -418,16 +481,16 @@ function rewriteSingleCsp(value) {
       }
       continue;
     }
-    directives.push(part);
+    directives.push(rewriteBoardOriginsInDirective(part, boardRewrite));
   }
   return directives.join('; ');
 }
 
-function rewriteCsp(headerValue) {
+function rewriteCsp(headerValue, boardRewrite) {
   if (Array.isArray(headerValue)) {
-    return headerValue.map((value) => rewriteSingleCsp(value)).filter(Boolean);
+    return headerValue.map((value) => rewriteSingleCsp(value, boardRewrite)).filter(Boolean);
   }
-  return rewriteSingleCsp(headerValue);
+  return rewriteSingleCsp(headerValue, boardRewrite);
 }
 
 function rewriteLocation(locationValue, upstream) {
@@ -1011,6 +1074,138 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
     return value;
   };
 
+  let sidecarBoardPort = null;
+  let boardListenPromise = null;
+  let boardClosePromise = null;
+  let serverClosed = false;
+
+  const closeBoardServer = () => {
+    serverClosed = true;
+    sidecarBoardPort = null;
+    if (boardClosePromise) return boardClosePromise;
+    if (!boardServer.listening) return Promise.resolve();
+    boardClosePromise = new Promise((resolve) => {
+      boardServer.close(() => resolve());
+      boardServer.closeAllConnections?.();
+    });
+    return boardClosePromise;
+  };
+
+  // Serve the upstream artboard boardPort on a distinct loopback port so board iframes
+  // keep their cross-origin sandbox isolation while getting sidecar-compatible frame-ancestors CSP.
+  const boardServer = http.createServer((req, res) => {
+    if (!isAllowedOrigin(req.headers.origin)) {
+      sendJson(res, 403, { error: 'Forbidden origin' });
+      return;
+    }
+
+    let url;
+    try {
+      url = new URL(req.url || '/', 'http://127.0.0.1');
+    } catch {
+      sendJson(res, 400, { error: 'Invalid request URL' });
+      return;
+    }
+
+    const upstream = getUpstream();
+    if (upstream.kind === 'offline' || !upstream.boardPort) {
+      sendJson(res, 503, {
+        error: 'Ryugi board server offline',
+        reason: upstream.kind === 'offline' ? upstream.reason : 'no-board-port',
+      });
+      return;
+    }
+
+    const boardHostHeader = `${formatHostForUrl(upstream.urlHost)}:${upstream.boardPort}`;
+    const boardOrigin = `http://${boardHostHeader}`;
+    const proxyHeaders = { ...req.headers, host: boardHostHeader };
+    delete proxyHeaders['x-sidecar-token'];
+    delete proxyHeaders.connection;
+    delete proxyHeaders['keep-alive'];
+    delete proxyHeaders['proxy-connection'];
+
+    if (proxyHeaders.origin !== undefined) {
+      proxyHeaders.origin = rewriteLoopbackOrigin(proxyHeaders.origin, boardOrigin);
+    }
+    if (proxyHeaders.referer !== undefined) {
+      proxyHeaders.referer = rewriteLoopbackReferer(proxyHeaders.referer, boardOrigin);
+    }
+
+    const upstreamReq = http.request(
+      {
+        agent: upstreamAgent,
+        host: upstream.host,
+        port: upstream.boardPort,
+        method: req.method,
+        path: `${url.pathname}${url.search}`,
+        headers: proxyHeaders,
+      },
+      (upstreamRes) => {
+        const resHeaders = { ...upstreamRes.headers };
+        for (const header of HOP_BY_HOP_HEADERS) {
+          delete resHeaders[header];
+        }
+        if (resHeaders['content-security-policy'] !== undefined) {
+          const rewritten = rewriteCsp(resHeaders['content-security-policy']);
+          if (rewritten.length === 0) {
+            delete resHeaders['content-security-policy'];
+          } else {
+            resHeaders['content-security-policy'] = rewritten;
+          }
+        }
+        if (resHeaders.location !== undefined) {
+          resHeaders.location = rewriteLocation(resHeaders.location, {
+            ...upstream,
+            port: upstream.boardPort,
+          });
+        }
+        res.writeHead(upstreamRes.statusCode || 502, resHeaders);
+        upstreamRes.pipe(res);
+      },
+    );
+
+    upstreamReq.on('error', (error) => {
+      invalidateUpstreamCache();
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      sendJson(res, 502, { error: 'Bad Gateway', reason: error?.code || 'upstream-error' });
+    });
+
+    res.on('close', () => {
+      if (!res.writableEnded) upstreamReq.destroy();
+    });
+
+    req.pipe(upstreamReq);
+  });
+
+  const ensureBoardProxy = () => {
+    if (sidecarBoardPort !== null) return Promise.resolve(sidecarBoardPort);
+    if (serverClosed) return Promise.resolve(null);
+    if (boardListenPromise) return boardListenPromise;
+    boardListenPromise = new Promise((resolve) => {
+      const onError = () => {
+        boardListenPromise = null;
+        resolve(null);
+      };
+      boardServer.once('error', onError);
+      boardServer.listen(0, '127.0.0.1', () => {
+        boardServer.off('error', onError);
+        const boardAddr = boardServer.address();
+        sidecarBoardPort =
+          boardAddr && typeof boardAddr === 'object' && isValidPort(boardAddr.port)
+            ? boardAddr.port
+            : null;
+        if (serverClosed && boardServer.listening) {
+          void closeBoardServer();
+        }
+        resolve(sidecarBoardPort);
+      });
+    });
+    return boardListenPromise;
+  };
+
   const server = http.createServer((req, res) => {
     if (!isAllowedOrigin(req.headers.origin)) {
       sendJson(res, 403, { error: 'Forbidden origin' });
@@ -1113,110 +1308,167 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
       return;
     }
 
-    const upstreamHostHeader = `${formatHostForUrl(upstream.urlHost)}:${upstream.port}`;
-    const upstreamOrigin = `http://${upstreamHostHeader}`;
-    const proxyHeaders = { ...req.headers, host: upstreamHostHeader };
-    delete proxyHeaders['x-sidecar-token'];
-    delete proxyHeaders.connection;
-    delete proxyHeaders['keep-alive'];
-    delete proxyHeaders['proxy-connection'];
-    if (
-      req.method === 'GET' &&
-      !url.pathname.startsWith('/c/') &&
-      String(proxyHeaders.accept || '').includes('text/html')
-    ) {
-      proxyHeaders['accept-encoding'] = 'identity';
-    }
+    const proxyToUpstream = (resolvedBoardPort) => {
+      if (res.destroyed || req.destroyed) return;
 
-    if (proxyHeaders.origin !== undefined) {
-      proxyHeaders.origin = rewriteLoopbackOrigin(proxyHeaders.origin, upstreamOrigin);
-    }
-    if (proxyHeaders.referer !== undefined) {
-      proxyHeaders.referer = rewriteLoopbackReferer(proxyHeaders.referer, upstreamOrigin);
-    }
+      const boardRewrite =
+        upstream.boardPort && isValidPort(resolvedBoardPort)
+          ? { upstreamBoardPort: upstream.boardPort, sidecarBoardPort: resolvedBoardPort }
+          : null;
+      const wantsArtboardMetaRewrite =
+        Boolean(boardRewrite) && req.method === 'GET' && isArtboardMetaPath(url.pathname);
 
-    const upstreamReq = http.request(
-      {
-        agent: upstreamAgent,
-        host: upstream.host,
-        port: upstream.port,
-        method: req.method,
-        path: resolution.targetPath,
-        headers: proxyHeaders,
-      },
-      (upstreamRes) => {
-        const resHeaders = { ...upstreamRes.headers };
-        for (const header of HOP_BY_HOP_HEADERS) {
-          delete resHeaders[header];
-        }
-        if (resHeaders['content-security-policy'] !== undefined) {
-          const rewritten = rewriteCsp(resHeaders['content-security-policy']);
-          if (rewritten.length === 0) {
-            delete resHeaders['content-security-policy'];
-          } else {
-            resHeaders['content-security-policy'] = rewritten;
-          }
-        }
-        if (resHeaders.location !== undefined) {
-          resHeaders.location = rewriteLocation(resHeaders.location, upstream);
-        }
-        const contentType = String(resHeaders['content-type'] || '').toLowerCase();
-        const shouldInjectThemeBridge =
-          req.method === 'GET' &&
+      const upstreamHostHeader = `${formatHostForUrl(upstream.urlHost)}:${upstream.port}`;
+      const upstreamOrigin = `http://${upstreamHostHeader}`;
+      const proxyHeaders = { ...req.headers, host: upstreamHostHeader };
+      delete proxyHeaders['x-sidecar-token'];
+      delete proxyHeaders.connection;
+      delete proxyHeaders['keep-alive'];
+      delete proxyHeaders['proxy-connection'];
+      if (
+        wantsArtboardMetaRewrite ||
+        (req.method === 'GET' &&
           !url.pathname.startsWith('/c/') &&
-          upstreamRes.statusCode === 200 &&
-          contentType.includes('text/html') &&
-          !resHeaders['content-encoding'];
-        if (shouldInjectThemeBridge) {
-          const chunks = [];
-          let totalBytes = 0;
-          let overflow = false;
-          upstreamRes.on('data', (chunk) => {
-            totalBytes += chunk.length;
-            if (totalBytes > MAX_HTML_REWRITE_BYTES) {
-              overflow = true;
+          String(proxyHeaders.accept || '').includes('text/html'))
+      ) {
+        proxyHeaders['accept-encoding'] = 'identity';
+      }
+
+      if (proxyHeaders.origin !== undefined) {
+        proxyHeaders.origin = rewriteLoopbackOrigin(proxyHeaders.origin, upstreamOrigin);
+      }
+      if (proxyHeaders.referer !== undefined) {
+        proxyHeaders.referer = rewriteLoopbackReferer(proxyHeaders.referer, upstreamOrigin);
+      }
+
+      const upstreamReq = http.request(
+        {
+          agent: upstreamAgent,
+          host: upstream.host,
+          port: upstream.port,
+          method: req.method,
+          path: resolution.targetPath,
+          headers: proxyHeaders,
+        },
+        (upstreamRes) => {
+          const resHeaders = { ...upstreamRes.headers };
+          for (const header of HOP_BY_HOP_HEADERS) {
+            delete resHeaders[header];
+          }
+          if (resHeaders['content-security-policy'] !== undefined) {
+            const rewritten = rewriteCsp(resHeaders['content-security-policy'], boardRewrite);
+            if (rewritten.length === 0) {
+              delete resHeaders['content-security-policy'];
+            } else {
+              resHeaders['content-security-policy'] = rewritten;
             }
-            chunks.push(chunk);
-          });
-          upstreamRes.on('end', () => {
-            const raw = Buffer.concat(chunks);
-            delete resHeaders['transfer-encoding'];
-            if (overflow) {
-              resHeaders['content-length'] = raw.length;
+          }
+          if (resHeaders.location !== undefined) {
+            resHeaders.location = rewriteLocation(resHeaders.location, upstream);
+          }
+          const contentType = String(resHeaders['content-type'] || '').toLowerCase();
+          const shouldRewriteBoardMeta =
+            wantsArtboardMetaRewrite &&
+            upstreamRes.statusCode === 200 &&
+            contentType.includes('application/json') &&
+            !resHeaders['content-encoding'];
+          if (shouldRewriteBoardMeta) {
+            const chunks = [];
+            let totalBytes = 0;
+            let overflow = false;
+            upstreamRes.on('data', (chunk) => {
+              totalBytes += chunk.length;
+              if (totalBytes > MAX_JSON_REWRITE_BYTES) {
+                overflow = true;
+              }
+              chunks.push(chunk);
+            });
+            upstreamRes.on('end', () => {
+              const raw = Buffer.concat(chunks);
+              delete resHeaders['transfer-encoding'];
+              if (overflow) {
+                resHeaders['content-length'] = raw.length;
+                res.writeHead(200, resHeaders);
+                res.end(raw);
+                return;
+              }
+              const rewrittenJson = rewriteBoardPortJson(
+                raw.toString('utf8'),
+                upstream.boardPort,
+                resolvedBoardPort,
+              );
+              const outBuf = rewrittenJson === null ? raw : Buffer.from(rewrittenJson, 'utf8');
+              resHeaders['content-length'] = outBuf.length;
               res.writeHead(200, resHeaders);
-              res.end(raw);
-              return;
-            }
-            const outBuf = Buffer.from(injectSidecarThemeBridge(raw.toString('utf8')), 'utf8');
-            resHeaders['content-length'] = outBuf.length;
-            res.writeHead(200, resHeaders);
-            res.end(outBuf);
-          });
+              res.end(outBuf);
+            });
+            return;
+          }
+          const shouldInjectThemeBridge =
+            req.method === 'GET' &&
+            !url.pathname.startsWith('/c/') &&
+            upstreamRes.statusCode === 200 &&
+            contentType.includes('text/html') &&
+            !resHeaders['content-encoding'];
+          if (shouldInjectThemeBridge) {
+            const chunks = [];
+            let totalBytes = 0;
+            let overflow = false;
+            upstreamRes.on('data', (chunk) => {
+              totalBytes += chunk.length;
+              if (totalBytes > MAX_HTML_REWRITE_BYTES) {
+                overflow = true;
+              }
+              chunks.push(chunk);
+            });
+            upstreamRes.on('end', () => {
+              const raw = Buffer.concat(chunks);
+              delete resHeaders['transfer-encoding'];
+              if (overflow) {
+                resHeaders['content-length'] = raw.length;
+                res.writeHead(200, resHeaders);
+                res.end(raw);
+                return;
+              }
+              const outBuf = Buffer.from(injectSidecarThemeBridge(raw.toString('utf8')), 'utf8');
+              resHeaders['content-length'] = outBuf.length;
+              res.writeHead(200, resHeaders);
+              res.end(outBuf);
+            });
+            return;
+          }
+          res.writeHead(upstreamRes.statusCode || 502, resHeaders);
+          upstreamRes.pipe(res);
+        },
+      );
+
+      upstreamReq.on('error', (error) => {
+        invalidateUpstreamCache();
+        if (res.headersSent) {
+          res.destroy();
           return;
         }
-        res.writeHead(upstreamRes.statusCode || 502, resHeaders);
-        upstreamRes.pipe(res);
-      },
-    );
+        if ((error?.code === 'ECONNREFUSED' || error?.code === 'EHOSTUNREACH') && wantsOfflineHtml(req, url)) {
+          sendOfflineHtml(res, url.searchParams.get('conversationId') || '');
+          return;
+        }
+        sendJson(res, 502, { error: 'Bad Gateway', reason: error?.code || 'upstream-error' });
+      });
 
-    upstreamReq.on('error', (error) => {
-      invalidateUpstreamCache();
-      if (res.headersSent) {
-        res.destroy();
-        return;
-      }
-      if ((error?.code === 'ECONNREFUSED' || error?.code === 'EHOSTUNREACH') && wantsOfflineHtml(req, url)) {
-        sendOfflineHtml(res, url.searchParams.get('conversationId') || '');
-        return;
-      }
-      sendJson(res, 502, { error: 'Bad Gateway', reason: error?.code || 'upstream-error' });
-    });
+      res.on('close', () => {
+        if (!res.writableEnded) upstreamReq.destroy();
+      });
 
-    res.on('close', () => {
-      if (!res.writableEnded) upstreamReq.destroy();
-    });
+      req.pipe(upstreamReq);
+    };
 
-    req.pipe(upstreamReq);
+    if (upstream.boardPort && sidecarBoardPort === null) {
+      req.pause();
+      ensureBoardProxy().then(proxyToUpstream);
+      return;
+    }
+
+    proxyToUpstream(sidecarBoardPort);
   });
 
   const upgradeSockets = new Set();
@@ -1225,18 +1477,32 @@ function createSidecarServer({ env = process.env, upstreamCacheTtlMs = 500 } = {
     sock.once('close', () => upgradeSockets.delete(sock));
   };
 
+  server.on('listening', () => {
+    void ensureBoardProxy();
+  });
+
   // Node's server.closeAllConnections skips sockets detached by HTTP upgrade.
   const closeAllHttpConnections = server.closeAllConnections?.bind(server);
   server.closeAllConnections = () => {
     upstreamAgent.destroy();
     closeAllHttpConnections?.();
+    boardServer.closeAllConnections?.();
     for (const sock of upgradeSockets) {
       sock.destroy();
     }
   };
 
+  const closeHttpServer = server.close.bind(server);
+  server.close = (callback) => {
+    const closingBoard = closeBoardServer();
+    return closeHttpServer((err) => {
+      closingBoard.then(() => callback?.(err));
+    });
+  };
+
   server.on('close', () => {
     upstreamAgent.destroy();
+    void closeBoardServer();
   });
 
   server.on('upgrade', (req, socket, head) => {
@@ -1332,10 +1598,12 @@ module.exports = {
   createSidecarServer,
   emptyHtml,
   injectSidecarThemeBridge,
-  offlineHtml,
   isAllowedOrigin,
+  isArtboardMetaPath,
+  offlineHtml,
   resolveLandingPath,
   resolveUpstream,
+  rewriteBoardPortJson,
   rewriteCsp,
   rewriteLocation,
   rewriteLoopbackOrigin,

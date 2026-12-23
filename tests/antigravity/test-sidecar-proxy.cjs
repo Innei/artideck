@@ -287,6 +287,23 @@ function testRewriteCsp() {
     [EXPECTED_FRAME_ANCESTORS, "default-src 'self'; img-src data:"],
     'rewriteCsp must handle header arrays and preserve entries without frame-ancestors',
   );
+
+  assert.equal(
+    rewriteCsp(
+      "default-src 'self'; connect-src 'self' http://localhost:27329 http://127.0.0.1:27329 http://localhost:273290 http://localhost:*; frame-src 'self' http://localhost:27329 http://127.0.0.1:27329 http://[::1]:27329; frame-ancestors 'none'",
+      { upstreamBoardPort: 27329, sidecarBoardPort: 54321 },
+    ),
+    `default-src 'self'; connect-src 'self' http://localhost:54321 http://127.0.0.1:54321 http://localhost:273290 http://localhost:*; frame-src 'self' http://localhost:54321 http://127.0.0.1:54321 http://[::1]:54321; ${EXPECTED_FRAME_ANCESTORS}`,
+    'rewriteCsp must rewrite exact loopback boardPort origins in connect-src and frame-src without touching other ports or wildcards',
+  );
+
+  assert.equal(
+    rewriteCsp(
+      "worker-src 'none'; frame-ancestors http://localhost:27319 http://127.0.0.1:27319 https://artideck.dev",
+    ),
+    `worker-src 'none'; ${EXPECTED_FRAME_ANCESTORS}`,
+    'rewriteCsp must rewrite boardPort frame-ancestors while preserving worker-src',
+  );
 }
 
 function testRewriteLocation() {
@@ -1527,6 +1544,240 @@ async function testSidecarThemeSyncEndToEnd() {
   }
 }
 
+async function testBoardPortProxy() {
+  const serverDir = makeTempDir('ryugi-sidecar-board-');
+  const env = { RYUGI_SERVER_HOME: serverDir };
+  const infoFile = path.join(serverDir, 'server-info');
+  const recordedBoardRequests = [];
+  const BOARD_ADDRESS = 'ziKJLUO08aAAe9p4OrL4l';
+  const BOARD_HTML = '<!doctype html><html><head><title>Feed</title></head><body><h1>Board</h1></body></html>';
+
+  let upstreamPort = 0;
+  let upstreamBoardPort = 0;
+
+  const mockMain = http.createServer((req, res) => {
+    if (req.url === `/api/artifacts/artboard/${BOARD_ADDRESS}`) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(
+        JSON.stringify({
+          boardPort: upstreamBoardPort,
+          boardPath: `/c/artboard/${BOARD_ADDRESS}/`,
+          contentBase: `/c/tok123/artboard/product/`,
+          canvas: { version: 1, boards: {} },
+        }),
+      );
+      return;
+    }
+
+    if (req.url === '/api/artifacts/artboard/other-meta/comments') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ boardPort: upstreamBoardPort, untouched: true }));
+      return;
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': [
+        "default-src 'self'",
+        `connect-src 'self' http://localhost:${upstreamBoardPort} http://127.0.0.1:${upstreamBoardPort}`,
+        `frame-src 'self' http://localhost:${upstreamBoardPort} http://127.0.0.1:${upstreamBoardPort}`,
+        "frame-ancestors 'none'",
+      ].join('; '),
+    });
+    res.end('<!doctype html><html><head></head><body>viewer</body></html>');
+  });
+
+  const mockBoard = http.createServer((req, res) => {
+    recordedBoardRequests.push({
+      method: req.method,
+      url: req.url,
+      host: req.headers.host,
+      origin: req.headers.origin,
+      referer: req.headers.referer,
+      sidecarToken: req.headers['x-sidecar-token'] ?? null,
+    });
+
+    if (req.headers.host !== `localhost:${upstreamBoardPort}`) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden host');
+      return;
+    }
+
+    if (req.url === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('User-agent: *\nDisallow: /\n');
+      return;
+    }
+
+    if (req.url === `/c/artboard/${BOARD_ADDRESS}/pages/product/feed.html`) {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': `worker-src 'none'; frame-ancestors http://localhost:${upstreamPort} http://127.0.0.1:${upstreamPort} https://artideck.dev`,
+      });
+      res.end(req.method === 'HEAD' ? '' : BOARD_HTML);
+      return;
+    }
+
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not found');
+  });
+
+  const sidecar = createSidecarServer({ env, upstreamCacheTtlMs: 0 });
+
+  try {
+    upstreamPort = await listenServer(mockMain);
+    upstreamBoardPort = await listenServer(mockBoard);
+    const sidecarPort = await listenServer(sidecar);
+
+    fs.writeFileSync(
+      infoFile,
+      JSON.stringify({
+        host: '127.0.0.1',
+        urlHost: 'localhost',
+        port: upstreamPort,
+        boardPort: upstreamBoardPort,
+        pid: process.pid,
+      }),
+    );
+
+    const viewerRes = await httpRequest({
+      port: sidecarPort,
+      reqPath: `/artboard/${BOARD_ADDRESS}?page=product`,
+      headers: { Accept: 'text/html' },
+    });
+    assert.equal(viewerRes.statusCode, 200);
+
+    const metaRes = await httpRequest({
+      port: sidecarPort,
+      reqPath: `/api/artifacts/artboard/${BOARD_ADDRESS}`,
+      headers: { Accept: 'application/json' },
+    });
+    assert.equal(metaRes.statusCode, 200);
+    const meta = JSON.parse(metaRes.body);
+    assert.equal(typeof meta.boardPort, 'number', 'artboard meta must expose numeric boardPort');
+    assert.notEqual(
+      meta.boardPort,
+      upstreamBoardPort,
+      'artboard meta boardPort must point to sidecar board proxy instead of raw upstream boardPort',
+    );
+    assert.notEqual(
+      meta.boardPort,
+      sidecarPort,
+      'sidecar board proxy must listen on a distinct port from the main sidecar to keep cross-origin sandbox isolation',
+    );
+    assert.equal(meta.boardPath, `/c/artboard/${BOARD_ADDRESS}/`);
+    assert.equal(Number(metaRes.headers['content-length']), Buffer.byteLength(metaRes.body));
+
+    const sidecarBoardPort = meta.boardPort;
+
+    assert.equal(
+      viewerRes.headers['content-security-policy'],
+      [
+        "default-src 'self'",
+        `connect-src 'self' http://localhost:${sidecarBoardPort} http://127.0.0.1:${sidecarBoardPort}`,
+        `frame-src 'self' http://localhost:${sidecarBoardPort} http://127.0.0.1:${sidecarBoardPort}`,
+        EXPECTED_FRAME_ANCESTORS,
+      ].join('; '),
+      'viewer CSP connect-src and frame-src must rewrite upstream boardPort to sidecarBoardPort',
+    );
+
+    const nonMetaRes = await httpRequest({
+      port: sidecarPort,
+      reqPath: '/api/artifacts/artboard/other-meta/comments',
+      headers: { Accept: 'application/json' },
+    });
+    assert.deepEqual(
+      JSON.parse(nonMetaRes.body),
+      { boardPort: upstreamBoardPort, untouched: true },
+      'non-meta artboard sub-routes must not have their JSON rewritten',
+    );
+
+    const robotsRes = await httpRequest({
+      port: sidecarBoardPort,
+      reqPath: '/robots.txt',
+      headers: { Origin: `http://127.0.0.1:${sidecarPort}` },
+    });
+    assert.equal(robotsRes.statusCode, 200, 'board proxy must serve /robots.txt probe');
+    assert.equal(robotsRes.body, 'User-agent: *\nDisallow: /\n');
+    assert.equal(
+      recordedBoardRequests.at(-1).host,
+      `localhost:${upstreamBoardPort}`,
+      'board proxy must rewrite Host to upstream urlHost:boardPort',
+    );
+
+    const boardRes = await httpRequest({
+      port: sidecarBoardPort,
+      reqPath: `/c/artboard/${BOARD_ADDRESS}/pages/product/feed.html`,
+      headers: {
+        Accept: 'text/html',
+        Origin: `http://127.0.0.1:${sidecarPort}`,
+        Referer: `http://127.0.0.1:${sidecarPort}/artboard/${BOARD_ADDRESS}?page=product`,
+        'X-Sidecar-Token': 'agy-sidecar-secret',
+      },
+    });
+    assert.equal(boardRes.statusCode, 200, 'board proxy must serve board page HTML');
+    assert.equal(
+      boardRes.headers['content-security-policy'],
+      `worker-src 'none'; ${EXPECTED_FRAME_ANCESTORS}`,
+      'board proxy must rewrite frame-ancestors to allow plugin: and loopback ancestors while keeping worker-src',
+    );
+    assert.equal(
+      boardRes.body,
+      BOARD_HTML,
+      'board proxy must pass through board HTML verbatim without injecting sidecar theme-bridge.js',
+    );
+    assert.equal(recordedBoardRequests.at(-1).sidecarToken, null, 'board proxy must strip x-sidecar-token');
+
+    const headRes = await httpRequest({
+      port: sidecarBoardPort,
+      method: 'HEAD',
+      reqPath: `/c/artboard/${BOARD_ADDRESS}/pages/product/feed.html`,
+    });
+    assert.equal(headRes.statusCode, 200, 'board proxy must support HEAD requests');
+    assert.equal(headRes.body, '');
+
+    const countBeforeForbidden = recordedBoardRequests.length;
+    const forbiddenBoardRes = await httpRequest({
+      port: sidecarBoardPort,
+      reqPath: `/c/artboard/${BOARD_ADDRESS}/pages/product/feed.html`,
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(forbiddenBoardRes.statusCode, 403, 'board proxy must reject external Origin');
+    assert.equal(
+      recordedBoardRequests.length,
+      countBeforeForbidden,
+      'blocked board proxy request must never reach upstream',
+    );
+
+    // When upstream has no boardPort (older daemon), board proxy reports 503
+    fs.writeFileSync(
+      infoFile,
+      JSON.stringify({
+        host: '127.0.0.1',
+        urlHost: 'localhost',
+        port: upstreamPort,
+        pid: process.pid,
+      }),
+    );
+    const missingBoardRes = await httpRequest({
+      port: sidecarBoardPort,
+      reqPath: '/robots.txt',
+    });
+    assert.equal(missingBoardRes.statusCode, 503, 'board proxy must return 503 when upstream exposes no boardPort');
+
+    await closeServer(sidecar);
+    await assert.rejects(
+      httpRequest({ port: sidecarBoardPort, reqPath: '/robots.txt' }),
+      'closing the sidecar server must also close the board proxy listener',
+    );
+  } finally {
+    await closeServer(sidecar);
+    await closeServer(mockMain);
+    await closeServer(mockBoard);
+    fs.rmSync(serverDir, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   testResolveUpstream();
   testIsAllowedOrigin();
@@ -1542,6 +1793,7 @@ async function main() {
   await testEmptyPaneNeverLoadsHubHome();
   testOfflinePageNeverFallsBackToHubHome();
   await testSidecarThemeSyncEndToEnd();
+  await testBoardPortProxy();
   console.info('PASS: Antigravity sidecar proxy unit and integration tests');
 }
 
