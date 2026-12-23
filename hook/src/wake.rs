@@ -150,6 +150,17 @@ fn wake_parts(event: &Value) -> Parts {
     };
     let state = if withdrawn { "withdrawn" } else { "submitted" };
     match event.get("type").and_then(Value::as_str) {
+        Some("ryugi-choices") if truthy(event.get("group")) => {
+            let head = match withdrawn {
+                true => format!("Ryugi choices {} group {} taken back (round {})", s(event, "artifact"), s(event, "group"), s(event, "round")),
+                false => {
+                    let send = s(event, "send");
+                    let tail = if send.is_empty() { String::new() } else { format!(", {send}") };
+                    format!("Ryugi choices {} group {} sent on its own (round {} stays open{tail})", s(event, "artifact"), s(event, "group"), s(event, "round"))
+                }
+            };
+            Parts { head, brief: String::new(), next: "" }
+        }
         Some("ryugi-choices") if truthy(event.get("corrects")) || (withdrawn && truthy(event.get("correcting"))) => {
             let mut parts = vec![s(event, "submit")];
             let state = if withdrawn {
@@ -482,6 +493,14 @@ mod tests {
         assert_eq!(wake_message(&corrected, Some(500)), "Ryugi choices artboard/a round r1 corrected (s2, corrects s1, 1 group changed).");
         let kept = json!({"type": "ryugi-choices", "artifact": "artboard/a", "round": "r1", "submit": "s3", "corrects": "s1", "changed": 0, "groups": 2});
         assert_eq!(wake_message(&kept, Some(500)), "Ryugi choices artboard/a round r1 corrected (s3, corrects s1, 0 groups changed).");
+    }
+
+    #[test]
+    fn a_group_sent_on_its_own_says_which_group_and_its_round_stays_open() {
+        let sent = json!({"type": "ryugi-choices", "artifact": "artboard/a", "round": "r1", "group": "q2", "send": "g1", "groups": 1});
+        assert_eq!(wake_message(&sent, Some(500)), "Ryugi choices artboard/a group q2 sent on its own (round r1 stays open, g1).");
+        let back = json!({"type": "ryugi-choices", "artifact": "artboard/a", "round": "r1", "group": "q2", "withdrawn": true, "groups": 1});
+        assert_eq!(wake_message(&back, Some(500)), "Ryugi choices artboard/a group q2 taken back (round r1).");
     }
 
     #[test]
