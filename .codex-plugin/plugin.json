@@ -38,7 +38,7 @@
     "code-review",
     "workflow"
   ],
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "name": "adeck",
   "repository": "https://github.com/Innei/artideck",
   "skills": "./skills/",

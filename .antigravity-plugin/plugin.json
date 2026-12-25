@@ -14,7 +14,7 @@
     "best-practices",
     "workflows"
   ],
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "logo": "assets/antigravity-logo.png",
   "name": "adeck",
   "repository": "https://github.com/Innei/artideck",

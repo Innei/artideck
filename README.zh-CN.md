@@ -307,6 +307,6 @@ Devin、Droid、Kimi Code、Qwen Code、Hermes Agent、Muse 和 DeepSeek Harness
 
 ## 许可协议
 
-技能、各工具集成与文档采用 [Artideck License 1.1](LICENSE)——可自由使用、修改与再分发，但有两项例外：附表 A（Schedule A）列明的受限主体（腾讯、阿里巴巴、字节跳动、百度、华为、小米、美团、京东、拼多多、网易、快手、滴滴、蚂蚁集团、科大讯飞、商汤，以及 WorkBuddy、Qwen、Qoder、Trae 等产品）及其员工可以在内部工作中使用和修改这些技能，但不得将其上架插件市场、集成到对外产品中，或用于为他人训练模型；此外，任何主体均不得抓取这些技能并收录到插件市场中。本协议属于源码可用（source-available）协议，而非开源许可证；源自 Superpowers 的内容以及 2026-11-04 之前的贡献仍适用 MIT 协议（见 Exhibit B）。
+技能、各工具集成与文档采用 [MIT 许可协议](LICENSE)。
 
 发布在 npm 上的 [`artideck`](https://www.npmjs.com/package/artideck) 应用为专有软件（npm `license`：`UNLICENSED`），不包含在本仓库中。1.51.2 及更早版本曾以 AGPL-3.0-only 发布。

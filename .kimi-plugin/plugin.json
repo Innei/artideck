@@ -25,7 +25,7 @@
     "code-review",
     "workflow"
   ],
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "name": "adeck",
   "sessionStart": {
     "skill": "route"

@@ -1,6 +1,6 @@
 # Upstream
 
-Artideck (formerly Ryugi) is a fork of [obra/superpowers](https://github.com/obra/superpowers) (MIT). Upstream material keeps its MIT license under Exhibit B of `LICENSE`; Artideck's own skills, harness integrations and docs are licensed under Artideck License 1.1.
+Artideck (formerly Ryugi) is a fork of [obra/superpowers](https://github.com/obra/superpowers) (MIT), licensed under the MIT License (`LICENSE`).
 
 ## Baseline
 
