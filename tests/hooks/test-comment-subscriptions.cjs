@@ -135,6 +135,28 @@ test('starting the server headlessly does not subscribe to all project feedback'
   assert.deepEqual(f.read('codex', CURRENT), []);
 });
 
+for (const flag of ['--help', '-h'])
+  test(`asking for an artifact's writing guide with ${flag} does not subscribe`, (t) => {
+    const f = fixture(t);
+    const artifact = 'document/guide';
+    const owner = f.bind(PARENT);
+    assert.ok(owner);
+    f.run(['--ryugi-session', owner, 'start', '--artifact', artifact]);
+
+    const reader = f.bind(CURRENT);
+    assert.ok(reader);
+    f.run(['--ryugi-session', reader, 'start', '--artifact', artifact, flag]);
+    const history = path.join(f.env.XDG_CACHE_HOME, 'ryugi/sessions/codex', `${CURRENT}.json`);
+    assert.deepEqual(
+      {
+        subscriptions: f.read('codex', CURRENT),
+        opened: fs.existsSync(history) ? JSON.parse(fs.readFileSync(history)).projects[f.project] : [],
+      },
+      { subscriptions: [], opened: [] },
+    );
+    assert.deepEqual(f.read('codex', PARENT), [artifact]);
+  });
+
 test('reading a comment does not opt the session into future feedback', (t) => {
   const f = fixture(t);
   f.bind();
