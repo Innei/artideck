@@ -36,6 +36,20 @@ public struct PagerPage: Equatable, Sendable {
   public var questionTitle: String
   public var questionTotal: Int
   public var round: String?
+  /// The boards this page shows, top to bottom: the page's own board, or every board of a verify group.
+  public var boards: [String] = []
+
+  public init(board: String, option: Int, options: Int, question: String, questionIndex: Int, questionTitle: String, questionTotal: Int, round: String?, boards: [String]? = nil) {
+    self.board = board
+    self.option = option
+    self.options = options
+    self.question = question
+    self.questionIndex = questionIndex
+    self.questionTitle = questionTitle
+    self.questionTotal = questionTotal
+    self.round = round
+    self.boards = boards ?? [board]
+  }
 
   public func header(title: String) -> String {
     guard options > 1 else { return title }
@@ -163,9 +177,16 @@ public enum ArtboardRounds {
     return list.indices.contains(next) ? list[next] : nil
   }
 
-  public static func pagerPages(_ round: PhoneRound) -> [PagerPage] {
-    round.questions.enumerated().flatMap { index, question in
-      question.boards.enumerated().map { option, board in
+  /// One page per board, except the questions in `stacked`, whose boards share a page.
+  public static func pagerPages(_ round: PhoneRound, stacked: Set<String> = []) -> [PagerPage] {
+    round.questions.enumerated().flatMap { index, question -> [PagerPage] in
+      if stacked.contains(question.id), let first = question.boards.first {
+        return [PagerPage(
+          board: first, option: 1, options: 1, question: question.id, questionIndex: index + 1,
+          questionTitle: question.title, questionTotal: round.questions.count, round: round.id, boards: question.boards
+        )]
+      }
+      return question.boards.enumerated().map { option, board in
         PagerPage(
           board: board,
           option: option + 1,

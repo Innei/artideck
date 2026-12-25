@@ -341,6 +341,40 @@
         }
       }
     },
+    "artboard.verify.alone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this board alone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单独查看这张"
+          }
+        }
+      }
+    },
+    "artboard.verify.together": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the group on one page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整组放回一页"
+          }
+        }
+      }
+    },
     "artifact.copyLink": {
       "extractionState": "manual",
       "localizations": {

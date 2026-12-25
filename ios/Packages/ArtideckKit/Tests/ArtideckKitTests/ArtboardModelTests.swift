@@ -20,7 +20,7 @@ struct ArtboardModelTests {
   @Test func walksARoundFromFirstPickToSubmission() throws {
     var model = model()
     #expect(model.rounds.map(\.id) == ["r2-title"])
-    #expect(model.pages(around: "layout-a").map(\.board) == ["layout-a", "layout-b", "layout-c", "card-a", "card-b", "card-c", "design", "actual", "clip", "loose"])
+    #expect(model.pages(around: "layout-a").map(\.board) == ["layout-a", "layout-b", "layout-c", "card-a", "card-b", "card-c", "design", "loose"])
 
     let first = model.bar(at: "layout-a")
     #expect(first.questionIndex == 1 && first.questionTotal == 4)
@@ -148,6 +148,26 @@ struct ArtboardModelTests {
     #expect(provenance.from == "iPhone 17 Pro 模拟器")
     #expect(provenance.capturedAt == ISO8601DateFormatter().date(from: "2026-12-05T09:00:00Z"))
     #expect(model.bar(at: "layout-a").provenance == nil)
+  }
+
+  @Test func aVerifyGroupIsOnePageWithItsBoardsStackedInOrder() throws {
+    let model = model()
+    let pages = model.pages(around: "actual")
+    let verify = try #require(pages.first { $0.question == "verify-cold" })
+    #expect(verify.boards == ["design", "actual", "clip"])
+    #expect(verify.board == "design")
+    #expect(verify.option == 1 && verify.options == 1)
+    #expect(pages.filter { $0.question == "verify-cold" }.count == 1)
+    #expect(pages.first { $0.board == "layout-b" }?.boards == ["layout-b"])
+    #expect(pages.firstIndex { $0.boards.contains("clip") } == pages.firstIndex(of: verify))
+  }
+
+  @Test func anExpandedVerifyGroupGivesEachBoardItsOwnPageAgain() {
+    let model = model()
+    let pages = model.pages(around: "actual", expanded: ["verify-cold"])
+    #expect(pages.filter { $0.question == "verify-cold" }.map(\.board) == ["design", "actual", "clip"])
+    #expect(pages.filter { $0.question == "verify-cold" }.map(\.boards) == [["design"], ["actual"], ["clip"]])
+    #expect(pages.first { $0.board == "actual" }?.options == 3)
   }
 
   @Test func evidenceInAVerifyGroupIsNotLetteredLikeOptions() throws {

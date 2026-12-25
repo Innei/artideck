@@ -25,6 +25,8 @@ final class ArtboardViewController: UIViewController {
   var player: FlowPlayerViewController?
   var prefersPager = false
   private var playing: Set<String> = []
+  /// Verify groups seen one board at a time instead of stacked on one page.
+  var expanded: Set<String> = []
 
   init?(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
     guard let payload = artifact.payload.flatMap(ArtboardPayload.init(json:)), let base = artifact.contentBase?.absoluteString else { return nil }
@@ -82,6 +84,7 @@ final class ArtboardViewController: UIViewController {
       return CGSize(width: rect.w, height: rect.h)
     }
     pager.configure = { [weak self] cell, page in self?.configure(cell, page) }
+    pager.configureStack = { [weak self] cell, page in self?.configureStack(cell, page) }
     pager.onPage = { [weak self] index in self?.landed(on: index) }
     bar.onAction = { [weak self] in self?.act() }
     bar.onReject = { [weak self] in self?.reject() }
@@ -191,9 +194,9 @@ final class ArtboardViewController: UIViewController {
       refresh()
       return
     }
-    let pages = store.model.pages(around: start)
+    let pages = store.model.pages(around: start, expanded: expanded)
     current = start
-    pager.reload(pages, at: pages.firstIndex { $0.board == start } ?? 0)
+    pager.reload(pages, at: pages.firstIndex { $0.boards.contains(start) } ?? 0)
     refresh()
     if player == nil, !prefersPager { playFlow() }
   }
@@ -204,7 +207,7 @@ final class ArtboardViewController: UIViewController {
       rebuild(focus: nil)
       return
     }
-    guard let index = pager.pages.firstIndex(where: { $0.board == board }) else { return }
+    guard let index = pager.pages.firstIndex(where: { $0.boards.contains(board) }) else { return }
     current = board
     pager.scroll(to: index, animated: true)
     refresh()
@@ -237,8 +240,9 @@ final class ArtboardViewController: UIViewController {
       swipeHint.text = String(localized: "artboard.swipeHint")
     }
     bar.show(state, comments: store.openComments, tweaks: declarations[current]?.schema != nil, canAct: store.canAct, canUndo: store.canRemove)
-    pageControl.numberOfPages = state.options
-    pageControl.currentPage = state.option - 1
+    pageControl.numberOfPages = stackedHere ? 1 : state.options
+    pageControl.currentPage = stackedHere ? 0 : state.option - 1
+    if stackedHere { swipeHint.isHidden = true }
     placeDots()
     DispatchQueue.main.async { [weak self] in self?.placeDots() }
     if let round = store.model.round(containing: current) {
@@ -266,24 +270,31 @@ final class ArtboardViewController: UIViewController {
     cell.showPlay(spec.interactive && !spec.isMedia ? playing.contains(page.board) : nil)
     cell.onPlay = { [weak self] in self?.togglePlaying(page.board) }
     cell.accessibilityIdentifier = "artboard.page.\(page.board)"
+    let group = page.question
+    let alone = store.payload.canvas.groups[group]?.verify == true && expanded.contains(group)
+    cell.showTogether(alone ? { [weak self] in self?.together(group, at: page.board) } : nil)
+    if let staged = stage(page.board, spec: spec) { cell.place(staged) }
+  }
+
+  /// The view a board is shown in: a media view, or a web view from the pool.
+  func stage(_ board: String, spec: BoardSpec) -> (any StagedBoard)? {
     let version = store.payload.versions[spec.file] ?? 0
-    guard let url = BoardSource.url(contentBase: store.contentBase, board: spec, version: version, runtimeVersion: store.payload.runtimeVersion) else { return }
+    guard let url = BoardSource.url(contentBase: store.contentBase, board: spec, version: version, runtimeVersion: store.payload.runtimeVersion) else { return nil }
     if spec.isMedia {
-      let view = media[page.board] ?? MediaBoardView()
-      media[page.board] = view
+      let view = media[board] ?? MediaBoardView()
+      media[board] = view
       view.show(spec, url: url)
       view.onZoom = { [weak self] on in self?.zoomed(on) }
-      cell.place(view)
-      return
+      return view
     }
-    let web = pool.view(for: page.board, keeping: pager.visibleBoards)
-    web.show(boardId: page.board, board: spec, url: url, runtimeVersion: store.payload.runtimeVersion)
-    web.onEvent = { [weak self] event in self?.received(event, from: page.board) }
+    let web = pool.view(for: board, keeping: pager.visibleBoards)
+    web.show(boardId: board, board: spec, url: url, runtimeVersion: store.payload.runtimeVersion)
+    web.onEvent = { [weak self] event in self?.received(event, from: board) }
     web.onZoom = { [weak self] on in self?.zoomed(on) }
     web.onPin = { [weak self] thread in self?.showComments(.thread(thread)) }
-    web.setInteractive(playing.contains(page.board))
-    web.showPins(pins(on: page.board))
-    cell.place(web)
+    web.setInteractive(playing.contains(board))
+    web.showPins(pins(on: board))
+    return web
   }
 
   private func togglePlaying(_ board: String) {

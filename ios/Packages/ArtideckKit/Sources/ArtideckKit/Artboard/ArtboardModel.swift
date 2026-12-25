@@ -93,8 +93,12 @@ public struct ArtboardModel: Sendable {
     rounds.first { $0.questions.contains { $0.boards.contains(board) } }
   }
 
-  public func pages(around board: String) -> [PagerPage] {
-    round(containing: board).map(ArtboardRounds.pagerPages) ?? []
+  /// The pages of the round holding `board`. A verify group is one page with its boards stacked,
+  /// unless it is in `expanded`, where each board has a page again.
+  public func pages(around board: String, expanded: Set<String> = []) -> [PagerPage] {
+    guard let round = round(containing: board) else { return [] }
+    let stacked = Set(round.questions.map(\.id).filter { canvas.groups[$0]?.verify == true && !expanded.contains($0) })
+    return ArtboardRounds.pagerPages(round, stacked: stacked)
   }
 
   public func question(of board: String) -> Question? {

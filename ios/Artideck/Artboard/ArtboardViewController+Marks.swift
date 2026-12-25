@@ -16,6 +16,11 @@ extension ArtboardViewController {
   }
 
   func startMarking() {
+    if marking == nil, stackedHere, let board = current, let group = store.model.question(of: board)?.id {
+      alone(group, at: board)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.startMarking() }
+      return
+    }
     guard marking == nil, let board = current, canMark(board), let web = pool.existing(board), let spec = store.payload.canvas.boards[board] else { return }
     pager.setPaging(false)
     bar.isHidden = true

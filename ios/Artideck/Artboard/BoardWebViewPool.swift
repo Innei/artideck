@@ -3,7 +3,8 @@ import WebKit
 
 @MainActor
 final class BoardWebViewPool {
-  let capacity: Int
+  /// Grows to the boards on screen at once, such as a verify group shown on one page.
+  var capacity: Int
   private let dataStore: WKWebsiteDataStore
   private var views: [BoardWebView] = []
 
