@@ -1,5 +1,5 @@
 name: adeck
-version: 2.3.13
+version: 2.3.14
 description: Artideck skills and workflow bootstrap for Hermes Agent, plus the artifacts workbench
 author: Innei
 provides_hooks:
