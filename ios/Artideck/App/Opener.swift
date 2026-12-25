@@ -30,7 +30,7 @@ final class Opener {
   }
 
   private func savedScreen(_ link: ArtifactLink) -> (controller: UIViewController, screen: ArtifactScreen)? {
-    guard let login = session.account?.login, let saved = cache?.artifact(link.id, account: login) else { return nil }
+    guard let login = session.account?.login, let saved = cache?.artifact(link.cacheKey, account: login) else { return nil }
     let screen = OpeningRouter.screen(for: saved.artifact.type, published: saved.artifact.published)
     guard OpeningRouter.opensFromCache(screen) else { return nil }
     let controller = DocumentViewController(artifact: saved.artifact, link: link, webReady: false) { [weak self] url, origin in
@@ -67,9 +67,9 @@ final class Opener {
     if let login = session.account?.login {
       switch outcome {
       case .success(let fetched):
-        cache?.save(fetched.body, for: link.id, account: login)
+        cache?.save(fetched.body, for: link.cacheKey, account: login)
       case .failure(let error):
-        if OpeningRouter.revalidation(after: .failure(error), shown: .document) == .drop { cache?.remove(link.id, account: login) }
+        if OpeningRouter.revalidation(after: .failure(error), shown: .document) == .drop { cache?.remove(link.cacheKey, account: login) }
       }
     }
     return outcome.map(\.artifact)

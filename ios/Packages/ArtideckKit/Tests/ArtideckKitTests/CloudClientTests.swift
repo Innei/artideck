@@ -22,6 +22,17 @@ struct CloudClientTests {
     #expect(artifact.payload?["state"]?["root"]?["type"]?.string == "root")
   }
 
+  @Test func aDocumentPageIsReadByName() async throws {
+    let transport = StubTransport([(200, try fixture("artifact-document.json")), (200, try fixture("artifact-document.json"))])
+    let client = CloudClient(transport: transport, token: { "tok_123" })
+    _ = try await client.artifact(link.onPage("brief"))
+    _ = try await client.artifact(link.onPage("index"))
+    #expect(transport.requests.map { $0.url?.absoluteString } == [
+      "https://artideck.dev/api/a/0123456789abcdefghijK?key=k1&page=brief",
+      "https://artideck.dev/api/a/0123456789abcdefghijK?key=k1",
+    ])
+  }
+
   @Test func signedOutReadsSendNoAuthorization() async throws {
     let transport = StubTransport([(200, try fixture("artifact-document.json"))])
     let client = CloudClient(transport: transport, token: { nil })

@@ -66,6 +66,17 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
 
   public var comments: [CommentThread] { threads.filter { !$0.isAskRecord } }
 
+  /// The threads of one page of a document with pages: those on a block the page holds, and those
+  /// left on it (a thread without a page was left on the home page). The page is only a hint, so a
+  /// block that moved takes its threads along.
+  public func on(page: String, holds: (String) -> Bool) -> CommentsPage {
+    let kept = threads.filter { thread in
+      if let block = thread.blockId, holds(block) { return true }
+      return (thread.anchor["page"]?.string ?? DocumentPages.home) == page
+    }
+    return CommentsPage(threads: kept, signedIn: signedIn, canComment: canComment, canRemove: canRemove)
+  }
+
   public func thread(addedSince known: Set<String>, on blockId: String) -> CommentThread? {
     threads.last { !known.contains($0.id) && $0.blockId == blockId }
   }
@@ -115,6 +126,17 @@ public enum CommentPost: Equatable, Sendable {
     }
   }
 
+  func body(onPage page: String?) -> JSONValue {
+    switch self {
+    case .create(let blockId, let quote, let text):
+      var anchor: [String: JSONValue] = ["blockId": .string(blockId), "quote": .string(quote)]
+      if let page, page != DocumentPages.home { anchor["page"] = .string(page) }
+      return ["op": "create", "anchor": .object(anchor), "text": .string(text)]
+    default:
+      return body
+    }
+  }
+
   var body: JSONValue {
     switch self {
     case .create(let blockId, let quote, let text):
@@ -126,6 +148,12 @@ public enum CommentPost: Equatable, Sendable {
     case .submit, .withdraw:
       hubOp ?? .null
     }
+  }
+
+  /// The hub op for a post on `page`: a new thread there says which page it was on.
+  public func hubOp(onPage page: String?) -> JSONValue? {
+    guard let op = hubOp, op["op"]?.string == "create" else { return hubOp }
+    return DocumentPages.relayRequest(op, page: page)
   }
 
   public var hubOp: JSONValue? {
@@ -171,7 +199,7 @@ extension CloudClient {
   @discardableResult
   public func postComment(_ post: CommentPost, on link: ArtifactLink) async throws(CloudError) -> String {
     let posted: PostedComment = try await send(
-      request(Self.commentsPath(link), method: "POST", query: Self.shareQuery(link), body: try? post.body.data())
+      request(Self.commentsPath(link), method: "POST", query: Self.shareQuery(link), body: try? post.body(onPage: link.page).data())
     )
     return posted.id
   }

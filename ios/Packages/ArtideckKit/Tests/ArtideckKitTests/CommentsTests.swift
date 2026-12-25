@@ -5,6 +5,44 @@ import Testing
 struct CommentsTests {
   let link = ArtifactLink(id: "abc123", key: "k_share")
 
+  @Test func aThreadStartedOnAPageSaysWhichPage() async throws {
+    let transport = StubTransport([(200, #"{"id":"t9"}"#.data(using: .utf8)!), (200, #"{"id":"t10"}"#.data(using: .utf8)!)])
+    let client = CloudClient(transport: transport, token: { "tok" })
+    try await client.postComment(.create(blockId: "b1", quote: "q", text: "x"), on: link.onPage("brief"))
+    try await client.postComment(.create(blockId: "b1", quote: "q", text: "x"), on: link.onPage("index"))
+    let bodies = transport.requests.compactMap { $0.httpBody.flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) } }
+    #expect(bodies[0]["anchor"] == ["blockId": "b1", "quote": "q", "page": "brief"])
+    #expect(bodies[1]["anchor"] == ["blockId": "b1", "quote": "q"])
+    #expect(transport.requests[0].url?.absoluteString == "https://artideck.dev/api/a/abc123/comments?key=k_share")
+  }
+
+  @Test func aHubThreadStartedOnAPageSaysWhichPageAndRepliesDoNot() {
+    #expect(CommentPost.create(blockId: "b", quote: "", text: "x").hubOp(onPage: "brief") == ["op": "create", "blockId": "b", "quote": "", "text": "x", "page": "brief"])
+    #expect(CommentPost.create(blockId: "b", quote: "", text: "x").hubOp(onPage: "index") == ["op": "create", "blockId": "b", "quote": "", "text": "x"])
+    #expect(CommentPost.submit.hubOp(onPage: "brief")?["page"] == "brief")
+    #expect(CommentPost.reply(threadId: "t", text: "y").hubOp(onPage: "brief") == ["op": "reply", "threadId": "t", "text": "y"])
+  }
+
+  @Test func aPageShowsTheThreadsOnItsBlocksAndThoseItWasLeftOn() {
+    func thread(_ id: String, _ anchor: JSONValue) -> CommentThread {
+      CommentThread(id: id, anchor: anchor, status: "open", statusAt: "", messages: [])
+    }
+    let all = CommentsPage(threads: [
+      thread("home", ["blockId": "h1", "quote": ""]),
+      thread("here", ["blockId": "b1", "quote": "", "page": "brief"]),
+      thread("moved-here", ["blockId": "b2", "quote": ""]),
+      thread("gone", ["blockId": "zz", "quote": "", "page": "brief"]),
+      thread("elsewhere", ["blockId": "zz", "quote": "", "page": "batch"]),
+      thread("answer", ["blockId": "*", "quote": "", "ask": "a1", "page": "brief"]),
+    ], signedIn: true, canComment: true, canRemove: false)
+    let brief = all.on(page: "brief", holds: { ["b1", "b2"].contains($0) })
+    #expect(brief.threads.map(\.id) == ["here", "moved-here", "gone", "answer"])
+    #expect(brief.canComment)
+    // A thread left without a page is the home page's too: only the page it was left on is known.
+    let home = all.on(page: "index", holds: { $0 == "h1" })
+    #expect(home.threads.map(\.id) == ["home", "moved-here"])
+  }
+
   @Test func readsThePageWithTheShareKey() async throws {
     let transport = StubTransport(status: 200, json: """
       {"threads":[

@@ -47,7 +47,7 @@ final class DocumentLive {
   var showsLiveCopy: Bool { editing != nil || restored != nil }
 
   func restore(unlessPublishedAfter published: Date?) -> Bool {
-    guard editing == nil, restored == nil, let saved = cache?.liveDocument(link.id, account: account) else { return false }
+    guard editing == nil, restored == nil, let saved = cache?.liveDocument(link.cacheKey, account: account) else { return false }
     if let published, saved.savedAt < published { return false }
     restored = try? LiveEditing(editor: documentView.editor, snapshot: saved.snapshot, contentBase: contentBase, transport: transport)
     return restored != nil
@@ -55,7 +55,7 @@ final class DocumentLive {
 
   private func save() {
     guard let live = editing ?? restored, let lineage = live.lineage, let snapshot = live.snapshot() else { return }
-    cache?.saveLive(lineage: lineage, snapshot: snapshot, for: link.id, account: account)
+    cache?.saveLive(lineage: lineage, snapshot: snapshot, for: link.cacheKey, account: account)
   }
 
   func start() {
@@ -103,7 +103,9 @@ final class DocumentLive {
   }
 
   private var format: DocumentFormat.Editing {
-    DocumentFormat.editing(hostFormat: presence?.documentFormat, hostVersion: presence?.version)
+    // A hub too old to know pages would answer another page with the home page and write edits into it.
+    if DocumentPages.needsNewerHub(page: link.page, online: presence?.online == true, hubVersion: presence?.version) { return .updateComputer }
+    return DocumentFormat.editing(hostFormat: presence?.documentFormat, hostVersion: presence?.version)
   }
 
   func comment(_ body: JSONValue) async throws -> JSONValue {

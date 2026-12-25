@@ -6,6 +6,8 @@ import WebKit
 final class DocumentViewController: UIViewController {
   private var artifact: Artifact
   private let link: ArtifactLink
+  /// A document with pages: the tree, and which page this screen shows.
+  private var pages: DocumentPages?
   private let webReady: Bool
   private let documentView = DocumentView()
   private lazy var outlineButton = UIBarButtonItem(image: UIImage(systemName: "list.bullet"), menu: nil)
@@ -20,7 +22,10 @@ final class DocumentViewController: UIViewController {
 
   init(artifact: Artifact, link: ArtifactLink, webReady: Bool = true, follow: @escaping (URL, UIViewController) -> Void) {
     self.artifact = artifact
-    self.link = link
+    let pages = DocumentPages(payload: artifact.payload)
+    self.pages = pages
+    // The page Cloud answered with: the home page when the one asked for is gone.
+    self.link = link.onPage(pages?.current)
     self.webReady = webReady
     self.follow = follow
     super.init(nibName: nil, bundle: nil)
@@ -43,6 +48,11 @@ final class DocumentViewController: UIViewController {
       self.follow(url, self)
     }
     documentView.setHeader(DocumentHeader(symbol: "doc.text", kind: String(localized: "kind.document"), meta: ArtifactMeta.text(for: artifact)))
+    showPages()
+    comments.onPage = { [weak self] all in
+      guard let self, let pages = self.pages else { return all }
+      return all.on(page: pages.current) { self.documentView.blockText($0) != nil }
+    }
     live = makeLive()
     if live?.restore(unlessPublishedAfter: ArtifactMeta.date(artifact.updatedAt)) != true, let state = artifact.payload?["state"] {
       try? documentView.load(state, contentBase: artifact.contentBase)
@@ -80,6 +90,7 @@ final class DocumentViewController: UIViewController {
     documentView.onContentChange = { [weak self] in
       self?.asks.refresh()
       self?.resolveRefs()
+      self?.comments.refilter()
     }
     Task {
       await comments.load()
@@ -92,6 +103,11 @@ final class DocumentViewController: UIViewController {
     artifact = fresh
     documentView.setHeader(DocumentHeader(symbol: "doc.text", kind: String(localized: "kind.document"), meta: ArtifactMeta.text(for: fresh)))
     if documentView.blockPage != nil { documentView.blockPage = blockPage() }
+    let freshPages = DocumentPages(payload: fresh.payload)
+    if freshPages != pages, freshPages?.current == pages?.current {
+      pages = freshPages
+      showPages()
+    }
     live?.contentBase = fresh.liveContentBase
     guard live?.showsLiveCopy != true, let state = fresh.payload?["state"],
       state != previous.payload?["state"] || fresh.contentBase != previous.contentBase
@@ -104,6 +120,24 @@ final class DocumentViewController: UIViewController {
     guard documentView.blockPage == nil else { return }
     documentView.blockPage = blockPage()
     documentView.reloadBlocks()
+  }
+
+  private func showPages() {
+    guard let pages else {
+      navigationItem.titleView = nil
+      documentView.setFooter(nil)
+      return
+    }
+    navigationItem.titleView = PageSwitcher(pages: pages) { [weak self] in self?.open(page: $0) }
+    documentView.setFooter(PagerFooter(pages: pages) { [weak self] in self?.open(page: $0) })
+  }
+
+  /// Another page of this document takes this screen's place, as a link to it would.
+  private func open(page: String) {
+    guard page != pages?.current, let stack = navigationController?.viewControllers,
+      let index = stack.firstIndex(of: self), index > 0
+    else { return }
+    follow(link.onPage(page).webURL, stack[index - 1])
   }
 
   private func blockPage() -> BlockPage {

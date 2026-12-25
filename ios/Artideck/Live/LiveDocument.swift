@@ -12,8 +12,11 @@ final class LiveDocument: LiveDocumentTransport {
   var onDocUpdate: ((Data) -> Void)?
   var onComments: ((CommentsPage) -> Void)?
   private let pause = Pause()
+  /// The page of a document with pages this reads and writes; nil for the home page.
+  private let page: String?
 
   init(link: ArtifactLink, token: String) {
+    page = link.page
     var policy = RelayConnection.Policy()
     let pause = pause
     policy.paused = { pause.on }
@@ -26,7 +29,7 @@ final class LiveDocument: LiveDocumentTransport {
   private func received(_ event: JSONValue) {
     switch event["type"]?.string {
     case "doc-update":
-      guard event["artifact"] != nil, let bytes = event["bytes"]?.string.flatMap({ Data(base64Encoded: $0) }) else { return }
+      guard event["artifact"] != nil, DocumentPages.isFor(event: event, page: page), let bytes = event["bytes"]?.string.flatMap({ Data(base64Encoded: $0) }) else { return }
       onDocUpdate?(bytes)
     case "doc-comments":
       if let page = CommentsPage.live(event["comments"]) { onComments?(page) }
@@ -41,7 +44,7 @@ final class LiveDocument: LiveDocumentTransport {
   }
 
   func state() async throws -> LiveDocumentState {
-    let reply = try await connection.request(["op": "state"])
+    let reply = try await connection.request(DocumentPages.relayRequest(["op": "state"], page: page))
     guard
       let lineage = reply["lineage"]?.string,
       let snapshot = reply["snapshot"]?.string.flatMap({ Data(base64Encoded: $0) })
@@ -51,11 +54,11 @@ final class LiveDocument: LiveDocumentTransport {
   }
 
   func update(_ bytes: Data) async throws {
-    _ = try await connection.request([
+    _ = try await connection.request(DocumentPages.relayRequest([
       "op": "update",
       "bytes": .string(bytes.base64EncodedString()),
       "features": .array(["pending", "ask", "ref"]),
-    ])
+    ], page: page))
   }
 
   func comment(_ body: JSONValue) async throws -> JSONValue {

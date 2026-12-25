@@ -12,6 +12,9 @@ public final class DocumentView: UIView {
   public let lexicalView: LexicalView
   public var editor: Editor { lexicalView.editor }
   private var header: UIView?
+  private var footer: UIView?
+  private var footerSize: NSKeyValueObservation?
+  private static let bottomInset: CGFloat = 140
   private var blocks: BlockState!
   private var removeContentListener: (() -> Void)?
   private var lock: EditLock?
@@ -42,7 +45,7 @@ public final class DocumentView: UIView {
     blocks = BlockState(editor: lexicalView.editor)
     lexicalView.textView.isEditable = false
     lexicalView.textView.backgroundColor = .clear
-    lexicalView.textView.textContainerInset = UIEdgeInsets(top: 0, left: 20, bottom: 140, right: 20)
+    lexicalView.textView.textContainerInset = UIEdgeInsets(top: 0, left: 20, bottom: Self.bottomInset, right: 20)
     lexicalView.textView.alwaysBounceVertical = true
     followTextSize()
     lexicalView.translatesAutoresizingMaskIntoConstraints = false
@@ -100,8 +103,41 @@ public final class DocumentView: UIView {
     setNeedsLayout()
   }
 
+  /// A view under the last block, such as the links to a document's next and previous pages.
+  public func setFooter(_ view: UIView?) {
+    footer?.removeFromSuperview()
+    footer = view
+    footerSize = nil
+    let textView = lexicalView.textView
+    guard let view else {
+      textView.textContainerInset.bottom = Self.bottomInset
+      return
+    }
+    textView.addSubview(view)
+    footerSize = textView.observe(\.contentSize) { [weak self] _, _ in
+      MainActor.assumeIsolated { self?.placeFooter() }
+    }
+    setNeedsLayout()
+  }
+
+  private func placeFooter() {
+    guard let footer, bounds.width > 40 else { return }
+    let textView = lexicalView.textView
+    let width = bounds.width - 40
+    let height = footer.systemLayoutSizeFitting(
+      CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+      withHorizontalFittingPriority: .required,
+      verticalFittingPriority: .fittingSizeLevel
+    ).height
+    let gap: CGFloat = 32
+    let inset = gap + height + Self.bottomInset
+    if textView.textContainerInset.bottom != inset { textView.textContainerInset.bottom = inset }
+    footer.frame = CGRect(x: 20, y: textView.contentSize.height - inset + gap, width: width, height: height)
+  }
+
   public override func layoutSubviews() {
     super.layoutSubviews()
+    placeFooter()
     if bounds.width != markedWidth {
       markedWidth = bounds.width
       DispatchQueue.main.async { [weak self] in self?.markComments() }

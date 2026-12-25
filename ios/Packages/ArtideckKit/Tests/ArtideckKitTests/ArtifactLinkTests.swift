@@ -51,6 +51,41 @@ struct ArtifactLinkTests {
     #expect(ArtifactLink(text: "no link here") == nil)
   }
 
+  @Test(arguments: [
+    ("https://artideck.dev/a/0123456789abcdefghijK/brief", "brief"),
+    ("https://artideck.dev/a/0123456789abcdefghijK/dup-pi?key=k1", "dup-pi"),
+    ("artideck://a/0123456789abcdefghijK/brief", "brief"),
+    ("https://artideck.dev/a/0123456789abcdefghijK/index", nil),
+    ("https://artideck.dev/a/0123456789abcdefghijK", nil),
+  ])
+  func aDocumentPageLinkNamesItsPage(text: String, page: String?) throws {
+    let link = try #require(ArtifactLink(url: URL(string: text)!))
+    #expect(link.id == "0123456789abcdefghijK")
+    #expect(link.page == page)
+  }
+
+  @Test(arguments: [
+    "https://artideck.dev/a/0123456789abcdefghijK/view",
+    "https://artideck.dev/a/0123456789abcdefghijK/embed",
+    "https://artideck.dev/a/0123456789abcdefghijK/Brief",
+    "https://artideck.dev/a/0123456789abcdefghijK/-brief",
+    "https://artideck.dev/a/0123456789abcdefghijK/brief/more",
+  ])
+  func addressesThatAreNotPagesAreNotLinks(text: String) {
+    #expect(ArtifactLink(url: URL(string: text)!) == nil)
+  }
+
+  @Test func aPageKeepsItsAddressTheShareKeyAndItsOwnCacheEntry() {
+    let home = ArtifactLink(id: "0123456789abcdefghijK", key: "k1")
+    let brief = home.onPage("brief")
+    #expect(brief.webURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK/brief?key=k1")
+    #expect(brief.onPage("index").webURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK?key=k1")
+    #expect(brief.onPage(nil).page == nil)
+    #expect(home.cacheKey == "0123456789abcdefghijK")
+    #expect(brief.cacheKey != home.cacheKey)
+    #expect(brief.cacheKey != home.onPage("batch").cacheKey)
+  }
+
   @Test func theWebAddressKeepsTheShareKey() {
     let link = ArtifactLink(id: "0123456789abcdefghijK", key: "k 1")
     #expect(link.webURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK?key=k%201")

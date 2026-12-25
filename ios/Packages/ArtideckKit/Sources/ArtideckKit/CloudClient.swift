@@ -40,7 +40,9 @@ public final class CloudClient: Sendable {
   }
 
   public func fetchArtifact(_ link: ArtifactLink) async throws(CloudError) -> FetchedArtifact {
-    let body = try await exchange(request("/api/a/\(link.id)", method: "GET", query: link.key.map { [URLQueryItem(name: "key", value: $0)] } ?? []))
+    var query = link.key.map { [URLQueryItem(name: "key", value: $0)] } ?? []
+    if let page = link.page { query.append(URLQueryItem(name: "page", value: page)) }
+    let body = try await exchange(request("/api/a/\(link.id)", method: "GET", query: query))
     guard let artifact = try? JSONDecoder().decode(Artifact.self, from: body) else { throw .unreadable }
     return FetchedArtifact(artifact: artifact, body: body)
   }
