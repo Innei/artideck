@@ -157,7 +157,7 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     controller.addUserScript(WKUserScript(source: "document.documentElement.appendChild(Object.assign(document.createElement('style'),{textContent:'\(Self.embedStyle)'}));", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     controller.add(WeakMessageHandler(self), name: Self.handler)
     configuration.userContentController = controller
-    let view = WKWebView(frame: bounds.insetBy(dx: 0, dy: KeptViews.margin), configuration: configuration)
+    let view = WKWebView(frame: .zero, configuration: configuration)
     view.isOpaque = false
     view.backgroundColor = .clear
     view.scrollView.backgroundColor = .clear
@@ -218,13 +218,19 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
   override func layoutSubviews() {
     super.layoutSubviews()
     let footerHeight = footer.isHidden ? 0 : Self.footerHeight
-    let box = bounds.insetBy(dx: 0, dy: KeptViews.margin)
-    let content = CGRect(x: box.minX, y: box.minY, width: box.width, height: box.height - footerHeight)
-    webView?.frame = footer.isHidden ? content : content.insetBy(dx: 0.5, dy: 0.5)
+    // Decorators can lay out before TextKit assigns their size. insetBy returns
+    // CGRect.null when the insets exceed that size, whose infinite origin then
+    // becomes NaN in the label's frame below.
+    let box = CGRect(x: bounds.minX, y: bounds.minY + KeptViews.margin,
+      width: bounds.width, height: max(0, bounds.height - KeptViews.margin * 2))
+    let content = CGRect(x: box.minX, y: box.minY, width: box.width, height: max(0, box.height - footerHeight))
+    let webFrame = footer.isHidden ? content : CGRect(x: content.minX + 0.5, y: content.minY + 0.5,
+      width: max(0, content.width - 1), height: max(0, content.height - 1))
+    webView?.frame = webFrame
     webView?.layer.cornerRadius = footer.isHidden ? 0 : KeptViews.cardRadius
     webView?.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
     webView?.clipsToBounds = !footer.isHidden
-    placeholder.frame = footer.isHidden ? content : content.insetBy(dx: 0.5, dy: 0.5)
+    placeholder.frame = webFrame
     placeholder.layer.cornerRadius = footer.isHidden ? KeptViews.cardRadius : 0
     card.frame = box
     card.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
@@ -232,11 +238,11 @@ final class WebBlockView: UIView, KeptBlockView, WKNavigationDelegate, WKUIDeleg
     divider.frame = CGRect(x: 0, y: 0, width: box.width, height: 1 / max(1, traitCollection.displayScale))
     footerIcon.frame = CGRect(x: 14, y: 0, width: 18, height: footerHeight)
     chevron.frame = CGRect(x: box.width - 30, y: 0, width: 16, height: footerHeight)
-    footerTitle.frame = CGRect(x: 40, y: 0, width: box.width - 76, height: footerHeight)
+    footerTitle.frame = CGRect(x: 40, y: 0, width: max(0, box.width - 76), height: footerHeight)
     spinner.center = CGPoint(x: content.midX, y: content.midY)
     let size = retry.sizeThatFits(CGSize(width: 160, height: 40))
     retry.frame = CGRect(x: content.maxX - 14 - size.width, y: content.midY - size.height / 2, width: size.width, height: size.height)
-    failure.frame = CGRect(x: content.minX + 14, y: content.minY, width: retry.frame.minX - content.minX - 26, height: content.height)
+    failure.frame = CGRect(x: content.minX + 14, y: content.minY, width: max(0, retry.frame.minX - content.minX - 26), height: content.height)
     expand.frame = CGRect(x: bounds.width - 36, y: bounds.height - KeptViews.margin - 36, width: 32, height: 32)
   }
 
