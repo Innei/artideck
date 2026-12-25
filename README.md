@@ -187,7 +187,8 @@ To count installs, the installer and the first `adeck` start each send one anony
 Artideck Cloud: a random install id, the version and the harness you picked. Nothing about you, your
 projects or your artifacts. `ARTIDECK_TELEMETRY=0` or `DO_NOT_TRACK=1` turns it off. When you sign
 in to Artideck Cloud, the same install id goes with the sign-in and is tied to your account, whether
-or not pings are on.
+or not pings are on. Separately, the local server asks the npm registry for the latest version at most
+once a day; `RYUGI_NO_UPDATE_CHECK=1` turns that off.
 
 ## Artifacts only, or the full workflow
 
