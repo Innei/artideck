@@ -428,6 +428,9 @@ function readAskFields(value) {
 	return fields;
 }
 const sameAskFields = (a, b) => JSON.stringify(readAskFields(a)) === JSON.stringify(readAskFields(b));
+const PAGE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const isPageId = (value) => typeof value === "string" && PAGE_ID.test(value);
+new RegExp(`[\\\\/:*?"<>|${String.fromCharCode(0)}-${String.fromCharCode(31)}]`, "g");
 // ../shared/src/comments.ts
 const withImages = (images) => images?.length ? { images: [...images] } : {};
 const DIAGRAM_ID_MAX = 200;
@@ -463,6 +466,8 @@ const documentAnchors = {
 		if (blockIds !== void 0 && (!Array.isArray(blockIds) || !blockIds.length || blockIds[0] !== value.blockId || !blockIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 100) || new Set(blockIds).size !== blockIds.length)) return null;
 		const record = readAskFields(value);
 		if (!record) return null;
+		if (value.page !== void 0 && !isPageId(value.page)) return null;
+		const page = value.page !== void 0 && value.page !== "index" ? value.page : void 0;
 		const ids = blockIds ?? [value.blockId];
 		if (textRanges !== void 0 && (!Array.isArray(textRanges) || textRanges.length !== ids.length || !textRanges.every((range, index) => isObject(range) && range.blockId === ids[index] && typeof range.quote === "string" && range.quote.length <= 2e4 && typeof range.start === "number" && Number.isSafeInteger(range.start) && range.start >= 0 && Number.isSafeInteger(range.start + range.quote.length)))) return null;
 		return {
@@ -475,6 +480,7 @@ const documentAnchors = {
 				quote,
 				start
 			})) } : {},
+			...page ? { page } : {},
 			...record
 		};
 	},
