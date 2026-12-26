@@ -19,6 +19,8 @@ fn env(name: &str) -> Option<String> {
 
 pub const OTHERS_WAIT: Duration = Duration::from_secs(5);
 
+const INTRO_SESSIONS: usize = 3;
+
 pub fn others_text(project: &Path, host: &str, session: &str, wait: Duration) -> String {
     let opened_as = if host == "omp" { "pi" } else { host };
     let body = json!({
@@ -55,25 +57,23 @@ fn auto_publish_context(project: &str, session_id: &str, launcher: &str) -> Stri
 
 fn auto_publish_lines(credentials: &Path, project: &str, session_id: &str, launcher: &str) -> String {
     let state = crate::paths::artifacts_root(Path::new(project)).join(".state");
-    // Signing in is per machine, so whether it was announced is kept beside the credentials,
-    // not per project; a token replaced while signed in is not a new sign-in.
+    // What the machine was told is kept beside the credentials, not per project.
     let machine = credentials.parent().unwrap_or(Path::new(""));
     let token = read_json(credentials).and_then(|c| c.get("token").and_then(Value::as_str).map(str::to_string));
     let settings = read_json(&credentials.with_file_name("config.json")).unwrap_or(Value::Null);
     let auto = settings.get("autoPublish").and_then(Value::as_bool);
     let mut lines = Vec::new();
-    let sign_in_file = machine.join("auto-sync-sign-in");
-    let seen = if token.is_some() { "signed-in" } else { "signed-out" };
-    let previous = read_text(&sign_in_file);
-    if previous != seen {
-        let _ = std::fs::create_dir_all(machine);
-        remember(&sign_in_file, seen);
-        if let ("signed-out", Some(on)) = (previous.as_str(), auto.filter(|_| token.is_some())) {
-            lines.push(format!(
-                "Your human partner just signed in to Artideck Cloud; auto-sync is {}. Tell them in one line, in their language, and that they can change it any time from Settings (their avatar at the top right of the artifact list) or with `node \"{launcher}\" config --auto-publish on|off`.",
-                if on { "on: when your turn ends, artifacts changed during it sync to Artideck Cloud as private copies they can open from another device" } else { "off" }
-            ));
-        }
+    // The first sessions after signing in learn what an artifact's link is for; later ones hear it
+    // from `start` only when it reserves a link for a new artifact.
+    let intro_file = machine.join("auto-sync-intro");
+    let introduced = read_text(&intro_file);
+    let told: Vec<&str> = introduced.lines().filter(|l| !l.is_empty()).collect();
+    let new_session = !session_id.is_empty() && !told.contains(&session_id);
+    if token.is_some() && auto.is_some() && told.len() < INTRO_SESSIONS && new_session {
+        remember(&intro_file, &[told.as_slice(), &[session_id]].concat().join("\n"));
+        lines.push(format!(
+            "The Open link `start` prints for an artifact is its Artideck Cloud link, private to your human partner. The first time you give one in this conversation, add a short line in your own words and their language on what it is for: they can open it on their phone to watch your edits live and comment back, and when they want to show it to someone you can make it shareable with `node \"{launcher}\" publish --artifact <type>/<id> --public`."
+        ));
     }
     let asked_file = machine.join("auto-sync-asked");
     if token.is_some() && auto.is_none() && read_text(&asked_file) != session_id {
@@ -241,48 +241,42 @@ mod tests {
         assert!(request.contains(r#""artifacts":[]"#), "{request}");
     }
 
-    const SESSION: &str = "9d2b7c11-5e3f-4a8b-8c6d-1a2b3c4d5e6f";
-
-    fn sign_in(t: &crate::testdir::TestDir, token: Option<&str>) -> PathBuf {
-        let credentials = t.path().join("config/ryugi/credentials.json");
-        match token {
-            Some(token) => {
-                t.write("config/ryugi/credentials.json", &format!(r#"{{"token":"{token}","login":"me"}}"#));
-            }
-            None => {
-                let _ = std::fs::remove_file(&credentials);
-            }
+    fn machine(t: &crate::testdir::TestDir, signed_in: bool, settings: &str) -> PathBuf {
+        if signed_in {
+            t.write("config/ryugi/credentials.json", r#"{"token":"t","login":"me"}"#);
         }
-        t.write("config/ryugi/config.json", r#"{"autoPublish":true}"#);
-        credentials
+        t.write("config/ryugi/config.json", settings);
+        t.path().join("config/ryugi/credentials.json")
     }
 
-    fn context_in(t: &crate::testdir::TestDir, credentials: &Path, project: &str) -> String {
+    fn context_in(t: &crate::testdir::TestDir, credentials: &Path, project: &str, session: &str) -> String {
         let project = t.mkdir(project);
         std::fs::create_dir_all(project.join(".artideck/artifacts/.state")).unwrap();
-        auto_publish_lines(credentials, &project.to_string_lossy(), SESSION, "/l/ryugi.cjs")
+        auto_publish_lines(credentials, &project.to_string_lossy(), session, "/l/ryugi.cjs")
     }
 
     #[test]
-    fn signing_in_is_announced_once_on_the_machine_not_once_per_project() {
-        let t = crate::testdir::TestDir::new("context-sign-in");
-        let credentials = sign_in(&t, None);
-        assert_eq!(context_in(&t, &credentials, "a"), "");
-        sign_in(&t, Some("first"));
-        let said = context_in(&t, &credentials, "a");
-        assert!(said.contains("just signed in to Artideck Cloud"), "{said}");
-        assert!(said.contains("auto-sync is on"), "{said}");
-        assert!(!said.to_lowercase().contains("auto-publish is"), "{said}");
-        assert_eq!(context_in(&t, &credentials, "b"), "", "a second project repeats the sign-in");
+    fn the_first_three_sessions_on_the_machine_learn_what_the_link_is_for() {
+        let t = crate::testdir::TestDir::new("context-intro");
+        let credentials = machine(&t, true, r#"{"autoPublish":true}"#);
+        let first = context_in(&t, &credentials, "a", "s1");
+        assert!(first.contains("phone") && first.contains("--public"), "{first}");
+        assert!(!first.contains("signed in"), "{first}");
+        assert_eq!(context_in(&t, &credentials, "a", "s1"), "", "a session is told twice");
+        assert_ne!(context_in(&t, &credentials, "b", "s2"), "");
+        assert_ne!(context_in(&t, &credentials, "a", "s3"), "");
+        assert_eq!(context_in(&t, &credentials, "b", "s4"), "", "a fourth session is still told");
     }
 
     #[test]
-    fn a_new_token_while_signed_in_is_not_a_sign_in() {
-        let t = crate::testdir::TestDir::new("context-token-rotation");
-        let credentials = sign_in(&t, Some("first"));
-        assert_eq!(context_in(&t, &credentials, "a"), "");
-        sign_in(&t, Some("second"));
-        assert_eq!(context_in(&t, &credentials, "a"), "", "a rotated token is announced as a sign-in");
+    fn signed_out_or_undecided_sessions_get_no_intro() {
+        let t = crate::testdir::TestDir::new("context-no-intro");
+        let credentials = machine(&t, false, r#"{"autoPublish":true}"#);
+        assert_eq!(context_in(&t, &credentials, "a", "s1"), "");
+        let undecided = machine(&t, true, "{}");
+        let said = context_in(&t, &undecided, "a", "s2");
+        assert!(said.contains("not decided"), "{said}");
+        assert!(!said.contains("phone"), "{said}");
     }
 
     #[test]
