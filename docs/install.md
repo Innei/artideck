@@ -45,8 +45,11 @@ whenever one of those is selected, and can be selected alone for any other tool
 that reads that folder. Their plugins carry only hooks and extensions. Claude Code
 gets its plugin at `~/.claude/skills/adeck` (`adeck-lite` for Artifacts mode),
 whose skills link to the shared copies when they exist, so skills keep their
-`adeck:` names. Antigravity does not read `~/.agents/skills` and keeps its own
-copy. A skill name another tool already uses in `~/.agents/skills` is skipped and
+`adeck:` names. Antigravity also reads `~/.agents/skills`, so when `agy` is
+installed alongside a shared-skill harness the installer keeps skills only in
+the Antigravity plugin (`~/.gemini/config/plugins/adeck/skills`) to avoid
+loading each skill twice; with `--no-shared-skills` every plugin carries its
+own copy. A skill name another tool already uses in `~/.agents/skills` is skipped and
 reported, never replaced. `adeck dev link --plugin <checkout>` points the shared
 copies at a plugin checkout, so every harness runs unreleased skills.
 
