@@ -26,6 +26,8 @@ __pycache__/
 # Local builds of the artifacts CLI, the Rust hub, its document engine and the viewer; the skill's launcher otherwise installs the newest npm release. The viewer is a symlink to a local build, so it is ignored without a trailing slash.
 skills/artifacts/app/cli.cjs
 skills/artifacts/app/document-engine.cjs
+skills/artifacts/app/logic-embedded.js
+skills/artifacts/app/page-inject.json
 skills/artifacts/app/loro_wasm_bg.wasm
 skills/artifacts/app/adeck-daemon
 skills/artifacts/app/adeck-daemon.exe

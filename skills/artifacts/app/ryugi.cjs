@@ -79,6 +79,7 @@ function requireOutputProtocol(cli) {
 const LOCAL_FILES = [
   'cli.cjs',
   'document-engine.cjs',
+  'logic-embedded.js',
   'loro_wasm_bg.wasm',
   win32 ? 'adeck-daemon.exe' : 'adeck-daemon',
 ];
@@ -100,7 +101,8 @@ function treeOf(dir) {
 }
 
 // The local checkout has no release version. Fingerprint everything the hub runs (the CLI, the
-// Rust hub, the document engine and the viewer and runtime it serves) so start replaces an older
+// Rust hub, the document engine, the logic bundle it runs in-process and the viewer and runtime
+// it serves) so start replaces an older
 // hub instead of reusing it. The served trees are fingerprinted by size and mtime, not content,
 // because the launcher runs on every command.
 function localVersion() {

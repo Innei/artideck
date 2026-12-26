@@ -214,7 +214,7 @@ test('a local build is versioned by everything the hub runs, so changing any par
     'process.stdout.write(JSON.stringify({schema:"ryugi.cli/v1",command:process.argv.includes("--version")?"version":"get",outcome:"success",data:{version:process.env.RYUGI_ARTIFACTS_VERSION,capabilities:["reviewBundlesV1"]}}))',
   );
   const daemon = process.platform === 'win32' ? 'adeck-daemon.exe' : 'adeck-daemon';
-  for (const file of ['document-engine.cjs', 'loro_wasm_bg.wasm', daemon])
+  for (const file of ['document-engine.cjs', 'logic-embedded.js', 'loro_wasm_bg.wasm', daemon])
     fs.writeFileSync(path.join(f.app, file), file);
   fs.mkdirSync(path.join(f.app, 'viewer', 'assets'), { recursive: true });
   fs.writeFileSync(path.join(f.app, 'viewer', 'assets', 'index.js'), 'viewer');
@@ -234,6 +234,7 @@ test('a local build is versioned by everything the hub runs, so changing any par
   assert.equal(version(), seen[0]);
   for (const [file, text] of [
     ['document-engine.cjs', 'engine changed'],
+    ['logic-embedded.js', 'logic changed'],
     ['loro_wasm_bg.wasm', 'wasm changed'],
     [daemon, 'hub changed'],
     ['viewer/assets/index.js', 'viewer changed'],
