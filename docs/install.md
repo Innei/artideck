@@ -45,8 +45,11 @@ whenever one of those is selected, and can be selected alone for any other tool
 that reads that folder. Their plugins carry only hooks and extensions. Claude Code
 gets its plugin at `~/.claude/skills/adeck` (`adeck-lite` for Artifacts mode),
 whose skills link to the shared copies when they exist, so skills keep their
-`adeck:` names. Antigravity does not read `~/.agents/skills` and keeps its own
-copy. A skill name another tool already uses in `~/.agents/skills` is skipped and
+`adeck:` names. Antigravity keeps its own plugin copy in
+`~/.gemini/config/plugins/adeck/skills` and also discovers `~/.agents/skills`
+globally, so pass `--no-shared-skills` when installing `agy` alongside a harness
+that uses `~/.agents/skills` to avoid duplicate skills in Antigravity. A skill
+name another tool already uses in `~/.agents/skills` is skipped and
 reported, never replaced. `adeck dev link --plugin <checkout>` points the shared
 copies at a plugin checkout, so every harness runs unreleased skills.
 
@@ -212,7 +215,7 @@ Or install directly from the repository with `agy`:
 agy plugin install https://github.com/Innei/artideck
 ```
 
-When installed through the unified installer (`--harness agy` or `--harness antigravity`), Artideck stages its native `hooks.json` at the plugin root so `SessionStart` injects the `route` bootstrap automatically (in `full` mode), `PreInvocation` attaches open Artboard/document selections and unread comment reminders, `Stop` flushes changes, and the background watcher delivers browser comments and submitted choices through the local Antigravity Language Server. When installed directly from the git repository URL without the unified installer, Antigravity lists each installed skill's description and the `route` description prompts the model to load it at the start of a conversation.
+When installed through the unified installer (`--harness agy` or `--harness antigravity`), Artideck stages its native `hooks.json` at the plugin root so `SessionStart` injects the `route` bootstrap automatically (in `full` mode), `PreInvocation` attaches open Artboard/document selections and unread comment reminders, `Stop` flushes changes, and the background watcher delivers browser comments and submitted choices through the local Antigravity Language Server. If you also install another harness that uses `~/.agents/skills` on the same machine (such as `codex` or `cursor`), pass `--no-shared-skills` so each plugin carries its own skills and Antigravity does not load duplicate copies from `~/.agents/skills`. When installed directly from the git repository URL without the unified installer, Antigravity lists each installed skill's description and the `route` description prompts the model to load it at the start of a conversation.
 
 The plugin also ships an optional UI sidecar (`adeck/artifacts`) that opens the local Artideck Artifacts workbench directly inside Antigravity's right-hand Auxiliary Pane (`sidecar://adeck/artifacts/`). Enable `adeck/artifacts` in Antigravity Customizations or by adding `"adeck/artifacts": { "enabled": true }` under `sidecars` in `~/.gemini/config/config.json`. When opened from a conversation with an active artifact subscription, the pane lands on that artifact automatically, follows newly opened artifacts in the conversation, and proxies live WebSocket updates from the local Artideck server.
 
