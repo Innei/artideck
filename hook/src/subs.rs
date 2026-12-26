@@ -391,6 +391,14 @@ fn preview_open_artifact(args: &[String]) -> Option<String> {
 }
 
 pub fn subscription_for(args: &[String], proof: Option<&str>) -> Result<Option<Value>, String> {
+    // The CLI handles help flags before `--` without opening an artifact.
+    if args
+        .iter()
+        .take_while(|arg| arg.as_str() != "--")
+        .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+    {
+        return Ok(None);
+    }
     let opened = preview_open_artifact(args);
     let working = works_on_artifact(args) || opened.is_some();
     let preview_read = args.first().is_some_and(|a| a == "comment") && args.get(1).is_some_and(|a| a == "list" || a == "read");
