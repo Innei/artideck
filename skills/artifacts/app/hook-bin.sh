@@ -112,24 +112,29 @@ ryugi_hook_bin() {
     return 0
   fi
   [ -n "${ryugi_data_dir:-}" ] || ryugi_user_dirs
-  if dev="$(ryugi_dev_plugin)"; then
-    candidate="$dev/hook/target/release/adeck-hook"
+  # Windows binaries carry .exe; Git Bash -x follows the extension.
+  for suffix in "" ".exe"; do
+    if dev="$(ryugi_dev_plugin)"; then
+      candidate="$dev/hook/target/release/adeck-hook$suffix"
+      if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    fi
+    candidate="$1/hook/target/release/adeck-hook$suffix"
     if [ -f "$candidate" ] && [ -x "$candidate" ]; then
       printf '%s\n' "$candidate"
       return 0
     fi
-  fi
-  candidate="$1/hook/target/release/adeck-hook"
-  if [ -f "$candidate" ] && [ -x "$candidate" ]; then
-    printf '%s\n' "$candidate"
-    return 0
-  fi
+  done
   version="$(ryugi_plugin_version "$1")" || return 1
   # adeck reads this line, and looks for ryugi_user_dirs, to tell how old a plugin is.
-  candidate="$(ryugi_user_store)/hook/$version/adeck-hook"
-  if [ -f "$candidate" ] && [ -x "$candidate" ]; then
-    printf '%s\n' "$candidate"
-    return 0
-  fi
+  for suffix in "" ".exe"; do
+    candidate="$(ryugi_user_store)/hook/$version/adeck-hook$suffix"
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
   return 1
 }
