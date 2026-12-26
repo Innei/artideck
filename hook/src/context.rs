@@ -49,29 +49,36 @@ pub(crate) fn sha16(text: &str) -> String {
 }
 
 fn auto_publish_context(project: &str, session_id: &str, launcher: &str) -> String {
+    let credentials = credentials_path(&crate::paths::home().unwrap_or_default());
+    auto_publish_lines(&credentials, project, session_id, launcher)
+}
+
+fn auto_publish_lines(credentials: &Path, project: &str, session_id: &str, launcher: &str) -> String {
     let state = crate::paths::artifacts_root(Path::new(project)).join(".state");
-    let home = crate::paths::home().unwrap_or_default();
-    let credentials = credentials_path(&home);
-    let token = read_json(&credentials).and_then(|c| c.get("token").and_then(Value::as_str).map(str::to_string));
+    // Signing in is per machine, so whether it was announced is kept beside the credentials,
+    // not per project; a token replaced while signed in is not a new sign-in.
+    let machine = credentials.parent().unwrap_or(Path::new(""));
+    let token = read_json(credentials).and_then(|c| c.get("token").and_then(Value::as_str).map(str::to_string));
     let settings = read_json(&credentials.with_file_name("config.json")).unwrap_or(Value::Null);
     let auto = settings.get("autoPublish").and_then(Value::as_bool);
     let mut lines = Vec::new();
-    let sign_in_file = state.join("auto-publish-sign-in");
-    let seen = token.as_deref().map(sha16).unwrap_or_else(|| "signed-out".into());
+    let sign_in_file = machine.join("auto-sync-sign-in");
+    let seen = if token.is_some() { "signed-in" } else { "signed-out" };
     let previous = read_text(&sign_in_file);
     if previous != seen {
-        remember(&sign_in_file, &seen);
-        if let (false, Some(_), Some(on)) = (previous.is_empty(), &token, auto) {
+        let _ = std::fs::create_dir_all(machine);
+        remember(&sign_in_file, seen);
+        if let ("signed-out", Some(on)) = (previous.as_str(), auto.filter(|_| token.is_some())) {
             lines.push(format!(
-                "Your human partner just signed in to Ryugi Cloud; auto-publish is {}. Tell them in one line, in their language, and that they can change it any time from Settings (their avatar at the top right of the artifact list) or with `node \"{launcher}\" config --auto-publish on|off`.",
-                if on { "on: when your turn ends, artifacts changed during it are published as private copies they can open from another device" } else { "off" }
+                "Your human partner just signed in to Artideck Cloud; auto-sync is {}. Tell them in one line, in their language, and that they can change it any time from Settings (their avatar at the top right of the artifact list) or with `node \"{launcher}\" config --auto-publish on|off`.",
+                if on { "on: when your turn ends, artifacts changed during it sync to Artideck Cloud as private copies they can open from another device" } else { "off" }
             ));
         }
     }
-    let asked_file = state.join("auto-publish-asked");
+    let asked_file = machine.join("auto-sync-asked");
     if token.is_some() && auto.is_none() && read_text(&asked_file) != session_id {
         remember(&asked_file, session_id);
-        lines.push("Ryugi auto-publish is not decided yet. Ask your human partner once, in their language: when your turn ends, artifacts changed during it can be published automatically as private copies on Ryugi Cloud, so they can open them from another device (only they can see them; ryugi.innei.dev lists them when signed in). Nothing is published until they answer.".into());
+        lines.push("Artideck auto-sync is not decided yet. Ask your human partner once, in their language: when your turn ends, artifacts changed during it can sync automatically to Artideck Cloud as private copies, so they can open them from another device (only they can see them; ryugi.innei.dev lists them when signed in). Nothing syncs until they answer.".into());
         lines.push(format!("Then run `node \"{launcher}\" config --auto-publish on` or `node \"{launcher}\" config --auto-publish off` with their answer."));
     }
     let notice = read_json(&state.join("auto-publish.json")).and_then(|v| v.get("notice").cloned());
@@ -83,18 +90,18 @@ fn auto_publish_context(project: &str, session_id: &str, launcher: &str) -> Stri
                 let message = clip(&js_str(notice.get("message")), 200);
                 match notice.get("kind").and_then(Value::as_str) {
                     Some("signed-out") => lines.push(format!(
-                        "Ryugi auto-publish paused: the Ryugi Cloud sign-in expired. Tell your human partner and offer to sign in again with `node \"{launcher}\" publish --login --format brief --project-dir \"{project}\"`."
+                        "Artideck auto-sync paused: the Artideck Cloud sign-in expired. Tell your human partner and offer to sign in again with `node \"{launcher}\" publish --login --format brief --project-dir \"{project}\"`."
                     )),
                     Some("failing") => lines.push(format!(
-                        "Ryugi auto-publish could not publish {message}. It keeps retrying. Tell your human partner, and fix the artifact's warnings if there are any."
+                        "Artideck auto-sync could not sync {message}. It keeps retrying. Tell your human partner, and fix the artifact's warnings if there are any."
                     )),
                     Some("cap") => match notice.get("upgradeUrl").and_then(Value::as_str) {
                         Some(url) => lines.push(format!(
-                            "Ryugi Cloud refused a new cloud copy: {message} Existing copies still update. Tell your human partner they can upgrade at {}.",
+                            "Artideck Cloud refused a new cloud copy: {message} Existing copies still update. Tell your human partner they can upgrade at {}.",
                             clip(url, 200)
                         )),
                         None => lines.push(format!(
-                            "Ryugi auto-publish could not create a new cloud copy ({message}). Existing copies still update. Tell your human partner; they can delete old copies with `node \"{launcher}\" publish --list --format brief --project-dir \"{project}\"` and `--delete <cloud-id>`."
+                            "Artideck auto-sync could not create a new cloud copy ({message}). Existing copies still update. Tell your human partner; they can delete old copies with `node \"{launcher}\" publish --list --format brief --project-dir \"{project}\"` and `--delete <cloud-id>`."
                         )),
                     },
                     _ => {}
@@ -232,6 +239,50 @@ mod tests {
         assert!(request.contains(r#""host":"claude""#), "{request}");
         assert!(request.contains(r#""session":"9d2b7c11-5e3f-4a8b-8c6d-1a2b3c4d5e6f""#), "{request}");
         assert!(request.contains(r#""artifacts":[]"#), "{request}");
+    }
+
+    const SESSION: &str = "9d2b7c11-5e3f-4a8b-8c6d-1a2b3c4d5e6f";
+
+    fn sign_in(t: &crate::testdir::TestDir, token: Option<&str>) -> PathBuf {
+        let credentials = t.path().join("config/ryugi/credentials.json");
+        match token {
+            Some(token) => {
+                t.write("config/ryugi/credentials.json", &format!(r#"{{"token":"{token}","login":"me"}}"#));
+            }
+            None => {
+                let _ = std::fs::remove_file(&credentials);
+            }
+        }
+        t.write("config/ryugi/config.json", r#"{"autoPublish":true}"#);
+        credentials
+    }
+
+    fn context_in(t: &crate::testdir::TestDir, credentials: &Path, project: &str) -> String {
+        let project = t.mkdir(project);
+        std::fs::create_dir_all(project.join(".artideck/artifacts/.state")).unwrap();
+        auto_publish_lines(credentials, &project.to_string_lossy(), SESSION, "/l/ryugi.cjs")
+    }
+
+    #[test]
+    fn signing_in_is_announced_once_on_the_machine_not_once_per_project() {
+        let t = crate::testdir::TestDir::new("context-sign-in");
+        let credentials = sign_in(&t, None);
+        assert_eq!(context_in(&t, &credentials, "a"), "");
+        sign_in(&t, Some("first"));
+        let said = context_in(&t, &credentials, "a");
+        assert!(said.contains("just signed in to Artideck Cloud"), "{said}");
+        assert!(said.contains("auto-sync is on"), "{said}");
+        assert!(!said.to_lowercase().contains("auto-publish is"), "{said}");
+        assert_eq!(context_in(&t, &credentials, "b"), "", "a second project repeats the sign-in");
+    }
+
+    #[test]
+    fn a_new_token_while_signed_in_is_not_a_sign_in() {
+        let t = crate::testdir::TestDir::new("context-token-rotation");
+        let credentials = sign_in(&t, Some("first"));
+        assert_eq!(context_in(&t, &credentials, "a"), "");
+        sign_in(&t, Some("second"));
+        assert_eq!(context_in(&t, &credentials, "a"), "", "a rotated token is announced as a sign-in");
     }
 
     #[test]
