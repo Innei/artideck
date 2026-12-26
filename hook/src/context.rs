@@ -20,6 +20,7 @@ fn env(name: &str) -> Option<String> {
 pub const OTHERS_WAIT: Duration = Duration::from_secs(5);
 
 const INTRO_SESSIONS: usize = 3;
+const UPGRADED: &str = "signed-in-before-upgrade";
 
 pub fn others_text(project: &Path, host: &str, session: &str, wait: Duration) -> String {
     let opened_as = if host == "omp" { "pi" } else { host };
@@ -51,11 +52,27 @@ pub(crate) fn sha16(text: &str) -> String {
 }
 
 fn auto_publish_context(project: &str, session_id: &str, launcher: &str) -> String {
-    let credentials = credentials_path(&crate::paths::home().unwrap_or_default());
-    auto_publish_lines(&credentials, project, session_id, launcher)
+    let home = crate::paths::home().unwrap_or_default();
+    let home_state = crate::paths::artifacts_root(&home).join(".state");
+    auto_publish_lines(&credentials_path(&home), Some(&home_state), project, session_id, launcher)
 }
 
-fn auto_publish_lines(credentials: &Path, project: &str, session_id: &str, launcher: &str) -> String {
+/// The hook before the intro kept the signed-in token's hash per project; one there means this
+/// machine was signed in before upgrading and has used Artideck Cloud already.
+fn signed_in_before_upgrade(states: &[&Path]) -> bool {
+    states.iter().any(|state| {
+        let seen = read_text(&state.join("auto-publish-sign-in"));
+        !seen.is_empty() && seen != "signed-out"
+    })
+}
+
+fn auto_publish_lines(
+    credentials: &Path,
+    home_state: Option<&Path>,
+    project: &str,
+    session_id: &str,
+    launcher: &str,
+) -> String {
     let state = crate::paths::artifacts_root(Path::new(project)).join(".state");
     // What the machine was told is kept beside the credentials, not per project.
     let machine = credentials.parent().unwrap_or(Path::new(""));
@@ -66,7 +83,14 @@ fn auto_publish_lines(credentials: &Path, project: &str, session_id: &str, launc
     // The first sessions after signing in learn what an artifact's link is for; later ones hear it
     // from `start` only when it reserves a link for a new artifact.
     let intro_file = machine.join("auto-sync-intro");
-    let introduced = read_text(&intro_file);
+    let mut introduced = read_text(&intro_file);
+    if introduced.is_empty() && token.is_some() {
+        let states: Vec<&Path> = [Some(state.as_path()), home_state].into_iter().flatten().collect();
+        if signed_in_before_upgrade(&states) {
+            introduced = [UPGRADED; INTRO_SESSIONS].join("\n");
+            remember(&intro_file, &introduced);
+        }
+    }
     let told: Vec<&str> = introduced.lines().filter(|l| !l.is_empty()).collect();
     let new_session = !session_id.is_empty() && !told.contains(&session_id);
     if token.is_some() && auto.is_some() && told.len() < INTRO_SESSIONS && new_session {
@@ -252,7 +276,7 @@ mod tests {
     fn context_in(t: &crate::testdir::TestDir, credentials: &Path, project: &str, session: &str) -> String {
         let project = t.mkdir(project);
         std::fs::create_dir_all(project.join(".artideck/artifacts/.state")).unwrap();
-        auto_publish_lines(credentials, &project.to_string_lossy(), session, "/l/ryugi.cjs")
+        auto_publish_lines(credentials, None, &project.to_string_lossy(), session, "/l/ryugi.cjs")
     }
 
     #[test]
@@ -266,6 +290,23 @@ mod tests {
         assert_ne!(context_in(&t, &credentials, "b", "s2"), "");
         assert_ne!(context_in(&t, &credentials, "a", "s3"), "");
         assert_eq!(context_in(&t, &credentials, "b", "s4"), "", "a fourth session is still told");
+    }
+
+    #[test]
+    fn a_machine_signed_in_before_the_intro_existed_is_not_introduced() {
+        let t = crate::testdir::TestDir::new("context-upgraded");
+        let credentials = machine(&t, true, r#"{"autoPublish":true}"#);
+        t.write("a/.artideck/artifacts/.state/auto-publish-sign-in", "0237843b5cdd23b1\n");
+        assert_eq!(context_in(&t, &credentials, "a", "s1"), "");
+        assert_eq!(context_in(&t, &credentials, "b", "s2"), "", "another project introduces it after all");
+    }
+
+    #[test]
+    fn a_machine_signed_out_before_the_intro_existed_is_introduced() {
+        let t = crate::testdir::TestDir::new("context-upgraded-signed-out");
+        let credentials = machine(&t, true, r#"{"autoPublish":true}"#);
+        t.write("a/.artideck/artifacts/.state/auto-publish-sign-in", "signed-out\n");
+        assert!(context_in(&t, &credentials, "a", "s1").contains("phone"));
     }
 
     #[test]
