@@ -4,13 +4,14 @@ use std::time::{Duration, SystemTime};
 const REFRESH: Duration = Duration::from_secs(60 * 60);
 
 pub fn mark_used() {
-    let (Ok(exe), Some(home)) = (std::env::current_exe(), std::env::var_os("HOME")) else { return };
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    let (Ok(exe), Some(home)) = (std::env::current_exe(), home) else { return };
     mark(&exe, Path::new(&home));
 }
 
 fn mark(exe: &Path, home: &Path) {
     let Some(dir) = exe.parent() else { return };
-    if exe.file_name().is_none_or(|name| name != "adeck-hook") || !dir.parent().is_some_and(|parent| crate::paths::is_hook_home(parent, home)) {
+    if exe.file_name().is_none_or(|name| name != "adeck-hook" && name != "adeck-hook.exe") || !dir.parent().is_some_and(|parent| crate::paths::is_hook_home(parent, home)) {
         return;
     }
     let used = dir.join("last-used");
