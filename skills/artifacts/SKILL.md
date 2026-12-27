@@ -133,6 +133,9 @@ URLs and inspect partial/unknown effects. When a published copy only matters for
 a while (a check, an investigation, a one-off comparison), add `--delete-after
 <days>` when you publish it. Take a Cloud copy down only when requested:
 `--unpublish` also stops auto-publishing it; `--delete <cloud-id>` deletes it.
+Other sites may link to a public copy, so Cloud refuses to take one down until
+you add `--confirm-public`; add it only when your human partner asked for that
+public copy to go.
 Read `publish --help` before you say whether a deleted copy can come back or when
 one expires.
 Signing in prints a code and an address: give both to your human partner, who
