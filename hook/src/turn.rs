@@ -54,16 +54,33 @@ pub fn after_tool_output(answer: &Value) -> Option<Value> {
         }));
     }
     let pending = pending_of(answer);
-    if pending.is_empty() {
+    let clean: Vec<&str> = answer["clean"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let mut lines = Vec::new();
+    if !pending.is_empty() {
+        lines.push(format!(
+            "Artideck could not finish checking {} in time; run `check` on it before relying on it.",
+            pending.join(", ")
+        ));
+    }
+    // Named, not silent: without this line an agent cannot tell a clean check from none and runs its own.
+    if !clean.is_empty() {
+        lines.push(format!(
+            "Artideck checked {} after this edit: clean, no `check` needed.",
+            clean.join(", ")
+        ));
+    }
+    if lines.is_empty() {
         return None;
     }
     Some(json!({
         "hookSpecificOutput": {
             "hookEventName": "PostToolUse",
-            "additionalContext": format!(
-                "Artideck could not finish checking {} in time; run `check` on it before relying on it.",
-                pending.join(", ")
-            ),
+            "additionalContext": lines.join("\n"),
         }
     }))
 }
@@ -247,8 +264,26 @@ mod tests {
     }
 
     #[test]
-    fn a_clean_check_prints_nothing() {
+    fn a_clean_check_names_the_documents_so_the_agent_can_skip_its_own() {
+        let out = after_tool_output(&json!({
+            "errors": [],
+            "pending": [],
+            "clean": ["document/a", "document/b"],
+        }))
+        .unwrap();
+        assert!(out.get("decision").is_none());
+        assert_eq!(out["hookSpecificOutput"]["hookEventName"], "PostToolUse");
+        let context = out["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap();
+        assert!(context.contains("document/a") && context.contains("document/b"));
+    }
+
+    #[test]
+    fn an_answer_without_findings_prints_nothing() {
+        // A hub from before clean lists answers like this for a clean edit, and for no edit at all.
         assert!(after_tool_output(&json!({ "errors": [], "pending": [] })).is_none());
+        assert!(after_tool_output(&json!({ "errors": [], "pending": [], "clean": [] })).is_none());
         assert!(turn_end_output(&json!({ "block": false, "errors": [], "pending": [] })).is_none());
     }
 
