@@ -61,7 +61,7 @@ two ids in one `--discipline`, separated by a comma: `ui`, `backend`,
 `infra`, `ai`, `devx`, `data`, `growth`, `media`, a verify and a table too.
 A storyboard already implies `media` and a report `data`: never give the
 implied one, so a report needs neither flag. `tags --help` says what each covers. Add
-`--mockup` when the artifact will show phone screens. Run start again only
+`--mockup` when the artifact will show phone or iPad screens. Run start again only
 immediately before sharing a link; add `--open` when your human partner asks to have the page opened.
 
 Edit the returned native file directly with your filesystem tools. Missing
