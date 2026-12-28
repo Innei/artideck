@@ -55,11 +55,12 @@ adeck start --background --project-dir /path/to/project --artifact document/retr
 ```
 
 Run it before a new artifact's first file. A new artifact needs one
-`--purpose`: `design`, `plan`, `investigation`, `review` or `explainer`
-(verify and report take none), and one or two ids in one `--discipline`,
-separated by a comma: `ui`, `backend`, `infra`, `ai`, `devx`, `data`,
-`growth`, `media`. A storyboard already implies `media` and a report `data`:
-never give the implied one. `tags --help` says what each covers. Add
+`--purpose`: `design`, `plan`, `investigation`, `review` or `explainer`;
+verify, report and table take no purpose. Every new artifact also needs one or
+two ids in one `--discipline`, separated by a comma: `ui`, `backend`,
+`infra`, `ai`, `devx`, `data`, `growth`, `media`, a verify and a table too.
+A storyboard already implies `media` and a report `data`: never give the
+implied one, so a report needs neither flag. `tags --help` says what each covers. Add
 `--mockup` when the artifact will show phone screens. Run start again only
 immediately before sharing a link; add `--open` when your human partner asks to have the page opened.
 
@@ -81,9 +82,10 @@ and re-indents `doc.xml` (table cells on their own lines, their text in
 preserve human edits and stable IDs. `properties.json`, comments and `.state/`
 are server-owned.
 
-Then run `check --artifact <type>/<id>` unless hooks already checked it. Fix
-issues; pending browser evidence or merging is incomplete, not a successful
-check. On a module warning run `modules`; `modules --help` has the vocabulary.
+Then run `check --artifact <type>/<id>`, unless a hook already reported that
+artifact clean after this edit. Fix issues; pending browser evidence or merging
+is incomplete, not a successful check: follow its `Next` line, and a check
+still pending after `--timeout 120` is reported as incomplete, not run again. On a module warning run `modules`; `modules --help` has the vocabulary.
 
 Give the `Open` URL exactly as printed, including its key. `live_link_reserved`
 is a reserved live link; `local_only` is local; neither means published. A
@@ -102,14 +104,14 @@ adeck comment list --sections all --detail --project-dir /path/to/project --arti
 Continue a page with `--cursor`, and with `--section <name>` for a cursor printed
 under one section. `comment read --thread <id> --snapshot <snapshot> --detail`
 reads a previewed thread whole. For other options read the subcommand's help,
-such as `comment list --help`, not `comment --help`. Read complete evidence, edit
+such as `comment list --help`. Read complete evidence, edit
 native content, check, then reply with what changed: `comment reply --thread
 <id> --text <message>`; `comment resolve --thread <id>` closes a settled
 ordinary thread. Every open thread gets a reply or a resolve, also one you
 answered in the terminal.
 
-Apply submitted human answers and choices, then record the concrete settle
-note. Drafts or withdrawn answers wait for the human. A round reopened for a
+Apply submitted human answers and choices. On a document, then settle each
+applied question with `comment note --ask <id> --text <what you changed>`. Drafts or withdrawn answers wait for the human. A round reopened for a
 correction takes back picks you already have: stop building on them until it
 is submitted again. A round that `corrects` an earlier submit names its
 `changed` groups: redo what those groups touched. Never invent an answer or
