@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::input::{nonempty, read_stdin_json, truthy};
+use crate::native::{self, Kind};
 
 const AFTER_TOOL_WAIT: Duration = Duration::from_millis(7_000);
 const TURN_END_WAIT: Duration = Duration::from_millis(16_500);
@@ -170,12 +171,28 @@ fn ask_hub_at(
 }
 
 fn project_of(input: &Value, fallback: Option<PathBuf>) -> Option<PathBuf> {
-    let cwd = nonempty(input, "cwd");
+    let cwd = nonempty(input, "cwd")
+        .or_else(|| input.get("workspace_roots")?.get(0)?.as_str())
+        .or_else(|| input.get("workspacePaths")?.get(0)?.as_str());
     let project = cwd
         .and_then(|c| crate::paths::project_root(Path::new(c)))
         .or(fallback)?;
     let project = crate::paths::hub_project_of(&project);
     crate::paths::has_hub(&project).then_some(project)
+}
+
+// Cursor names its session conversation_id, Antigravity conversationId.
+fn session_of(input: &Value) -> Option<&str> {
+    nonempty(input, "session_id")
+        .or_else(|| nonempty(input, "conversation_id"))
+        .or_else(|| nonempty(input, "conversationId"))
+}
+
+// A turn the person stopped or that failed is not held back to fix documents.
+fn turn_finished(input: &Value) -> bool {
+    let reason = nonempty(input, "terminationReason");
+    let status = nonempty(input, "status");
+    reason.is_none_or(|r| r == "NO_TOOL_CALL") && status.is_none_or(|s| s == "completed")
 }
 
 fn emit(output: Option<Value>) {
@@ -184,30 +201,82 @@ fn emit(output: Option<Value>) {
     }
 }
 
+fn after_tool_body(host: &str, session: &str) -> Value {
+    json!({ "host": host, "session": session })
+}
+
+fn after_tool_answer(input: &Value, host: &str, fallback: Option<PathBuf>) -> Option<Value> {
+    // Antigravity asks before each model call; the first of a turn follows no tool.
+    if input["invocationNum"].as_f64() == Some(0.0) {
+        return None;
+    }
+    let session = session_of(input)?;
+    let project = project_of(input, fallback)?;
+    let body = after_tool_body(host, session);
+    ask_hub(&project, "/api/agent/after-tool", &body, AFTER_TOOL_WAIT)
+        .as_ref()
+        .and_then(after_tool_output)
+}
+
+fn turn_end_answer(input: &Value, host: &str, fallback: Option<PathBuf>) -> Option<Value> {
+    if !turn_finished(input) {
+        return None;
+    }
+    let session = session_of(input)?;
+    let project = project_of(input, fallback)?;
+    let body = turn_end_body(input, host, session);
+    ask_hub(&project, "/api/agent/turn-end", &body, TURN_END_WAIT)
+        .as_ref()
+        .and_then(turn_end_output)
+}
+
+fn project_arg(args: &[String], at: usize) -> Option<PathBuf> {
+    args.get(at).filter(|p| !p.is_empty()).map(PathBuf::from)
+}
+
+fn host_arg(args: &[String], at: usize) -> &str {
+    args.get(at)
+        .map(String::as_str)
+        .filter(|h| !h.is_empty())
+        .unwrap_or("claude")
+}
+
+/// `after-tool [project] [host]`: the PostToolUse hook, answered in the host's own format.
 pub fn after_tool(args: &[String]) {
-    let Some(input) = read_stdin_json(Duration::from_secs(1)) else {
+    let host = host_arg(args, 1);
+    let answer = read_stdin_json(Duration::from_secs(1))
+        .and_then(|input| after_tool_answer(&input, host, project_arg(args, 0)));
+    emit(native::render(host, Kind::AfterTool, answer));
+}
+
+/// `check after-tool|turn-end <host> [project]`: the same checks for an extension or a harness whose
+/// turn end already reports to the hub elsewhere (Pi, OMP, Codex); never flushes.
+pub fn check(args: &[String]) {
+    let (Some(kind), Some(host)) = (args.first(), args.get(1)) else {
         return;
     };
-    let Some(session) = nonempty(&input, "session_id") else {
-        return;
+    let kind = match kind.as_str() {
+        "after-tool" => Kind::AfterTool,
+        "turn-end" => Kind::TurnEnd,
+        _ => return,
     };
-    let Some(project) = project_of(&input, args.first().map(PathBuf::from)) else {
-        return;
-    };
-    let body = json!({ "host": "claude", "session": session });
-    emit(
-        ask_hub(&project, "/api/agent/after-tool", &body, AFTER_TOOL_WAIT)
-            .as_ref()
-            .and_then(after_tool_output),
-    );
+    let fallback = project_arg(args, 2);
+    let answer = read_stdin_json(Duration::from_secs(1)).and_then(|input| match kind {
+        Kind::AfterTool => after_tool_answer(&input, host, fallback),
+        Kind::TurnEnd => turn_end_answer(&input, host, fallback),
+    });
+    emit(native::render(host, kind, answer));
 }
 
 // The hub resolves a worktree to its main checkout; cwd tells it which checkout's branch the turn was on.
-fn turn_end_body(input: &Value, session: &str) -> Value {
+fn turn_end_body(input: &Value, host: &str, session: &str) -> Value {
     let mut body = json!({
-        "host": "claude",
+        "host": host,
         "session": session,
-        "stopHookActive": truthy(input.get("stop_hook_active")),
+        // Codex, ZCode and OMP say stop_hook_active, Antigravity continuationActive, Cursor loop_count.
+        "stopHookActive": truthy(input.get("stop_hook_active"))
+            || truthy(input.get("continuationActive"))
+            || input["loop_count"].as_u64().is_some_and(|n| n > 0),
     });
     if let Some(cwd) = nonempty(input, "cwd") {
         body["cwd"] = json!(cwd);
@@ -215,21 +284,18 @@ fn turn_end_body(input: &Value, session: &str) -> Value {
     body
 }
 
+/// `stop [project] [host]`: the Stop hook, answered in the host's own format, then the flush every
+/// Stop hook runs.
 pub fn stop(args: &[String]) {
+    let host = host_arg(args, 1);
     let input = read_stdin_json(Duration::from_secs(1));
-    let fallback = args.first().filter(|p| !p.is_empty()).map(PathBuf::from);
-    if let Some(input) = &input {
-        let session = nonempty(input, "session_id");
-        if let (Some(session), Some(project)) = (session, project_of(input, fallback.clone())) {
-            let body = turn_end_body(input, session);
-            emit(
-                ask_hub(&project, "/api/agent/turn-end", &body, TURN_END_WAIT)
-                    .as_ref()
-                    .and_then(turn_end_output),
-            );
-        }
-    }
-    crate::flush::run_with(args, input);
+    let answer = input
+        .as_ref()
+        .and_then(|input| turn_end_answer(input, host, project_arg(args, 0)));
+    let printed = native::render(host, Kind::TurnEnd, answer);
+    let quiet = printed.is_some();
+    emit(printed);
+    crate::flush::run_with(&args[..args.len().min(1)], input, quiet);
 }
 
 #[cfg(test)]
@@ -288,12 +354,56 @@ mod tests {
     }
 
     #[test]
+    fn each_harness_names_its_session_and_whether_the_turn_was_already_continued() {
+        let cursor = json!({ "conversation_id": "c1", "loop_count": 1, "status": "completed" });
+        assert_eq!(session_of(&cursor), Some("c1"));
+        assert_eq!(
+            turn_end_body(&cursor, "cursor", "c1")["stopHookActive"],
+            true
+        );
+        let agy = json!({ "conversationId": "g1", "continuationActive": false, "terminationReason": "NO_TOOL_CALL" });
+        assert_eq!(session_of(&agy), Some("g1"));
+        assert_eq!(
+            turn_end_body(&agy, "antigravity", "g1")["stopHookActive"],
+            false
+        );
+    }
+
+    #[test]
+    fn a_turn_the_person_stopped_is_not_held_back() {
+        assert!(turn_finished(&json!({ "session_id": "s" })));
+        assert!(!turn_finished(
+            &json!({ "terminationReason": "USER_CANCELED" })
+        ));
+        assert!(!turn_finished(&json!({ "status": "aborted" })));
+        assert!(turn_end_answer(
+            &json!({ "status": "aborted", "session_id": "s" }),
+            "cursor",
+            None
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_check_names_the_host_that_asked() {
+        let input = json!({ "session_id": "s", "cwd": "/repo", "stop_hook_active": true });
+        assert_eq!(turn_end_body(&input, "pi", "s")["host"], "pi");
+        assert_eq!(
+            after_tool_body("omp", "s"),
+            json!({ "host": "omp", "session": "s" })
+        );
+    }
+
+    #[test]
     fn a_turn_end_names_the_checkout_it_ran_in() {
-        let input = json!({ "session_id": "s", "cwd": "/repo/wt/feature", "stop_hook_active": true });
-        let body = turn_end_body(&input, "s");
+        let input =
+            json!({ "session_id": "s", "cwd": "/repo/wt/feature", "stop_hook_active": true });
+        let body = turn_end_body(&input, "claude", "s");
         assert_eq!(body["cwd"], "/repo/wt/feature");
         assert_eq!(body["stopHookActive"], true);
-        assert!(turn_end_body(&json!({ "session_id": "s" }), "s").get("cwd").is_none());
+        assert!(turn_end_body(&json!({ "session_id": "s" }), "claude", "s")
+            .get("cwd")
+            .is_none());
     }
 
     #[test]

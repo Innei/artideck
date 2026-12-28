@@ -48,7 +48,30 @@ export default function ryugiPiExtension(pi: ExtensionAPI) {
   });
 
   pi.on('tool_call', async (event, ctx) => reportToolEvent('PreToolUse', ctx, event));
-  pi.on('tool_result', async (event, ctx) => reportToolEvent('PostToolUse', ctx, event));
+  pi.on('tool_result', async (event, ctx) => {
+    reportToolEvent('PostToolUse', ctx, event);
+    // A codemode script's own calls report to the script, not the model; its outer call is checked.
+    if (event.parentToolCallId) return;
+    const answer = await checkDocuments('after-tool', ctx, {});
+    const text = answer?.block ?? answer?.context;
+    if (text) return { content: [...event.content, { type: 'text', text }] };
+  });
+
+  // Claude Code's Stop hook: a turn that leaves document errors goes on once with them. The turn that
+  // continuation starts ends with stop_hook_active, and the hub does not ask a second time.
+  let continued = false;
+  pi.on('agent_end', async (_event, ctx) => {
+    const stopHookActive = continued;
+    continued = false;
+    const answer = await checkDocuments('turn-end', ctx, { stop_hook_active: stopHookActive });
+    if (answer?.message) ctx.ui?.notify?.(answer.message, 'info');
+    if (!answer?.block || stopHookActive) return;
+    continued = true;
+    pi.sendMessage(
+      { customType: CHECK_CUSTOM_TYPE, content: answer.block, display: true },
+      { triggerTurn: true, deliverAs: 'followUp' },
+    );
+  });
 
   // Claude Code's SessionStart semantics: the bootstrap is persisted once, right after the first user
   // message, and replayed unchanged by every later request, so the prompt-cache prefix never moves.
@@ -91,6 +114,56 @@ function reportToolEvent(
     child.stdin?.on('error', () => {});
     child.stdin?.end(JSON.stringify(input));
   } catch {}
+}
+
+const CHECK_CUSTOM_TYPE = 'adeck-check';
+// adeck-hook waits up to 16.5s for the hub at a turn end; past this the check is skipped.
+const CHECK_WAIT_MS = 20_000;
+
+interface CheckAnswer {
+  block?: string;
+  context?: string;
+  message?: string;
+}
+
+// `adeck-hook check`: the hub's checks of the documents this session wrote (see hook/src/turn.rs).
+// Spawned, not run with spawnSync, so a slow hub never freezes Pi's UI.
+function checkDocuments(
+  kind: 'after-tool' | 'turn-end',
+  ctx: ExtensionContext,
+  extra: Record<string, unknown>,
+): Promise<CheckAnswer | null> {
+  const bin = hookBin();
+  const session = process.env.PI_SESSION_ID || ctx.sessionManager?.getSessionId?.();
+  if (!bin || !session || !ctx.cwd) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let out = '';
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(bin, ['check', kind, 'pi', ctx.cwd], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    } catch {
+      return resolve(null);
+    }
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve(null);
+    }, CHECK_WAIT_MS);
+    child.stdout?.on('data', (chunk) => (out += chunk));
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve(null);
+    });
+    child.on('close', () => {
+      clearTimeout(timer);
+      try {
+        resolve(out.trim() ? (JSON.parse(out) as CheckAnswer) : null);
+      } catch {
+        resolve(null);
+      }
+    });
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(JSON.stringify({ session_id: session, cwd: ctx.cwd, ...extra }));
+  });
 }
 
 const CHANGES_CUSTOM_TYPE = 'adeck-changes';

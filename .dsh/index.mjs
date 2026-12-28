@@ -8,6 +8,8 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import { checkDocuments } from './doc-checks.mjs';
+
 // `process.execPath` is only a JavaScript runtime under node/bun. Hosts that embed bun in a compiled
 // binary (omp.exe) report themselves, so spawning it with a script path starts a whole new host session.
 function nodeBin() {
@@ -435,6 +437,39 @@ export function apply(ctx, config = {}) {
     },
     { prepend: true },
   );
+
+  // 3. Claude Code's PostToolUse check: what the hub found in the documents this session just wrote
+  // rides along with the tool's result. Delegated first, so a later listener can still block.
+  ctx.on?.('tools/post-execute', async (exec, _result, next) => {
+    const downstream = await next();
+    const agent = exec?.agent;
+    const sessionId = agent?.id ?? agent?.session?.header?.id;
+    if (!downstream || !sessionId) return downstream;
+    const workspace = await resolveWorkspace(agent, exec.signal);
+    if (!hasArtifacts(workspace)) return downstream;
+    const answer = await checkDocuments(hookBin(), 'after-tool', toSessionUuid(sessionId), workspace);
+    const text = answer?.block ?? answer?.context;
+    if (!text) return downstream;
+    const context = createDshUserMessage(text, 'notice', 'Artideck document check');
+    return { ...downstream, additionalContexts: [context, ...(downstream.additionalContexts ?? [])] };
+  });
+
+  // 4. Claude Code's Stop check: a turn that leaves document errors is steered on once with them. DSH
+  // has no stop_hook_active, so the continued turn is remembered here and the hub told about it.
+  const continued = new Set();
+  ctx.on?.('agent/turn-stopping', async ({ agent, signal }) => {
+    const sessionId = agent?.id ?? agent?.session?.header?.id;
+    if (!sessionId || typeof agent?.steer !== 'function') return;
+    const stopHookActive = continued.delete(sessionId);
+    const workspace = await resolveWorkspace(agent, signal);
+    if (!hasArtifacts(workspace)) return;
+    const answer = await checkDocuments(hookBin(), 'turn-end', toSessionUuid(sessionId), workspace, {
+      stop_hook_active: stopHookActive,
+    });
+    if (!answer?.block || stopHookActive || signal?.aborted) return;
+    continued.add(sessionId);
+    agent.steer(createDshUserMessage(answer.block, 'notice', 'Artideck document check'));
+  });
 
   ctx.effect?.(() => () => {
     for (const channel of channels.values()) {

@@ -6,6 +6,8 @@ case "$0" in
   *) SCRIPT_DIR="$(pwd)" ;;
 esac
 . "$SCRIPT_DIR/../skills/artifacts/app/hook-bin.sh"
+. "$SCRIPT_DIR/host.sh"
+host="$(ryugi_hook_host)"
 
 if { [ -n "${ANTIGRAVITY_AGENT:-}" ] || [ -n "${PLUGIN_ROOT:-}" ] || [ -n "${PLUGIN_DATA:-}" ]; } \
   && [ -z "${CLAUDE_PROJECT_DIR:-}" ] \
@@ -15,17 +17,18 @@ if { [ -n "${ANTIGRAVITY_AGENT:-}" ] || [ -n "${PLUGIN_ROOT:-}" ] || [ -n "${PLU
   && [ -z "${MUSE_PLUGIN_ROOT:-}" ] \
   && [ -z "${COPILOT_CLI:-}" ]; then
   if bin="$(ryugi_hook_bin "${SCRIPT_DIR%[/\\]*}")"; then
-    exec "$bin" flush 2> /dev/null
+    # stop asks the hub about the turn's documents, prints Antigravity's answer and then flushes.
+    exec "$bin" stop "" antigravity 2> /dev/null
   fi
   printf '{}\n'
   exit 0
 fi
 
 . "$SCRIPT_DIR/project-root.sh"
-project="$(ryugi_project_root "${CLAUDE_PROJECT_DIR:-$PWD}")"
+project="$(ryugi_project_root "${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-$PWD}}")"
 [ -f "$(ryugi_store "$project")/artifacts/.state/server-info" ] || [ -f "$project/.git" ] || exit 0
 bin="$(ryugi_hook_bin "${SCRIPT_DIR%[/\\]*}")" || exit 0
 
 # An older hook binary has no stop command and exits 2 without reading stdin; flush then reads it.
-"$bin" stop "$project" 2> /dev/null || "$bin" flush "$project" > /dev/null 2>&1
+"$bin" stop "$project" ${host:+"$host"} 2> /dev/null || "$bin" flush "$project" > /dev/null 2>&1
 exit 0

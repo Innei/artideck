@@ -74,6 +74,12 @@
             "commandWindows": "exit 0",
             "timeout": 5,
             "async": false
+          },
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}/skills/artifacts/app/codex-hook\" check turn-end codex",
+            "commandWindows": "exit 0",
+            "timeout": 20
           }
         ]
       }
@@ -100,6 +106,12 @@
             "commandWindows": "exit 0",
             "timeout": 5,
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}/skills/artifacts/app/codex-hook\" check after-tool codex",
+            "commandWindows": "exit 0",
+            "timeout": 10
           }
         ]
       }

@@ -332,3 +332,62 @@ test('hasArtifacts detects .artideck and .ryugi stores, hookBin resolves ~/.arti
   fs.writeFileSync(record, JSON.stringify({ version: 1, data: moved, state: moved, home: fakeHome }));
   assert.equal(mod.hookBin(fakeHome), movedBin);
 });
+
+// A stand-in adeck-hook that answers `check <kind> pi <workspace>` with the JSON in answers[kind].
+// DSH's sessions reach the hub as pi sessions (see the comment watch above), so the check asks as pi.
+function dshWithChecks(t, answers) {
+  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ryugi-dsh-checks-')));
+  fs.mkdirSync(path.join(scratch, '.git'));
+  fs.mkdirSync(path.join(scratch, '.artideck/artifacts'), { recursive: true });
+  const log = path.join(scratch, 'checks.log');
+  const bin = path.join(scratch, 'adeck-hook');
+  const lines = Object.entries(answers)
+    .map(([kind, answer]) => `  ${kind}) echo '${JSON.stringify(answer)}' ;;`)
+    .join('\n');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh\n[ "$1" = check ] || exit 0\nprintf '%s | %s\\n' "$*" "$(cat)" >> '${log}'\ncase "$2" in\n${lines}\nesac\n`,
+    { mode: 0o755 },
+  );
+  const saved = process.env.RYUGI_HOOK_BIN;
+  process.env.RYUGI_HOOK_BIN = bin;
+  t.after(() => {
+    if (saved === undefined) delete process.env.RYUGI_HOOK_BIN;
+    else process.env.RYUGI_HOOK_BIN = saved;
+    fs.rmSync(scratch, { recursive: true, force: true });
+  });
+  return { scratch, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []) };
+}
+
+async function applyDsh(workspace) {
+  const mod = await import(pathToFileURL(path.join(repoRoot, '.dsh', 'index.mjs')).href);
+  const handlers = new Map();
+  mod.apply({ on: (event, handler) => handlers.set(event, handler), effect: () => {} }, { workspace });
+  return { mod, handlers };
+}
+
+test('after a DSH tool, what the hub found in the edited documents rides along as context', async (t) => {
+  const { scratch, calls } = dshWithChecks(t, { 'after-tool': { context: 'checked document/a: clean' } });
+  const { mod, handlers } = await applyDsh(scratch);
+  const agent = { id: 'session-check-1', session: { header: { id: 'session-check-1' } } };
+  const decision = await handlers.get('tools/post-execute')({ name: 'write_file', agent }, {}, async () => ({ kind: 'accept' }));
+  assert.equal(decision.kind, 'accept');
+  assert.equal(decision.additionalContexts.length, 1);
+  assert.match(JSON.stringify(decision.additionalContexts[0]), /checked document\/a: clean/);
+  const uuid = mod.toSessionUuid('session-check-1');
+  assert.match(calls()[0], new RegExp(`^check after-tool pi ${scratch} \\| .*"session_id":"${uuid}"`));
+});
+
+test('a DSH turn that ends with document errors is steered on with them, once', async (t) => {
+  const { scratch, calls } = dshWithChecks(t, { 'turn-end': { block: 'document/a: bad block' } });
+  const { handlers } = await applyDsh(scratch);
+  const steered = [];
+  const agent = { id: 'session-check-2', session: { header: { id: 'session-check-2' } }, steer: (m) => steered.push(m) };
+  const stopping = handlers.get('agent/turn-stopping');
+  await stopping({ agent, signal: new AbortController().signal });
+  assert.equal(steered.length, 1);
+  assert.match(JSON.stringify(steered[0]), /document\/a: bad block/);
+  await stopping({ agent, signal: new AbortController().signal });
+  assert.equal(steered.length, 1, 'the continued turn is not steered again');
+  assert.match(calls()[1], /"stop_hook_active":true/);
+});

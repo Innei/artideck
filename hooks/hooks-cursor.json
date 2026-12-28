@@ -4,6 +4,16 @@
       {
         "command": "./hooks/run-hook.cmd session-start"
       }
+    ],
+    "postToolUse": [
+      {
+        "command": "./hooks/run-hook.cmd after-tool"
+      }
+    ],
+    "stop": [
+      {
+        "command": "\"$CURSOR_PLUGIN_ROOT/hooks/run-hook.cmd\" stop"
+      }
     ]
   },
   "version": 1

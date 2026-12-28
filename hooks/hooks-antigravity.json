@@ -17,6 +17,11 @@
         "type": "command",
         "command": "\"./hooks/run-hook.cmd\" agent-event",
         "timeout": 5
+      },
+      {
+        "type": "command",
+        "command": "\"./hooks/run-hook.cmd\" after-tool",
+        "timeout": 10
       }
     ],
     "PreToolUse": [
@@ -47,7 +52,7 @@
       {
         "type": "command",
         "command": "\"./hooks/run-hook.cmd\" stop",
-        "timeout": 5
+        "timeout": 20
       }
     ]
   }

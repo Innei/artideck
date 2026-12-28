@@ -1,5 +1,7 @@
+import json
 import os
 import re
+import subprocess
 from pathlib import Path
 
 BOOTSTRAP_MARKER = "adeck:route bootstrap for hermes"
@@ -90,6 +92,58 @@ def _build_bootstrap(skills_dir: str) -> str:
     )
 
 
+# adeck-hook waits up to 16.5s for the hub at a turn end; past this the check is skipped.
+_CHECK_WAIT_S = 20
+_hook_bin_cache = []
+
+
+def _hook_bin(plugin_root: str):
+    """The hook binary, found the way the shell hooks find it (skills/artifacts/app/hook-bin.sh).
+
+    Cached once found; until then every call looks again, since the first run downloads it.
+    """
+    override = os.environ.get("RYUGI_HOOK_BIN")
+    if override:
+        return override if os.access(override, os.X_OK) else None
+    if _hook_bin_cache:
+        return _hook_bin_cache[0]
+    script = os.path.join(plugin_root, "skills", "artifacts", "app", "hook-bin.sh")
+    try:
+        found = subprocess.run(
+            ["bash", "-c", '. "$1" && ryugi_hook_bin "$2"', "_", script, plugin_root],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if found and os.access(found, os.X_OK):
+        _hook_bin_cache.append(found)
+        return found
+    return None
+
+
+def _check_documents(plugin_root: str, kind: str, session_id, extra=None):
+    """`adeck-hook check`: the hub's checks of the documents this session wrote (hook/src/turn.rs)."""
+    binary = _hook_bin(plugin_root)
+    if not binary or not session_id:
+        return None
+    cwd = os.getcwd()
+    payload = {"session_id": session_id, "cwd": cwd, **(extra or {})}
+    try:
+        out = subprocess.run(
+            [binary, "check", kind, "hermes", cwd],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=_CHECK_WAIT_S,
+        ).stdout.strip()
+        answer = json.loads(out) if out else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return answer if isinstance(answer, dict) else None
+
+
 def register(ctx):
     skills_dir = _skills_dir()
     bootstrap = _build_bootstrap(skills_dir)
@@ -123,3 +177,30 @@ def register(ctx):
         return None
 
     ctx.register_hook("pre_llm_call", pre_llm_call)
+
+    plugin_root = os.path.dirname(skills_dir)
+
+    # Claude Code's PostToolUse check: what the hub found in the documents this session just wrote
+    # rides along with the tool's result. The first string returned replaces it, so it is appended.
+    def transform_tool_result(result=None, session_id=None, **kwargs):
+        if not isinstance(result, str):
+            return None
+        answer = _check_documents(plugin_root, "after-tool", session_id)
+        text = (answer or {}).get("block") or (answer or {}).get("context")
+        return f"{result}\n\n{text}" if text else None
+
+    ctx.register_hook("transform_tool_result", transform_tool_result)
+
+    # Claude Code's Stop check: a turn that leaves document errors goes on once with them. Hermes
+    # asks only after turns that wrote files with write_file or patch; attempt counts the retries.
+    def pre_verify(session_id=None, attempt=0, **kwargs):
+        continued = bool(attempt)
+        answer = _check_documents(
+            plugin_root, "turn-end", session_id, {"stop_hook_active": continued}
+        )
+        reason = (answer or {}).get("block")
+        if reason and not continued:
+            return {"action": "continue", "message": reason}
+        return None
+
+    ctx.register_hook("pre_verify", pre_verify)

@@ -4,3 +4,5 @@ description: Artideck skills and workflow bootstrap for Hermes Agent, plus the a
 author: Innei
 provides_hooks:
   - pre_llm_call
+  - transform_tool_result
+  - pre_verify

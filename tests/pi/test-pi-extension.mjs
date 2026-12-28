@@ -77,7 +77,7 @@ test('extension leaves package skill discovery to Pi and registers lifecycle hoo
   for (const event of ['session_start', 'session_shutdown', 'before_agent_start']) {
     assert.equal((handlers.get(event) ?? []).length, 1, `missing ${event} handler`);
   }
-  for (const transient of ['context', 'agent_end', 'session_compact', 'session_before_compact']) {
+  for (const transient of ['context', 'session_compact', 'session_before_compact']) {
     assert.equal((handlers.get(transient) ?? []).length, 0, `no ${transient} handler`);
   }
 });
@@ -468,4 +468,73 @@ test('Pi reports the files its tools touch, so its own edits are not shown back 
   assert.match(seen, new RegExp('^event pi ' + dir + ' \\| .*"hook_event_name":"PreToolUse".*"tool_input":\\{"path":"a.html"\\}', 'm'));
   assert.match(seen, /"hook_event_name":"PostToolUse".*"tool_name":"edit"/);
   assert.match(seen, /"session_id":"9d2b7c11-5e3f-4a8b-8c6d-1a2b3c4d5e6f"/);
+});
+
+// A stand-in adeck-hook that answers `check <kind> pi <cwd>` with the JSON in answers[kind] and
+// logs each call with its stdin.
+function fakeChecks(t, answers) {
+  const dir = mkdtempSync(join(tmpdir(), 'pi-checks-'));
+  const log = join(dir, 'checks.log');
+  const wrapper = join(dir, 'adeck-hook');
+  const lines = Object.entries(answers)
+    .map(([kind, answer]) => `  ${kind}) echo '${JSON.stringify(answer)}' ;;`)
+    .join('\n');
+  writeFileSync(
+    wrapper,
+    `#!/bin/sh\n[ "$1" = check ] || exit 0\nprintf '%s | %s\\n' "$*" "$(cat)" >> '${log}'\ncase "$2" in\n${lines}\nesac\n`,
+    { mode: 0o755 },
+  );
+  const saved = { bin: process.env.RYUGI_HOOK_BIN, session: process.env.PI_SESSION_ID };
+  process.env.RYUGI_HOOK_BIN = wrapper;
+  delete process.env.PI_SESSION_ID;
+  t.after(() => {
+    for (const [key, value] of [['RYUGI_HOOK_BIN', saved.bin], ['PI_SESSION_ID', saved.session]]) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const ctx = {
+    cwd: dir,
+    sessionManager: { getSessionId: () => '9d2b7c11-5e3f-4a8b-8c6d-1a2b3c4d5e6f' },
+    ui: { notify() {} },
+  };
+  return { ctx, calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []) };
+}
+
+test('after a tool, what the hub found in the edited documents is added to the result the model reads', async (t) => {
+  const { ctx, calls } = fakeChecks(t, { 'after-tool': { context: 'checked document/a: clean' } });
+  const { handlers } = await loadExtension();
+  const content = [{ type: 'text', text: 'wrote a' }];
+  const result = await firstHandler(handlers, 'tool_result')(
+    { type: 'tool_result', toolCallId: 'c', toolName: 'edit', input: {}, content, isError: false },
+    ctx,
+  );
+  assert.deepEqual(result.content, [...content, { type: 'text', text: 'checked document/a: clean' }]);
+  assert.match(calls()[0], new RegExp('^check after-tool pi ' + ctx.cwd + ' \\| .*"session_id":"9d2b7c11'));
+});
+
+test('a tool result is left alone when the hub has nothing to say, and nested calls are not checked', async (t) => {
+  const { ctx, calls } = fakeChecks(t, {});
+  const { handlers } = await loadExtension();
+  const toolResult = firstHandler(handlers, 'tool_result');
+  const event = { type: 'tool_result', toolCallId: 'c', toolName: 'edit', input: {}, content: [], isError: false };
+  assert.equal(await toolResult(event, ctx), undefined);
+  assert.equal(await toolResult({ ...event, toolCallId: 'p/1', parentToolCallId: 'p' }, ctx), undefined);
+  assert.equal(calls().length, 1, 'only the top-level call asks the hub');
+});
+
+test('a turn that ends with document errors goes on with them, once', async (t) => {
+  const { ctx, calls } = fakeChecks(t, { 'turn-end': { block: 'document/a: bad block' } });
+  const { handlers, sent } = await loadExtension();
+  const agentEnd = firstHandler(handlers, 'agent_end');
+  await agentEnd({ type: 'agent_end', messages: [] }, ctx);
+  assert.equal(sent.length, 1);
+  assert.match(textOf(sent[0].message), /document\/a: bad block/);
+  assert.equal(sent[0].options.triggerTurn, true);
+  // The turn it started ends too: the hub is told, so it answers without blocking again.
+  await agentEnd({ type: 'agent_end', messages: [] }, ctx);
+  assert.match(calls()[0], /"stop_hook_active":false/);
+  assert.match(calls()[1], /"stop_hook_active":true/);
+  assert.equal(sent.length, 1, 'no second continuation');
 });

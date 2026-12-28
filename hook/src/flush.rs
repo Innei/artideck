@@ -8,10 +8,11 @@ fn env_set(name: &str) -> bool {
 }
 
 pub fn run(args: &[String]) {
-    run_with(args, None);
+    run_with(args, None, false);
 }
 
-pub fn run_with(args: &[String], read: Option<serde_json::Value>) {
+/// `quiet`: the caller already printed this hook's answer, so Antigravity's `{}` is left out.
+pub fn run_with(args: &[String], read: Option<serde_json::Value>, quiet: bool) {
     let at = now_ms();
     let fallback = args.first().filter(|p| !p.is_empty()).map(PathBuf::from);
     let antigravity = fallback.is_none()
@@ -19,7 +20,7 @@ pub fn run_with(args: &[String], read: Option<serde_json::Value>) {
         && !env_set("CLAUDE_PLUGIN_ROOT")
         && !env_set("CURSOR_PLUGIN_ROOT")
         && (env_set("ANTIGRAVITY_AGENT") || env_set("PLUGIN_ROOT") || env_set("PLUGIN_DATA"));
-    if antigravity {
+    if antigravity && !quiet {
         println!("{{}}");
     }
     let early = fallback.clone().map(|project| {
@@ -27,14 +28,20 @@ pub fn run_with(args: &[String], read: Option<serde_json::Value>) {
     });
     if let Some(input) = read.or_else(|| read_stdin_json(Duration::from_secs(1))) {
         let cwd = nonempty(&input, "cwd").or_else(|| input.get("workspacePaths")?.get(0)?.as_str());
-        let project = cwd.and_then(|c| crate::paths::project_root(Path::new(c))).or(fallback);
+        let project = cwd
+            .and_then(|c| crate::paths::project_root(Path::new(c)))
+            .or(fallback);
         if let Some(project) = project {
             if antigravity {
                 crate::hub::post_to_server(&project, "/api/cloud/flush", None);
             }
             let host = if antigravity { "antigravity" } else { "claude" };
             if let Some(event) = crate::event::event_from(&input, host, at) {
-                crate::hub::post_to_server(&crate::paths::hub_project_of(&project), "/api/agent/event", Some(&event));
+                crate::hub::post_to_server(
+                    &crate::paths::hub_project_of(&project),
+                    "/api/agent/event",
+                    Some(&event),
+                );
             }
         }
     }

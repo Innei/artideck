@@ -7,10 +7,21 @@ case "$0" in
 esac
 . "$SCRIPT_DIR/../skills/artifacts/app/hook-bin.sh"
 . "$SCRIPT_DIR/project-root.sh"
-project="$(ryugi_project_root "${CLAUDE_PROJECT_DIR:-$PWD}")"
+. "$SCRIPT_DIR/host.sh"
+host="$(ryugi_hook_host)"
+
+# Antigravity reads every hook's stdout as JSON and names its folder only in the input; the hook
+# binary finds the project there.
+if [ "$host" = antigravity ]; then
+  bin="$(ryugi_hook_bin "${SCRIPT_DIR%[/\\]*}")" || { printf '{}\n'; exit 0; }
+  "$bin" after-tool "" antigravity 2> /dev/null || printf '{}\n'
+  exit 0
+fi
+
+project="$(ryugi_project_root "${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-$PWD}}")"
 [ -f "$(ryugi_store "$project")/artifacts/.state/server-info" ] || [ -f "$project/.git" ] || exit 0
 bin="$(ryugi_hook_bin "${SCRIPT_DIR%[/\\]*}")" || exit 0
 
 # An older hook binary exits 2 on an unknown command, which Claude Code would read as a block.
-"$bin" after-tool "$project" 2> /dev/null
+"$bin" after-tool "$project" ${host:+"$host"} 2> /dev/null
 exit 0

@@ -13,6 +13,7 @@ pub mod http;
 pub mod ids;
 pub mod input;
 pub mod mentions;
+pub mod native;
 pub mod others;
 pub mod hub;
 pub mod paths;

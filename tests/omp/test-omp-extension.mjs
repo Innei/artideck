@@ -278,7 +278,7 @@ test('omp reports its turns and tools to the hub through the hook binary', async
   const bin = path.join(dir, 'adeck-hook');
   fs.writeFileSync(
     bin,
-    `#!/bin/sh\nif [ "$1" = event ]; then { printf '%s %s %s ' "$1" "$2" "$3"; cat; } > "${log}.$$"; mv "${log}.$$" "${log}-$$"; else exec sleep 30; fi\n`,
+    `#!/bin/sh\nif [ "$1" = event ]; then { printf '%s %s %s ' "$1" "$2" "$3"; cat; } > "${log}.$$"; mv "${log}.$$" "${log}-$$"; elif [ "$1" = check ]; then exit 0; else exec sleep 30; fi\n`,
     { mode: 0o755 },
   );
   const saved = {};
@@ -392,4 +392,66 @@ test('what others changed rides along with each OMP prompt, asked as the omp hos
   assert.match(asked, /^omp context\n/);
   assert.match(asked, /"session_id":"01a21376-581e-73b1-ba0f-6ff23cfc2c83"/);
   await handlers.get('session_shutdown')?.({}, session.ctx);
+});
+
+// A stand-in adeck-hook that answers `check <kind> omp <cwd>` with the JSON in answers[kind].
+async function ompWithChecks(t, answers) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omp-checks-'));
+  const log = path.join(dir, 'checks.log');
+  const bin = path.join(dir, 'adeck-hook');
+  const lines = Object.entries(answers)
+    .map(([kind, answer]) => `  ${kind}) echo '${JSON.stringify(answer)}' ;;`)
+    .join('\n');
+  fs.writeFileSync(
+    bin,
+    `#!/bin/sh\n[ "$1" = check ] || exit 0\nprintf '%s | %s\\n' "$*" "$(cat)" >> '${log}'\ncase "$2" in\n${lines}\nesac\n`,
+    { mode: 0o755 },
+  );
+  const saved = {};
+  for (const key of ['RYUGI_HOOK_BIN', 'PI_SESSION_ID', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'ANTIGRAVITY_CONVERSATION_ID']) {
+    saved[key] = process.env[key];
+    delete process.env[key];
+  }
+  process.env.RYUGI_HOOK_BIN = bin;
+  const handlers = new Map();
+  t.after(async () => {
+    await handlers.get('session_shutdown')?.({});
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const mod = await import(pathToFileURL(path.join(repoRoot, '.omp', 'extensions', 'ryugi.ts')).href + '?checks=' + Math.random());
+  mod.default({ on: (event, fn) => handlers.set(event, fn), sendMessage() {} });
+  const ctx = {
+    cwd: dir,
+    sessionManager: { getSessionId: () => '01a21376-581e-73b1-ba0f-6ff23cfc2c83', buildSessionContext: () => ({ messages: [] }) },
+    ui: { notify() {} },
+  };
+  await handlers.get('session_start')({}, ctx);
+  return { handlers, ctx, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []) };
+}
+
+test('after an OMP tool, what the hub found in the edited documents is added to the result', async (t) => {
+  const { handlers, ctx, calls } = await ompWithChecks(t, { 'after-tool': { context: 'checked document/a: clean' } });
+  const content = [{ type: 'text', text: 'wrote a' }];
+  const result = await handlers.get('tool_result')(
+    { type: 'tool_result', toolCallId: 'c', toolName: 'edit', input: {}, content, isError: false },
+    ctx,
+  );
+  assert.deepEqual(result.content, [...content, { type: 'text', text: 'checked document/a: clean' }]);
+  assert.match(calls()[0], new RegExp('^check after-tool omp ' + ctx.cwd + ' \\| .*"session_id":"01a21376'));
+});
+
+test('an OMP turn that ends with document errors continues with them unless it already did', async (t) => {
+  const { handlers, ctx, calls } = await ompWithChecks(t, { 'turn-end': { block: 'document/a: bad block' } });
+  const stop = handlers.get('session_stop');
+  const event = { type: 'session_stop', messages: [], turn_id: 1, session_id: 'x', signal: new AbortController().signal };
+  const first = await stop({ ...event, stop_hook_active: false }, ctx);
+  assert.equal(first.decision, 'block');
+  assert.match(first.reason, /document\/a: bad block/);
+  assert.equal(await stop({ ...event, stop_hook_active: true }, ctx), undefined);
+  assert.match(calls()[0], /"stop_hook_active":false/);
+  assert.match(calls()[1], /"stop_hook_active":true/);
 });

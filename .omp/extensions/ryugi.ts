@@ -42,6 +42,53 @@ function changesByOthers(cwd: string | undefined, session: string | undefined): 
 }
 
 const HOOK_WAIT_MS = 60_000;
+// adeck-hook waits up to 16.5s for the hub at a turn end; past this the check is skipped.
+const CHECK_WAIT_MS = 20_000;
+
+interface CheckAnswer {
+  block?: string;
+  context?: string;
+  message?: string;
+}
+
+// `adeck-hook check`: the hub's checks of the documents this session wrote (see hook/src/turn.rs).
+// Spawned, not run with spawnSync, so a slow hub never freezes OMP's UI.
+function checkDocuments(
+  kind: 'after-tool' | 'turn-end',
+  at: AgentSession | undefined,
+  extra: Record<string, unknown>,
+): Promise<CheckAnswer | null> {
+  const bin = hookBin();
+  if (!bin || !at) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let out = '';
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(bin, ['check', kind, 'omp', at.cwd], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    } catch {
+      return resolve(null);
+    }
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve(null);
+    }, CHECK_WAIT_MS);
+    child.stdout?.on('data', (chunk) => (out += chunk));
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve(null);
+    });
+    child.on('close', () => {
+      clearTimeout(timer);
+      try {
+        resolve(out.trim() ? (JSON.parse(out) as CheckAnswer) : null);
+      } catch {
+        resolve(null);
+      }
+    });
+    child.stdin?.on('error', () => {});
+    child.stdin?.end(JSON.stringify({ session_id: at.session, cwd: at.cwd, ...extra }));
+  });
+}
 
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(extensionDir, '../..');
@@ -109,7 +156,21 @@ export default function ryugiOmpExtension(omp: ExtensionAPI) {
   });
 
   omp.on('tool_call', async (event) => report('PreToolUse', event));
-  omp.on('tool_result', async (event) => report('PostToolUse', event));
+  omp.on('tool_result', async (event) => {
+    report('PostToolUse', event);
+    // A codemode script's own calls report to the script, not the model; its outer call is checked.
+    if ((event as { parentToolCallId?: string }).parentToolCallId) return;
+    const answer = await checkDocuments('after-tool', current, {});
+    const text = answer?.block ?? answer?.context;
+    if (text) return { content: [...event.content, { type: 'text' as const, text }] };
+  });
+  // Claude Code's Stop hook: a turn that leaves document errors continues once with them; OMP sets
+  // stop_hook_active on the turn that continuation starts, and the hub does not ask a second time.
+  omp.on('session_stop', async (event, ctx) => {
+    const answer = await checkDocuments('turn-end', current, { stop_hook_active: event.stop_hook_active });
+    if (answer?.message) ctx.ui?.notify?.(answer.message, 'info');
+    if (answer?.block && !event.stop_hook_active) return { decision: 'block' as const, reason: answer.block };
+  });
   omp.on('tool_approval_requested', async () => report('PermissionRequest'));
   omp.on('agent_end', async () => report('Stop'));
 

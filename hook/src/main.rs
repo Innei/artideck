@@ -13,6 +13,7 @@ fn main() -> ExitCode {
         Some("flush") => adeck_hook::flush::run(rest),
         Some("after-tool") => adeck_hook::turn::after_tool(rest),
         Some("stop") => adeck_hook::turn::stop(rest),
+        Some("check") => adeck_hook::turn::check(rest),
         Some("context") => adeck_hook::context::run(rest),
         Some("start") => adeck_hook::start::run(rest),
         Some("agy-cwd") => adeck_hook::start::agy_cwd(),

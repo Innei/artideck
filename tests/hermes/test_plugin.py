@@ -1,4 +1,5 @@
 import importlib
+import json
 import importlib.util
 import os
 import re
@@ -39,10 +40,17 @@ def _fire_pre_llm(ctx, **kwargs):
 
 
 class TestPluginRegistration:
-    def test_register_attaches_only_pre_llm_call_hook(self, mock_ctx):
+    def test_register_attaches_the_bootstrap_and_document_check_hooks(self, mock_ctx):
         plugin = _load_plugin()
         plugin.register(mock_ctx)
-        assert list(mock_ctx._hooks.keys()) == ["pre_llm_call"]
+        assert sorted(mock_ctx._hooks.keys()) == ["pre_llm_call", "pre_verify", "transform_tool_result"]
+
+    def test_plugin_yaml_declares_every_registered_hook(self, mock_ctx):
+        plugin = _load_plugin()
+        plugin.register(mock_ctx)
+        declared = (Path(_PLUGIN_DIR) / "plugin.yaml").read_text(encoding="utf-8")
+        for hook in mock_ctx._hooks:
+            assert f"  - {hook}" in declared
 
     def test_register_registers_every_stock_skill_as_path(self, mock_ctx):
         plugin = _load_plugin()
@@ -176,3 +184,61 @@ class TestSkillDescriptions:
     def test_frontmatter_value_parsing(self, block, expected):
         plugin = _load_plugin()
         assert plugin._frontmatter_value(block, "description") == expected
+
+
+def _fake_checks(tmp_path, monkeypatch, answers):
+    """A stand-in adeck-hook answering `check <kind> hermes <cwd>` with answers[kind]."""
+    log = tmp_path / "checks.log"
+    lines = "\n".join(
+        f"  {kind}) echo '{json.dumps(answer)}' ;;" for kind, answer in answers.items()
+    )
+    bin_path = tmp_path / "adeck-hook"
+    bin_path.write_text(
+        "#!/bin/sh\n"
+        '[ "$1" = check ] || exit 0\n'
+        f"printf '%s | %s\\n' \"$*\" \"$(cat)\" >> '{log}'\n"
+        f'case "$2" in\n{lines}\nesac\n',
+        encoding="utf-8",
+    )
+    bin_path.chmod(0o755)
+    monkeypatch.setenv("RYUGI_HOOK_BIN", str(bin_path))
+    monkeypatch.chdir(tmp_path)
+    return lambda: log.read_text(encoding="utf-8").strip().splitlines() if log.exists() else []
+
+
+class TestDocumentChecks:
+    def test_a_tool_result_carries_what_the_hub_found_in_the_edited_documents(
+        self, mock_ctx, tmp_path, monkeypatch
+    ):
+        calls = _fake_checks(tmp_path, monkeypatch, {"after-tool": {"context": "checked document/a: clean"}})
+        plugin = _load_plugin()
+        plugin.register(mock_ctx)
+        out = mock_ctx._hooks["transform_tool_result"](
+            tool_name="write_file", args={}, result="wrote a", session_id="h1"
+        )
+        assert out.startswith("wrote a")
+        assert "checked document/a: clean" in out
+        assert calls()[0].startswith(f"check after-tool hermes {os.getcwd()} | ")
+        assert '"session_id": "h1"' in calls()[0] or '"session_id":"h1"' in calls()[0]
+
+    def test_a_tool_result_is_left_alone_when_the_hub_has_nothing_to_say(
+        self, mock_ctx, tmp_path, monkeypatch
+    ):
+        _fake_checks(tmp_path, monkeypatch, {})
+        plugin = _load_plugin()
+        plugin.register(mock_ctx)
+        assert mock_ctx._hooks["transform_tool_result"](
+            tool_name="write_file", args={}, result="wrote a", session_id="h1"
+        ) is None
+
+    def test_a_turn_that_ends_with_document_errors_continues_once(
+        self, mock_ctx, tmp_path, monkeypatch
+    ):
+        calls = _fake_checks(tmp_path, monkeypatch, {"turn-end": {"block": "document/a: bad block"}})
+        plugin = _load_plugin()
+        plugin.register(mock_ctx)
+        verify = mock_ctx._hooks["pre_verify"]
+        first = verify(session_id="h1", attempt=0, final_response="done", changed_paths=["a"])
+        assert first == {"action": "continue", "message": "document/a: bad block"}
+        assert verify(session_id="h1", attempt=1, final_response="done", changed_paths=["a"]) is None
+        assert "true" in calls()[1].split(" | ", 1)[1].lower()
