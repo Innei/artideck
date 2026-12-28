@@ -9,187 +9,210 @@
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
-<p align="center">
-  <img src="docs/images/hero.webp" alt="终端里让 Claude Code 画几个通知设置页方案；三个布局实时渲染到 Artideck 画板上，用户选中推荐方案并提交，终端收到 q1 → b，随后做好的页面摆在定稿设计旁边，用户点击通过">
-</p>
+https://github.com/user-attachments/assets/9647c8c1-faf3-4c53-b816-9d1ed88f68d9
 
-让编程 Agent 做一个设置页，通常你会收到三段文字，分别描述三种布局方案。你得一边读一边脑补它们长什么样，再打字回复「选第二个，但要带标签页」。
+让编程 Agent 做一个界面或方案取舍，通常你会收到三段文字，分别描述三种布局。你得一边读一边脑补它们长什么样，再打字回复「选第二个，把重试按钮挪到上面」。
 
-用了 Artideck，Agent 会直接把三种布局画出来，并排摆在你的浏览器里。点选你看中的方案，在不对劲的地方钉一条批注，Agent 就会照着实现。做完之后，成品页面会摆在你选定的设计旁边，满意就点通过，不行就打回重改。
+用了 Artideck，Agent 会直接把它们画出来。方案画板、设计文档、架构白板、可调调试台、数据表格、实时报告与验收页，全部以普通文件留在你的项目里并在本地浏览器实时打开。你在作品上或运行中的 `localhost` 页面上直接挑选、批注，Agent 照着实现。本地搭配任意编程 Agent 永久免费，无需账号。
 
-Agent 画出来的一切都是你项目里的普通文件。所有内容由一个本地服务打开，不需要账号，只有你主动发布时才会变成一条分享链接。
-
-```bash
-npx artideck install
-```
-
-如果你想让 Agent 帮你装，把下面这段话直接发给它，它会在动手前先问你的选择：
+直接把下面这段指令发给你的编程 Agent，它会先问清你的选择再动手安装：
 
 ```text
 请从 https://github.com/Innei/artideck 安装 Artideck。按照 README.zh-CN.md 中「让 AI Agent 帮你安装」的步骤操作，在运行任何命令前先问我想要哪种安装方式。
 ```
 
-<p align="center"><sub>支持 <a href="https://artideck.dev/for/claude-code">Claude Code</a> · <a href="https://artideck.dev/for/codex">Codex</a> · <a href="https://artideck.dev/for/cursor">Cursor</a> · <a href="https://artideck.dev/for/gemini-cli">Gemini CLI</a> · <a href="https://artideck.dev/for/opencode">OpenCode</a> · <a href="https://artideck.dev/for/copilot-cli">Copilot CLI</a> · Pi · <a href="https://artideck.dev/for/antigravity">Antigravity</a> · Kimi Code · Qwen Code · Devin · Droid</sub></p>
+或手动运行 CLI 安装器：
+
+```bash
+npx artideck install
+```
+
+<p align="center"><sub>支持 <a href="https://artideck.dev/for/claude-code">Claude Code</a> · <a href="https://artideck.dev/for/codex">Codex</a> · <a href="https://artideck.dev/for/cursor">Cursor</a> · <a href="https://artideck.dev/for/gemini-cli">Gemini CLI</a> · <a href="https://artideck.dev/for/opencode">OpenCode</a> · <a href="https://artideck.dev/for/copilot-cli">Copilot CLI</a> · Pi · OMP · <a href="https://artideck.dev/for/antigravity">Antigravity</a> · Kimi Code · Qwen Code · Devin · Droid · Hermes · Muse · DeepSeek Harness · ZCode</sub></p>
 
 <p align="center">
   <a href="docs/install.md">支持的 Agent 工具</a> · <a href="docs/artifacts-cli.md">CLI</a> · <a href="docs/workflow.md">完整流程</a> · <a href="docs/integrations.md">接入其他应用</a> · <a href="https://artideck.dev/vs/claude-artifacts">对比 Claude Artifacts</a> · <a href="https://artideck.dev">Artideck Cloud</a> · <a href="https://discord.gg/gfurvXWtx">Discord</a>
 </p>
 
-## Agent 能画的九种格式
+## 核心闭环：挑选、批注、验收
 
-一共九种格式。看图比读字更快的时候，或者你直接开口要的时候，Agent 会挑最合适的一种来画。
+Artideck 把来回拉扯的文字提示词，变成一套落在项目文件上的可视化评审闭环。
 
-### [画板（Artboard）](https://artideck.dev/formats/artboard)
-
-**当一个界面不止一种做法时。**
+### 1. 并排挑方向 — [画板（Artboard）](https://artideck.dev/formats/artboard)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/artboard-dark.webp">
-  <img src="docs/images/artboard-light.webp" alt="画板上一组三个通知设置页布局方案，按事件分列的网格方案标有推荐并已被选中，旁边贴着说明理由的便签，底部轮次栏显示已选 1/1 和提交按钮">
+  <img src="docs/images/artboard-light.webp" alt="Artideck 画板并排展示三套 Webhook 投递重试交互方案：A 行内操作菜单、B 侧滑重试抽屉（标有推荐及便签说明理由）、C 死信队列标签页，底部带有轮次提交栏">
 </picture>
 
-Agent 把每个方案并排画出来，标出它推荐的那一个，再贴一张便签写明理由。你在每组里选一个，想改哪块就钉条评论，点「提交」把这一轮的决定发回给 Agent。
+当一个界面或流程不止一种做法时，Agent 会把每个方案并排画出来，标出推荐项并贴一张便签写明理由。你在每组里点选方案、在卡片任意位置钉批注，点 **Submit** 就能把整轮决定送回给 Agent。
 
-### [文档（Document）](https://artideck.dev/formats/document)
-
-**当要拍板的是结构、架构或方案取舍时。**
+### 2. 行内定取舍 — [文档（Document）](https://artideck.dev/formats/document)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/document-dark.webp">
-  <img src="docs/images/document-light.webp" alt="一份通知设置设计文档：行内提问已回答为「每日汇总」，附有指向选定画板的链接，右侧批注栏里有一条来自 Claude Code、标着「等你回复」的评论">
+  <img src="docs/images/document-light.webp" alt="Webhook 投递重试设计文档：包含已锁定的行内提问与 Agent 备注、指向选定画板和白板的实时引用，以及高亮句子旁展开的批注对话">
 </picture>
 
-一份把待定问题直接嵌在正文里的设计文档，还附着关联画板的链接。你可以在原地回答问题、选中某句话评论，或者干脆自己改正文。你和 Agent 的修改会实时合并，互不打断。
+面对架构、规格和权衡取舍，Agent 把待决问题直接嵌在正文里，并附上相关画板和白板的实时链接。你可以在原地回答问题、选中任意句子发起页边批注，或者直接改正文——你和 Agent 的修改会实时合并。
 
-### [白板（Whiteboard）](https://artideck.dev/formats/whiteboard)
-
-**当模块和流向还没定型时。**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/whiteboard-dark.webp">
-  <img src="docs/images/whiteboard-light.webp" alt="一块白板，上面画着 Agent 梳理的投递流程——事件、队列，再到邮件汇总、推送和站内信——用户画了个框问「需要限流吗？」，旁边是 Agent 的回复">
-</picture>
-
-你和 Agent 在同一块画布上一起画。圈出你随手画的某个部分提个问，Agent 的回答就会直接出现在你的草图旁边。
-
-### [HTML](https://artideck.dev/formats/html)
-
-**当需要反复微调某个组件、字号体系或动效时。**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/html-dark.webp">
-  <img src="docs/images/html-light.webp" alt="开关弹簧动效的调试台：可调刚度、阻尼和质量参数，配有两个可点击的开关和实时绘制的收敛曲线，标出稳定时间与过冲量">
-</picture>
-
-一个带着真实控件的单页调试台。你调好的参数会被记住，就算 Agent 重写页面也不会被冲掉。
-
-### [幻灯片（Slides）](https://artideck.dev/formats/slides)
-
-**当内容要拿去讲给别人听时。**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/slides-dark.webp">
-  <img src="docs/images/slides-light.webp" alt="一套六页的通知设置演示文稿：主舞台展示观点页「默认每日汇总，紧急消息才即时推送」，底部是缩略图胶片条，顶栏有全屏演示和演讲者模式按钮">
-</picture>
-
-Agent 会按你的浅色或深色风格写好整套幻灯片。可以全屏直接开讲，也可以开演讲者模式，在自己的屏幕上看着备注和下一页。点一下页面就能自己改字或挪动模块。
-
-### [报告（Report）](https://artideck.dev/formats/report)
-
-**当答案是一组数字时：每周提交数、各版本包体积、性能基准。**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.webp">
-  <img src="docs/images/report-light.webp" alt="一份 Ryugi 增长报告：顶部是 npm 下载量、发版数和提交数的指标卡片，下方是 Star 趋势区，滑块将统计窗口设在 36 天并绘制总 Star 折线图">
-</picture>
-
-每个数据源都是报告目录里的一段脚本，运行后输出 JSON。页面据此渲染出指标卡、表格和图表，还带滑块和开关方便切分数据。点刷新就会在你的机器上重跑脚本。评论可以直接钉在某一行或图表上的某一个数据点上。
-
-### [分镜（Storyboard）](https://artideck.dev/formats/storyboard)
-
-**当你在做产品视频时：发布短片、教程或功能演示。**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/storyboard-dark.webp">
-  <img src="docs/images/storyboard-light.webp" alt="一条九镜头发布短片的分镜编辑器：左侧是镜头列表，上方监视器正带字幕预览第一个镜头，下方是包含字幕、叠加层、画面、旁白、配乐和音效的多轨时间轴">
-</picture>
-
-Agent 按顺序写好每个镜头的画面内容和旁白，还没开录就能带字幕先放一遍看节奏。接着你可以在编辑器里精剪，在字幕、叠加层、画面、旁白、配乐和音效的多轨时间轴上调好，再直接导出。
-
-### [表格（Table）](https://artideck.dev/formats/table)
-
-**当你有一批记录需要逐条拍板时：Issue 分诊、评测结果、发版检查清单。**
-
-Agent 负责维护数据行，由你来做决定。列类型（文本、数字、单选、成员、日期、链接）定义在 `columns.json` 里，每条记录对应 `rows.jsonl` 中的一行。改一个单元格或切换一个选项，页面上的合计与汇总会立刻重算，Agent 也能直接读到你改了哪几行。
-
-### [验证（Verify）](https://artideck.dev/formats/verify)
-
-**当活干完了，该你拍板看对不对版时。**
+### 3. 对版做验收 — [验证（Verify）](https://artideck.dev/formats/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/verify-dark.webp">
-  <img src="docs/images/verify-light.webp" alt="一组对比验收视图：左边是定稿的按事件分列网格设计，右边是实际做出来的设置页，组标题上带着通过和打回按钮">
+  <img src="docs/images/verify-light.webp" alt="Artideck 对比验收分组：左侧为定稿的 q1-b 侧滑重试抽屉设计，右侧为实际运行在 localhost:5199 的构建截图，顶部带有 Awaiting review、Pass 与 Reject 按钮">
 </picture>
 
-做好的页面直接摆在你批准的设计旁边。对版就点通过，不对就打回并写明差在哪里。
+代码写完后，实际跑出来的页面直接摆在你批准的设计旁边，对版就点通过，不对就打回写明差在哪里。截图看不出来的部分——测试运行结果、接口返回、指标检查以及尚未验证的项——会放进 **验证报告（Verify report）**，原始输出一键展开，逐条通过、打回或豁免。
 
-截图看不出来的部分，会放进验证报告里：Agent 每跑过一项检查（测试结果、接口返回、数据迁移行数）就占一行，点一下就能展开原始输出，同时还会列出哪些项没法验证、为什么没法验证。你从头到尾过一遍，逐条选择通过、打回或豁免。
+### 你的反馈怎么回到 Agent 手里
 
-## 你的回应怎么回到 Agent 手里
+选择、批注、文本修改和验收结论都会和作品保存在一起，Agent 读到的是你确切选了什么、指在哪个元素上：
 
-你的选择、批注、修改和验收结论都会和作品保存在一起，所以 Agent 读到的是你确切选了什么、指在哪里。它什么时候能看到，取决于你用的 Agent 工具：
+- **自动实时回传**：**Claude Code**、**Codex**（在 `/hooks` 信任 Artideck hooks 后）、**Antigravity**、**Pi**、**OMP** 和 **DeepSeek Harness** 会自动收到你的提交与批注，原地修改、在评论下回复并实时刷新页面。
+- **按需读取**：**Cursor**、**Gemini CLI**、**OpenCode**、**Copilot CLI** 等其他工具会在你开口时读取（例如发一句「读一下我在重试画板上的评论」）。
 
-- **Claude Code、Codex 和 Antigravity** 会自动收到。在 Codex 里，去 `/hooks` 信任 Artideck 的 hooks 就会生效。Agent 会按评论修改并在评论下回复，页面就在你眼前实时更新。
-- **Cursor、Gemini CLI、OpenCode、Copilot CLI 等其他工具** 需要你开口让它读，比如发一句「读一下我在设置画板上的评论」。
+## 九种作品格式一览
 
-## 作品库
+看图比读字更快的时候，或者你直接开口要的时候，Agent 会挑最合适的一种格式来写。
+
+| 格式 | 适用场景 | 你的交互方式 | 文档 |
+| --- | --- | --- | --- |
+| **Artboard（画板）** | 对比界面布局、状态或交互流程 | 分组点选、钉批注、整轮提交 | [Artboard](https://artideck.dev/formats/artboard) |
+| **Document（文档）** | 架构设计、Spec、方案权衡与评审 | 行内作答、划句批注、协同编辑 | [Document](https://artideck.dev/formats/document) |
+| **Whiteboard（白板）** | 系统结构、数据流与模块边界还在塑形 | 随手画图、圈选提问、原地回复 | [Whiteboard](https://artideck.dev/formats/whiteboard) |
+| **HTML** | 精调单个组件、退避曲线、字号体系或动效 | 拖动实时控件，Agent 重写不丢参数 | [HTML](https://artideck.dev/formats/html) |
+| **Slides（幻灯片）** | 技术分享、设计评审与团队汇报 | 点选改字、全屏放映与演讲者备注 | [Slides](https://artideck.dev/formats/slides) |
+| **Report（报告）** | 实时指标、基准测试与仓库数据面板 | 滑块/开关切片、针对数据点批注 | [Report](https://artideck.dev/formats/report) |
+| **Table（表格）** | Issue 分诊、评测记录与发版清单 | 编辑类型化单元格与状态，汇总实时重算 | [Table](https://artideck.dev/formats/table) |
+| **Storyboard（分镜）** | 产品宣传片、功能演示与教程视频 | 审脚本、多轨时间轴精剪、导出 MP4 | [Storyboard](https://artideck.dev/formats/storyboard) |
+| **Verify（验收）** | 上线前对版验收成品页面与命令输出 | 逐项通过、打回或豁免页面与声明 | [Verify](https://artideck.dev/formats/verify) |
+
+<details>
+<summary>展开查看其余六种格式截图（Whiteboard · HTML · Slides · Report · Table · Storyboard）</summary>
+
+<br>
+
+#### [白板（Whiteboard）](https://artideck.dev/formats/whiteboard) — 和 Agent 同画布梳理架构与流向
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.webp">
-  <img src="docs/images/library-light.webp" alt="作品库界面：左侧是项目列表，右侧展示当前项目的类型筛选、搜索栏，以及幻灯片、白板、画板、文档和 HTML 调试台的缩略图卡片">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/whiteboard-dark.webp">
+  <img src="docs/images/whiteboard-light.webp" alt="Artideck 白板展示 Webhook 投递管道与指数退避重试环路，附有用户画框提问「Rate limit per tenant?」及 Claude 的回复">
 </picture>
+
+#### [HTML](https://artideck.dev/formats/html) — 参数在 Agent 重写后依然保留的单页调试台
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/html-dark.webp">
+  <img src="docs/images/html-light.webp" alt="Webhook 退避与抖动 HTML 调试台，通过基础延迟、倍数、最大尝试次数与抖动滑块实时更新对数坐标延迟柱状图">
+</picture>
+
+#### [幻灯片（Slides）](https://artideck.dev/formats/slides) — 浅/深主题自适应的全屏与演讲者模式
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/slides-dark.webp">
+  <img src="docs/images/slides-light.webp" alt="Q4 Webhook 可靠性复盘六页幻灯片，主舞台展示第 2 页结论，底部带缩略图胶片条，顶部有全屏放映与演讲者模式按钮">
+</picture>
+
+#### [报告（Report）](https://artideck.dev/formats/report) — 本机脚本驱动的实时数据面板
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.webp">
+  <img src="docs/images/report-light.webp" alt="Webhook 投递可靠性实时报告，含四张 KPI 指标卡、14 天窗口滑块以及自动恢复重试与死信事件对比折线图">
+</picture>
+
+#### [表格（Table）](https://artideck.dev/formats/table) — 类型化记录（`columns.json` + `rows.jsonl`）与实时合计
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.webp">
+  <img src="docs/images/table-light.webp" alt="Sprint 14 Webhook 故障分诊表，展示八条记录及分类、影响程度与决策标签列，底部实时合计 Sum 7,872">
+</picture>
+
+#### [分镜（Storyboard）](https://artideck.dev/formats/storyboard) — 多轨产品视频编辑器与 MP4 导出
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/storyboard-dark.webp">
+  <img src="docs/images/storyboard-light.webp" alt="Artideck 分镜编辑器：左侧为十镜头列表，中间监视器带字幕预览当前画面，右侧为属性检查器，下方为字幕、叠加层、画面、旁白、配乐与音效多轨时间轴">
+</picture>
+
+</details>
+
+## 直接标注运行中的应用（浏览器扩展）
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/extension-dark.webp">
+  <img src="docs/images/extension-light.webp" alt="Artideck 浏览器扩展运行在本地 localhost Webhook 投递应用中，高亮 502 Bad Gateway 标签并弹出绑定到 RetryDrawer.tsx:18 的批注框">
+</picture>
+
+Artideck 不只用于开发前的原型挑选。装上浏览器扩展后，可以直接在运行中的 `localhost` 开发页面上批注：
+
+```bash
+adeck extension install
+```
+
+点击页面上的任意元素、框选一块区域或直接涂鸦标注，扩展会自动附带选择器、局部截图、最近控制台报错以及精确的 React 源码行号（如 `RetryDrawer.tsx:18`），把评论直接送回当前项目的编程 Agent。启动本地开发服时执行一次 `adeck preview open --url http://localhost:5173`，扩展就会自动绑定当前项目，无需手动挑选 Agent。
+
+## 本地作品库、Artideck Cloud 与 iOS
+
+**Artideck 本地搭配任意编程 Agent 永久免费，无需注册账号。** 所有作品都以普通文件保存在你的本机，由同一个本地服务统一托管：
 
 ```bash
 npx artideck
 ```
 
-一个本地服务就能列出你这台电脑上所有项目的全部作品，支持搜索和 `⌘K` 快速跳转。不依赖 Agent 会话，重启之后链接照样有效。想分享给别人时，执行 `publish` 就能生成一条 [Artideck Cloud](https://artideck.dev) 链接。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.webp">
+  <img src="docs/images/library-light.webp" alt="Artideck v2.3 本地作品库列出 webhook-retries 项目的全部八份作品，包含类型筛选、实时缩略图与 Local only 状态">
+</picture>
 
-如果你不装任何 Agent 插件，只想保留一个常驻的 `adeck` 命令：
+一个本地服务即可浏览本机所有项目的全部作品，支持按类型筛选、缩略图预览和 `⌘K` 全局跳转。重启之后链接照样有效，也不依赖正在运行的 Agent 会话。
 
-```bash
-npx artideck install --mode artifacts --harness none
-adeck
-adeck /path/to/project
-```
+### 可选 Artideck Cloud 与原生 iOS 端
 
-需要 Node.js 20.12 或更高版本。安装程序会把运行时存放在 npx 缓存之外，创建 `~/.local/bin/adeck`（Windows 下是命令垫片）并打印适合你 shell 的 PATH 配置。也可以直接用 `npm install -g artideck` 安装，后续走 npm 更新。`adeck update` 会一并更新 CLI 和已安装的插件，`adeck doctor` 用来检查安装状态，`adeck uninstall` 会清理安装的文件但保留你的作品。完整命令见 [CLI 指南](docs/artifacts-cli.md)。
+当你需要持久分享链接（`adeck publish`）、团队协作评审，或离开电脑时在手机上实时跟进 Agent 进展，可以按需连接 [Artideck Cloud](https://artideck.dev) 并配合原生 iOS 应用（源码位于本仓库 [`ios/`](ios/)）：
 
-为了统计安装数，安装程序和第一次启动 `adeck` 时各会向 Artideck Cloud 发送一次匿名记录：一个随机的安装 ID、版本号和你选的 harness，不含你本人、你的项目或作品的任何信息。设置 `ARTIDECK_TELEMETRY=0` 或 `DO_NOT_TRACK=1` 即可关闭。登录 Artideck Cloud 时，同一个安装 ID 会随登录发送并与你的账号关联，这一点不受上面的开关影响。另外，本地服务每天最多向 npm registry 查询一次最新版本，设置 `RYUGI_NO_UPDATE_CHECK=1` 即可关闭。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cloud-ios-dark.webp">
+  <img src="docs/images/cloud-ios-light.webp" alt="MacBook Pro 本地 Artideck 画板与原生 Artideck iOS 应用实时中继联动，手机端显示 Live · MacBook Pro、推荐的重试抽屉方案与原生 Choose this 选定按钮">
+</picture>
 
-## 只装作品，还是用完整流程
+只要本机服务在运行，手机端就能通过实时中继（`Live · MacBook Pro`）同步看到最新更新，在 iOS 上直接挑选方案或发回批注，反馈实时回到电脑上的 Agent。
 
-安装时向导会让你二选一：
+## 仅作品，还是完整流程
 
-- **仅作品**（`--mode artifacts`）：只包含九种作品格式和批注回传闭环，不改变你 Agent 原来的规划和写代码方式。发一句「给我画三个设置页布局方向」，画板就会打开。
-- **完整流程**（`--mode full`）：除了作品格式，还会装上一套技能，陪你把每个任务从想法一路做到验收落地。发一句「做一个 React 待办清单」，Agent 在写第一行代码前就会先打开画板。
+安装时会让你二选一：
+
+- **仅作品**（`--mode artifacts`）：九种作品格式、浏览器扩展与批注回传闭环，不改变 Agent 原有的规划和写代码方式。发一句「给我画三个重试抽屉布局方向」，画板就会打开。
+- **完整流程**（`--mode full`）：在作品之上再装一套从想法到验收落地的工程流程技能（`brainstorming`、`design-system`、`interface-craft`、`executing-specs`、`verifying`、`using-git-worktrees`）。
 
 ```mermaid
 flowchart LR
   I[想法] --> B[头脑风暴] --> A[作品] --> S[Spec] --> T[实现] --> V[验收] --> L[合入]
 ```
 
-在完整流程里，Agent 会根据任务体量自己判断需要多重的流程。你在画板上选中的方案就是设计稿，当轮就会直接开始实现；只有确实需要时才写 Spec 文档，也只在只有你能拍板的问题上停下来等你。它会用测试驱动开发，在上下文压缩时持续记录自己的关键决策，合入前对分支做一次全新视角的审查，最后告诉你如何落地合入。[查看工作原理](docs/workflow.md)
+在完整流程里，Agent 会按任务体量决定流程轻重：画板选中的方案直接实现，确有必要才写 Spec，测试与关键决策可跨上下文压缩留存，合入前完成实证验收。完整技能说明见 [docs/workflow.md](docs/workflow.md)。
 
-以后随时可以切换：`adeck install --mode full --harness codex,pi`（或者 `--mode artifacts`）。
+随时可切换模式：
 
-## 支持的 Agent 工具
+```bash
+adeck install --mode full --harness claude-code,codex   # 或 --mode artifacts
+```
 
-插件自带启动器，只需要 Agent 运行环境里有 Node.js 和 npm。首次使用时会自动下载 `artideck`，并按版本缓存在 `~/.cache/ryugi/artifacts/` 下。它每天最多检查一次更新，离线时也能直接复用本地缓存版本，所以只有第一次运行需要联网。
+## 安装、支持的 Agent 工具与接入其他应用
+
+主推方式是直接把页首的安装指令粘贴给你的编程 Agent（见下方 [让 AI Agent 帮你安装](#让-ai-agent-帮你安装)）。如果你想手动通过 CLI 安装，需要 **Node.js 20.12 或更高版本**：
+
+```bash
+npx artideck install                                   # 交互式安装向导
+npx artideck install --mode artifacts --harness none   # 仅安装常驻 adeck 命令
+adeck                                                  # 打开本地作品库
+adeck /path/to/project                                 # 打开单个项目的作品
+```
+
+安装程序会把运行时存放在 npx 缓存之外，并链接 `~/.local/bin/adeck`（Windows 为命令垫片）；`npm install -g artideck` 同样可用。`adeck update` 更新 CLI 与已装插件，`adeck doctor` 诊断环境，`adeck uninstall` 清理插件并保留全部作品。完整命令见 [docs/artifacts-cli.md](docs/artifacts-cli.md)。
 
 ### Claude Code 设置
 
-Claude Code 自带云端托管的 Artifacts，而 Artideck 把作品以本地文件的形式留在你的仓库里（[Artideck 对比 Claude Artifacts](https://artideck.dev/vs/claude-artifacts)、[在 Claude Code 中使用 Artideck](https://artideck.dev/for/claude-code)）。如果想关掉自带的托管 Artifacts，在 `~/.claude/settings.json` 顶层加上这一项即可，其他配置保持不变：
+Claude Code 自带云端托管 Artifacts（[Artideck 对比 Claude Artifacts](https://artideck.dev/vs/claude-artifacts)、[在 Claude Code 中使用 Artideck](https://artideck.dev/for/claude-code)）。如果想改用 Artideck 把作品留在本地仓库，在 `~/.claude/settings.json` 顶层加上这一项即可，其他配置保持不变：
 
 ```json
 {
@@ -199,111 +222,38 @@ Claude Code 自带云端托管的 Artifacts，而 Artideck 把作品以本地文
 
 ### 其他工具
 
-| 工具             | 安装命令                                                                                                                           |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Antigravity      | `agy plugin install https://github.com/Innei/artideck`                                                                             |
-| Codex、Cursor    | 将本仓库添加为本地插件源（[详情](docs/install.md#codex-cursor)）                                                                   |
-| Devin CLI        | `devin plugins install Innei/artideck`                                                                                             |
-| Factory Droid    | `droid plugin marketplace add https://github.com/Innei/artideck`，然后 `droid plugin install adeck@artideck`                       |
-| Gemini CLI       | `gemini extensions install https://github.com/Innei/artideck`                                                                      |
-| Kimi Code        | `/plugins install https://github.com/Innei/artideck`                                                                               |
-| OpenCode         | [.opencode/INSTALL.md](.opencode/INSTALL.md)                                                                                       |
-| Pi               | `pi install git:github.com/Innei/artideck`                                                                                         |
-| OMP              | `npx artideck install --mode artifacts --harness omp`，或 `omp plugin install https://github.com/Innei/artideck`（完整流程）       |
-| Qwen Code        | `qwen extensions install Innei/artideck`                                                                                           |
-| Hermes Agent     | `hermes plugins install Innei/artideck --enable`                                                                                   |
-| Muse             | `muse plugins install ./`，然后 `muse plugins approve adeck`                                                                       |
-| DeepSeek Harness | `dsh plugin --profile <profile> add github:Innei/artideck#path:.dsh`（[详情](docs/README.dsh.md)）                                 |
+`npx artideck install` 支持自动配置 **Claude Code**、**Codex**、**Cursor**、**Gemini CLI**、**OpenCode**、**Pi**、**OMP**、**Copilot CLI**、**Antigravity** 以及共享 `~/.agents/skills`。**Devin CLI**、**Factory Droid**、**Kimi Code**、**Qwen Code**、**Hermes Agent**、**Muse**、**DeepSeek Harness** 和 **ZCode** 的手动插件安装命令、升级方式与注意事项统一维护在 [docs/install.md](docs/install.md)。
 
-各工具的更新方式与注意事项见 [docs/install.md](docs/install.md)。
+### 接入其他 Agent 应用
 
-## 接入其他 Agent 应用
+任意运行编程 Agent 的桌面应用都可以通过 MCP 将 Artideck 嵌入侧边面板（Streamable HTTP `http://127.0.0.1:27319/mcp`，提供面向 [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) 的 `open_artifact` 工具），并通过轻量插件（`adeck integration add`）接收 `feedback` / `waiting` / `settled` / `checked` 事件。现成实现可参考 [Artideck for LobeHub](https://github.com/ryugi-dev/artideck-lobehub)，完整协议与 `main.mjs` 示例见 [docs/integrations.md](docs/integrations.md)。
 
-能运行编程 Agent 的应用，可以在自己的对话旁边直接打开作品，并把你的反馈送回原来的对话。[Artideck for LobeHub](https://github.com/ryugi-dev/artideck-lobehub) 两样都做好了。要接别的应用，可以加面板、写插件，或者两个都做。需要 Artideck 2.3.6 或更高版本。
-
-### 用 MCP 加上面板
-
-本地服务同时也是一个 MCP 服务。先用 `adeck` 启动它，再把它加进应用的配置：
-
-```json
-{
-  "mcpServers": {
-    "artideck": {
-      "type": "http",
-      "url": "http://127.0.0.1:27319/mcp"
-    }
-  }
-}
-```
-
-VS Code 的 Copilot 从 `~/.copilot/mcp-config.json` 读取这份配置，条目里还要加上 `"tools": ["*"]`。如果应用用表单添加，只需填 URL，传输方式选 Streamable HTTP。如果 `adeck` 打印的是别的端口，就换成那个端口。
-
-它只给模型提供一个工具 `open_artifact`，用来在面板里显示作品。所以应用必须支持 [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)，并且和 Artideck 跑在同一台电脑上；浏览器里的 claude.ai 连不到它。Agent 写作品仍然用 `adeck`，Claude Code 这类终端 Agent 不需要加这个服务。目前我们只在 LobeHub 桌面端试过这个面板。
-
-### 编写插件
-
-插件就是一个文件夹，里面有一份 `integration.json` 和一条命令：
-
-```json
-{
-  "manifest": 1,
-  "name": "acme",
-  "label": "Acme",
-  "command": ["node", "main.mjs"],
-  "panel": true,
-  "conversation": {
-    "id": "ACME_CHAT_ID",
-    "turn": "ACME_TURN_ID",
-    "envPrefix": "ACME_"
-  }
-}
-```
-
-`id` 和 `turn` 填环境变量的名字，由你的应用在启动 Agent 时设置，Artideck 靠它们知道作品出自哪个对话。之后这个作品一有动静，Artideck 就会运行这条命令：最后一个参数是事件名，数据以 JSON 从标准输入传入。
-
-| 事件       | 什么时候触发                       | 插件该做什么                                         |
-| ---------- | ---------------------------------- | ---------------------------------------------------- |
-| `feedback` | 你写了评论，或提交了答案           | 把 `prompt` 发到对话里                               |
-| `waiting`  | Agent 停下了，有内容等你回答       | 提醒用户，并输出一段 JSON，之后会作为 `state` 传回来 |
-| `settled`  | 没有内容在等你了                   | 撤掉 `waiting` 时显示的提醒                          |
-| `checked`  | Agent 在自己这一轮里检查了某个作品 | 显示作品链接                                         |
-
-处理完以 `0` 退出；对话正忙、需要 Artideck 稍后重试时，以 `75` 退出。
-
-```bash
-adeck integration add ./acme     # 会复制整个文件夹，每次改完都要重新运行
-adeck integration list
-adeck integration remove acme
-```
-
-这条命令以你的身份运行，所以只装你信得过的插件。全部字段、每个事件的数据和一份完整的 `main.mjs` 见 [docs/integrations.md](docs/integrations.md)（英文）。
-
-## 让 AI Agent 帮你安装
+### 让 AI Agent 帮你安装
 
 本节是写给负责执行安装的 Agent 看的。
 
-1. **先问清楚对方想装哪种，等回复后再动手。** 不要替对方做决定，也不要默认选完整流程——很多人只需要作品功能。
-   - **仅作品**（`--mode artifacts`）：包含画板、文档、白板、HTML 调试台、幻灯片、报告、分镜、表格和验证页，以及评论回传。当你要求或看图比看字更快时，Agent 会打开对应作品；原有的规划和写代码方式不变。
-   - **完整流程**（`--mode full`）：包含全部作品格式，外加一套串联头脑风暴、Spec、开发实现、验收和 worktree 的工程流程技能。它会主动触发：发一句「做一个 React 待办清单」，就会在写代码前先展开头脑风暴并打开画板。
-
-   如果对方拿不准，建议先选「仅作品」；以后想切，用同样的命令换另一个模式就行。
-
-2. **确定目标工具**：默认选你当前所在的工具，除非对方另行指定。可选目标：`claude-code`、`codex`、`cursor`、`gemini`、`opencode`、`pi`、`omp`、`copilot`、`agy`（多个用英文逗号分隔）；`none` 表示只安装 `adeck` 命令。
-3. **检查 Node.js 版本**：运行 `node --version`，确认不低于 20.12。
-4. **传入明确参数运行安装程序。** 交互向导需要终端输入，所以请显式传入两个参数并加上 `--yes`：
-
+1. **先问清楚对方想装哪种，等回复后再动手。** 不要替对方做决定，也不要默认选完整流程。
+   - **仅作品**（`--mode artifacts`）：九种作品格式、浏览器扩展与评论回传；原有的规划与写代码方式不变。
+   - **完整流程**（`--mode full`）：作品格式加上头脑风暴、Spec、开发、验收与 worktree 工程技能。
+   对方拿不准时建议先选「仅作品」，以后随时一条命令可切换。
+2. **确定目标工具**：默认选你当前所在的工具，除非对方另行指定。安装器支持目标：`claude-code`、`codex`、`cursor`、`gemini`、`opencode`、`pi`、`omp`、`copilot`、`agy`（逗号分隔），或 `none`（仅装 CLI）。
+3. **检查 Node.js 20.12+**，运行 `node --version`。
+4. **传入明确参数以非交互方式安装**：
    ```bash
    npx artideck install --mode artifacts --harness claude-code --yes
    ```
+5. **验收**：运行 `adeck doctor`，如 `adeck` 尚未进入 PATH，把安装器输出的 PATH 配置转告对方。
+6. **告知收尾步骤**：重启 Agent 会话。在 Codex 中去 `/hooks` 信任 Artideck hooks；在 Claude Code 中询问是否要在 `~/.claude/settings.json` 加上 `"disableArtifact": true`（[原因](#claude-code-设置)），仅在同意后再修改。
 
-5. **检查安装结果**：运行 `adeck doctor`。如果 `adeck` 还没进入 PATH，把安装程序打印的 PATH 配置说明转告对方。
-6. **告知收尾步骤**：重启一个新的 Agent 会话。在 Codex 中，需要在 `/hooks` 里信任 Artideck 的 hooks。在 Claude Code 中，可以询问对方是否要在 `~/.claude/settings.json` 里加上 `"disableArtifact": true`（[原因](#claude-code-设置)）；仅在对方同意后再修改，并保留原有配置。
+Devin、Droid、Kimi Code、Qwen Code、Hermes Agent、Muse、DeepSeek Harness 和 ZCode 不在 `npx artideck install` 目标列表中，它们在 [docs/install.md](docs/install.md) 中的插件命令均安装完整流程且无「仅作品」选项，运行前请先说明并让对方确认。
 
-Devin、Droid、Kimi Code、Qwen Code、Hermes Agent、Muse 和 DeepSeek Harness 不在安装器目标列表中。它们在[其他工具](#其他工具)里的插件命令装的都是完整流程，没有「仅作品」选项；运行前请先说明并让对方确认。
+### 遥测与版本检查
+
+为统计安装量，安装器和首次启动 `adeck` 时各会向 Artideck Cloud 发送一次匿名记录：随机安装 ID、版本号与所选 harness，不包含任何个人、项目或作品信息；设置 `ARTIDECK_TELEMETRY=0` 或 `DO_NOT_TRACK=1` 即可关闭。登录 Artideck Cloud 时，该安装 ID 会随登录关联到你的账号（不受上述开关影响）。另外，本地服务每天最多向 npm 查询一次新版本，设置 `RYUGI_NO_UPDATE_CHECK=1` 即可关闭。
 
 ## 致谢
 
-本项目基于 Jesse Vincent 与 [Prime Radiant](https://primeradiant.com) 开发的 [Superpowers](https://github.com/obra/superpowers) v7.0.0 分支演进而来（见 [UPSTREAM.md](UPSTREAM.md)）。欢迎提交 [Issue](https://github.com/Innei/artideck/issues) 和 PR，贡献规则见 [AGENTS.md](AGENTS.md)。如有疑问、配置问题或想体验早期版本，欢迎加入 [Discord](https://discord.gg/gfurvXWtx)。
+本项目基于 Jesse Vincent 与 [Prime Radiant](https://primeradiant.com) 开发的 [Superpowers](https://github.com/obra/superpowers) v7.0.0 分支演进而来（[UPSTREAM.md](UPSTREAM.md)）。欢迎提交 [Issue](https://github.com/Innei/artideck/issues) 和 PR，贡献规则见 [AGENTS.md](AGENTS.md)。问题交流与早期版本在 [Discord](https://discord.gg/gfurvXWtx)。
 
 ## 许可协议
 

@@ -9,224 +9,210 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-<p align="center">
-  <img src="docs/images/hero.webp" alt="A terminal asks Claude Code to mock up notification settings; three layouts stream onto the Artideck artboard, the user picks the recommended one and submits, the terminal receives q1 → b, and the built page appears next to the approved design, where the user presses Pass">
-</p>
+https://github.com/user-attachments/assets/9647c8c1-faf3-4c53-b816-9d1ed88f68d9
 
-Ask a coding agent for a settings page and you get three paragraphs describing three layouts. You
-read them, guess what they would look like, and type back "the second one, but with tabs".
+Ask a coding agent for a UI or a design decision and you get three paragraphs describing three layouts. You read them, guess what they would look like, and type back "the second one, but move the replay button".
 
-With Artideck the agent draws the three layouts instead. They open side by side in your browser.
-You click the one you want, pin a note on the part that's wrong, and the agent builds from that.
-When it's done, the built page sits next to the layout you picked and you pass it or send it back.
+With Artideck, the agent draws them instead. Options, design docs, diagrams, interactive benches, tables, reports and verification pages open live in your browser from plain files inside your project. You pick a direction, pin a comment on an artifact or on your running `localhost` app, and the agent builds from that. Free locally with any agent — no account required.
 
-Everything the agent draws is a plain file in your project. It opens from one local server, needs
-no account, and becomes a link only when you publish it.
-
-```bash
-npx artideck install
-```
-
-If your agent is doing the install, paste this so it asks you before choosing:
+Tell your coding agent to install it (it will ask which mode you want before running anything):
 
 ```text
 Install Artideck from https://github.com/Innei/artideck. Follow "Installing with an AI agent" in its README, and ask me which install I want before you run anything.
 ```
 
-<p align="center"><sub>Works with <a href="https://artideck.dev/for/claude-code">Claude Code</a> · <a href="https://artideck.dev/for/codex">Codex</a> · <a href="https://artideck.dev/for/cursor">Cursor</a> · <a href="https://artideck.dev/for/gemini-cli">Gemini CLI</a> · <a href="https://artideck.dev/for/opencode">OpenCode</a> · <a href="https://artideck.dev/for/copilot-cli">Copilot CLI</a> · Pi · <a href="https://artideck.dev/for/antigravity">Antigravity</a> · Kimi Code · Qwen Code · Devin · Droid</sub></p>
+Or run the CLI installer directly:
+
+```bash
+npx artideck install
+```
+
+<p align="center"><sub>Works with <a href="https://artideck.dev/for/claude-code">Claude Code</a> · <a href="https://artideck.dev/for/codex">Codex</a> · <a href="https://artideck.dev/for/cursor">Cursor</a> · <a href="https://artideck.dev/for/gemini-cli">Gemini CLI</a> · <a href="https://artideck.dev/for/opencode">OpenCode</a> · <a href="https://artideck.dev/for/copilot-cli">Copilot CLI</a> · Pi · OMP · <a href="https://artideck.dev/for/antigravity">Antigravity</a> · Kimi Code · Qwen Code · Devin · Droid · Hermes · Muse · DeepSeek Harness · ZCode</sub></p>
 
 <p align="center">
   <a href="docs/install.md">Harnesses</a> · <a href="docs/artifacts-cli.md">CLI</a> · <a href="docs/workflow.md">Full workflow</a> · <a href="docs/integrations.md">Integrations</a> · <a href="https://artideck.dev/vs/claude-artifacts">vs Claude Artifacts</a> · <a href="https://artideck.dev">Artideck Cloud</a> · <a href="https://discord.gg/gfurvXWtx">Discord</a>
 </p>
 
-## What the agent can draw
+## The loop: Pick, Comment, Verify
 
-Nine formats. The agent picks one when a picture answers faster than text, or when you ask for it.
+Artideck turns back-and-forth text prompts into a visual review loop backed by plain project files.
 
-### [Artboard](https://artideck.dev/formats/artboard)
-
-**When there is more than one way it could look.**
+### 1. Pick a direction — [Artboard](https://artideck.dev/formats/artboard)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/artboard-dark.webp">
-  <img src="docs/images/artboard-light.webp" alt="A choice group of three notification settings layouts on the artboard, the per-event grid marked Recommended and chosen, a sticky note with the reason, and the round bar reading 1/1 chosen with a Submit button">
+  <img src="docs/images/artboard-light.webp" alt="Artideck artboard comparing three Webhook Deliveries retry UX layouts side by side — A inline row menu, B slide-over retry drawer marked Recommended with a sticky note explaining why, and C dead-letter tab — with the round Submit bar below">
 </picture>
 
-The agent draws each option side by side and marks the one it would choose, with a note saying why. You pick one per group, pin comments where you like, and Submit sends the round back.
+When there is more than one way a screen or flow could look, the agent draws every option side by side and marks its recommendation with a sticky note. You choose per group, drop pinned comments anywhere on a card, and click **Submit** to send the round back.
 
-### [Document](https://artideck.dev/formats/document)
-
-**When the decision is structure, architecture or a tradeoff.**
+### 2. Settle tradeoffs inline — [Document](https://artideck.dev/formats/document)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/document-dark.webp">
-  <img src="docs/images/document-light.webp" alt="A design document for notification settings: an inline question answered with “a daily digest”, a link to the chosen board, and a margin comment from Claude Code marked Waiting on you">
+  <img src="docs/images/document-light.webp" alt="Artideck design document for Webhook Delivery Retries showing an inline answered decision pill with an agent note, live links to the chosen artboard and whiteboard, and a highlighted sentence with a margin comment thread">
 </picture>
 
-A design doc with the agent's open questions written inline and links to the boards it drew. Answer a question in place, comment on a sentence, or edit the text yourself. Your edits and the agent's merge while you both work.
+For architecture, specs and tradeoffs, the agent writes open questions inline and links straight to the boards and diagrams it drew. Answer a question in place, start a margin thread on any sentence, or edit prose directly — your edits and the agent's merge live.
 
-### [Whiteboard](https://artideck.dev/formats/whiteboard)
-
-**When the parts and arrows are still the question.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/whiteboard-dark.webp">
-  <img src="docs/images/whiteboard-light.webp" alt="A whiteboard with the agent's delivery flow — Event, Queue, then Email digest, Push and In-app — and a box the user drew asking “Rate limiter?” with the agent's answer beside it">
-</picture>
-
-You both draw on it. Circle something you drew, ask about it, and the answer shows up next to your sketch.
-
-### [HTML](https://artideck.dev/formats/html)
-
-**When one thing needs tuning: a component, a type scale, a motion.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/html-dark.webp">
-  <img src="docs/images/html-light.webp" alt="A test bench for the toggle switch spring: stiffness, damping and mass inputs, two toggles and a plotted settle curve with settle time and overshoot">
-</picture>
-
-A one-page bench with real controls. The values you set stay put when the agent rewrites the page.
-
-### [Slides](https://artideck.dev/formats/slides)
-
-**When you are going to present it.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/slides-dark.webp">
-  <img src="docs/images/slides-light.webp" alt="A six-slide deck on notification settings: the statement slide “A daily digest by default, instant push only for what can't wait” on stage, the filmstrip below, and Present and Presenter mode in the header">
-</picture>
-
-The agent writes the deck in your light or dark look. Present it full screen, or in presenter mode with your notes and the next slide on your own screen. Click a slide to fix a word or move a block yourself.
-
-### [Report](https://artideck.dev/formats/report)
-
-**When the answer is numbers: commits per week, bundle size per release, a benchmark.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.webp">
-  <img src="docs/images/report-light.webp" alt="A report on Ryugi's growth: stat cards for npm downloads, releases and commits, then a star trend section with a Window slider set to 36 days over a Total stars line chart">
-</picture>
-
-Each data source is a script in the report's folder that prints JSON. The page draws stats, tables and charts from it, with sliders and toggles to slice the data. Refresh reruns the scripts on your machine. A comment can point at one row or one point on a chart.
-
-### [Storyboard](https://artideck.dev/formats/storyboard)
-
-**When you are making a product video: a launch film, a tutorial, a feature demo.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/storyboard-dark.webp">
-  <img src="docs/images/storyboard-light.webp" alt="The storyboard editor for a nine-shot launch video: the shot list on the left, the monitor playing the first shot with its caption, and a multitrack timeline with captions, overlay, picture, voice, music and effects tracks">
-</picture>
-
-The agent writes the shots in order with what happens on screen and the voiceover, and the page plays it back with captions before anything is recorded. Then you cut it in the editor, on a multitrack timeline for captions, overlays, picture, voice, music and effects, and export it.
-
-### [Table](https://artideck.dev/formats/table)
-
-**When you have a list of records to decide on: issues to triage, eval runs, a release checklist.**
-
-The agent keeps the rows and you make the calls. Columns are typed (text, number, select, person,
-date, link) and live in `columns.json`; each record is one line in `rows.jsonl`. Change a cell or
-a select and the totals and summaries recompute on the page. The agent reads which rows you
-changed.
-
-### [Verify](https://artideck.dev/formats/verify)
-
-**When the work is built and you decide whether it matches.**
+### 3. Verify what was built — [Verify](https://artideck.dev/formats/verify)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/verify-dark.webp">
-  <img src="docs/images/verify-light.webp" alt="A verify group with the approved per-event grid next to the built settings page, and Pass and Reject on the group label">
+  <img src="docs/images/verify-light.webp" alt="Artideck verify group placing the approved q1-b slide-over retry drawer beside the real built localhost:5199 screen, with Awaiting review, Pass and Reject controls">
 </picture>
 
-The built page sits next to the design you approved. Pass it, or reject it and say what's off.
+When the code is written, the built screen sits beside the design you approved. Pass it, or reject it with a note on what missed. What a screenshot cannot prove — test suites, curl responses, benchmark numbers, and anything still unverified — goes in a **Verify report**, with raw outputs one click away and pass, reject or waive controls per claim.
 
-What a screenshot can't show goes in a verify report: one line per claim the agent checked by running something (a test run, an API response, a migration count), with the raw output one click away, and a list of what it couldn't check and why. You read it top to bottom and pass, reject or waive each line.
+### How your feedback reaches the agent
 
-## How your answer reaches the agent
+Picks, comments, edits and verdicts are saved with the artifact so the agent reads the exact element, choice and quote you pointed at.
 
-Picks, comments, edits and verdicts are saved with the artifact, so the agent reads exactly what
-you chose and where you pointed. How soon it reads them depends on the harness:
+- **Live, automatically**: **Claude Code**, **Codex** (after trusting Artideck's hooks in `/hooks`), **Antigravity**, **Pi**, **OMP**, and **DeepSeek Harness** receive your submissions and comments on their own, apply the change, reply under your thread, and update the page while you watch.
+- **On request**: **Cursor**, **Gemini CLI**, **OpenCode**, **Copilot CLI**, and the other harnesses read your comments whenever you ask (for example, `"read my comments on the retry board"`).
 
-- **Claude Code, Codex and Antigravity** pick them up on their own. In Codex this starts once you
-  trust Artideck's hooks in `/hooks`. The agent applies the comment, replies under it, and the
-  page updates while you watch.
-- **Cursor, Gemini CLI, OpenCode, Copilot CLI and the rest** read them when you ask, for example
-  "read my comments on the settings board".
+## All nine formats
 
-## The library
+The agent picks whichever format answers fastest, or whichever one you ask for.
+
+| Format | Best when | How you respond | Guide |
+| --- | --- | --- | --- |
+| **Artboard** | Comparing UI screens, states or user flows | Pick per group, pin comments, Submit | [Artboard](https://artideck.dev/formats/artboard) |
+| **Document** | Architecture, specs, tradeoffs and reviews | Answer inline asks, margin threads, co-edit | [Document](https://artideck.dev/formats/document) |
+| **Whiteboard** | Systems, flows and parts still taking shape | Draw, circle and comment right on the sketch | [Whiteboard](https://artideck.dev/formats/whiteboard) |
+| **HTML** | Tuning one component, curve, type scale or motion | Drag live controls; values survive agent rewrites | [HTML](https://artideck.dev/formats/html) |
+| **Slides** | Talks, design reviews and team share-outs | Click to edit blocks, present with speaker notes | [Slides](https://artideck.dev/formats/slides) |
+| **Report** | Live metrics, benchmarks and repo analytics | Slice with sliders/toggles, comment on rows/points | [Report](https://artideck.dev/formats/report) |
+| **Table** | Issue triage, eval runs and release checklists | Edit typed cells and selects; totals recompute live | [Table](https://artideck.dev/formats/table) |
+| **Storyboard** | Product demos, launch films and walkthroughs | Review script, cut on multitrack timeline, export MP4 | [Storyboard](https://artideck.dev/formats/storyboard) |
+| **Verify** | Proving built UI and command outputs before shipping | Pass, reject or waive built screens and claims | [Verify](https://artideck.dev/formats/verify) |
+
+<details>
+<summary>Preview the other six formats (Whiteboard, HTML, Slides, Report, Table, Storyboard)</summary>
+
+<br>
+
+#### [Whiteboard](https://artideck.dev/formats/whiteboard) — Sketch architectures and flows together
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.webp">
-  <img src="docs/images/library-light.webp" alt="The artifact library: a sidebar of projects, and for one project type filters, search and thumbnail cards for a slide deck, a whiteboard, an artboard, a document and an HTML bench">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/whiteboard-dark.webp">
+  <img src="docs/images/whiteboard-light.webp" alt="Artideck whiteboard showing the Webhook Delivery Pipeline flow with an exponential retry loop, a user question box asking Rate limit per tenant?, and Claude's reply beside it">
 </picture>
+
+#### [HTML](https://artideck.dev/formats/html) — One-page benches whose slider values persist across rewrites
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/html-dark.webp">
+  <img src="docs/images/html-light.webp" alt="Artideck HTML bench for Retry Backoff and Jitter with interactive sliders for base delay, multiplier, max attempts and jitter band updating a log-scale delay chart live">
+</picture>
+
+#### [Slides](https://artideck.dev/formats/slides) — Full-screen decks and presenter mode in light or dark
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/slides-dark.webp">
+  <img src="docs/images/slides-light.webp" alt="Artideck six-slide deck for Q4 Webhook Reliability Review showing slide 2 on stage, filmstrip thumbnails below, and Present and Presenter mode controls">
+</picture>
+
+#### [Report](https://artideck.dev/formats/report) — Script-backed dashboards refreshed on your machine
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/report-dark.webp">
+  <img src="docs/images/report-light.webp" alt="Artideck live report for Webhook delivery reliability with four KPI cards, a 14-day Window slider, and a line chart tracking auto-recovered retries vs dead-lettered events">
+</picture>
+
+#### [Table](https://artideck.dev/formats/table) — Typed records (`columns.json` + `rows.jsonl`) with live rollups
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/table-dark.webp">
+  <img src="docs/images/table-light.webp" alt="Artideck typed table for Webhook Triage Sprint 14 showing eight incidents with Category, Impact and Your call select pills and a live Sum 7,872 footer">
+</picture>
+
+#### [Storyboard](https://artideck.dev/formats/storyboard) — Multitrack product video editor & MP4 exporter
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/storyboard-dark.webp">
+  <img src="docs/images/storyboard-light.webp" alt="Artideck storyboard editor showing the ten-shot intro video with shot list on the left, live video monitor with captions, and multitrack picture, voice, music and SFX timeline below">
+</picture>
+
+</details>
+
+## Annotate your running app (Browser Extension)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/extension-dark.webp">
+  <img src="docs/images/extension-light.webp" alt="Artideck browser extension running on a live localhost Webhook Deliveries app, highlighting the 502 Bad Gateway badge and opening a Comment composer attached to RetryDrawer.tsx:18">
+</picture>
+
+Artifacts are not only for pre-build mockups. Install the browser extension to comment directly on your running `localhost` dev server:
+
+```bash
+adeck extension install
+```
+
+Click any element, drag a region, or sketch on the live page. Artideck captures the selector, element crop, recent console errors, and the exact React source line (`RetryDrawer.tsx:18`), then delivers the thread straight back to the coding agent working on that project. Run `adeck preview open --url http://localhost:5173` when starting a dev server so the extension attaches automatically without picking an agent.
+
+## Local library, Artideck Cloud & iOS
+
+**Artideck is free locally with any coding agent — no account required.** Every artifact is stored as plain files on your machine and served by one local hub:
 
 ```bash
 npx artideck
 ```
 
-One local server lists every artifact in every project on the machine, with search and ⌘K to jump.
-It doesn't need an agent session, and links keep working across restarts. `publish` turns one into
-an [Artideck Cloud](https://artideck.dev) link when you want to share it.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.webp">
+  <img src="docs/images/library-light.webp" alt="Artideck v2.3 local library listing all eight Webhook Retries artifacts across Artboard, Document, Whiteboard, HTML, Slides, Report, Table and Verify report with Local only status">
+</picture>
 
-To get a persistent `adeck` command without any harness plugin:
+One local server lists every artifact across every project on your machine, with type filters, thumbnails and `⌘K` search. Links survive restarts and need no running agent session.
 
-```bash
-npx artideck install --mode artifacts --harness none
-adeck
-adeck /path/to/project
-```
+### Optional Artideck Cloud & native iOS app
 
-You need Node.js 20.12 or newer. The installer keeps its runtime outside the npx cache, creates
-`~/.local/bin/adeck` (a command shim on Windows) and prints the PATH line for your shell.
-`npm install -g artideck` also works and keeps npm as its update channel. `adeck update` updates
-the CLI and the plugins it installed, `adeck doctor` checks the install, and `adeck uninstall`
-removes what it added but keeps your artifacts. The [CLI guide](docs/artifacts-cli.md) has every
-command.
+When you want persistent share links (`adeck publish`), team review, or live mobile sync away from your desk, connect [Artideck Cloud](https://artideck.dev) and open the native iOS app (source in [`ios/`](ios/)):
 
-To count installs, the installer and the first `adeck` start each send one anonymous ping to
-Artideck Cloud: a random install id, the version and the harness you picked. Nothing about you, your
-projects or your artifacts. `ARTIDECK_TELEMETRY=0` or `DO_NOT_TRACK=1` turns it off. When you sign
-in to Artideck Cloud, the same install id goes with the sign-in and is tied to your account, whether
-or not pings are on. Separately, the local server asks the npm registry for the latest version at most
-once a day; `RYUGI_NO_UPDATE_CHECK=1` turns that off.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cloud-ios-dark.webp">
+  <img src="docs/images/cloud-ios-light.webp" alt="Live relay from a local Artideck artboard on MacBook Pro to the native Artideck iOS app showing Live · MacBook Pro, the recommended retry drawer option, and native Choose this controls">
+</picture>
+
+While your local hub is running, your phone follows live updates over the relay (`Live · MacBook Pro`), lets you pick options or pin comments from iOS, and sends answers straight back to your desktop agent.
 
 ## Artifacts only, or the full workflow
 
-The installer asks which one you want.
+The installer asks which mode you want:
 
-- **Artifacts only** (`--mode artifacts`): the nine formats and the comment loop. How your agent
-  plans and writes code stays the same. Send `Show me three directions for a settings page` and
-  an artboard opens.
-- **Full workflow** (`--mode full`): the artifacts plus skills that take each task from idea to a
-  verified change. Send `Let's make a react todo list` and the agent opens an artboard before it
-  writes any code.
+- **Artifacts only** (`--mode artifacts`): all nine formats, the browser extension, and the comment loop. How your agent plans and writes code stays unchanged. Ask `"Show me three directions for a retry drawer"` and an artboard opens.
+- **Full workflow** (`--mode full`): the artifacts plus workflow skills that take tasks from idea to verified change (`brainstorming`, `design-system`, `interface-craft`, `executing-specs`, `verifying`, `using-git-worktrees`).
 
 ```mermaid
 flowchart LR
   I[Idea] --> B[Brainstorm] --> A[Artifacts] --> S[Spec] --> T[Build] --> V[Verify] --> L[Land]
 ```
 
-In the full workflow the agent decides how much process a task needs. Boards you pick on an
-artboard are the design and get built in the same turn. It writes a spec only when the build needs
-one, and it stops to wait for you only on what only you can answer. It builds with tests, keeps a
-ledger of its judgment calls across context compaction, gets one fresh review of the branch, and
-tells you how to land it. [How it works](docs/workflow.md)
+In the full workflow, the agent decides how much process a task needs: boards you pick get built directly, specs are written only when needed, tests and judgment calls survive context compaction, and every change is verified before landing. Read [docs/workflow.md](docs/workflow.md) for the full skill breakdown.
 
-You can switch later: `adeck install --mode full --harness codex,pi` (or `--mode artifacts`).
+Switch modes any time:
 
-## Harnesses
+```bash
+adeck install --mode full --harness claude-code,codex   # or --mode artifacts
+```
 
-The plugin runs its own launcher, which needs Node.js and npm in the agent's environment. On first
-use it downloads `artideck` and caches each release under `~/.cache/ryugi/artifacts/`. It checks
-for updates at most once a day and can reuse a cached release offline, so only the first run needs
-network access.
+## Install, harnesses & integrations
+
+The recommended setup is pasting the prompt at the top of this README into your coding agent (see [Installing with an AI agent](#installing-with-an-ai-agent) below). If you prefer running the CLI yourself, it requires **Node.js 20.12 or newer**:
+
+```bash
+npx artideck install                        # interactive wizard
+npx artideck install --mode artifacts --harness none   # persistent `adeck` CLI only
+adeck                                       # open the local library
+adeck /path/to/project                      # open artifacts for one project
+```
+
+The installer keeps its runtime outside the npx cache and links `~/.local/bin/adeck` (a command shim on Windows). `npm install -g artideck` also works. Run `adeck update` to upgrade the CLI and installed plugins, `adeck doctor` to check your setup, and `adeck uninstall` to remove plugins while keeping your artifacts. See [docs/artifacts-cli.md](docs/artifacts-cli.md) for every command.
 
 ### Claude Code settings
 
-Claude Code has hosted Artifacts of its own. Artideck keeps yours as files in the repo instead
-([Artideck vs Claude Artifacts](https://artideck.dev/vs/claude-artifacts),
-[Artideck for Claude Code](https://artideck.dev/for/claude-code)). To turn the hosted ones off, add
-this key at the top level of `~/.claude/settings.json` and leave your other settings as they are:
+Claude Code has hosted Artifacts of its own ([Artideck vs Claude Artifacts](https://artideck.dev/vs/claude-artifacts), [Artideck for Claude Code](https://artideck.dev/for/claude-code)). To keep artifacts as local project files instead, add this key to `~/.claude/settings.json` while keeping your other settings intact:
 
 ```json
 {
@@ -236,139 +222,38 @@ this key at the top level of `~/.claude/settings.json` and leave your other sett
 
 ### Other harnesses
 
-| Harness       | Command                                                                                               |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| Antigravity   | `agy plugin install https://github.com/Innei/artideck`                                                   |
-| Codex, Cursor | Add this repo as a local plugin source ([detail](docs/install.md#codex-cursor))                       |
-| Devin CLI     | `devin plugins install Innei/artideck`                                                                   |
-| Factory Droid | `droid plugin marketplace add https://github.com/Innei/artideck` then `droid plugin install adeck@artideck` |
-| Gemini CLI    | `gemini extensions install https://github.com/Innei/artideck`                                            |
-| Kimi Code     | `/plugins install https://github.com/Innei/artideck`                                                     |
-| OpenCode      | [.opencode/INSTALL.md](.opencode/INSTALL.md)                                                          |
-| Pi            | `pi install git:github.com/Innei/artideck`                                                               |
-| OMP           | `npx artideck install --mode artifacts --harness omp`, or `omp plugin install https://github.com/Innei/artideck` (full workflow) |
-| Qwen Code     | `qwen extensions install Innei/artideck`                                                                 |
-| Hermes Agent  | `hermes plugins install Innei/artideck --enable`                                                         |
-| Muse          | `muse plugins install ./` then `muse plugins approve adeck`                                           |
-| DeepSeek Harness | `dsh plugin --profile <profile> add github:Innei/artideck#path:.dsh` ([detail](docs/README.dsh.md))       |
-| ZCode            | `zcode plugins marketplace add /path/to/artideck` then `zcode plugins install adeck@ryugi-dev` ([detail](docs/README.zcode.md)) |
+`npx artideck install` configures **Claude Code**, **Codex**, **Cursor**, **Gemini CLI**, **OpenCode**, **Pi**, **OMP**, **Copilot CLI**, **Antigravity**, and shared `~/.agents/skills`. Manual plugin installs for **Devin CLI**, **Factory Droid**, **Kimi Code**, **Qwen Code**, **Hermes Agent**, **Muse**, **DeepSeek Harness**, and **ZCode** — along with per-harness updates and caveats — live in [docs/install.md](docs/install.md).
 
-Updates and caveats for each one: [docs/install.md](docs/install.md).
+### Inside other agent apps
 
-## Inside other agent apps
+Any desktop app that runs coding agents can embed Artideck as a side panel over MCP (`http://127.0.0.1:27319/mcp` via Streamable HTTP, exposing `open_artifact` for [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)) and receive `feedback` / `waiting` / `settled` / `checked` events through a lightweight plugin (`adeck integration add`). See [Artideck for LobeHub](https://github.com/ryugi-dev/artideck-lobehub) for a working integration and [docs/integrations.md](docs/integrations.md) for the full manifest and event protocol.
 
-An app that runs coding agents can open artifacts next to its own conversations and pass your
-feedback back to them. [Artideck for LobeHub](https://github.com/ryugi-dev/artideck-lobehub) does
-both. For another app, add the panel, write a plugin, or both. You need Artideck 2.3.6 or later.
-
-### Add the panel over MCP
-
-The local server is also an MCP server. Start it with `adeck`, then add it to the app:
-
-```json
-{
-  "mcpServers": {
-    "artideck": {
-      "type": "http",
-      "url": "http://127.0.0.1:27319/mcp"
-    }
-  }
-}
-```
-
-VS Code with Copilot reads this from `~/.copilot/mcp-config.json`; add `"tools": ["*"]` to the entry
-there. An app with a settings form needs only the URL and the transport, Streamable HTTP. If
-`adeck` prints another port, use that one.
-
-The server has one tool for the model, `open_artifact`, which shows an artifact in a panel. So the app
-has to support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) and run on the
-same computer; claude.ai in a browser can't reach it. Agents still write artifacts with `adeck`, and a
-terminal agent such as Claude Code doesn't need this server. We have tried the panel in LobeHub's
-desktop app only.
-
-### Write a plugin
-
-A plugin is a folder with an `integration.json` and a command:
-
-```json
-{
-  "manifest": 1,
-  "name": "acme",
-  "label": "Acme",
-  "command": ["node", "main.mjs"],
-  "panel": true,
-  "conversation": {
-    "id": "ACME_CHAT_ID",
-    "turn": "ACME_TURN_ID",
-    "envPrefix": "ACME_"
-  }
-}
-```
-
-`id` and `turn` name environment variables your app sets for its agents. They tell Artideck which
-conversation made an artifact. When something happens to that artifact, Artideck runs the command with
-the event's name as the last argument and the data as JSON on stdin:
-
-| Event      | When                                                  | What to do                                            |
-| ---------- | ----------------------------------------------------- | ----------------------------------------------------- |
-| `feedback` | You commented or submitted answers                    | Send `prompt` to the conversation                     |
-| `waiting`  | The agent stopped and something waits for your answer | Show it, and print JSON to get back later as `state`  |
-| `settled`  | Nothing waits any more                                | Take away what `waiting` showed                       |
-| `checked`  | The agent checked an artifact during its turn         | Show a link to it                                     |
-
-Exit with `0` when done, or `75` when the conversation is busy and Artideck should try again.
-
-```bash
-adeck integration add ./acme     # again after every change: it copies the folder
-adeck integration list
-adeck integration remove acme
-```
-
-The command runs as you, so add only plugins you trust. [docs/integrations.md](docs/integrations.md)
-has every field, the data of each event and a complete `main.mjs`.
-
-## Installing with an AI agent
+### Installing with an AI agent
 
 This section is for the agent doing the install.
 
-1. **Ask which install they want and wait for the answer.** Don't choose for them, and don't
-   assume the full workflow; many people want only the artifacts.
-   - **Artifacts only** (`--mode artifacts`): artboards, documents, whiteboards, HTML benches,
-     slides, reports, storyboards, tables and verify pages, with comments going back to the agent.
-     The agent opens one when asked, or when a picture decides faster than text. How it plans and
-     writes code stays the same.
-   - **Full workflow** (`--mode full`): the artifacts, plus skills that take each task through
-     brainstorm, spec, build and verify, with worktrees. They start on their own: "Let's make a
-     react todo list" opens a brainstorm and an artboard before any code.
-
-   If they are unsure, suggest Artifacts only; switching later is the same command with the other
-   mode.
-
-2. **Pick the harness**: the one you are running in, unless they name others. Targets:
-   `claude-code`, `codex`, `cursor`, `gemini`, `opencode`, `pi`, `omp`, `copilot`, `agy`, comma-separated;
-   `none` installs only the `adeck` command.
-3. **Check Node.js 20.12 or newer** with `node --version`.
-4. **Run the installer with explicit choices.** The wizard needs an interactive terminal, so pass
-   both flags and `--yes`:
-
+1. **Ask which install they want and wait for the answer.** Don't choose for them and don't assume the full workflow.
+   - **Artifacts only** (`--mode artifacts`): the nine formats, browser extension, and comment loop; agent planning stays unchanged.
+   - **Full workflow** (`--mode full`): artifacts plus brainstorm, spec, build, verify and worktree skills.
+   If they are unsure, suggest **Artifacts only**; switching later is one command.
+2. **Pick the harness**: the one you are running in unless they name others. Installer targets: `claude-code`, `codex`, `cursor`, `gemini`, `opencode`, `pi`, `omp`, `copilot`, `agy` (comma-separated), or `none` for the CLI only.
+3. **Check Node.js 20.12+** with `node --version`.
+4. **Run the installer non-interactively** with explicit flags and `--yes`:
    ```bash
    npx artideck install --mode artifacts --harness claude-code --yes
    ```
+5. **Verify** with `adeck doctor` and pass along any PATH instruction printed by the installer.
+6. **Tell them what is left**: restart the harness session. In Codex, trust Artideck's hooks in `/hooks`. In Claude Code, offer to add `"disableArtifact": true` to `~/.claude/settings.json` ([why](#claude-code-settings)) only if they agree.
 
-5. **Check it** with `adeck doctor`. If `adeck` isn't on PATH yet, pass on the PATH instructions
-   the installer printed.
-6. **Tell them what is left**: start a new session of the harness. In Codex, trust Artideck's hooks
-   in `/hooks`. In Claude Code, offer to add `"disableArtifact": true` to
-   `~/.claude/settings.json` ([why](#claude-code-settings)); change that file only if they agree,
-   and keep their other settings.
+Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse, DeepSeek Harness and ZCode are not `npx artideck install` targets — their plugin commands in [docs/install.md](docs/install.md) install the full workflow with no Artifacts-only option; tell the user before running one.
 
-Devin, Droid, Kimi Code, Qwen Code, Hermes Agent, Muse, DeepSeek Harness and ZCode are not installer
-targets. Their plugin commands in [Other harnesses](#other-harnesses) install the full workflow,
-with no Artifacts-only option; say so and let them choose before you run one.
+### Telemetry & update checks
+
+To count installs, the installer and the first `adeck` start each send one anonymous ping to Artideck Cloud: a random install id, the version, and the harness picked — nothing about you, your projects, or your artifacts. Set `ARTIDECK_TELEMETRY=0` or `DO_NOT_TRACK=1` to disable it. When you sign in to Artideck Cloud, that install id is tied to your account whether or not pings are enabled. Separately, the local hub checks npm for a newer version at most once a day; set `RYUGI_NO_UPDATE_CHECK=1` to disable update checks.
 
 ## Credits
 
-Fork of [Superpowers](https://github.com/obra/superpowers) v7.0.0 by Jesse Vincent and [Prime Radiant](https://primeradiant.com) ([UPSTREAM.md](UPSTREAM.md)). [Issues](https://github.com/Innei/artideck/issues) and PRs welcome; [AGENTS.md](AGENTS.md) has the rules. Questions, setup help and early builds are in the [Discord](https://discord.gg/gfurvXWtx).
+Fork of [Superpowers](https://github.com/obra/superpowers) v7.0.0 by Jesse Vincent and [Prime Radiant](https://primeradiant.com) ([UPSTREAM.md](UPSTREAM.md)). [Issues](https://github.com/Innei/artideck/issues) and PRs are welcome; [AGENTS.md](AGENTS.md) covers contributor rules. Questions, setup help and early builds live in [Discord](https://discord.gg/gfurvXWtx).
 
 ## License
 
