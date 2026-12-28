@@ -25,7 +25,7 @@ Landing pages, marketing and pricing pages, onboarding, empty states, settings a
 
 Infer from the product, brief, current screen and user decisions. Read [direction](references/direction.md) when deriving a new direction; it contains the shape of the answer and one worked example.
 
-1. **Product:** Who uses this interface, for which job, under what conditions?
+1. **Product:** Who uses this interface, for which job, under what conditions? When an adeck:product-structure board exists, take the job and this page's place on the core path from it.
 2. **Character:** Which two or three specific qualities should it communicate? Reject _modern_, _clean_, _premium_, _sleek_: they describe every template.
 3. **World:** What materials, places, objects or metaphors actually belong to this product? This sets the tint of the neutrals, the accent and the visual.
 4. **Moments:** Where does richness concentrate? One or two places where the product itself is shown well; not a mandatory hero.

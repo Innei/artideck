@@ -16,7 +16,7 @@ Decide from what you can read, without asking. [stages.md](stages.md) says what 
 | Start                   | You see                                         | Before step 1                           | Step 1 direction                      |
 | ----------------------- | ----------------------------------------------- | --------------------------------------- | ------------------------------------- |
 | A Nothing to keep       | An empty project or a scaffold, no product doc  | One line: nothing to keep yet           | 2–3 systems, each also a use          |
-| B Product doc, no code  | A doc of pages, flows or data                   | List its pages, flows and fields        | 2–3 systems from the doc's tone       |
+| B Product doc, no code  | A doc of pages, flows or data, or an adeck:product-structure board | List its pages, flows and fields        | 2–3 systems from the doc's tone       |
 | C Screens, no tokens    | Pages and components, literal values everywhere | Collect every value and where it is     | **None.** One board confirms the tone |
 | D System, rebuild asked | Its own tokens, and they ask to rebuild         | Audit: collisions, contrast, raw values | 2–3 systems, the current one first    |
 
@@ -50,7 +50,7 @@ Then land it as adeck:brainstorming's Size the Work says: from the boards, or fr
 - "Don't ask, just draw" removes questions, not steps: draw the round with your recommendation marked and stop. "Go with the recommendation, continue" means take it and draw the next step. "Just build it" ends this skill; say the system is not settled.
 - Before handing over a round, run Check, look at every board in a browser, and read [checks.md](checks.md).
 
-adeck:interface-craft supplies the taste (lenses, starting values, signs); adeck:brainstorming owns the spec and how much process the build gets.
+adeck:product-structure supplies the pages, what each carries and the states and flows between them: when its board exists, steps 3 and 4 draw those pages; when several pages are to be designed and what each is for is still open, settle that there first. adeck:interface-craft supplies the taste (lenses, starting values, signs); adeck:brainstorming owns the spec and how much process the build gets.
 
 ## Red Flags
 

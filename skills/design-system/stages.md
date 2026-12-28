@@ -11,7 +11,7 @@ Every round's title note starts with what it decides and why now, in your human 
 What you read here is the content of every later board: real pages, real copy, real data.
 
 - **A Nothing to keep.** An empty project or a scaffold. Say "nothing to keep yet" in one line. The request is the content source; do not add pages it does not name.
-- **B Product doc, no code.** Read the doc. Write down its pages, its main navigation, its key flows, its data fields and any words about tone or use (when, where, who). Boards use only these pages and fields, with the doc's sample data.
+- **B Product doc, no code.** Read the doc. Write down its pages, its main navigation, its key flows, its data fields and any words about tone or use (when, where, who). Boards use only these pages and fields, with the doc's sample data. An adeck:product-structure board is the doc: its page sheet, state matrix and flows are the pages, states and paths, its job and calls are the tone, and step 1's phones draw its main page with its data.
 - **C Screens, no tokens.** Read every style file and inline style. Collect each color, font size and weight, spacing, radius, shadow and duration with its count and where it is used. Group near-duplicates (`#72685c`, `#746a5e`, `#6f665a`). When code does not show what the screens look like, screenshot the running app.
 - **D System, rebuild asked.** Read every token source (theme files, CSS variables, `tailwind` config, asset catalogs, design docs). Measure tokens sharing one value under different names, text roles under 4.5:1 in light and dark, raw values outside the token source (count and where), tokens declared then overridden.
 
@@ -48,7 +48,7 @@ Close the step with one **Token sheet** board: a `<ryugi-token-sheet>` whose JSO
 
 ## 3 · Layout
 
-Draw the skeleton of real pages with the tokens: where navigation lives (bottom tabs, sidebar, top bar), how tall the header is and what it holds, content width and density, list or cards, what changes from narrow to wide. One question per group; every board in a group is the same real page.
+Draw the skeleton of real pages with the tokens: where navigation lives (bottom tabs, sidebar, top bar), how tall the header is and what it holds, content width and density, list or cards, what changes from narrow to wide. One question per group; every board in a group is the same real page. When an adeck:product-structure board exists, the pages are its page sheet's, with their content in the sheet's order of importance and their states from its matrix.
 
 - **A:** the pages the request names.
 - **B:** the doc's main navigation and its pages; the global entries it names (a create button, settings) sit where the doc puts them.

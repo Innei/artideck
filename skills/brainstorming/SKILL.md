@@ -25,7 +25,7 @@ about them.
 | Everything that matters is in the request ("make the icon cornflower blue")                                                   | Do it, and say what you did.                                                                                                                          |
 | Earlier turns already settled what and why (you proposed an approach and they agreed)                                         | No questions. Size the work and give the full description, your calls marked.                                                                         |
 | They asked for a design, an architecture or a kickoff document, or their message is already a brief                           | Questions in a document, a round at a time: read `doc-rounds.md` first.                                                                               |
-| Something with an interface is to be built, and both what it's for and how it looks are open ("let's make a react todo list") | Open an artboard round: 2–3 directions, each a different use drawn as that use would look. Picking one answers both. Read `artboard-rounds.md` first. |
+| Something with an interface is to be built, and both what it's for and how it looks are open ("let's make a react todo list") | One screen or surface: open an artboard round of 2–3 directions, each a different use drawn as that use would look; picking one answers both. Read `artboard-rounds.md` first. A product with several pages: settle what it's for in words, then hand over to adeck:product-structure; its look comes after, in adeck:design-system. |
 | Enough to make a good guess                                                                                                   | Say what you'd build, your calls marked, and ask the one question that would change it, if any.                                                       |
 | Too little to guess: what it's for or who it's for is unknown                                                                 | One open question that gets them describing a real moment or a concrete picture.                                                                      |
 
@@ -121,10 +121,12 @@ instead of describing it:
 
 Requirements, scope, tradeoffs, and conceptual choices stay in words. A
 question about a UI topic isn't automatically a visual question. One
-exception: when something with an interface is being built and both its
+exception: when one screen or surface is being built and both its
 purpose and its look are open, the directions carry the purpose: a todo
 list becomes a quick list, a daily planner with due dates, and a shared
-list, each drawn as that use would look.
+list, each drawn as that use would look. A product with several pages
+takes its purpose in words and its pages from adeck:product-structure
+before any look is drawn.
 
 Open it without asking first; your message is one line on what's there,
 plus the link. Showing a mockup doesn't send every question to the
@@ -132,6 +134,8 @@ browser. When they say they'd rather not use the browser, describe in
 words and don't open one again unless they raise it.
 
 **REQUIRED SUB-SKILL for visual UI exploration:** Use adeck:interface-craft before the first UI mockup; on later rounds, reuse the selected direction. It informs design judgment, not another question or approval gate. An exact cosmetic edit already specified by your human partner needs no new design exploration.
+
+**Structure before screens.** Once the job and scope of a product or feature with more than one page are settled, hand over to adeck:product-structure before any screen is drawn, with what you settled as its starting point; also when what is open is which pages exist, what each carries or how people move between them and their states.
 
 **Mockups of their product look like their product.** Before drawing
 one, check whether the project has its own design skill or design system

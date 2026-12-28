@@ -113,6 +113,7 @@ const SCOPE_AREA = {
   verifying: 'Agent plugin',
   'verifying-ui': 'Agent plugin',
   'interface-craft': 'Agent plugin',
+  'product-structure': 'Agent plugin',
   spec: 'Agent plugin',
   specs: 'Agent plugin',
   hooks: 'Agent plugin',
