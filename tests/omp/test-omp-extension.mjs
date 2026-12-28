@@ -342,9 +342,8 @@ test('omp reports its turns and tools to the hub through the hook binary', async
 test('a plugin without skills reads the bootstrap from ~/.agents/skills', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'adeck-omp-shared-'));
   const extensions = path.join(tmp, 'plugin', '.omp', 'extensions');
-  fs.mkdirSync(extensions, { recursive: true });
-  for (const name of fs.readdirSync(path.join(repoRoot, '.omp', 'extensions')))
-    fs.copyFileSync(path.join(repoRoot, '.omp', 'extensions', name), path.join(extensions, name));
+  // The extension imports ../lib, so the plugin's whole .omp folder is copied, not only extensions/.
+  fs.cpSync(path.join(repoRoot, '.omp'), path.join(tmp, 'plugin', '.omp'), { recursive: true });
   const home = path.join(tmp, 'home');
   fs.mkdirSync(path.join(home, '.agents', 'skills', 'route'), { recursive: true });
   fs.writeFileSync(
