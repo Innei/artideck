@@ -43,13 +43,19 @@
       {
         "id": "session-start",
         "event": "SessionStart",
-        "command": ["bash", "hooks/session-start"],
+        "command": [
+          "bash",
+          "hooks/session-start"
+        ],
         "timeoutMs": 5000
       },
       {
         "id": "after-tool",
         "event": "PostToolUse",
-        "command": ["bash", "hooks/after-tool"],
+        "command": [
+          "bash",
+          "hooks/after-tool"
+        ],
         "timeoutMs": 10000
       }
     ],
@@ -64,5 +70,5 @@
   "displayName": "Artideck",
   "name": "adeck",
   "schemaVersion": 1,
-  "version": "2.3.19"
+  "version": "2.3.20"
 }
