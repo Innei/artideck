@@ -53,8 +53,9 @@ Subagent (general-purpose):
 
     ## What to look for
 
-    - The spec: behavior it asks for that is missing, wrong, or departs
-      from it without a ruling.
+    - The spec and project rules: flag unmet requirements even when a
+      ruling describes the omission. Honor scope changes your human
+      partner approved.
     - Correctness: edge cases, error handling, concurrency, data loss.
     - Security and production readiness: input trust, secrets, migrations,
       compatibility with existing data.

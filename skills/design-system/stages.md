@@ -17,7 +17,7 @@ What you read here is the content of every later board: real pages, real copy, r
 
 C and D get one **What exists** board: findings as `location — problem — value`. When they named a reference project, a second board shows its structure.
 
-C draws every step below in one round, each on its own canvas page, with choice groups only where the code disagrees with itself; the round's state line is `Waiting on you: a reply. Next: landing it in code.` A, B and D draw one step per round.
+C draws every step below in one round, each on its own canvas page, with choice groups only where the code disagrees with itself; the round's state line is `Waiting on you: a reply. Next: landing it in code.` In A, B and D, follow the round rules in SKILL.md. A sheet derived entirely from accepted picks can accompany the next choice on a separate page.
 
 ## 1 · Direction
 

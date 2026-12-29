@@ -62,6 +62,30 @@ esac
 SCRIPT_NAME="$1"
 shift
 
+# Claude at a checkout root needs no parent walk. Keep linked worktrees
+# (.git file), nested projects, other hosts and both store layouts on the
+# usual path whenever a server might be listening.
+case "$SCRIPT_NAME" in
+  after-tool|agent-event)
+    case "${CLAUDE_PROJECT_DIR:-}" in
+      /*)
+        if [ -d "$CLAUDE_PROJECT_DIR/.git" ] &&
+           [ ! -f "$CLAUDE_PROJECT_DIR/.artideck/artifacts/.state/server-info" ] &&
+           [ ! -f "$CLAUDE_PROJECT_DIR/.ryugi/artifacts/.state/server-info" ]; then
+          exit 0
+        fi
+        ;;
+    esac
+    # These two entrypoints resolve siblings from $0, in this same directory.
+    # Reuse Bash on Unix. cmd.exe and non-Bash hosts keep their normal dispatch.
+    if [ -n "${BASH_VERSION:-}" ]; then
+      # shellcheck disable=SC1090
+      . "$SCRIPT_DIR/$SCRIPT_NAME"
+      exit $?
+    fi
+    ;;
+esac
+
 # Without bash installed, the harness runs this file with zsh or sh and $BASH
 # is unset (#2503). The hook scripts run unchanged under zsh, so fall back to
 # it, and otherwise exit quietly like the Windows half: the plugin still

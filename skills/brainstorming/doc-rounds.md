@@ -68,9 +68,9 @@ When they submit or say the round is done, or a comment lands:
    project and document, and continue any collection that names a cursor.
    Complete thread messages are included on the delivered page; reply to or
    resolve each thread once you have used it, as adeck:artifacts says.
-2. Process each question whose state is `submitted`: apply it and write its
-   `comment note` while the question is still in the document; a note for a
-   question already removed fails. Then move answered items to Settled as one
+2. Apply the `submitted` answers, keeping their questions in the document.
+   Batch this round’s notes per adeck:artifacts. Once every note succeeds,
+   move answered items to Settled as one
    line: changed, written or commented ones as theirs, submitted
    recommendations as accepted.
    A submitted question with no answer also gets a note stating the assumption

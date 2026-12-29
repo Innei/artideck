@@ -18,8 +18,8 @@ branch at the end.
 - **Rule, don't stall.** Conflicts, ambiguities and gaps the spec is silent
   on are yours to decide. Ledger each decision, in your human partner's
   language, as `Ruling: <what you decided> — <why> — <what it costs if
-  wrong>`, and keep going. A deviation from the spec without a ledgered
-  ruling is a decision made in secret.
+  wrong>`, and keep going. A ruling can fill a gap. Only your human
+  partner can drop or defer an approved requirement.
 - **Four things stop you, and only these:** an irreversible or destructive
   operation; a security-sensitive action; a side effect outside this working
   tree that norms say you ask about first (a merge, a push to a shared
@@ -51,7 +51,7 @@ apart from reading its `EXPLORING` here.
 
 - The ledger is `<workspace>/progress.md`. If its first line names your
   spec, this is a resume: tasks with a `Task <N>: complete` line are done
-  — never redo them — and work resumes at the first task without one.
+  unless new evidence shows a gap. Resume at the first unfinished task.
   After compaction, trust the ledger and `git log` over your recollection.
 - A new ledger starts with `# SDD ledger — plan: <spec file path>`.
 - `git clean -fdx` destroys the workspace; recover from `git log` and the
@@ -132,6 +132,12 @@ separate pass, ledger `Final review: self-review (no subagent tool)`, and
 list it among what needs your human partner: they decide whether that is
 enough before merge.
 
+Check the build against the approved spec and project rules, including
+on resume. Reopen any unmet requirement even if the ledger says complete,
+deferred or ruled on. Fix the gap and verify it under adeck:route's Tests
+rules before handoff. A required keyboard shortcut still needs to work
+even if the same action is available in a menu.
+
 The reviewer's severity labels are advice; regrade each finding by what a
 reasonable person using this software gets if it ships, not by whether the
 spec names its trigger. Each "Declined to judge" line is a ruling you make:
@@ -142,7 +148,8 @@ spec names its trigger. Each "Declined to judge" line is a ruling you make:
   with a test that reproduces the finding and fails, then passes, then every
   test the fix can reach is green. Ledger `Final: fixed <finding> — <test>
   RED→GREEN, reached tests <N>/<N>`. No re-review.
-- **Minor:** ledger `Final: minor (deferred): <one line>`; never fix it.
+- **Minor:** defer optional polish only, such as a comment rewording.
+  Ledger `Final: minor (deferred): <one line>`.
 - **A finding you decide not to fix** is a ruling: `Final: Ruling: <finding>
   — <why the code stands> — <cost if wrong>`. There is no second pass.
 
@@ -169,8 +176,10 @@ partner has passed for work committed in place. Exploratory work finishes as
 
 Your final message follows adeck:route, with the verify link and which
 groups wait on a verdict. Offer the ways to land below in that same message.
-Landing waits until every waiting group has passed; your human partner
-picking a way is that verdict.
+A landing choice authorizes only the selected action. Follow
+adeck:verifying's `verdicts.md` for any verdicts, including when your
+human partner replies with just an option number. Carry out the chosen
+action and report any groups still pending.
 
 - **Committed in place on the default branch:** name your commits from the
   ledger in one line and stop. Pushing is your human partner's call; when

@@ -2,6 +2,7 @@
 set -uo pipefail
 
 case "$0" in
+  /*) SCRIPT_DIR="${0%/*}" ;;
   */* | *\\*) SCRIPT_DIR="$(cd "${0%[/\\]*}" && pwd)" ;;
   *) SCRIPT_DIR="$(pwd)" ;;
 esac
@@ -18,8 +19,7 @@ if [ "$host" = antigravity ]; then
   exit 0
 fi
 
-project="$(ryugi_project_root "${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-$PWD}}")"
-[ -f "$(ryugi_store "$project")/artifacts/.state/server-info" ] || [ -f "$project/.git" ] || exit 0
+project="$(ryugi_active_project "${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-$PWD}}")" || exit 0
 bin="$(ryugi_hook_bin "${SCRIPT_DIR%[/\\]*}")" || exit 0
 
 # An older hook binary exits 2 on an unknown command, which Claude Code would read as a block.

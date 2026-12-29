@@ -72,8 +72,12 @@ artifact: a document prints its heading outline, `--detail` reads it as
 markdown and `--source` as LiteXML; without `--artifact`, `get` lists artifacts.
 Use `<command> --help` for options.
 
-When `start` prints different CLI and server versions, only read and comment
-until you have run `update` and `start` prints one version.
+If `start` shows different versions and either is local, run `dev status`
+with the same launcher. Older CLIs print the package version. Continue writing
+when the linked build ID exactly matches the local server and any local CLI ID.
+Otherwise stay read-only except for comments and report the mismatch. Keep
+the dev link intact. For two differing release versions, run `update` and
+confirm one version with `start` before writing.
 
 Your human partner and the server write these files too: browser edits,
 autosave, normalization. After each write the server gives new blocks an `id`
@@ -110,8 +114,17 @@ native content, check, then reply with what changed: `comment reply --thread
 ordinary thread. Every open thread gets a reply or a resolve, also one you
 answered in the terminal.
 
-Apply submitted human answers and choices. On a document, then settle each
-applied question with `comment note --ask <id> --text <what you changed>`. Drafts or withdrawn answers wait for the human. A round reopened for a
+Apply submitted human answers and choices. In a document, keep each
+submitted `<ask>` in place while applying its answer. Run
+`comment note --ask <id> --text <what you changed>` for one question.
+For several in one document round, use one `comment note` with repeated
+`--entry "id=what changed"` instead. If the CLI rejects the flag before
+writing, use single notes. Only after every note succeeds, move the answers
+to Settled and replace the old questions.
+Preserving an ID on ordinary text does not preserve the ask. If a note fails,
+keep the questions and read back the notes. Retry only missing ones.
+
+Drafts or withdrawn answers wait for the human. A round reopened for a
 correction takes back picks you already have: stop building on them until it
 is submitted again. A round that `corrects` an earlier submit names its
 `changed` groups: redo what those groups touched. Never invent an answer or

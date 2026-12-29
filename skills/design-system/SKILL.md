@@ -24,20 +24,20 @@ In C you extract, you do not redesign: tokens are the scattered values merged, l
 
 ## Steps
 
-Each step is one or more artboard rounds as adeck:brainstorming `artboard-rounds.md` says: one question per group, 2–4 option boards, one recommended, a sticky with why. The title note opens with what the step decides and why it comes now.
+For decisions, follow adeck:brainstorming `artboard-rounds.md`: one question per group, 2–4 option boards, one recommended, a sticky with why. The title note opens with what the step decides and why it comes now.
 
 | Step        | On the board                                                                                   | Done when             |
 | ----------- | ---------------------------------------------------------------------------------------------- | --------------------- |
 | 1 Direction | Complete systems side by side (C: one confirmation board)                                      | One chosen            |
-| 2 Tokens    | One dimension per group: color, type, spacing, sizes, depth, motion; current value as baseline | Token sheet accepted  |
-| 3 Layout    | One real page per board: navigation, header, content width and density, narrow and wide        | Layout sheet accepted |
+| 2 Tokens    | One dimension per group: color, type, spacing, sizes, depth, motion; current value as baseline | Token choices settled  |
+| 3 Layout    | One real page per board: navigation, header, content width and density, narrow and wide        | Layout choices settled |
 | 4 Rules     | One component per round with its usage rules; then every page redrawn in the system as flows   | They accept the pages |
 
-Then land it as adeck:brainstorming's Size the Work says: from the boards, or from a written design with [landing.md](landing.md) when the build needs one, through adeck:executing-specs. A small product still gets a choice at step 1 and every step after it; only step 4 shrinks, to the three to five components its pages use.
+Then land it as adeck:brainstorming's Size the Work says: from the boards, or from a written design with [landing.md](landing.md) when the build needs one, through adeck:executing-specs. A small product still gets a direction choice and all four steps. Step 4 covers the three to five components its pages use.
 
 ## Rules
 
-- A, B and D: one step per round, also when the step has nothing to choose (a token sheet you would accept as drawn). C: every step in one round, as above.
+- A, B and D: draw each step in order. When earlier picks fully determine a step, show it on its own page without a choice group and continue to the next decision in the same round. Wait there before drawing anything that depends on the answer. Still wait for acceptance of the whole-product pages before implementation. C stays one round.
 - Your message for a round opens with its state line, one of these, in their language:
   - `Waiting on you: picks on the board. Next: step N (name), drawn after your picks.`
   - `Waiting on you: a reply. Next: landing it in code.` (when the whole-product pages are drawn)
@@ -58,7 +58,7 @@ adeck:product-structure supplies the pages, what each carries and the states and
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | "They said just draw, so I'll draw the finished screens"     | Screens in a style they never chose are what this skill prevents. Step 1 first. |
 | "I'll draw the screens in the recommended direction too"     | Tokens and layout come between. The pages wait for step 4.                      |
-| "They want the system built, so I'll draw every step now"    | In A, B and D each step is drawn from the pick before it. Only C draws ahead.   |
+| "They want the system built, so I'll draw every step now"    | Draw through settled steps. Stop at the first unresolved choice.                 |
 | "It's a small product; one proposal is enough"               | Small products shrink step 4, never the choice at step 1.                       |
 | "I'll pick one strong direction and mention it"              | A direction they never saw is one they couldn't reject.                         |
 | "It's Tailwind/shadcn, so the design system exists"          | Untouched defaults are not a system.                                            |

@@ -355,3 +355,64 @@ test('RYUGI_DEV_LINK names the link file, so a missing one turns the machine lin
   assert.equal(on.status, 0, on.stderr);
   assert.equal(JSON.parse(on.stdout).data.marker, 'dev');
 });
+
+function linkedCli(t) {
+  const f = setup(t);
+  const file = path.join(f.root, 'cli.cjs');
+  const log = path.join(f.root, 'calls');
+  f.env.RYUGI_DEV_LINK = path.join(f.root, 'dev.json');
+  const link = (version) =>
+    fs.writeFileSync(f.env.RYUGI_DEV_LINK, JSON.stringify({ build: f.root, version, plugin: f.root }));
+  const install = (capability) =>
+    fs.writeFileSync(file, `
+      const probe = process.argv.includes('--version');
+      require('node:fs').appendFileSync(${JSON.stringify(log)}, probe ? 'P' : 'C');
+      if (!probe && process.env.EXPECT_AGENT && process.env.RYUGI_WRITER_AGENT !== process.env.EXPECT_AGENT) process.exit(2);
+      console.log(JSON.stringify({schema:'ryugi.cli/v1', command:probe?'version':'get',
+        outcome:'success',data:{capabilities:[${JSON.stringify(capability)}]}}));
+    `);
+  link('local-123456789abc');
+  install('reviewBundlesV1');
+  const run = (expected = 0) => {
+    const out = spawnSync(process.execPath, [path.join(f.app, 'ryugi.cjs'), 'get', '--format', 'json'],
+      {env:f.env,encoding:'utf8'});
+    assert.equal(out.status, expected, out.stdout + out.stderr);
+    return fs.readFileSync(log, 'utf8');
+  };
+  return { ...f, run, link, install };
+}
+
+test('a frozen dev build reuses only a successful protocol probe across processes', (t) => {
+  const f = linkedCli(t);
+  assert.equal(f.run(), 'PC');
+  assert.equal(f.run(), 'PCC');
+  f.link('local-123456789abd');
+  assert.equal(f.run(), 'PCCPC');
+  f.install('reviewBundlesV0');
+  assert.equal(f.run(1), 'PCCPCP');
+  assert.equal(f.run(1), 'PCCPCPP');
+  f.install('reviewBundlesV1');
+  assert.equal(f.run(), 'PCCPCPPPC');
+});
+
+test('unavailable probe storage leaves the dev CLI usable and still checks compatibility', (t) => {
+  const f = linkedCli(t);
+  fs.writeFileSync(f.env.XDG_CACHE_HOME, 'not a directory');
+  f.run();
+  assert.equal(f.run(), 'PCPC');
+  f.install('reviewBundlesV0');
+  assert.equal(f.run(1), 'PCPCP');
+});
+
+test('cached protocol checks never reuse another session’s writer binding', (t) => {
+  const f = linkedCli(t);
+  const hook = path.join(f.root, 'hook');
+  f.env.RYUGI_HOOK_BIN = hook;
+  for (const agent of ['writer-a', 'writer-b']) {
+    const binding = JSON.stringify({ host: 'codex', session: 'session-' + agent, agent });
+    fs.writeFileSync(hook, `#!/bin/sh\necho '${binding}'\n`, { mode: 0o755 });
+    f.env.EXPECT_AGENT = agent;
+    f.env.RYUGI_WRITER_AGENT = 'inherited';
+    f.run();
+  }
+});

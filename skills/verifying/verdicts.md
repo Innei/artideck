@@ -7,10 +7,12 @@ artifact it belongs to — `comment pass … --all`, `comment pass … --group
 waive … --gap <id>` — then do the rest of what they asked. The pages have
 to match what they said.
 
-**They said ship and nothing about passing.** "Push", "PR", "release it"
-while groups or claims are pending is not a verdict. Do what they asked,
-record no pass, leave them pending, and say in one line which went out
-without a verdict.
+**Landing and verification are independent.** "Push", "PR", "release it"
+and picks from a landing menu (including a number) authorize only that
+action. Do what they asked. Record a pass only for claims or groups your
+human partner explicitly passed. Leave the rest unchanged and name any
+pending items in one line. For example, "pass the header, open a PR"
+passes just the header.
 
 **They decided on the page.** On their next message, read both. The
 report: `comment list --artifact verify/<id>`. The artboard: use the

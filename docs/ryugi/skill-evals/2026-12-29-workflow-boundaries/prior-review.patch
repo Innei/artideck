@@ -1,0 +1,21 @@
+--- a/skill.md
++++ b/skill.md
+@@ -21,2 +21,2 @@
+-  wrong>`, and keep going. A deviation from the spec without a ledgered
+-  ruling is a decision made in secret.
++  wrong>`, and keep going. A ruling can fill a gap. Only your human
++  partner can drop or defer an approved requirement.
+@@ -54 +54 @@
+-  — never redo them — and work resumes at the first task without one.
++  unless new evidence shows a gap. Resume at the first unfinished task.
+@@ -134,0 +135,6 @@
++Check the build against the approved spec and project rules, including
++on resume. Reopen any unmet requirement even if the ledger says complete,
++deferred or ruled on. Fix the gap and verify it under adeck:route's Tests
++rules before handoff. A required keyboard shortcut still needs to work
++even if the same action is available in a menu.
++
+@@ -145 +151,2 @@
+-- **Minor:** ledger `Final: minor (deferred): <one line>`; never fix it.
++- **Minor:** defer optional polish only, such as a comment rewording.
++  Ledger `Final: minor (deferred): <one line>`.

@@ -25,6 +25,14 @@ git merge --ff-only <branch>      # on <base>
 **PR:** push the branch and open it against `<base>`. If you are asked to
 merge it, use `gh pr merge --squash` (or `--rebase` when asked).
 
+When waiting on CI, start at the main checkout before worktree removal.
+Use `gh run watch <run-id> -R <owner/repo> --exit-status` for a known run.
+For custom polling, sleep only after a successful query reports pending.
+If the REPL says its starting directory is missing or the command did not
+run, end the evaluation immediately. Resume the same read-only query from
+a fresh evaluation at the verified main root with the original repository
+and run ID, commit SHA or package version. Never repeat the publish.
+
 **The design's record on Cloud:** when your turn ends, what you pushed to the
 default branch or opened as a PR is attached to the design this spec points
 to. Leave that to the hook; attaching it yourself as well can list the same

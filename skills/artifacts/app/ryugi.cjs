@@ -45,6 +45,8 @@ const cliOf = (version) => {
   const dir = path.join(RELEASES, version);
   return PACKAGES.map((name) => cliIn(dir, name)).find((cli) => fs.existsSync(cli)) || cliIn(dir, PACKAGE);
 };
+const OUTPUT_SCHEMA = 'ryugi.cli/v1';
+const REQUIRED_CAPABILITY = 'reviewBundlesV1';
 const protocolChecks = new Map();
 function usesOutputProtocol(cli) {
   if (protocolChecks.has(cli)) return protocolChecks.get(cli);
@@ -60,11 +62,11 @@ function usesOutputProtocol(cli) {
     const value = JSON.parse(probe.stdout);
     accepted =
       probe.status === 0 &&
-      value.schema === 'ryugi.cli/v1' &&
+      value.schema === OUTPUT_SCHEMA &&
       value.command === 'version' &&
       value.outcome === 'success' &&
       Array.isArray(value.data?.capabilities) &&
-      value.data.capabilities.includes('reviewBundlesV1');
+      value.data.capabilities.includes(REQUIRED_CAPABILITY);
   } catch {}
   protocolChecks.set(cli, accepted);
   return accepted;
@@ -74,6 +76,50 @@ function requireOutputProtocol(cli) {
     throw new LaunchError(
       `The installed CLI does not provide ryugi.cli/v1 with reviewBundlesV1. Install a current ${PACKAGE} release or rebuild the local CLI.`,
     );
+}
+
+// A dev link points at one frozen build. Cache only a successful capability
+// check, never the CLI invocation, writer binding or subscription.
+function devProbeKey(cli, version) {
+  try {
+    const stat = fs.statSync(cli, { bigint: true });
+    const identity = [
+      OUTPUT_SCHEMA,
+      REQUIRED_CAPABILITY,
+      version,
+      fs.realpathSync(cli),
+      process.execPath,
+      process.version,
+      process.versions.bun,
+      ...[stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].map(String),
+    ];
+    return nodeCrypto.createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+function requireDevProtocol(cli, version) {
+  const file = path.join(RELEASES, 'dev-protocol');
+  const key = devProbeKey(cli, version);
+  if (key) {
+    try {
+      if (fs.readFileSync(file, 'utf8') === key) return;
+    } catch {}
+  }
+  requireOutputProtocol(cli);
+  if (!key || key !== devProbeKey(cli, version)) return;
+  // A single atomic marker bounds storage and tolerates concurrent launchers.
+  const tmp = file + '.' + nodeCrypto.randomUUID();
+  try {
+    fs.mkdirSync(RELEASES, { recursive: true });
+    fs.writeFileSync(tmp, key, { flag: 'wx', mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {}
+  }
 }
 
 const LOCAL_FILES = [
@@ -380,7 +426,8 @@ function main() {
   } else if (!env.RYUGI_ARTIFACTS_VERSION) {
     env.RYUGI_ARTIFACTS_VERSION = localVersion();
   }
-  requireOutputProtocol(cli);
+  if (dev) requireDevProtocol(cli, dev.version);
+  else requireOutputProtocol(cli);
   const hook = hookBin();
   const marked =
     sessionProof ||

@@ -110,7 +110,7 @@ nothing. If the pop conflicts, stop and show your human partner.
 
 If you only need to commit there, the worktree lives for the commit: no
 install, no test run, then commit, push, open the PR if asked, and remove
-the worktree at once. The pushed branch carries any later fixes.
+the worktree at once following Cleanup. The pushed branch carries any later fixes.
 
 ## Create a worktree
 
@@ -157,14 +157,23 @@ or they ask you to discard it, remove every worktree you created in this
 session, native ones included, without asking. A worktree with an open PR
 stays: feedback gets fixed there. Worktrees you did not create stay.
 
-Run removal from the main repo root, never from inside the worktree. First
-delete a spec you copied in at creation if it still matches the main
-checkout's copy (`cmp`); one you changed there stays.
+Run removal from the main repo root, never from inside the worktree.
+If a REPL evaluation started inside the worktree, end it **before removal**.
+Start a fresh evaluation at the main root and confirm its starting directory.
+A child command's `.cwd()`, `git -C` or even a mid-evaluation `chdir` can
+leave later children pinned to the deleted directory.
+
+Before removal, delete a spec you copied in at creation if it still matches
+the main checkout's copy (`cmp`). One you changed there stays.
 
 - Native tool: its remove action (`ExitWorktree` with `remove`, or your
   platform's archive tool).
 - `git worktree add`: `git worktree remove "$WORKTREE_PATH"`, then
   `git worktree prune`.
+
+If a command did not start because its directory is missing, stop the
+batch immediately. Check worktree state in a fresh evaluation at the main
+root. Resume pending read-only checks there. Never replay removal blindly.
 
 **If removal is refused, or status shows changes** (`contains modified or
 untracked files`): those files exist nowhere else. Never `--force` or

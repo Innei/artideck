@@ -70,3 +70,17 @@ ryugi_project_root() {
   done
   ryugi_native_path "$dir"
 }
+
+# Resolve a live checkout in a single subshell on the hot path. Keep the
+# existing walk for nested directories, linked worktrees and legacy stores.
+ryugi_active_project() (
+  local dir
+  if [ -d "$1/.git" ] && [ -f "$1/.artideck/artifacts/.state/server-info" ]; then
+    CDPATH='' cd -P -- "$1" 2> /dev/null || return 1
+    ryugi_native_path "$PWD"
+    return
+  fi
+  dir="$(ryugi_project_root "$1")"
+  [ -f "$(ryugi_store "$dir")/artifacts/.state/server-info" ] || [ -f "$dir/.git" ] || return 1
+  printf '%s\n' "$dir"
+)
