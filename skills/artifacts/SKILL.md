@@ -43,6 +43,12 @@ Same topic: keep the same artifact and edit in place. New topic: a new ID and
 link. Your human partner can override either. IDs use lowercase letters, digits
 and hyphens, named after the topic.
 
+A document can hold several pages in groups, like a small knowledge base:
+`doc.xml` is the first page, `pages/<id>.xml` the others, and `pages.json`
+orders and groups them. Documents already written about the same subject can
+become pages of one document, once your human partner agrees; `start ...
+--artifact document/<id> --help` has the format.
+
 ## Start and write
 
 Run artifacts commands with `adeck` when it is on your PATH. Without it,
