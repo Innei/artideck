@@ -32,11 +32,22 @@ fn section_flags(section: &str) -> &'static [&'static str] {
     }
 }
 
-pub fn command(launcher: &str, project: &str, artifact: &str, section: &str) -> String {
+/// A choices wake is about one round: the list it reads holds only that round, so earlier rounds
+/// still on a long board never push it off the first page.
+fn round_of(event: &Value) -> Option<String> {
+    let choices = event.get("type").and_then(Value::as_str) == Some("ryugi-choices");
+    let round = event.get("round").and_then(Value::as_str).filter(|round| !round.is_empty());
+    round.filter(|_| choices).map(str::to_string)
+}
+
+pub fn command(launcher: &str, project: &str, artifact: &str, section: &str, round: Option<&str>) -> String {
     if let Some(id) = artifact.strip_prefix("preview/") {
         return format!("node {} preview comments --id {id} --project-dir {}", quote(launcher), quote(project));
     }
-    let flags: String = section_flags(section).iter().map(|f| format!(" {f}")).collect();
+    let mut flags: String = section_flags(section).iter().map(|f| format!(" {f}")).collect();
+    if let Some(round) = round {
+        flags.push_str(&format!(" --round {}", quote(round)));
+    }
     format!(
         "node {} comment list --section {section}{flags} --detail --format brief --project-dir {} --artifact {artifact}",
         quote(launcher),
@@ -44,12 +55,15 @@ pub fn command(launcher: &str, project: &str, artifact: &str, section: &str) -> 
     )
 }
 
-pub fn list_argv(launcher: &str, project: &str, artifact: &str, section: &str) -> Vec<String> {
+pub fn list_argv(launcher: &str, project: &str, artifact: &str, section: &str, round: Option<&str>) -> Vec<String> {
     if let Some(id) = artifact.strip_prefix("preview/") {
         return [launcher, "preview", "comments", "--id", id, "--project-dir", project].map(String::from).to_vec();
     }
     let mut argv: Vec<String> = [launcher, "comment", "list", "--section", section].map(String::from).to_vec();
     argv.extend(section_flags(section).iter().map(|f| f.to_string()));
+    if let Some(round) = round {
+        argv.extend(["--round".to_string(), round.to_string()]);
+    }
     argv.extend(["--detail", "--hold", "--format", "brief", "--project-dir", project, "--artifact", artifact].map(String::from));
     argv
 }
@@ -237,8 +251,9 @@ fn decorate(mut event: Value, host: &str, session: &str) -> Value {
     let project = event["project"].as_str().unwrap_or_default().to_string();
     let artifact = event["artifact"].as_str().unwrap_or_default().to_string();
     let section = section_for(&event);
+    let round = round_of(&event);
     if let Some(map) = event.as_object_mut() {
-        map.insert("command".into(), json!(command(&launcher, &project, &artifact, section)));
+        map.insert("command".into(), json!(command(&launcher, &project, &artifact, section, round.as_deref())));
         map.insert("reader".into(), json!({"host": host, "session": session}));
         if artifact.starts_with("preview/") {
             // A queued Preview notification can outlive its unread state. Only the agent reads it.
@@ -246,7 +261,7 @@ fn decorate(mut event: Value, host: &str, session: &str) -> Value {
                 map.remove(key);
             }
         } else {
-            map.insert("argv".into(), json!(list_argv(&launcher, &project, &artifact, section)));
+            map.insert("argv".into(), json!(list_argv(&launcher, &project, &artifact, section, round.as_deref())));
             map.insert("deliver".into(), json!(deliver_argv(&launcher, &project, &artifact)));
         }
     }

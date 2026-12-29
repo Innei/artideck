@@ -397,10 +397,19 @@ fn unsubscribe_tells_the_hub_and_does_not_reconnect() {
 }
 
 #[test]
+fn a_choices_wake_lists_only_the_round_it_is_about() {
+    let argv = list_argv("/l/ryugi.cjs", "/p", "artboard/a", "groups", Some("dtb-round-1"));
+    assert!(argv.windows(2).any(|pair| pair == ["--round", "dtb-round-1"]), "{argv:?}");
+    let line = command("/l/ryugi.cjs", "/p", "artboard/a", "groups", Some("dtb-round-1"));
+    assert!(line.contains(" --round 'dtb-round-1'"), "{line}");
+    assert!(!list_argv("/l/ryugi.cjs", "/p", "document/d", "threads", None).contains(&"--round".to_string()));
+}
+
+#[test]
 fn commands_keep_paths_with_quotes_and_substitutions_intact() {
     let t = TestDir::new("quote");
     let dir = format!("{}/a b'$(touch WRONG)", t.path().display());
-    let line = command("/l/ryugi.cjs", &dir, "document/plan", "threads");
+    let line = command("/l/ryugi.cjs", &dir, "document/plan", "threads", None);
     let out = std::process::Command::new("bash")
         .args(["-c", &format!("set -- {line}; printf '%s\\0' \"$@\"")])
         .current_dir(t.path())
