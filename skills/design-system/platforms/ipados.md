@@ -4,7 +4,7 @@ For a product that runs on iPad. Read this before the first iPad board.
 
 ## The device
 
-Use one `<ryugi-ipad-shell>` per iPad board (run start with `--mockup` for its guide). It draws the screen, status bar and home indicator. Use the screen size for the board unless you add `bezel` to show the hardware.
+Use one `<ryugi-ipad-shell>` per iPad board (`start --artifact <artifact> --help --mockup` prints its guide). It draws the screen, status bar and home indicator. Use the screen size for the board unless you add `bezel` to show the hardware.
 
 | iPad | `model` | Screen | With `bezel` |
 | --- | --- | --- | --- |
