@@ -1155,6 +1155,7 @@ function selectOutput(argv, optionSpecs, env = process.env) {
 		"jsonl",
 		"raw",
 		"source",
+		"markdown",
 		"quiet"
 	].includes(requested);
 	const options = {
