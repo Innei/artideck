@@ -228,8 +228,10 @@ final class RichEvidenceView: UIStackView, UITextViewDelegate {
     let out = NSMutableAttributedString()
     for inline in inlines {
       switch inline {
-      case .text(let value, let format):
+      case .text(let value, let format, let color, let background):
         var attributes = base(size, format.contains(.bold) ? .semibold : weight)
+        if let color = color.flatMap(UIColor.init(hex:)) { attributes[.foregroundColor] = color }
+        if let background = background.flatMap(UIColor.init(hex:)) { attributes[.backgroundColor] = background.withAlphaComponent(0.35) }
         if format.contains(.code) { attributes[.font] = UIFont.scaled(size - 1.5, .regular, .monospaced); attributes[.backgroundColor] = Palette.surface }
         if format.contains(.italic), let font = attributes[.font] as? UIFont, let italic = font.fontDescriptor.withSymbolicTraits([.traitItalic, font.fontDescriptor.symbolicTraits]) {
           attributes[.font] = UIFont(descriptor: italic, size: 0)
@@ -288,5 +290,17 @@ final class RichEvidenceView: UIStackView, UITextViewDelegate {
     case "important": .systemPurple
     default: Palette.accent
     }
+  }
+}
+
+private extension UIColor {
+  /// A `#rgb`, `#rrggbb` or `#rrggbbaa` colour.
+  convenience init?(hex: String) {
+    var text = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+    if text.count == 3 { text = text.map { "\($0)\($0)" }.joined() }
+    guard text.count == 6 || text.count == 8, let value = UInt64(text, radix: 16) else { return nil }
+    let alpha = text.count == 8 ? CGFloat(value & 0xFF) / 255 : 1
+    let rgb = text.count == 8 ? value >> 8 : value
+    self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: alpha)
   }
 }

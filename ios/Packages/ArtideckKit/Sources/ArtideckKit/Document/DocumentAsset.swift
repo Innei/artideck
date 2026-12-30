@@ -6,6 +6,12 @@ public enum DocumentAsset {
   public static let scheme = "artideck-doc"
   public static let page = URL(string: "\(scheme)://host/app-host.html")!
 
+  /// Whether a script message comes from the document page itself: its main frame on the app's own
+  /// scheme. Frames inside it (a dynamic block's sandboxed iframe) never reach the bridge.
+  public static func isPageFrame(scheme: String, host: String, isMainFrame: Bool) -> Bool {
+    isMainFrame && scheme == Self.scheme && host == "host"
+  }
+
   /// The content base on the app scheme, so the page's images come through the app and its disk cache.
   public static func hostBase(for contentBase: URL) -> URL? {
     guard contentBase.scheme == "https", let host = contentBase.host() else { return nil }

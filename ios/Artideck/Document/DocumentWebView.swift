@@ -6,6 +6,9 @@ private final class WeakPageMessages: NSObject, WKScriptMessageHandler {
   weak var target: DocumentWebView?
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    // Only the page itself: a dynamic block's iframe runs a document author's script and must not reach the app.
+    let origin = message.frameInfo.securityOrigin
+    guard DocumentAsset.isPageFrame(scheme: origin.protocol, host: origin.host, isMainFrame: message.frameInfo.isMainFrame) else { return }
     target?.received(message.body)
   }
 }
@@ -42,9 +45,17 @@ final class DocumentWebView: UIView, WKNavigationDelegate, WKUIDelegate {
     webView.accessibilityIdentifier = "document.web"
     addSubview(webView)
     webView.load(URLRequest(url: DocumentAsset.page))
+    followTextSize()
+    registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.followTextSize() }
   }
 
   required init?(coder: NSCoder) { nil }
+
+  /// The page scales with the system text size, within the app's range, as the native screens do.
+  private func followTextSize() {
+    let traits = UITraitCollection(preferredContentSizeCategory: TypeRange.clamp(traitCollection.preferredContentSizeCategory))
+    webView.pageZoom = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traits) / 17
+  }
 
   /// Shows a document: images come only from the hosts its content bases name.
   func load(_ view: HostView, contentHosts: Set<String>) {

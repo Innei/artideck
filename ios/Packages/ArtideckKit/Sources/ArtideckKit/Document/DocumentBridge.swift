@@ -137,6 +137,26 @@ public struct HostView: Equatable, Sendable {
     case kept(lineage: String, snapshot: String)
     /// Nothing published and nothing kept: the page shows the document once the hub answers.
     case waiting
+
+    /// The live copy kept from last time when it is not older than what was published, else the published copy.
+    public static func choose(live: Bool, saved: CachedLiveDocument?, publishedAt: Date?, state: JSONValue?) -> Content {
+      if live, let saved, publishedAt.map({ saved.savedAt >= $0 }) ?? true {
+        return .kept(lineage: saved.lineage, snapshot: saved.snapshot.base64EncodedString())
+      }
+      if let state { return .published(state: state) }
+      if live, let saved { return .kept(lineage: saved.lineage, snapshot: saved.snapshot.base64EncodedString()) }
+      return .waiting
+    }
+
+    /// Whether the "on your computer" notice takes the page's place: only when the page has nothing to show.
+    /// A hub on another document format still shows the document, read-only.
+    public func coversPage(_ status: LiveStatus) -> Bool {
+      guard self == .waiting else { return false }
+      switch status {
+      case .offline, .refused: return true
+      case .connecting, .editing, .readOnly: return false
+      }
+    }
   }
 
   /// The relay socket, without its ticket, and the content base of the live copy.
@@ -207,6 +227,8 @@ public enum NativeMessage: Sendable {
   case comments(JSONValue)
   case commentOp(rid: Int, op: JSONValue)
   case focus(blockId: String)
+  /// Drop the relay socket and dial again, with a fresh ticket.
+  case reconnect
 
   public struct ReplyError: Error, Equatable, Sendable, ExpressibleByStringLiteral {
     public let message: String
@@ -222,6 +244,7 @@ public enum NativeMessage: Sendable {
     case .comments(let file): ["type": "comments", "file": file]
     case .commentOp(let rid, let op): ["type": "comment-op", "rid": .number(Double(rid)), "op": op]
     case .focus(let blockId): ["type": "focus", "blockId": .string(blockId)]
+    case .reconnect: ["type": "reconnect"]
     }
   }
 }

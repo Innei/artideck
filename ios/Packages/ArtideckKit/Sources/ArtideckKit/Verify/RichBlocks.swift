@@ -16,7 +16,8 @@ public struct RichFormat: OptionSet, Equatable, Sendable {
 }
 
 public indirect enum RichInline: Equatable, Sendable {
-  case text(String, RichFormat)
+  /// Text with its formats and, from `<span color bg>`, the hex colour or background it was given.
+  case text(String, RichFormat, color: String? = nil, background: String? = nil)
   case link(URL, [RichInline])
   case lineBreak
   /// A reference chip to another artifact: its id, shown by name where known.
@@ -120,7 +121,14 @@ public enum RichBlocks {
   private static func inlines(_ nodes: [JSONValue]) -> [RichInline] {
     nodes.compactMap { node in
       switch node["type"]?.string {
-      case "text": return .text(node["text"]?.string ?? "", RichFormat(rawValue: Int(node["format"]?.number ?? 0)))
+      case "text":
+        let style = node["style"]?.string ?? ""
+        return .text(
+          node["text"]?.string ?? "",
+          RichFormat(rawValue: Int(node["format"]?.number ?? 0)),
+          color: hex(in: declaration("color", of: style)),
+          background: hex(in: declaration("background-color", of: style))
+        )
       case "linebreak": return .lineBreak
       case "link", "autolink":
         guard let url = node["url"]?.string.flatMap(URL.init(string:)) else { return .text(plainText(node), []) }
@@ -131,6 +139,22 @@ public enum RichBlocks {
         return text.isEmpty ? nil : .text(text, [])
       }
     }
+  }
+
+  /// One declaration's value from an inline style.
+  static func declaration(_ name: String, of style: String) -> String? {
+    for part in style.split(separator: ";") {
+      let pair = part.split(separator: ":", maxSplits: 1)
+      guard pair.count == 2, pair[0].trimmingCharacters(in: .whitespaces).lowercased() == name else { continue }
+      return pair[1].trimmingCharacters(in: .whitespaces)
+    }
+    return nil
+  }
+
+  /// The colour a value names: a hex colour, or the hue of a preset (`color-mix(in oklab, #hex 75%, …)`).
+  static func hex(in value: String?) -> String? {
+    guard let value, let match = value.firstMatch(of: /#[0-9a-fA-F]{3,8}\b/) else { return nil }
+    return String(match.output)
   }
 
   /// Every string a node carries, children first: what is left of a block or inline this reader does not draw.

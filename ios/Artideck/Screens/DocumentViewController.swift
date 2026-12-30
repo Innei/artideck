@@ -82,6 +82,8 @@ final class DocumentViewController: UIViewController {
       pages = freshPages
       showPages()
     }
+    // A live grant runs out: a fresh live content base reaches the page even while it is live.
+    if fresh.liveContentBase != previous.liveContentBase { return show() }
     guard !showsLive, fresh.payload?["state"] != previous.payload?["state"] || fresh.contentBase != previous.contentBase else { return }
     show()
   }
@@ -119,16 +121,9 @@ final class DocumentViewController: UIViewController {
     )
   }
 
-  /// The live copy kept from last time when it is newer than what was published, else the published copy.
   private func content() -> HostView.Content {
-    if isLive, let login = AppSession.shared.account?.login,
-      let saved = ArtifactCache.shared?.liveDocument(link.cacheKey, account: login),
-      ArtifactMeta.date(artifact.updatedAt).map({ saved.savedAt >= $0 }) ?? true
-    {
-      return .kept(lineage: saved.lineage, snapshot: saved.snapshot.base64EncodedString())
-    }
-    if let state = artifact.payload?["state"] { return .published(state: state) }
-    return .waiting
+    let saved = AppSession.shared.account.flatMap { ArtifactCache.shared?.liveDocument(link.cacheKey, account: $0.login) }
+    return .choose(live: isLive, saved: saved, publishedAt: ArtifactMeta.date(artifact.updatedAt), state: artifact.payload?["state"])
   }
 
   // MARK: The bridge
@@ -230,13 +225,16 @@ final class DocumentViewController: UIViewController {
       return
     }
     let capsule = LiveCapsule(link: link, published: artifact.published, share: share)
-    capsule.onReconnect = { [weak self] in self?.show() }
+    capsule.onReconnect = { [weak self] in self?.page.send(.reconnect) }
     navigationItem.rightBarButtonItems = [capsule.item, outlineButton]
     self.capsule = capsule
   }
 
   private func explainUnpublished(_ status: LiveStatus) {
-    guard shown == .waiting else { return contentUnavailableConfiguration = nil }
+    guard let shown, shown.coversPage(status) else {
+      if case .connecting = status, shown == .waiting { return }
+      return contentUnavailableConfiguration = nil
+    }
     switch status {
     case .offline, .refused, .readOnly:
       var config = UIContentUnavailableConfiguration.empty()
@@ -251,7 +249,7 @@ final class DocumentViewController: UIViewController {
       button.baseForegroundColor = Palette.background
       button.cornerStyle = .capsule
       config.button = button
-      config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.show() }
+      config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.page.send(.reconnect) }
       contentUnavailableConfiguration = config
     case .editing:
       contentUnavailableConfiguration = nil
