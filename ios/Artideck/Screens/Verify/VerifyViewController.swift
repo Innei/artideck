@@ -1,4 +1,3 @@
-import ArtideckDocument
 import ArtideckKit
 import UIKit
 
@@ -85,7 +84,7 @@ final class VerifyViewController: UIViewController {
       if case .gap(let gap) = item { titles[gap.id] = gap.title }
     }
     let receipt = VerifyReceipt(payload)
-    let evidence = VerifyEvidenceViews(payload: payload, contentBase: artifact.contentBase) { [weak self] url in
+    let evidence = VerifyEvidenceViews(payload: payload, contentBase: artifact.contentBase, webPage: link.webURL) { [weak self] url in
       guard let self else { return }
       self.follow(url, self)
     }

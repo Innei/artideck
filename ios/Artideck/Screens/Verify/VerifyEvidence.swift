@@ -1,4 +1,3 @@
-import ArtideckDocument
 import ArtideckKit
 import UIKit
 
@@ -6,6 +5,7 @@ import UIKit
 struct VerifyEvidenceViews {
   let payload: VerifyPayload
   let contentBase: URL?
+  var webPage: URL? = nil
   let openURL: (URL) -> Void
 
   func views(for claim: VerifyClaim) -> [UIView] {
@@ -32,10 +32,7 @@ struct VerifyEvidenceViews {
   }
 
   func rich(_ state: JSONValue) -> UIView {
-    let view = RichContentView()
-    view.onOpenURL = openURL
-    try? view.load(state, contentBase: contentBase)
-    return view
+    RichEvidenceView(blocks: RichBlocks.parse(state), contentBase: contentBase, webPage: webPage, openURL: openURL)
   }
 
   private func output(_ src: String) -> URL? {
