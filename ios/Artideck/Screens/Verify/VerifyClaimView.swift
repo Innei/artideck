@@ -34,6 +34,7 @@ final class VerifyClaimView: UIView {
       toggle.followsTextSize()
       toggle.contentHorizontalAlignment = .leading
       toggle.addAction(UIAction { [weak self] _ in self?.flip() }, for: .primaryActionTriggered)
+      toggle.accessibilityIdentifier = "verify.evidence.\(claim.id)"
       column.addArrangedSubview(toggle)
       evidenceStack.isHidden = true
       updateToggle()

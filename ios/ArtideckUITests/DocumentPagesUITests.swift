@@ -1,7 +1,7 @@
 import XCTest
 
-/// A document with pages: a page link opens that page, the title switches pages, and the links at the
-/// end of a page go to its neighbours. Needs E2E_ORIGIN, E2E_TOKEN and E2E_ARTIFACT naming a published
+/// A document with pages: a page link opens that page, the title switches pages, and the page's own links at
+/// its end go to its neighbours. Needs E2E_ORIGIN, E2E_TOKEN and E2E_ARTIFACT naming a published
 /// document whose reading order is index, batch, send-now, box-crop, guest, brief, hub-push, dup-pi.
 @MainActor
 final class DocumentPagesUITests: XCTestCase {
@@ -35,19 +35,18 @@ final class DocumentPagesUITests: XCTestCase {
     waitFor(switcher, labelContains: "Brief")
     shot("3-switched")
 
-    let next = app.buttons["document.pager.next"]
-    let body = app.textViews.firstMatch
-    for _ in 0..<40 where !(next.exists && next.isHittable) { body.swipeUp() }
+    // The links to the neighbouring pages are the page's own, at its end.
+    let page = app.webViews.firstMatch
+    let next = page.links.matching(NSPredicate(format: "label CONTAINS 'hub'")).firstMatch
+    for _ in 0..<40 where !(next.exists && next.isHittable) { page.swipeUp() }
     XCTAssertTrue(next.isHittable, "the end of the page links to the next one")
-    XCTAssertTrue(app.buttons["document.pager.previous"].exists, "and to the one before")
     shot("4-pager")
     next.tap()
-    waitFor(switcher, labelContains: "hub")
+    waitFor(app.buttons["document.pages"], labelContains: "hub")
     shot("5-next-page")
 
     app.open(try XCTUnwrap(URL(string: "artideck://a/\(id)")))
     waitFor(app.buttons["document.pages"], labelContains: "评论送达管线")
-    XCTAssertFalse(app.buttons["document.pager.previous"].exists, "the first page has nothing before it")
     shot("6-home")
   }
 

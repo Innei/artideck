@@ -9,7 +9,11 @@ final class DocumentViewController: UIViewController {
   /// A document with pages: the tree, and which page this screen shows.
   private var pages: DocumentPages?
   private let page = DocumentWebView()
-  private lazy var outlineButton = UIBarButtonItem(image: UIImage(systemName: "list.bullet"), menu: nil)
+  private lazy var outlineButton: UIBarButtonItem = {
+    let item = UIBarButtonItem(image: UIImage(systemName: "list.bullet"), menu: nil)
+    item.accessibilityIdentifier = "document.outline"
+    return item
+  }()
   private lazy var comments = CommentsStore(link: link, mode: .document)
   private let follow: (URL, UIViewController) -> Void
   private var capsule: LiveCapsule?
