@@ -217,6 +217,15 @@ public final class RelayConnection {
 public enum Relay {
   static let rejectedCode = 4429
 
+  /// The viewer socket's address with no credentials, for the document page to add its ticket to.
+  public static func viewerURL(for link: ArtifactLink, origin: URL = Cloud.origin) -> URL {
+    var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
+    parts.scheme = parts.scheme == "http" ? "ws" : "wss"
+    parts.percentEncodedPath = "/api/relay/a/\(link.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? link.id)"
+    parts.queryItems = [URLQueryItem(name: "reject", value: "close")]
+    return parts.url!
+  }
+
   public static func viewerRequest(for link: ArtifactLink, origin: URL = Cloud.origin, token: String) -> URLRequest {
     var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
     parts.scheme = parts.scheme == "http" ? "ws" : "wss"

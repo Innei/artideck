@@ -1,0 +1,1 @@
+.ryugi-artifact-modal{--ryugi-artifact-inset:36px}.ryugi-artifact-modal[data-cloud-modal]{height:calc(100dvh - 2 * var(--ryugi-artifact-inset));max-height:none;overflow:hidden}@media (width<=640px){.ryugi-artifact-modal{--ryugi-artifact-inset:0px}.ryugi-artifact-modal[data-cloud-modal]{border-radius:0;width:100%;max-width:none}}

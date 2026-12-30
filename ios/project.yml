@@ -29,6 +29,11 @@ targets:
     platform: iOS
     sources:
       - path: Artideck
+        excludes:
+          - Resources/DocumentViewer
+      - path: Artideck/Resources/DocumentViewer
+        type: folder
+        buildPhase: resources
     info:
       path: .generated/Artideck/Info.plist
       properties:
