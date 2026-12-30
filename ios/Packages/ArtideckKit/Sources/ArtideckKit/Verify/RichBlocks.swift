@@ -69,9 +69,27 @@ public enum RichBlocks {
     blocks(state["root"]?["children"]?.array ?? [])
   }
 
+  /// Inline nodes found where blocks belong (a table cell's text, say) read as one paragraph per run.
   static func blocks(_ nodes: [JSONValue]) -> [RichBlock] {
-    nodes.compactMap(block)
+    var out: [RichBlock] = []
+    var run: [JSONValue] = []
+    func flush() {
+      if !run.isEmpty { out.append(.paragraph(inlines(run))) }
+      run = []
+    }
+    for node in nodes {
+      if let type = node["type"]?.string, inlineTypes.contains(type) {
+        run.append(node)
+      } else {
+        flush()
+        if let block = block(node) { out.append(block) }
+      }
+    }
+    flush()
+    return out
   }
+
+  private static let inlineTypes: Set<String> = ["text", "linebreak", "link", "autolink", "ref", "katex-inline", "footnote", "mention"]
 
   private static func block(_ node: JSONValue) -> RichBlock? {
     let children = node["children"]?.array ?? []

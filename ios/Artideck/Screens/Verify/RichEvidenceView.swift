@@ -116,7 +116,12 @@ final class RichEvidenceView: UIStackView, UITextViewDelegate {
       }
       grid.addArrangedSubview(line)
     }
-    return scrolling(grid, border: true)
+    let scroll = scrolling(grid, border: true)
+    // Columns wrap to the screen's width; only a table too wide for 96 points a column scrolls sideways.
+    let fit = grid.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
+    fit.priority = .defaultHigh + 1
+    fit.isActive = true
+    return scroll
   }
 
   private func codeBox(_ code: String) -> UIView {

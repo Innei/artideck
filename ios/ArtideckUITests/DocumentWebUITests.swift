@@ -39,6 +39,8 @@ final class DocumentWebUITests: XCTestCase {
       toggle.tap()
     }
     shot("4-verify-evidence")
+    app.swipeUp()
+    shot("5-verify-table")
     XCTAssertTrue(found("Pi 扩展原来也是每秒读订阅文件").exists, "a paragraph of evidence draws")
     XCTAssertTrue(found("第一次 start 时 hub 命令返回前不存在").exists, "the evidence table draws its cells")
     XCTAssertEqual(app.webViews.count, 0, "verify draws without a web view")

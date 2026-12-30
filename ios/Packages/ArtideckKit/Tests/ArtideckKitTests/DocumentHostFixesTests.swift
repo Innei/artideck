@@ -35,6 +35,18 @@ struct DocumentHostFixesTests {
     #expect(!HostView.Content.published(state: .null).coversPage(.offline))
   }
 
+  @Test func aTableCellHoldingTextDirectlyReadsAsAParagraph() {
+    let state = try! JSONDecoder().decode(JSONValue.self, from: Data(#"""
+      {"root":{"type":"root","children":[{"type":"table","children":[{"type":"tablerow","children":[
+        {"type":"tablecell","headerState":1,"children":[{"type":"text","text":"裁定","format":0}]},
+        {"type":"tablecell","headerState":0,"children":[{"type":"text","text":"原","format":1},{"type":"linebreak"},{"type":"text","text":"因","format":0}]}]}]}]}}
+      """#.utf8))
+    #expect(RichBlocks.parse(state) == [.table([[
+      RichCell(header: true, blocks: [.paragraph([.text("裁定", [])])]),
+      RichCell(header: false, blocks: [.paragraph([.text("原", [.bold]), .lineBreak, .text("因", [])])]),
+    ]])])
+  }
+
   @Test func inlineColourComesThroughFromTheTextStyle() {
     let state = try! JSONDecoder().decode(JSONValue.self, from: Data(#"""
       {"root":{"type":"root","children":[{"type":"paragraph","children":[

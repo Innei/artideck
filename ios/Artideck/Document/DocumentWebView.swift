@@ -51,10 +51,16 @@ final class DocumentWebView: UIView, WKNavigationDelegate, WKUIDelegate {
 
   required init?(coder: NSCoder) { nil }
 
-  /// The page scales with the system text size, within the app's range, as the native screens do.
+  /// The page's text scales with the system text size, within the app's range, as the native screens do.
+  /// Text size adjust reflows the text at the screen's width; page zoom would scale the layout past it.
   private func followTextSize() {
     let traits = UITraitCollection(preferredContentSizeCategory: TypeRange.clamp(traitCollection.preferredContentSizeCategory))
-    webView.pageZoom = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traits) / 17
+    let percent = Int((UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traits) / 17 * 100).rounded())
+    let script = "document.documentElement.style.setProperty('-webkit-text-size-adjust', '\(percent)%', 'important')"
+    let controller = webView.configuration.userContentController
+    controller.removeAllUserScripts()
+    controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    webView.evaluateJavaScript(script)
   }
 
   /// Shows a document: images come only from the hosts its content bases name.
