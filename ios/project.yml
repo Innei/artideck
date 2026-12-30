@@ -21,8 +21,6 @@ settings:
 packages:
   ArtideckKit:
     path: Packages/ArtideckKit
-  ArtideckDocument:
-    path: Packages/ArtideckDocument
 targets:
   Artideck:
     type: application
@@ -75,7 +73,6 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - package: ArtideckKit
-      - package: ArtideckDocument
       - target: ArtideckShare
   ArtideckShare:
     type: app-extension

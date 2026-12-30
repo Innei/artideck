@@ -138,9 +138,7 @@ final class DashboardViewController: UIViewController {
 
   private func render() {
     navigationItem.leftBarButtonItem = DashboardMenus.spaceItem(store: store, login: session.account?.login)
-    navigationItem.rightBarButtonItem = DashboardMenus.accountItem(session: session) { [weak self] in
-      self?.navigationController?.pushViewController(CatalogViewController(), animated: true)
-    }
+    navigationItem.rightBarButtonItem = DashboardMenus.accountItem(session: session)
     filterItem.style = store.project == nil ? .plain : .prominent
     var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
     header = nil

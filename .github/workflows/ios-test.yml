@@ -61,24 +61,6 @@ jobs:
         working-directory: ios/Packages/ArtideckKit
         run: swift test
 
-      - name: lexical-swift
-        working-directory: ios/Packages/lexical-swift
-        run: |
-          set -o pipefail
-          xcodebuild test -scheme Lexical-Package -destination "$SIMULATOR" \
-            -derivedDataPath "$RUNNER_TEMP/lexical" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-            | xcbeautify --renderer github-actions
-
-      - name: ArtideckDocument
-        working-directory: ios/Packages/ArtideckDocument
-        run: |
-          set -o pipefail
-          xcodebuild test -scheme ArtideckDocument-Package -destination "$SIMULATOR" \
-            -derivedDataPath "$RUNNER_TEMP/document" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-            | xcbeautify --renderer github-actions
-
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
