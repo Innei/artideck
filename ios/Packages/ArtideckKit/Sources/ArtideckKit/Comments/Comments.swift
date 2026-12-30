@@ -88,6 +88,24 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
     self.canRemove = canRemove
   }
 
+  /// The threads as the comments file the document page reads.
+  public var file: JSONValue {
+    .object(["version": 1, "threads": .array(threads.map { thread in
+      .object([
+        "id": .string(thread.id), "anchor": thread.anchor, "status": .string(thread.status), "statusAt": .string(thread.statusAt),
+        "messages": .array(thread.messages.map { message in
+          var fields: [String: JSONValue] = [
+            "id": .string(message.id), "author": .string(message.author.rawValue), "text": .string(message.text), "at": .string(message.at),
+          ]
+          if let name = message.name { fields["name"] = .string(name) }
+          if let avatar = message.avatar { fields["avatar"] = .string(avatar.absoluteString) }
+          if message.deleted { fields["deleted"] = true }
+          return .object(fields)
+        }),
+      ])
+    })])
+  }
+
   public static func live(_ file: JSONValue?) -> CommentsPage? {
     guard let threads = file?["threads"], let data = try? threads.data() else { return nil }
     guard let decoded = try? JSONDecoder().decode([CommentThread].self, from: data) else { return nil }
@@ -105,6 +123,8 @@ public struct CommentsPage: Equatable, Sendable, Decodable {
 
 public enum CommentPost: Equatable, Sendable {
   case create(blockId: String, quote: String, text: String)
+  /// A new thread on the anchor the document page gave: block ids, text ranges and all.
+  case createAt(anchor: JSONValue, text: String)
   case reply(threadId: String, text: String)
   case answer(ask: String, choices: [String], answer: String?, text: String = "—")
   case submit
@@ -132,6 +152,10 @@ public enum CommentPost: Equatable, Sendable {
       var anchor: [String: JSONValue] = ["blockId": .string(blockId), "quote": .string(quote)]
       if let page, page != DocumentPages.home { anchor["page"] = .string(page) }
       return ["op": "create", "anchor": .object(anchor), "text": .string(text)]
+    case .createAt(let given, let text):
+      var anchor = given.object ?? [:]
+      if let page, page != DocumentPages.home { anchor["page"] = .string(page) }
+      return ["op": "create", "anchor": .object(anchor), "text": .string(text)]
     default:
       return body
     }
@@ -141,6 +165,8 @@ public enum CommentPost: Equatable, Sendable {
     switch self {
     case .create(let blockId, let quote, let text):
       ["op": "create", "anchor": ["blockId": .string(blockId), "quote": .string(quote)], "text": .string(text)]
+    case .createAt(let anchor, let text):
+      ["op": "create", "anchor": anchor, "text": .string(text)]
     case .reply(let threadId, let text):
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
     case .answer(let ask, let choices, let answer, _):
@@ -160,6 +186,9 @@ public enum CommentPost: Equatable, Sendable {
     switch self {
     case .create(let blockId, let quote, let text):
       ["op": "create", "blockId": .string(blockId), "quote": .string(quote), "text": .string(text)]
+    case .createAt(let anchor, let text):
+      .object((anchor.object ?? [:]).filter { ["blockId", "blockIds", "textRanges", "diagram", "quote"].contains($0.key) }
+        .merging(["op": "create", "text": .string(text)]) { $1 })
     case .reply(let threadId, let text):
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
     case .answer(let ask, let choices, let answer, let text):
@@ -202,6 +231,11 @@ extension CloudClient {
       request(Self.commentsPath(link), method: "POST", query: Self.shareQuery(link), body: try? post.body(onPage: link.page).data())
     )
     return posted.id
+  }
+
+  /// A comment body the document page wrote (an ask answer on a published copy), posted with the app's token.
+  public func postCommentBody(_ body: Data, on link: ArtifactLink) async throws(CloudError) {
+    _ = try await exchange(request(Self.commentsPath(link), method: "POST", query: Self.shareQuery(link), body: body))
   }
 
   public func removeComment(_ link: ArtifactLink, threadId: String, messageId: String) async throws(CloudError) {

@@ -745,6 +745,10 @@
     gap: 4px;
   }
 
+  .x17d4w8g {
+    gap: 6px;
+  }
+
   .x167g77z {
     gap: 8px;
   }
@@ -767,6 +771,10 @@
 
   .xb489oh {
     gap: var(--adeck-space-3);
+  }
+
+  .x1tlczuw {
+    gap: var(--adeck-space-4);
   }
 
   .xzcqjpq {
@@ -4928,6 +4936,10 @@
 
   .xop4g2g {
     margin-top: var(--adeck-space-4);
+  }
+
+  .x15xiccj {
+    margin-top: var(--adeck-space-6);
   }
 
   .x1wj9ous {

@@ -50,7 +50,7 @@ struct DocumentBridgeTests {
       contentBase: URL(string: "artideck-doc://asset/content.artideck.dev/c/ab/7/")!,
       content: .kept(lineage: "L1", snapshot: "AAE="),
       comments: nil,
-      liveURL: URL(string: "wss://artideck.dev/api/relay/a/d1?reject=close")
+      live: HostView.Live(url: URL(string: "wss://artideck.dev/api/relay/a/d1?reject=close")!, contentBase: URL(string: "artideck-doc://asset/content.artideck.dev/c/ab/7/")!)
     )
     let load = NativeMessage.load(view).json
     #expect(load["type"]?.string == "load")

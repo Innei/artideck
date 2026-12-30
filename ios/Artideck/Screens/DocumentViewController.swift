@@ -1,32 +1,33 @@
-import ArtideckDocument
 import ArtideckKit
 import UIKit
-import WebKit
 
+/// A document, drawn by the web viewer built into the app. The app keeps the bar (outline, comments,
+/// share, the live capsule), the comments sheet and the saved copies; the page draws everything else.
 final class DocumentViewController: UIViewController {
   private var artifact: Artifact
   private let link: ArtifactLink
   /// A document with pages: the tree, and which page this screen shows.
   private var pages: DocumentPages?
-  private let webReady: Bool
-  private let documentView = DocumentView()
+  private let page = DocumentWebView()
   private lazy var outlineButton = UIBarButtonItem(image: UIImage(systemName: "list.bullet"), menu: nil)
   private lazy var comments = CommentsStore(link: link, mode: .document)
-  private lazy var commentsButton = CommentsBarButton { [weak self] in self?.openComments(nil) }
   private let follow: (URL, UIViewController) -> Void
-  private var live: DocumentLive?
-  private lazy var asks = AskController(documentView: documentView, comments: comments)
-  private var askedRefs: Set<String> = []
-  private var foundRefs: [String: RefInfo] = [:]
-  private let askBar = AskSubmitBar()
+  private var capsule: LiveCapsule?
+  private var headings: [DocumentHeading] = []
+  private var labels: [String: String] = [:]
+  private var status = LiveStatus.connecting
+  private var shown: HostView.Content?
+  private var commentOps: [Int: CheckedContinuation<JSONValue, any Error>] = [:]
+  private var nextOp = 1
+  private var pushed: CommentsPage?
+  private var pageReady = false
 
-  init(artifact: Artifact, link: ArtifactLink, webReady: Bool = true, follow: @escaping (URL, UIViewController) -> Void) {
+  init(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
     self.artifact = artifact
     let pages = DocumentPages(payload: artifact.payload)
     self.pages = pages
     // The page Cloud answered with: the home page when the one asked for is gone.
     self.link = link.onPage(pages?.current)
-    self.webReady = webReady
     self.follow = follow
     super.init(nibName: nil, bundle: nil)
   }
@@ -34,7 +35,18 @@ final class DocumentViewController: UIViewController {
   required init?(coder: NSCoder) { nil }
 
   override func loadView() {
-    view = documentView
+    // The page starts under the navigation bar so nothing of it slides beneath the bar; the bar sits on the app's background.
+    let container = UIView()
+    container.backgroundColor = Palette.background
+    page.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(page)
+    NSLayoutConstraint.activate([
+      page.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+      page.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      page.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      page.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+    ])
+    view = container
   }
 
   override func viewDidLoad() {
@@ -42,56 +54,16 @@ final class DocumentViewController: UIViewController {
     view.backgroundColor = Palette.background
     navigationItem.title = nil
     navigationItem.largeTitleDisplayMode = .never
-    if webReady { documentView.blockPage = blockPage() }
-    documentView.onOpenURL = { [weak self] url in
-      guard let self else { return }
-      self.follow(url, self)
-    }
-    documentView.setHeader(DocumentHeader(symbol: "doc.text", kind: String(localized: "kind.document"), meta: ArtifactMeta.text(for: artifact)))
     showPages()
     comments.onPage = { [weak self] all in
       guard let self, let pages = self.pages else { return all }
-      return all.on(page: pages.current) { self.documentView.blockText($0) != nil }
+      return all.on(page: pages.current) { _ in false }
     }
-    live = makeLive()
-    if live?.restore(unlessPublishedAfter: ArtifactMeta.date(artifact.updatedAt)) != true, let state = artifact.payload?["state"] {
-      try? documentView.load(state, contentBase: artifact.contentBase)
-    }
+    page.onMessage = { [weak self] in self?.handle($0) }
+    show()
     outlineButton.preferredMenuElementOrder = .fixed
     refreshOutline()
-    resolveRefs()
-    startLive()
-    let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { [weak self] _ in self?.share() })
-    toolbarItems = [outlineButton, .flexibleSpace(), commentsButton.item, share]
-    documentView.enableComments(title: String(localized: "comments.action")) { [weak self] anchor in
-      self?.openComments(.block(blockId: anchor.blockId, quote: anchor.quote))
-    }
-    askBar.isHidden = true
-    askBar.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(askBar)
-    NSLayoutConstraint.activate([
-      askBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-      askBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-      askBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-    ])
-    askBar.onSubmit = { [weak self] in self?.asks.submit() }
-    askBar.onWithdraw = { [weak self] in self?.asks.withdraw() }
-    askBar.onJump = { [weak self] in
-      guard let self, let block = asks.firstBlank() else { return }
-      documentView.scroll(toBlock: block)
-    }
-    askBar.onDecide = { [weak self] choice in
-      guard let self, case .approval(let id) = asks.barState else { return }
-      asks.decide(id, choice: choice)
-    }
-    asks.host = self
-    asks.onComment = { [weak self] view in self?.openComments(.block(blockId: view.blockId, quote: "")) }
-    asks.onChange = { [weak self] in self?.showAskBar() }
-    documentView.onContentChange = { [weak self] in
-      self?.asks.refresh()
-      self?.resolveRefs()
-      self?.comments.refilter()
-    }
+    startCapsule()
     Task {
       await comments.load()
       setNeedsUpdateProperties()
@@ -101,87 +73,168 @@ final class DocumentViewController: UIViewController {
   func refresh(with fresh: Artifact) {
     let previous = artifact
     artifact = fresh
-    documentView.setHeader(DocumentHeader(symbol: "doc.text", kind: String(localized: "kind.document"), meta: ArtifactMeta.text(for: fresh)))
-    if documentView.blockPage != nil { documentView.blockPage = blockPage() }
     let freshPages = DocumentPages(payload: fresh.payload)
     if freshPages != pages, freshPages?.current == pages?.current {
       pages = freshPages
       showPages()
     }
-    live?.contentBase = fresh.liveContentBase
-    guard live?.showsLiveCopy != true, let state = fresh.payload?["state"],
-      state != previous.payload?["state"] || fresh.contentBase != previous.contentBase
-    else { return }
-    try? documentView.load(state, contentBase: fresh.contentBase)
-    refreshOutline()
+    guard !showsLive, fresh.payload?["state"] != previous.payload?["state"] || fresh.contentBase != previous.contentBase else { return }
+    show()
   }
 
-  func webSessionReady() {
-    guard documentView.blockPage == nil else { return }
-    documentView.blockPage = blockPage()
-    documentView.reloadBlocks()
-  }
+  // MARK: What the page shows
 
-  private func showPages() {
-    guard let pages else {
-      navigationItem.titleView = nil
-      documentView.setFooter(nil)
-      return
+  private var isLive: Bool { artifact.liveContentBase != nil && AppSession.shared.account != nil }
+
+  private var showsLive: Bool {
+    switch status {
+    case .editing, .readOnly: true
+    default: false
     }
-    navigationItem.titleView = PageSwitcher(pages: pages) { [weak self] in self?.open(page: $0) }
-    documentView.setFooter(PagerFooter(pages: pages) { [weak self] in self?.open(page: $0) })
   }
 
-  /// Another page of this document takes this screen's place, as a link to it would.
-  private func open(page: String) {
-    guard page != pages?.current, let stack = navigationController?.viewControllers,
-      let index = stack.firstIndex(of: self), index > 0
-    else { return }
-    follow(link.onPage(page).webURL, stack[index - 1])
+  private func show() {
+    let view = hostView()
+    shown = view.content
+    page.load(view, contentHosts: Set([artifact.contentBase, artifact.liveContentBase].compactMap { $0?.host() }))
+    explainUnpublished(status)
   }
 
-  private func blockPage() -> BlockPage {
-    BlockPage(url: Self.blockURL(for: link), artifactID: link.id, contentBase: artifact.blockContentBase, dataStore: WebSessions.shared.dataStore)
-  }
-
-  private func makeLive() -> DocumentLive? {
-    guard artifact.liveContentBase != nil, let account = AppSession.shared.account else { return nil }
-    return DocumentLive(
-      link: link, token: account.token, account: account.login, cache: ArtifactCache.shared,
-      contentBase: artifact.liveContentBase, documentView: documentView
+  private func hostView() -> HostView {
+    let published = artifact.contentBase.flatMap(DocumentAsset.hostBase(for:))
+    let live = artifact.liveContentBase.flatMap(DocumentAsset.hostBase(for:))
+    let base = published ?? live ?? DocumentAsset.page
+    return HostView(
+      id: link.id,
+      page: link.page,
+      contentBase: base,
+      content: content(),
+      comments: comments.page?.file,
+      live: isLive ? HostView.Live(url: Relay.viewerURL(for: link), contentBase: live ?? base) : nil,
+      pages: pages.map { _ in HostView.Pages(origin: Cloud.origin, tree: artifact.payload?["pages"]?["tree"] ?? .array([])) }
     )
   }
 
-  private func startLive() {
-    guard let live else {
-      navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: ArtifactMenu.make(link: link))
-      return
+  /// The live copy kept from last time when it is newer than what was published, else the published copy.
+  private func content() -> HostView.Content {
+    if isLive, let login = AppSession.shared.account?.login,
+      let saved = ArtifactCache.shared?.liveDocument(link.cacheKey, account: login),
+      ArtifactMeta.date(artifact.updatedAt).map({ saved.savedAt >= $0 }) ?? true
+    {
+      return .kept(lineage: saved.lineage, snapshot: saved.snapshot.base64EncodedString())
     }
-    let capsule = LiveCapsule(link: link, published: artifact.published)
-    live.onStatus = { [weak self] status in
-      capsule.show(status)
-      self?.refreshOutline()
-      self?.explainUnpublished(status)
-    }
-    live.onComments = { [weak self] page in self?.comments.received(page) }
-    live.onHubComments = { [weak self, weak live] online in
-      guard let self else { return }
-      if online, let live {
-        comments.goLive { try await live.comment($0) }
-      } else {
-        Task { await self.comments.leaveLive() }
-      }
-    }
-    capsule.onReconnect = { [weak live] in live?.reconnect() }
-    navigationItem.rightBarButtonItem = capsule.item
-    live.start()
+    if let state = artifact.payload?["state"] { return .published(state: state) }
+    return .waiting
   }
 
-  private func explainUnpublished(_ status: DocumentLive.Status) {
-    guard artifact.payload?["state"] == nil else { return }
+  // MARK: The bridge
+
+  private func handle(_ message: PageMessage) {
+    switch message {
+    case .ready:
+      if pageReady { failCommentOps() }
+      pageReady = true
+    case .state(let lineage, let snapshot):
+      guard let login = AppSession.shared.account?.login, let data = Data(base64Encoded: snapshot) else { return }
+      ArtifactCache.shared?.saveLive(lineage: lineage, snapshot: data, for: link.cacheKey, account: login)
+    case .comments(let file):
+      if let live = CommentsPage.live(file) { comments.received(live) }
+    case .threads(let list):
+      labels = Dictionary(list.map { ($0.id, $0.label) }, uniquingKeysWith: { $1 })
+    case .comment(let anchor):
+      openComments(.anchor(anchor))
+    case .openThread(let id):
+      openComments(.thread(id))
+    case .openList:
+      openComments(nil)
+    case .openURL(let url):
+      open(url)
+    case .outline(let items):
+      headings = items
+      refreshOutline()
+    case .liveStatus(let live):
+      showStatus(live)
+    case .needTicket(let rid):
+      Task {
+        do {
+          let ticket = try await AppSession.shared.client.relayTicket(for: link.id)
+          page.send(.reply(rid: rid, .success(.string(ticket))))
+        } catch {
+          page.send(.reply(rid: rid, .failure(.init(String(describing: error)))))
+        }
+      }
+    case .fetch(let rid, let path, let method, let body):
+      guard DocumentFetch.allowed(path: path, method: method, document: link.id), let body else {
+        return page.send(.reply(rid: rid, .failure("refused")))
+      }
+      Task {
+        do {
+          try await AppSession.shared.client.postCommentBody(Data(body.utf8), on: link)
+          page.send(.reply(rid: rid, .success(.null)))
+          await comments.load()
+        } catch {
+          page.send(.reply(rid: rid, .failure(.init(String(describing: error)))))
+        }
+      }
+    case .reply(let rid, let ok, let data, let error):
+      guard let waiter = commentOps.removeValue(forKey: rid) else { return }
+      if ok { waiter.resume(returning: data ?? .null) } else { waiter.resume(throwing: PageError(message: error ?? "failed")) }
+    }
+  }
+
+  private struct PageError: Error {
+    let message: String
+  }
+
+  /// A comment op from the sheet, made by the page over its relay socket; answers like the hub does.
+  private func sendCommentOp(_ op: JSONValue) async throws -> JSONValue {
+    let rid = nextOp
+    nextOp += 1
+    let file = try await withCheckedThrowingContinuation { continuation in
+      commentOps[rid] = continuation
+      page.send(.commentOp(rid: rid, op: op["comment"] ?? op))
+    }
+    return ["comments": file]
+  }
+
+  private func failCommentOps() {
+    let waiting = commentOps
+    commentOps = [:]
+    waiting.values.forEach { $0.resume(throwing: PageError(message: "reloaded")) }
+  }
+
+  private func showStatus(_ live: LiveHostStatus) {
+    status = live.liveStatus
+    capsule?.show(status)
+    if live.online, !comments.isLive {
+      comments.goLive { [weak self] op in
+        guard let self else { throw PageError(message: "gone") }
+        return try await self.sendCommentOp(op)
+      }
+    } else if !live.online, comments.isLive {
+      Task { await comments.leaveLive() }
+    }
+    explainUnpublished(status)
+  }
+
+  /// The bar keeps the live capsule (or the artifact menu), the outline and sharing; comments open from the page's own bar.
+  private func startCapsule() {
+    let share: () -> Void = { [weak self] in self?.share() }
+    guard isLive else {
+      let menu = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: ArtifactMenu.make(link: link, share: share))
+      navigationItem.rightBarButtonItems = [menu, outlineButton]
+      return
+    }
+    let capsule = LiveCapsule(link: link, published: artifact.published, share: share)
+    capsule.onReconnect = { [weak self] in self?.show() }
+    navigationItem.rightBarButtonItems = [capsule.item, outlineButton]
+    self.capsule = capsule
+  }
+
+  private func explainUnpublished(_ status: LiveStatus) {
+    guard shown == .waiting else { return contentUnavailableConfiguration = nil }
     switch status {
     case .offline, .refused, .readOnly:
-      guard live?.showsLiveCopy != true else { return }
       var config = UIContentUnavailableConfiguration.empty()
       config.image = UIImage(systemName: "desktopcomputer")
       config.text = String(localized: "document.unpublished.title")
@@ -194,7 +247,7 @@ final class DocumentViewController: UIViewController {
       button.baseForegroundColor = Palette.background
       button.cornerStyle = .capsule
       config.button = button
-      config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.live?.reconnect() }
+      config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.show() }
       contentUnavailableConfiguration = config
     case .editing:
       contentUnavailableConfiguration = nil
@@ -203,56 +256,54 @@ final class DocumentViewController: UIViewController {
     }
   }
 
-  private func resolveRefs() {
-    let targets = Set(documentView.refTargets()).subtracting(askedRefs)
-    guard !targets.isEmpty else { return }
-    askedRefs.formUnion(targets)
-    let client = AppSession.shared.client
-    Task { [weak self] in
-      let found = await withTaskGroup(of: (String, RefInfo?).self) { group in
-        for id in targets { group.addTask { (id, try? await client.ref(id)) } }
-        var found: [String: RefInfo] = [:]
-        for await (id, info) in group { if let info { found[id] = info } }
-        return found
-      }
-      guard let self else { return }
-      foundRefs.merge(found) { $1 }
-      documentView.showRefs(foundRefs)
+  // MARK: Pages, links and the bar
+
+  private func showPages() {
+    navigationItem.titleView = pages.map { PageSwitcher(pages: $0) { [weak self] in self?.open(page: $0) } }
+  }
+
+  /// Another page of this document takes this screen's place, as a link to it would.
+  private func open(page: String) {
+    guard page != pages?.current, let stack = navigationController?.viewControllers,
+      let index = stack.firstIndex(of: self), index > 0
+    else { return }
+    follow(link.onPage(page).webURL, stack[index - 1])
+  }
+
+  private func open(_ url: URL) {
+    if let target = ArtifactLink(url: url), target.id == link.id, pages != nil {
+      return open(page: target.page ?? DocumentPages.home)
+    }
+    follow(url, self)
+  }
+
+  override func updateProperties() {
+    super.updateProperties()
+    // The page draws the marks; while live it has the threads from the hub already.
+    if let current = comments.page, !comments.isLive, current != pushed {
+      pushed = current
+      page.send(.comments(current.file))
     }
   }
 
   private func refreshOutline() {
     outlineButton.menu = outlineMenu()
-    outlineButton.isEnabled = !documentView.outline().isEmpty
+    outlineButton.isEnabled = !headings.isEmpty
   }
 
-  override func updateProperties() {
-    super.updateProperties()
-    commentsButton.show(count: comments.openCount)
-    documentView.showComments((comments.page?.comments ?? []).compactMap { thread in
-      guard !thread.resolved, let blockId = thread.blockId else { return nil }
-      return DocumentAnchor(blockId: blockId, quote: thread.quote)
+  private func outlineMenu() -> UIMenu {
+    var items = headings
+    if items.filter({ $0.level == 1 }).count == 1, items.first?.level == 1 { items.removeFirst() }
+    let top = items.map(\.level).min() ?? 1
+    var sections: [[DocumentHeading]] = []
+    for item in items {
+      if item.level == top || sections.isEmpty { sections.append([item]) } else { sections[sections.count - 1].append(item) }
+    }
+    return UIMenu(title: String(localized: "document.outline"), children: sections.map { section in
+      UIMenu(options: .displayInline, children: section.map { item in
+        UIAction(title: item.text) { [weak self] _ in self?.page.send(.focus(blockId: item.id)) }
+      })
     })
-    asks.refresh()
-  }
-
-  private func showAskBar() {
-    let state = asks.barState
-    if let state { askBar.show(state, busy: asks.busy, failed: asks.barFailed) }
-    let hidden = state == nil
-    documentView.overlayHeight = hidden ? 0 : askBar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height + 12
-    guard askBar.isHidden != hidden else { return }
-    if !hidden {
-      askBar.isHidden = false
-      askBar.alpha = 0
-      askBar.transform = CGAffineTransform(translationX: 0, y: 16)
-    }
-    UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
-      self.askBar.alpha = hidden ? 0 : 1
-      self.askBar.transform = hidden ? CGAffineTransform(translationX: 0, y: 16) : .identity
-    } completion: { _ in
-      if hidden { self.askBar.isHidden = true }
-    }
   }
 
   private func openComments(_ target: CommentsSheet.Target?) {
@@ -260,7 +311,7 @@ final class DocumentViewController: UIViewController {
       self?.summary(of: thread) ?? ""
     }, onShowBlock: { [weak self] thread in
       guard let id = thread.blockId else { return }
-      self?.documentView.scroll(toBlock: id)
+      self?.page.send(.focus(blockId: id))
     })
     CommentsSheet.present(sheet, from: self)
   }
@@ -268,50 +319,13 @@ final class DocumentViewController: UIViewController {
   private func summary(of thread: CommentThread) -> String {
     if let ask = thread.ask { return String(localized: "comments.answer \(ask)") }
     if !thread.quote.isEmpty { return thread.quote }
-    let text = thread.blockId.flatMap(documentView.blockText) ?? ""
-    return text.isEmpty ? String(localized: "comments.wholeBlock") : String(text.prefix(80))
-  }
-
-  override func viewWillAppear(_ animated: Bool) {
-    super.viewWillAppear(animated)
-    navigationController?.setToolbarHidden(false, animated: animated)
-  }
-
-  override func viewWillDisappear(_ animated: Bool) {
-    super.viewWillDisappear(animated)
-    navigationController?.setToolbarHidden(true, animated: animated)
-  }
-
-  override func viewDidDisappear(_ animated: Bool) {
-    super.viewDidDisappear(animated)
-    if isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true { live?.stop() }
-  }
-
-  private static func blockURL(for link: ArtifactLink) -> URL {
-    #if DEBUG
-    if let override = ProcessInfo.processInfo.environment["ARTIDECK_BLOCK_URL"].flatMap(URL.init(string:)) { return override }
-    #endif
-    return Cloud.origin.appending(path: "a/\(link.id)/block")
-  }
-
-  private func outlineMenu() -> UIMenu {
-    var items = documentView.outline()
-    if items.filter({ $0.level == 1 }).count == 1, items.first?.level == 1 { items.removeFirst() }
-    let top = items.map(\.level).min() ?? 1
-    var sections: [[OutlineItem]] = []
-    for item in items {
-      if item.level == top || sections.isEmpty { sections.append([item]) } else { sections[sections.count - 1].append(item) }
-    }
-    return UIMenu(title: String(localized: "document.outline"), children: sections.map { section in
-      UIMenu(options: .displayInline, children: section.map { item in
-        UIAction(title: item.title) { [weak self] _ in self?.documentView.scroll(to: item) }
-      })
-    })
+    let label = labels[thread.id] ?? ""
+    return label.isEmpty ? String(localized: "comments.wholeBlock") : label
   }
 
   private func share() {
     let sheet = UIActivityViewController(activityItems: [link.webURL], applicationActivities: nil)
-    sheet.popoverPresentationController?.sourceItem = toolbarItems?.last
+    sheet.popoverPresentationController?.sourceItem = navigationItem.rightBarButtonItems?.first
     present(sheet, animated: true)
   }
 }
@@ -365,8 +379,11 @@ enum ArtifactMeta {
 }
 @MainActor
 enum ArtifactMenu {
-  static func make(link: ArtifactLink) -> UIMenu {
-    UIMenu(options: .displayInline, children: [
+  static func make(link: ArtifactLink, share: (() -> Void)? = nil) -> UIMenu {
+    let shareAction = share.map { share in
+      UIAction(title: String(localized: "artifact.share"), image: UIImage(systemName: "square.and.arrow.up")) { _ in share() }
+    }
+    return UIMenu(options: .displayInline, children: (shareAction.map { [$0] } ?? []) + [
       UIAction(title: String(localized: "access.openInSafari"), image: UIImage(systemName: "safari")) { _ in
         UIApplication.shared.open(link.webURL)
       },

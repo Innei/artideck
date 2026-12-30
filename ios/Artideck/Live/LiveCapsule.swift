@@ -8,10 +8,12 @@ final class LiveCapsule {
   private let button = UIButton(type: .system)
   private let link: ArtifactLink
   private let published: Bool
+  private let share: (() -> Void)?
 
-  init(link: ArtifactLink, published: Bool = true) {
+  init(link: ArtifactLink, published: Bool = true, share: (() -> Void)? = nil) {
     self.link = link
     self.published = published
+    self.share = share
     button.showsMenuAsPrimaryAction = true
     button.accessibilityIdentifier = "live.capsule"
     button.maximumContentSizeCategory = TypeRange.chrome
@@ -20,7 +22,7 @@ final class LiveCapsule {
     show(.connecting)
   }
 
-  func show(_ status: DocumentLive.Status) {
+  func show(_ status: LiveStatus) {
     var config = UIButton.Configuration.plain()
     config.title = Self.title(status)
     config.image = UIImage(systemName: "circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 7))?
@@ -34,7 +36,7 @@ final class LiveCapsule {
       return attributes
     }
     button.configuration = config
-    var actions = ArtifactMenu.make(link: link).children
+    var actions = ArtifactMenu.make(link: link, share: share).children
     if Self.canReconnect(status) {
       let reconnect = UIAction(title: String(localized: "live.reconnect"), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in
         self?.onReconnect?()
@@ -44,7 +46,7 @@ final class LiveCapsule {
     button.menu = UIMenu(title: (published ? Self.detail(status) : Self.unpublishedDetail(status)) ?? "", children: actions)
   }
 
-  private static func title(_ status: DocumentLive.Status) -> String {
+  private static func title(_ status: LiveStatus) -> String {
     switch status {
     case .connecting: String(localized: "live.connecting")
     case .offline: String(localized: "live.offline")
@@ -56,7 +58,7 @@ final class LiveCapsule {
     }
   }
 
-  private static func detail(_ status: DocumentLive.Status) -> String? {
+  private static func detail(_ status: LiveStatus) -> String? {
     switch status {
     case .readOnly(.updateApp): String(localized: "live.updateApp.detail")
     case .readOnly: String(localized: "live.updateComputer.detail")
@@ -68,7 +70,7 @@ final class LiveCapsule {
     }
   }
 
-  private static func unpublishedDetail(_ status: DocumentLive.Status) -> String? {
+  private static func unpublishedDetail(_ status: LiveStatus) -> String? {
     switch status {
     case .offline: String(localized: "document.unpublished.offline")
     case .readOnly: String(localized: "document.unpublished.unavailable")
@@ -76,14 +78,14 @@ final class LiveCapsule {
     }
   }
 
-  private static func canReconnect(_ status: DocumentLive.Status) -> Bool {
+  private static func canReconnect(_ status: LiveStatus) -> Bool {
     switch status {
     case .offline, .refused: true
     default: false
     }
   }
 
-  private static func dot(_ status: DocumentLive.Status) -> UIColor {
+  private static func dot(_ status: LiveStatus) -> UIColor {
     switch status {
     case .editing: Palette.live
     case .readOnly, .refused: .systemOrange

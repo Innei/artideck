@@ -5,6 +5,16 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
   enum Target: Equatable {
     case thread(String)
     case block(blockId: String, quote: String)
+    /// A new thread on the anchor the document page gave, kept whole.
+    case anchor(JSONValue)
+
+    var newBlock: String? {
+      switch self {
+      case .block(let blockId, _): blockId
+      case .anchor(let anchor): anchor["blockId"]?.string
+      case .thread: nil
+      }
+    }
   }
 
   private let store: CommentsStore
@@ -84,7 +94,7 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     Task {
       await store.load()
       refresh()
-      if case .block = target { composer.focus() }
+      if target?.newBlock != nil { composer.focus() }
     }
   }
 
@@ -118,6 +128,9 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
       composer.show(target: thread.map { String(localized: "comments.replyingTo \(summary($0))") }, placeholder: String(localized: "comments.placeholder.reply"), clearable: false)
     case .block(_, let quote):
       composer.show(target: String(localized: "comments.newOn \(quote.isEmpty ? String(localized: "comments.wholeBlock") : quote)"), placeholder: String(localized: "comments.placeholder.new"), clearable: true)
+    case .anchor(let anchor):
+      let quote = anchor["quote"]?.string ?? ""
+      composer.show(target: String(localized: "comments.newOn \(quote.isEmpty ? String(localized: "comments.wholeBlock") : quote)"), placeholder: String(localized: "comments.placeholder.new"), clearable: true)
     case nil:
       composer.show(target: nil, placeholder: "", clearable: false)
     }
@@ -146,6 +159,7 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     switch target {
     case .thread(let id): post = .reply(threadId: id, text: text)
     case .block(let blockId, let quote): post = .create(blockId: blockId, quote: quote, text: text)
+    case .anchor(let anchor): post = .createAt(anchor: anchor, text: text)
     case nil: return
     }
     composer.busy = true
@@ -155,7 +169,7 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
       composer.busy = false
       guard sent else { return alert(String(localized: "comments.sendFailed")) }
       composer.reset()
-      if case .block(let blockId, _) = target {
+      if let blockId = target?.newBlock {
         target = store.page?.thread(addedSince: known, on: blockId).map { .thread($0.id) }
       }
       refresh()

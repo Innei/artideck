@@ -33,7 +33,7 @@ final class Opener {
     guard let login = session.account?.login, let saved = cache?.artifact(link.cacheKey, account: login) else { return nil }
     let screen = OpeningRouter.screen(for: saved.artifact.type, published: saved.artifact.published)
     guard OpeningRouter.opensFromCache(screen) else { return nil }
-    let controller = DocumentViewController(artifact: saved.artifact, link: link, webReady: false) { [weak self] url, origin in
+    let controller = DocumentViewController(artifact: saved.artifact, link: link) { [weak self] url, origin in
       self?.follow(url, from: origin)
     }
     return (controller, screen)
@@ -44,7 +44,6 @@ final class Opener {
     let outcome = await fetch(link)
     await web.value
     let document = controller as? DocumentViewController
-    document?.webSessionReady()
     guard !Task.isCancelled, navigation.viewControllers.last === controller else { return }
     let fresh = outcome.map { OpeningRouter.screen(for: $0.type, published: $0.published) }
     switch OpeningRouter.revalidation(after: fresh, shown: screen) {

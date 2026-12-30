@@ -35,12 +35,26 @@ public struct LiveHostStatus: Equatable, Sendable {
   public let canEdit: Bool
   public let block: Block?
   public let hubVersion: String?
+  public let machine: String?
+  public let rejected: String?
 
-  public init(online: Bool, canEdit: Bool, block: Block?, hubVersion: String?) {
+  public init(online: Bool, canEdit: Bool, block: Block?, hubVersion: String?, machine: String? = nil, rejected: String? = nil) {
     self.online = online
     self.canEdit = canEdit
     self.block = block
     self.hubVersion = hubVersion
+    self.machine = machine
+    self.rejected = rejected
+  }
+
+  /// The same status the capsule showed when the app ran the relay itself.
+  public var liveStatus: LiveStatus {
+    guard online else { return rejected.flatMap(RelayPresence.Rejection.init(rawValue:)).map(LiveStatus.refused) ?? .offline }
+    switch block {
+    case .updateApp: return .readOnly(.updateApp)
+    case .updateComputer: return .readOnly(.updateComputer)
+    case nil: return .editing(machine: machine)
+    }
   }
 }
 
@@ -97,7 +111,9 @@ public enum PageMessage: Equatable, Sendable {
         online: value["online"]?.bool ?? false,
         canEdit: value["canEdit"]?.bool ?? false,
         block: value["block"]?.string.flatMap(LiveHostStatus.Block.init(rawValue:)),
-        hubVersion: value["hubVersion"]?.string
+        hubVersion: value["hubVersion"]?.string,
+        machine: value["machine"]?.string,
+        rejected: value["rejected"]?.string
       ))
     case "need-ticket":
       guard let rid else { return nil }
@@ -119,6 +135,28 @@ public struct HostView: Equatable, Sendable {
   public enum Content: Equatable, Sendable {
     case published(state: JSONValue)
     case kept(lineage: String, snapshot: String)
+    /// Nothing published and nothing kept: the page shows the document once the hub answers.
+    case waiting
+  }
+
+  /// The relay socket, without its ticket, and the content base of the live copy.
+  public struct Live: Equatable, Sendable {
+    public let url: URL
+    public let contentBase: URL
+    public init(url: URL, contentBase: URL) {
+      self.url = url
+      self.contentBase = contentBase
+    }
+  }
+
+  /// A document with pages: its tree, and the site its page links point at.
+  public struct Pages: Equatable, Sendable {
+    public let origin: URL
+    public let tree: JSONValue
+    public init(origin: URL, tree: JSONValue) {
+      self.origin = origin
+      self.tree = tree
+    }
   }
 
   public let id: String
@@ -126,23 +164,30 @@ public struct HostView: Equatable, Sendable {
   public let contentBase: URL
   public let content: Content
   public let comments: JSONValue?
-  public let liveURL: URL?
+  public let live: Live?
+  public let pages: Pages?
 
-  public init(id: String, page: String? = nil, contentBase: URL, content: Content, comments: JSONValue? = nil, liveURL: URL? = nil) {
+  public init(
+    id: String, page: String? = nil, contentBase: URL, content: Content, comments: JSONValue? = nil, live: Live? = nil, pages: Pages? = nil
+  ) {
     self.id = id
     self.page = page
     self.contentBase = contentBase
     self.content = content
     self.comments = comments
-    self.liveURL = liveURL
+    self.live = live
+    self.pages = pages
   }
 
   var json: JSONValue {
     var view: [String: JSONValue] = ["id": .string(id), "contentBase": .string(contentBase.absoluteString)]
     if let page { view["page"] = .string(page) }
     if let comments { view["comments"] = comments }
-    if let liveURL { view["live"] = ["url": .string(liveURL.absoluteString)] }
+    if let live { view["live"] = ["url": .string(live.url.absoluteString), "contentBase": .string(live.contentBase.absoluteString)] }
+    if let pages { view["pages"] = ["origin": .string(pages.origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))), "tree": pages.tree] }
     switch content {
+    case .waiting:
+      view["mode"] = "waiting"
     case .published(let state):
       view["mode"] = "published"
       view["state"] = state

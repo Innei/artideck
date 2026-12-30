@@ -46,9 +46,9 @@ final class DocumentWebView: UIView, WKNavigationDelegate, WKUIDelegate {
 
   required init?(coder: NSCoder) { nil }
 
-  /// Shows a document: images come only from the host its content base names.
-  func load(_ view: HostView, contentHost: String?) {
-    scheme.allowedHosts = contentHost.map { [$0] } ?? []
+  /// Shows a document: images come only from the hosts its content bases name.
+  func load(_ view: HostView, contentHosts: Set<String>) {
+    scheme.allowedHosts = contentHosts
     lastLoad = view
     waiting.removeAll { if case .load = $0 { true } else { false } }
     send(.load(view))
