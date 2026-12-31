@@ -5,6 +5,8 @@ final class QuestionBar: UIView {
   var onQuestions: (() -> Void)?
   var onComments: (() -> Void)? { didSet { commentsButton.isHidden = onComments == nil } }
   var onMark: (() -> Void)?
+  /// Whether 框选 can start on the board shown; the menu leaves the action out when it can't.
+  var canMark: (() -> Bool)?
   var onTweaks: (() -> Void)?
   var onOverview: (() -> Void)? { didSet { overviewButton.isHidden = onOverview == nil } }
   var onAction: (() -> Void)?
@@ -51,7 +53,7 @@ final class QuestionBar: UIView {
     commentsButton.showsMenuAsPrimaryAction = true
     commentsButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
       var items: [UIMenuElement] = []
-      if let mark = self?.onMark {
+      if let mark = self?.onMark, self?.canMark?() ?? true {
         items.append(UIAction(title: String(localized: "artboard.mark.action"), image: UIImage(systemName: "viewfinder")) { _ in mark() }.identified("artboard.mark.action"))
       }
       items.append(UIAction(title: String(localized: "artboard.comments.all"), image: UIImage(systemName: "bubble.left.and.bubble.right")) { _ in self?.onComments?() }.identified("artboard.comments.all"))

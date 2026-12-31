@@ -91,6 +91,7 @@ final class ArtboardViewController: UIViewController {
     bar.onQuestions = { [weak self] in self?.showQuestions() }
     bar.onComments = { [weak self] in self?.showComments(nil) }
     bar.onMark = { [weak self] in self?.startMarking() }
+    bar.canMark = { [weak self] in self?.markable ?? false }
     bar.onTweaks = { [weak self] in self?.showTweaks() }
     bar.onOverview = { [weak self] in self?.showCanvas() }
     store.onChange = { [weak self] in self?.refresh() }

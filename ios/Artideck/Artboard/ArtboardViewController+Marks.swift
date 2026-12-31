@@ -15,6 +15,15 @@ extension ArtboardViewController {
     return !spec.isMedia && pool.existing(board) != nil
   }
 
+  /// Whether 框选 can start on the board shown: a web board the person may comment on, or a web board
+  /// of a stacked verify page, which startMarking first opens on its own.
+  var markable: Bool {
+    guard let board = current else { return false }
+    if canMark(board) { return true }
+    guard stackedHere, store.canAct, let spec = store.payload.canvas.boards[board] else { return false }
+    return !spec.isMedia
+  }
+
   func startMarking() {
     if marking == nil, stackedHere, let board = current, let group = store.model.question(of: board)?.id {
       alone(group, at: board)
