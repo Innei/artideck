@@ -21,11 +21,7 @@ final class WebContentViewController: UIViewController, WKNavigationDelegate, WK
 
   required init?(coder: NSCoder) { nil }
 
-  var viewURL: URL {
-    var parts = URLComponents(url: Cloud.origin.appending(path: "a/\(link.id)/view"), resolvingAgainstBaseURL: false)!
-    if let key = link.key { parts.queryItems = [URLQueryItem(name: "key", value: key)] }
-    return parts.url!
-  }
+  var viewURL: URL { link.viewURL }
 
   override func viewDidLoad() {
     super.viewDidLoad()

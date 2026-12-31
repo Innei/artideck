@@ -86,6 +86,26 @@ struct ArtifactLinkTests {
     #expect(brief.cacheKey != home.onPage("batch").cacheKey)
   }
 
+  @Test func theWebAddressKeepsWhatTheLinkPointsAt() throws {
+    let link = try #require(ArtifactLink(url: URL(string: "https://artideck.dev/a/0123456789abcdefghijK?key=k1&frame=f1&board=b1&slide=3")!))
+    #expect(link.webURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK?key=k1&board=b1&frame=f1&slide=3")
+    let page = try #require(ArtifactLink(url: URL(string: "https://artideck.dev/a/0123456789abcdefghijK/brief?block=x9")!))
+    #expect(page.webURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK/brief?block=x9")
+  }
+
+  @Test func theViewPageNamesThePageAndWhatTheLinkPointsAt() throws {
+    let page = try #require(ArtifactLink(url: URL(string: "https://artideck.dev/a/0123456789abcdefghijK/brief?key=k1&block=x9")!))
+    #expect(page.viewURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK/view?key=k1&page=brief&block=x9")
+    let board = try #require(ArtifactLink(url: URL(string: "https://artideck.dev/a/0123456789abcdefghijK?page=r2&group=g1")!))
+    #expect(board.viewURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK/view?group=g1&page=r2")
+  }
+
+  @Test func theAppAddressKeepsThePageAndWhatTheLinkPointsAt() throws {
+    let link = try #require(ArtifactLink(url: URL(string: "https://artideck.dev/a/0123456789abcdefghijK/brief?key=k%201&block=x9")!))
+    #expect(link.appURL.absoluteString == "artideck://a/0123456789abcdefghijK/brief?key=k%201&block=x9")
+    #expect(ArtifactLink(url: link.appURL) == link)
+  }
+
   @Test func theWebAddressKeepsTheShareKey() {
     let link = ArtifactLink(id: "0123456789abcdefghijK", key: "k 1")
     #expect(link.webURL.absoluteString == "https://artideck.dev/a/0123456789abcdefghijK?key=k%201")

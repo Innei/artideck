@@ -33,8 +33,8 @@ final class ShareViewController: UIViewController {
   private func route() async {
     let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
     for provider in providers {
-      if let link = await Self.link(in: provider), let url = URL(string: "artideck://a/\(link.id)\(link.key.map { "?key=\($0.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? $0)" } ?? "")") {
-        if openContainingApp(url) {
+      if let link = await Self.link(in: provider) {
+        if openContainingApp(link.appURL) {
           finish()
           return
         }

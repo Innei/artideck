@@ -60,10 +60,42 @@ public struct ArtifactLink: Hashable, Sendable {
     self = link
   }
 
+  /// The address in Safari, with the share key and what the link points at.
   public var webURL: URL {
     var parts = URLComponents(url: Cloud.origin, resolvingAgainstBaseURL: false)!
     parts.path = page.map { "/a/\(id)/\($0)" } ?? "/a/\(id)"
-    if let key { parts.queryItems = [URLQueryItem(name: "key", value: key)] }
+    parts.queryItems = query(targetItems)
+    return parts.url!
+  }
+
+  /// The share key first, then the given items; nil when there are none.
+  private func query(_ items: [URLQueryItem]) -> [URLQueryItem]? {
+    let all = (key.map { [URLQueryItem(name: "key", value: $0)] } ?? []) + items
+    return all.isEmpty ? nil : all
+  }
+
+  /// What the link points at (block, group, board, frame, page, slide), in a fixed order.
+  private var targetItems: [URLQueryItem] {
+    Self.targetKeys.compactMap { name in target[name].map { URLQueryItem(name: name, value: $0) } }
+  }
+
+  /// The bare viewer page (`/a/<id>/view`) the app frames for types it has no screen of its own for. It
+  /// takes the page of a document with pages as `?page=`, as Cloud's own shell frames it, and what the
+  /// link points at as the viewer reads it from its address.
+  public var viewURL: URL {
+    var parts = URLComponents(url: Cloud.origin.appending(path: "a/\(id)/view"), resolvingAgainstBaseURL: false)!
+    let items = page.map { page in [URLQueryItem(name: "page", value: page)] + targetItems.filter { $0.name != "page" } } ?? targetItems
+    parts.queryItems = query(items)
+    return parts.url!
+  }
+
+  /// The app's own address for this link, as the share extension hands it over: page, key and target kept.
+  public var appURL: URL {
+    var parts = URLComponents()
+    parts.scheme = "artideck"
+    parts.host = "a"
+    parts.path = page.map { "/\(id)/\($0)" } ?? "/\(id)"
+    parts.queryItems = query(targetItems)
     return parts.url!
   }
 

@@ -25,6 +25,8 @@ final class DocumentViewController: UIViewController {
   private var nextOp = 1
   private var pushed: CommentsPage?
   private var pageReady = false
+  /// The block the link points at (`?block=`), until the page has been asked to show it.
+  private var targetBlock: String?
 
   init(artifact: Artifact, link: ArtifactLink, follow: @escaping (URL, UIViewController) -> Void) {
     self.artifact = artifact
@@ -33,6 +35,7 @@ final class DocumentViewController: UIViewController {
     // The page Cloud answered with: the home page when the one asked for is gone.
     self.link = link.onPage(pages?.current)
     self.follow = follow
+    targetBlock = link.target["block"]
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -133,6 +136,7 @@ final class DocumentViewController: UIViewController {
     case .ready:
       if pageReady { failCommentOps() }
       pageReady = true
+      if let targetBlock { page.send(.focus(blockId: targetBlock)) }
     case .state(let lineage, let snapshot):
       guard let login = AppSession.shared.account?.login, let data = Data(base64Encoded: snapshot) else { return }
       ArtifactCache.shared?.saveLive(lineage: lineage, snapshot: data, for: link.cacheKey, account: login)
@@ -151,6 +155,7 @@ final class DocumentViewController: UIViewController {
     case .outline(let items):
       headings = items
       refreshOutline()
+      showTargetBlock()
     case .liveStatus(let live):
       showStatus(live)
     case .needTicket(let rid):
@@ -179,6 +184,13 @@ final class DocumentViewController: UIViewController {
       guard let waiter = commentOps.removeValue(forKey: rid) else { return }
       if ok { waiter.resume(returning: data ?? .null) } else { waiter.resume(throwing: PageError(message: error ?? "failed")) }
     }
+  }
+
+  /// The page has drawn the document once it sends its outline: the block the link points at can be found now.
+  private func showTargetBlock() {
+    guard let block = targetBlock else { return }
+    targetBlock = nil
+    page.send(.focus(blockId: block))
   }
 
   private struct PageError: Error {
