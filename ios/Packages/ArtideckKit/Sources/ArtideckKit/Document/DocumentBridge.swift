@@ -148,6 +148,10 @@ public struct HostView: Equatable, Sendable {
       return .waiting
     }
 
+    /// Whether the sign-in notice takes the page's place: signed out, the live copy can never come, so a
+    /// page with nothing to show would wait forever.
+    public func asksForSignIn(signedIn: Bool) -> Bool { self == .waiting && !signedIn }
+
     /// Whether the "on your computer" notice takes the page's place: only when the page has nothing to show.
     /// A hub on another document format still shows the document, read-only.
     public func coversPage(_ status: LiveStatus) -> Bool {

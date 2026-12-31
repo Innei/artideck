@@ -26,6 +26,12 @@ struct DocumentHostFixesTests {
     #expect(HostView.Content.choose(live: true, saved: older, publishedAt: nil, state: nil) == .kept(lineage: "L", snapshot: "AQ=="))
   }
 
+  @Test func aSignedOutViewerWithNothingToShowIsAskedToSignIn() {
+    #expect(HostView.Content.waiting.asksForSignIn(signedIn: false))
+    #expect(!HostView.Content.waiting.asksForSignIn(signedIn: true))
+    #expect(!HostView.Content.published(state: .null).asksForSignIn(signedIn: false))
+  }
+
   @Test func theWaitingNoticeCoversThePageOnlyWhenNothingCanShow() {
     #expect(HostView.Content.waiting.coversPage(.offline))
     #expect(HostView.Content.waiting.coversPage(.refused(.full)))

@@ -231,6 +231,7 @@ final class DocumentViewController: UIViewController {
   }
 
   private func explainUnpublished(_ status: LiveStatus) {
+    if let shown, shown.asksForSignIn(signedIn: AppSession.shared.account != nil) { return askToSignIn() }
     guard let shown, shown.coversPage(status) else {
       if case .connecting = status, shown == .waiting { return }
       return contentUnavailableConfiguration = nil
@@ -256,6 +257,42 @@ final class DocumentViewController: UIViewController {
     case .connecting:
       break
     }
+  }
+
+  /// Signed out, a document that is not published can only come live, and live needs the account.
+  private func askToSignIn(busy: Bool = false) {
+    var config = UIContentUnavailableConfiguration.empty()
+    config.image = UIImage(systemName: "lock")
+    config.text = String(localized: "access.signIn.title")
+    config.secondaryText = String(localized: "access.signIn.body")
+    var button = UIButton.Configuration.filled()
+    button.title = String(localized: "access.signIn.continue")
+    button.baseBackgroundColor = Palette.text
+    button.baseForegroundColor = Palette.background
+    button.cornerStyle = .capsule
+    button.showsActivityIndicator = busy
+    config.button = button
+    config.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.signIn() }
+    contentUnavailableConfiguration = config
+  }
+
+  private func signIn() {
+    guard let window = view.window else { return }
+    askToSignIn(busy: true)
+    Task {
+      do {
+        try await AppSession.shared.signIn(from: window)
+        reopen()
+      } catch {
+        askToSignIn()
+      }
+    }
+  }
+
+  /// Opens this link again, as a tap on it would, so the signed-in account loads it.
+  private func reopen() {
+    guard let stack = navigationController?.viewControllers, let index = stack.firstIndex(of: self), index > 0 else { return }
+    follow(link.webURL, stack[index - 1])
   }
 
   // MARK: Pages, links and the bar
