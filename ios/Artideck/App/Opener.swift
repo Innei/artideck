@@ -179,7 +179,9 @@ final class Opener {
         symbol: "clock",
         title: String(localized: "access.expired.title"),
         body: String(localized: "access.expired.body"),
-        detail: Self.shortAddress(link)
+        detail: Self.shortAddress(link),
+        primary: safari(link),
+        secondary: back()
       )
     case .offline:
       content = MessageContent(symbol: "wifi.slash", title: String(localized: "access.offline.title"), body: String(localized: "access.offline.body"), primary: retry)
@@ -187,6 +189,13 @@ final class Opener {
       content = MessageContent(symbol: "exclamationmark.triangle", title: String(localized: "access.failed.title"), body: String(localized: "access.failed.body"), primary: retry, secondary: safari(link))
     }
     return MessageViewController(content)
+  }
+
+  /// Back to the first screen: the library when signed in, else the screen a cold launch shows.
+  private func back() -> MessageAction {
+    MessageAction(title: String(localized: session.account == nil ? "access.back" : "access.backToLibrary")) { [weak self] in
+      self?.navigation.popToRootViewController(animated: true)
+    }
   }
 
   private func safari(_ link: ArtifactLink) -> MessageAction {
