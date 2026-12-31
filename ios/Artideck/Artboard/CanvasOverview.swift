@@ -247,10 +247,18 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
     let submitted = Choices.state(of: info, threads: store.model.threads) == .submitted
     footer.hold()
     Task {
-      await store.send(.submit(page: info.page, round: info.id, submit: !submitted))
+      let sent = await store.send(.submit(page: info.page, round: info.id, submit: !submitted))
       showFooter(info)
       decorate()
+      if !sent { failed() }
     }
+  }
+
+  /// The same notice the question bar gives when a send does not get through.
+  private func failed() {
+    let alert = UIAlertController(title: String(localized: "artboard.sendFailed"), message: nil, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: "OK", style: .default))
+    present(alert, animated: true)
   }
 
   private static let dots = UIColor { traits in
