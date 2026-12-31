@@ -12,7 +12,7 @@ public struct RoundProgress: Equatable, Sendable {
 
 public struct PagerBar: Equatable, Sendable {
   public enum Action: Equatable, Sendable {
-    case choose, chosen, submit(round: String), submitted(round: String), closed, verdict(GroupVerdict.State), none
+    case choose, chosen, submit(round: String), submitted(round: String), correct(round: String), closed, verdict(GroupVerdict.State), none
   }
 
   public var questionIndex: Int
@@ -26,6 +26,10 @@ public struct PagerBar: Equatable, Sendable {
   public var round: String?
   public var chosen = false
   public var provenance: Provenance?
+  /// The agent's receipt of the round's standing submit.
+  public var receipt: RoundReceipt?
+  /// While a received submit is being corrected: the groups changed since it.
+  public var changed: [String]?
 }
 
 public struct Provenance: Equatable, Sendable {
@@ -140,10 +144,14 @@ public struct ArtboardModel: Sendable {
     let found = Choices.groupChoice(threads, group: question.id, recommend: group.recommend)
     let chosen = !found.byRecommendation && found.choices.contains(board)
     bar.chosen = chosen
+    let submission = Choices.roundSubmission(threads, round: info.id)
     switch Choices.state(of: info, threads: threads) {
     case .closed: bar.action = .closed
-    case .submitted: bar.action = .submitted(round: info.id)
+    case .submitted:
+      bar.receipt = submission.received
+      bar.action = submission.received == nil ? .submitted(round: info.id) : .correct(round: info.id)
     case .open:
+      bar.changed = Choices.changed(info, canvas: canvas, threads: threads, submission: submission)
       if chosen, let progress = bar.progress, progress.chosen == progress.total {
         bar.action = .submit(round: info.id)
       } else {
@@ -186,8 +194,15 @@ public struct ArtboardModel: Sendable {
     return BoardOp.verdict(verdict, group: question.id, canvas: canvas, page: page, text: text)
   }
 
+  /// Withdraws the round's submit, or reopens it for a correction once the agent received it: the
+  /// same record, which the hub reads as a correction of the received submit.
   public func withdraw(at board: String) -> BoardOp? {
-    guard case .submitted(let round) = bar(at: board).action, let info = choiceRounds.first(where: { $0.id == round }) else { return nil }
+    let round: String
+    switch bar(at: board).action {
+    case .submitted(let id), .correct(let id): round = id
+    default: return nil
+    }
+    guard let info = choiceRounds.first(where: { $0.id == round }) else { return nil }
     return .submit(page: info.page, round: info.id, submit: false)
   }
 

@@ -239,7 +239,8 @@ final class CanvasOverview: UIViewController, UIScrollViewDelegate {
   private func showFooter(_ info: RoundInfo) {
     let counted = store.model.progress(of: info)
     let missing = store.model.unanswered(in: info).map { store.model.canvas.groups[$0]?.title ?? $0 }
-    footer.show(state: Choices.state(of: info, threads: store.model.threads), chosen: counted.chosen, total: counted.total, missing: missing, canAct: store.canAct)
+    let submission = Choices.roundSubmission(store.model.threads, round: info.id)
+    footer.show(state: Choices.state(of: info, threads: store.model.threads), received: submission.received != nil, correcting: submission.corrects != nil, chosen: counted.chosen, total: counted.total, missing: missing, canAct: store.canAct)
   }
 
   private func send(_ info: RoundInfo) {

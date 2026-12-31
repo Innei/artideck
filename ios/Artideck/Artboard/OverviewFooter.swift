@@ -50,18 +50,21 @@ final class OverviewFooter: UIView {
 
   required init?(coder: NSCoder) { nil }
 
-  func show(state: RoundState, chosen: Int, total: Int, missing: [String], canAct: Bool) {
+  func show(state: RoundState, received: Bool, correcting: Bool, chosen: Int, total: Int, missing: [String], canAct: Bool) {
     progress.text = String(localized: "artboard.overview.chosen \(chosen) \(total)")
     let list = missing.joined(separator: String(localized: "artboard.list.separator"))
     remaining.text = state == .open && !missing.isEmpty ? String(localized: "artboard.overview.remaining \(list)") : nil
     remaining.isHidden = remaining.text == nil
     let complete = chosen == total && total > 0
     switch state {
+    case .submitted where received:
+      submit.configuration = BarButton.pill(prominent: false, title: String(localized: "artboard.correct"), image: "pencil")
+      submit.isEnabled = canAct
     case .submitted:
       submit.configuration = BarButton.pill(prominent: false, title: String(localized: "artboard.withdraw"), image: "arrow.uturn.backward")
       submit.isEnabled = canAct
     case .open:
-      submit.configuration = BarButton.pill(prominent: complete, title: String(localized: "artboard.submitRound"))
+      submit.configuration = BarButton.pill(prominent: complete, title: String(localized: correcting ? "artboard.sendCorrection" : "artboard.submitRound"))
       submit.isEnabled = canAct && complete
     case .closed:
       submit.configuration = BarButton.pill(prominent: false, title: String(localized: "artboard.closed"))

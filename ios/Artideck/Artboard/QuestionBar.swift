@@ -136,7 +136,20 @@ final class QuestionBar: UIView {
 
   func show(_ bar: PagerBar, comments: Int, tweaks: Bool, canAct: Bool, canUndo: Bool) {
     var parts = [String(localized: "artboard.question \(bar.questionIndex) \(bar.questionTotal)")]
-    if let progress = bar.progress { parts.append(String(localized: "artboard.progress \(progress.chosen) \(progress.total)")) }
+    switch bar.action {
+    case .submitted, .correct: break
+    default:
+      if let progress = bar.progress { parts.append(String(localized: "artboard.progress \(progress.chosen) \(progress.total)")) }
+    }
+    switch bar.action {
+    case .submitted:
+      parts.append(String(localized: "artboard.submitted"))
+    case .correct:
+      parts.append(String(localized: "artboard.submitted"))
+      if let name = bar.receipt?.name { parts.append(String(localized: "artboard.received.by \(name)")) } else { parts.append(String(localized: "artboard.received")) }
+    default:
+      if bar.changed != nil { parts.append(String(localized: "artboard.correcting")) }
+    }
     if let at = bar.provenance?.capturedAt {
       parts.append(String(localized: "artboard.captured \(RelativeDateTimeFormatter().localizedString(for: at, relativeTo: .now))"))
     }
@@ -161,7 +174,15 @@ final class QuestionBar: UIView {
       title = String(localized: "artboard.chosen")
       image = "checkmark.circle.fill"
     case .submit:
-      title = String(localized: "artboard.submitRound")
+      title = switch bar.changed {
+      case nil: String(localized: "artboard.submitRound")
+      case let changed? where changed.isEmpty: String(localized: "artboard.keepPicks")
+      default: String(localized: "artboard.sendCorrection")
+      }
+    case .correct:
+      prominent = false
+      title = String(localized: "artboard.correct")
+      image = "pencil"
     case .submitted:
       prominent = false
       title = String(localized: "artboard.withdraw")
@@ -202,6 +223,7 @@ final class QuestionBar: UIView {
     case .chosen: "chosen"
     case .submit: "submit"
     case .submitted: "submitted"
+    case .correct: "correct"
     case .closed: "closed"
     case .verdict(.pass): "passed"
     case .verdict(.reject): "rejected"

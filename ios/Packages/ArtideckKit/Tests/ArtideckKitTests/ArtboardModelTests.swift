@@ -128,6 +128,52 @@ struct ArtboardModelTests {
     #expect(model.withdraw(at: "card-a") == nil)
   }
 
+  private func comments(_ threads: [BoardThread]) -> [CommentThread] {
+    threads.map { CommentThread(id: $0.id, anchor: $0.anchor.json, status: $0.status, statusAt: $0.statusAt, messages: $0.messages) }
+  }
+
+  @Test func aSubmitTheAgentReceivedIsChangedNotWithdrawn() throws {
+    var model = model()
+    for board in ["layout-a", "card-a"] {
+      model.apply(try #require(model.choose(board)).op, at: "2026-12-05T10:00:00.000Z")
+    }
+    model.apply(try #require(model.submit(at: "card-a")), at: "2026-12-05T10:01:00.000Z")
+    #expect(model.bar(at: "card-a").action == .submitted(round: "r2-title"))
+    #expect(model.bar(at: "card-a").receipt == nil)
+
+    var threads = model.threads
+    let index = try #require(threads.lastIndex { $0.anchor.round == "r2-title" && $0.anchor.submit == true })
+    let submitId = threads[index].id
+    threads[index].messages.append(CommentMessage(id: "received", author: .agent, name: "Claude Code", text: "Received", at: "2026-12-05T10:02:00.000Z"))
+    model.replace(threads: comments(threads), stale: [])
+    #expect(model.bar(at: "card-a").action == .correct(round: "r2-title"))
+    #expect(model.bar(at: "layout-b").action == .correct(round: "r2-title"))
+    #expect(model.bar(at: "card-a").receipt == RoundReceipt(at: "2026-12-05T10:02:00.000Z", name: "Claude Code"))
+    #expect(model.bar(at: "card-a").changed == nil)
+
+    let reopen = try #require(model.withdraw(at: "card-a"))
+    #expect(reopen.hubOp["anchor"]?["submit"] == false)
+    #expect(reopen.hubOp["anchor"]?["group"] == nil)
+    model.apply(reopen, at: "2026-12-05T10:03:00.000Z")
+    #expect(Choices.roundSubmission(model.threads, round: "r2-title").corrects?.id == submitId)
+    #expect(model.bar(at: "card-a").action == .submit(round: "r2-title"))
+    #expect(model.bar(at: "card-a").receipt == nil)
+    #expect(model.bar(at: "card-a").changed == [])
+
+    model.apply(try #require(model.choose("layout-b")).op, at: "2026-12-05T10:04:00.000Z")
+    #expect(model.bar(at: "layout-b").changed == ["layout"])
+    model.apply(try #require(model.submit(at: "layout-b")), at: "2026-12-05T10:05:00.000Z")
+    let resubmit = Choices.roundSubmission(model.threads, round: "r2-title")
+    #expect(resubmit.submitted && resubmit.received == nil && resubmit.corrects?.id == submitId)
+    #expect(model.bar(at: "layout-b").action == .submitted(round: "r2-title"))
+  }
+
+  @Test func aGroupSentOnItsOwnDoesNotSubmitTheRound() throws {
+    var model = model()
+    model.apply(.create(anchor: BoardAnchor(page: "r2", x: 0, y: 0, group: "layout", round: "r2-title", submit: true), text: "Send layout"), at: "2026-12-05T10:00:00.000Z")
+    #expect(!Choices.roundSubmission(model.threads, round: "r2-title").submitted)
+  }
+
   @Test func aPassCanBeTakenBack() throws {
     var model = model()
     #expect(model.undoPass(at: "design") == nil)

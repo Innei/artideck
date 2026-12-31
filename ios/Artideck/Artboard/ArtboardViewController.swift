@@ -326,7 +326,7 @@ final class ArtboardViewController: UIViewController {
     case .submit:
       guard let op = store.model.submit(at: current) else { return }
       Task { if await !store.send(op) { failed() } }
-    case .submitted:
+    case .submitted, .correct:
       guard let op = store.model.withdraw(at: current) else { return }
       Task { if await !store.send(op) { failed() } }
     case .verdict(.pass):
