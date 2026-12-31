@@ -3681,6 +3681,57 @@
           }
         }
       }
+    },
+    "dashboard.publishedOnly.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No published artifacts yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有已发布的 artifact"
+          }
+        }
+      }
+    },
+    "dashboard.publishedOnly.team": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A team space lists only published artifacts. Publish one with Artideck on your computer and it shows up here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "团队空间只列出已发布的 artifact。在电脑上用 Artideck 发布后，会出现在这里。"
+          }
+        }
+      }
+    },
+    "dashboard.publishedOnly.plan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the Free plan the library lists only published artifacts; unpublished ones stay on your computer. Publish one and it shows up here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费版的资料库只列出已发布的 artifact，未发布的留在你的电脑上。发布后会出现在这里。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

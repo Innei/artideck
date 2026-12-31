@@ -24,6 +24,8 @@ public struct LibraryLayout: Sendable {
   public let projects: [ProjectCount]
   public let searching: Bool
   public let link: ArtifactLink?
+  /// Unpublished items this space leaves out: only a paid personal space lists them.
+  public let hiddenUnpublished: Int
 
   public init(
     items: [LibraryItem],
@@ -33,6 +35,7 @@ public struct LibraryLayout: Sendable {
     typeName: (ArtifactType) -> String = { $0.rawValue }
   ) {
     let showsUnpublished = space.kind == .personal && space.paid
+    hiddenUnpublished = showsUnpublished ? 0 : items.filter { !$0.published }.count
     let visible = items
       .filter { $0.published || showsUnpublished }
       .sorted { $0.updatedAt > $1.updatedAt }

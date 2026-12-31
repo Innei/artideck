@@ -168,7 +168,7 @@ final class DashboardViewController: UIViewController {
         } else if store.project != nil {
           DashboardMenus.emptyProject { [weak self] in self?.store.project = nil }
         } else {
-          DashboardMenus.empty()
+          DashboardMenus.empty(hiddenUnpublished: layout.hiddenUnpublished, team: store.space?.kind == .team)
         }
       }
     }

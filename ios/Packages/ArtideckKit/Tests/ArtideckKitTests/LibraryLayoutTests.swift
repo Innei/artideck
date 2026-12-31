@@ -36,6 +36,13 @@ struct LibraryLayoutTests {
     #expect(LibraryLayout(items: items, space: paidPersonal).recent.map(\.id) == ["draft-board", "draft", "doc-new", "board", "verify", "loose", "doc-old"])
   }
 
+  @Test func itCountsTheUnpublishedItemsTheSpaceLeavesOut() {
+    #expect(LibraryLayout(items: items, space: freePersonal).hiddenUnpublished == 2)
+    #expect(LibraryLayout(items: items, space: paidTeam).hiddenUnpublished == 2)
+    #expect(LibraryLayout(items: items, space: paidPersonal).hiddenUnpublished == 0)
+    #expect(LibraryLayout(items: items.filter(\.published), space: freePersonal).hiddenUnpublished == 0)
+  }
+
   @Test func projectCountsCoverWhatIsShownNewestProjectFirstAndLooseLast() {
     #expect(LibraryLayout(items: items, space: paidPersonal).projects == [
       ProjectCount(project: .named("innei/artideck"), count: 3),

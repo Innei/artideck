@@ -87,11 +87,17 @@ enum DashboardMenus {
     return config
   }
 
-  static func empty() -> UIContentUnavailableConfiguration {
+  /// Nothing to list. When the space left unpublished artifacts out, it says so instead of promising them.
+  static func empty(hiddenUnpublished: Int, team: Bool) -> UIContentUnavailableConfiguration {
     var config = UIContentUnavailableConfiguration.empty()
     config.image = UIImage(systemName: "square.stack")
-    config.text = String(localized: "dashboard.empty.title")
-    config.secondaryText = String(localized: "dashboard.empty.body")
+    if hiddenUnpublished > 0 {
+      config.text = String(localized: "dashboard.publishedOnly.title")
+      config.secondaryText = String(localized: team ? "dashboard.publishedOnly.team" : "dashboard.publishedOnly.plan")
+    } else {
+      config.text = String(localized: "dashboard.empty.title")
+      config.secondaryText = String(localized: "dashboard.empty.body")
+    }
     return config
   }
 
