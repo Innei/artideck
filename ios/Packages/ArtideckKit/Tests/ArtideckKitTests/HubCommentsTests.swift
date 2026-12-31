@@ -53,4 +53,12 @@ struct HubCommentsTests {
     #expect(cleared["choice"] == .null && cleared["answer"] == .null)
     #expect(CommentPost.submit.hubOp == ["op": "create", "blockId": "*", "quote": "", "submit": true, "text": "Submitted the answers"])
     #expect(CommentPost.withdraw.hubOp == ["op": "create", "blockId": "*", "quote": "", "submit": false, "text": "Withdrew the submit"])  }
+
+  @Test func threadsAreResolvedAndReopenedOnlyThroughTheLiveHub() {
+    #expect(CommentPost.resolve(threadId: "t1").hubOp == ["op": "resolve", "threadId": "t1"])
+    #expect(CommentPost.reopen(threadId: "t1").hubOp == ["op": "reopen", "threadId": "t1"])
+    #expect(CommentPost.resolve(threadId: "t1").route(live: true, openedLive: true) == .hub)
+    #expect(CommentPost.resolve(threadId: "t1").route(live: false, openedLive: false) == .refuse)
+    #expect(CommentPost.reopen(threadId: "t1").route(live: false, openedLive: true) == .refuse)
+  }
 }

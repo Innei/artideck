@@ -129,6 +129,9 @@ public enum CommentPost: Equatable, Sendable {
   case answer(ask: String, choices: [String], answer: String?, text: String = "—")
   case submit
   case withdraw
+  /// Marks a thread done, or opens it again; only the live hub takes these.
+  case resolve(threadId: String)
+  case reopen(threadId: String)
 
   public enum Route: Equatable, Sendable { case hub, cloud, refuse }
 
@@ -141,7 +144,7 @@ public enum CommentPost: Equatable, Sendable {
 
   public var isLiveOnly: Bool {
     switch self {
-    case .submit, .withdraw: true
+    case .submit, .withdraw, .resolve, .reopen: true
     default: false
     }
   }
@@ -171,7 +174,7 @@ public enum CommentPost: Equatable, Sendable {
       ["op": "reply", "threadId": .string(threadId), "text": .string(text)]
     case .answer(let ask, let choices, let answer, _):
       ["op": "answer", "ask": .string(ask), "choice": Self.choiceValue(choices), "answer": answer.map(JSONValue.string) ?? .null]
-    case .submit, .withdraw:
+    case .submit, .withdraw, .resolve, .reopen:
       hubOp ?? .null
     }
   }
@@ -200,6 +203,10 @@ public enum CommentPost: Equatable, Sendable {
       ["op": "create", "blockId": "*", "quote": "", "submit": true, "text": "Submitted the answers"]
     case .withdraw:
       ["op": "create", "blockId": "*", "quote": "", "submit": false, "text": "Withdrew the submit"]
+    case .resolve(let threadId):
+      ["op": "resolve", "threadId": .string(threadId)]
+    case .reopen(let threadId):
+      ["op": "reopen", "threadId": .string(threadId)]
     }
   }
 

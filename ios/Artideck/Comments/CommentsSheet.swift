@@ -225,6 +225,23 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     retarget(.thread(threads[indexPath.section].id))
   }
 
+  func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+    guard store.canResolve else { return nil }
+    let thread = threads[indexPath.section]
+    let title = String(localized: thread.resolved ? "comments.reopen" : "comments.resolve")
+    let action = UIContextualAction(style: .normal, title: title) { [weak self] _, _, done in
+      Task {
+        let changed = await self?.store.setResolved(!thread.resolved, threadId: thread.id) ?? false
+        done(changed)
+        if !changed { self?.alert(String(localized: "comments.sendFailed")) }
+        self?.refresh()
+      }
+    }
+    action.image = UIImage(systemName: thread.resolved ? "arrow.uturn.backward" : "checkmark")
+    action.backgroundColor = thread.resolved ? Palette.textSecondary : Palette.accent
+    return UISwipeActionsConfiguration(actions: [action])
+  }
+
   func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
     guard store.page?.canRemove == true else { return nil }
     let thread = threads[indexPath.section]

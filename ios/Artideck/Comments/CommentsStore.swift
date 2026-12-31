@@ -34,6 +34,14 @@ final class CommentsStore {
 
   var isLive: Bool { hub != nil }
 
+  /// Threads are marked done (or opened again) only through the live hub; Cloud takes no such op.
+  var canResolve: Bool { isLive && canWrite }
+
+  func setResolved(_ resolved: Bool, threadId: String) async -> Bool {
+    guard canResolve else { return false }
+    return await post(resolved ? .resolve(threadId: threadId) : .reopen(threadId: threadId))
+  }
+
   func goLive(_ send: @escaping (JSONValue) async throws -> JSONValue) {
     hub = send
     openedLive = true
