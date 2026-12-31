@@ -8,6 +8,8 @@ final class AppSession {
   static let shared = AppSession(store: AppSession.debugStore() ?? KeychainTokenStore())
 
   private(set) var account: AppAccount?
+  /// Cloud stopped taking the saved sign-in (revoked or expired), as opposed to signing out on purpose.
+  private(set) var sessionEnded = false
   @ObservationIgnored let client: CloudClient
   @ObservationIgnored private let store: TokenStore
 
@@ -23,9 +25,12 @@ final class AppSession {
     let account = try await client.redeem(code: try signIn.code(from: callback), pkce: signIn.pkce)
     try store.save(account)
     self.account = account
+    sessionEnded = false
   }
 
+  /// Drops a sign-in Cloud no longer takes; the first screen then says the session ended.
   func forget() {
+    sessionEnded = account != nil
     dropSavedCopies()
     try? store.clear()
     account = nil
@@ -33,6 +38,7 @@ final class AppSession {
   }
 
   func signOut() async {
+    sessionEnded = false
     try? await client.signOut()
     dropSavedCopies()
     try? store.clear()

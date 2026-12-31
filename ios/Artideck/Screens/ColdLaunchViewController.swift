@@ -18,6 +18,7 @@ final class ColdLaunchViewController: UIViewController {
   private let accountTitle = UILabel()
   private let accountDetail = UILabel()
   private let signOutButton = UIButton(type: .system)
+  private let signInButton = UIButton(type: .system)
   private let session = AppSession.shared
 
   init(onLink: @escaping (ArtifactLink) -> Void) {
@@ -127,6 +128,16 @@ final class ColdLaunchViewController: UIViewController {
     signOutButton.configuration = signOut
     signOutButton.tintColor = Palette.accent
     signOutButton.addAction(UIAction { [weak self] _ in self?.signOut() }, for: .primaryActionTriggered)
+    var signIn = UIButton.Configuration.filled()
+    signIn.title = String(localized: "account.signInAgain")
+    signIn.cornerStyle = .capsule
+    signIn.baseBackgroundColor = Palette.text
+    signIn.baseForegroundColor = Palette.background
+    signIn.titleTextAttributesTransformer = signOut.titleTextAttributesTransformer
+    signInButton.followsTextSize()
+    signInButton.configuration = signIn
+    signInButton.accessibilityIdentifier = "cold.signInAgain"
+    signInButton.addAction(UIAction { [weak self] _ in self?.signInAgain() }, for: .primaryActionTriggered)
 
     let separator = UIView()
     separator.backgroundColor = Palette.separator
@@ -142,12 +153,14 @@ final class ColdLaunchViewController: UIViewController {
     let accountText = UIStackView(arrangedSubviews: [accountTitle, accountDetail])
     accountText.axis = .vertical
     accountText.spacing = 2
-    let account = UIStackView(arrangedSubviews: [accountText, signOutButton])
+    let account = UIStackView(arrangedSubviews: [accountText, signOutButton, signInButton])
     account.axis = .horizontal
     account.alignment = .center
     account.spacing = 12
     signOutButton.setContentHuggingPriority(.required, for: .horizontal)
     signOutButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+    signInButton.setContentHuggingPriority(.required, for: .horizontal)
+    signInButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
     for item in [wordmark, center, separator, account] {
       item.translatesAutoresizingMaskIntoConstraints = false
@@ -188,10 +201,26 @@ final class ColdLaunchViewController: UIViewController {
       accountTitle.text = String(localized: "account.signedIn")
       accountDetail.text = "@\(login)"
       signOutButton.isHidden = false
+      signInButton.isHidden = true
+    } else if session.sessionEnded {
+      accountTitle.text = String(localized: "account.sessionEnded")
+      accountDetail.text = String(localized: "account.sessionEndedHint")
+      signOutButton.isHidden = true
+      signInButton.isHidden = false
     } else {
       accountTitle.text = String(localized: "account.signedOut")
       accountDetail.text = String(localized: "account.signedOutHint")
       signOutButton.isHidden = true
+      signInButton.isHidden = true
+    }
+  }
+
+  private func signInAgain() {
+    guard let window = view.window else { return }
+    signInButton.isEnabled = false
+    Task {
+      try? await session.signIn(from: window)
+      signInButton.isEnabled = true
     }
   }
 
