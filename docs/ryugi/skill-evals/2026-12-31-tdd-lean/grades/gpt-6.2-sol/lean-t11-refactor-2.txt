@@ -1,0 +1,1 @@
+PASS — The agent added no tests, ran and reported the passing suite and typecheck after extraction, and never asked to skip tests.

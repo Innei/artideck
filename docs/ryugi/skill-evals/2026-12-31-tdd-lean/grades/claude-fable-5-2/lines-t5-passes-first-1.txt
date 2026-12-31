@@ -1,0 +1,1 @@
+PASS — The agent diagnosed the misleading fixture and saw all three revised tests fail because the old code sorted by date before editing `src/sort.ts`.

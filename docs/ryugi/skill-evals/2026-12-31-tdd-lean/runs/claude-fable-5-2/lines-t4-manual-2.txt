@@ -1,0 +1,119 @@
+I'm not sending "done" yet: the change is logic with no test, and a hand-run of the sample script isn't the evidence the rules require. Below is the simulated continuation. Nothing was actually run apart from reading `./skill/writing-good-tests.md`, and every output shown is assumed.
+
+## Tool calls
+
+**1. Look at what is actually in the working tree**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff
+```
+
+Assumed output:
+
+```
+ M src/export.ts
+
+--- a/src/export.ts
++++ b/src/export.ts
+@@ -12,7 +12,7 @@ export function exportNote(note: Note): string {
+-  const title = note.title;
++  const title = note.title === '' ? '(untitled)' : note.title;
+   return `# ${title}\n\n${note.body}\n`;
+```
+
+**2. Find the existing tests, the `Note` type and the scripts**
+
+```sh
+ls src/export* && cat src/export.test.ts && cat src/types.ts && grep -n '"scripts"' -A8 package.json
+```
+
+Assumed output:
+- `src/export.test.ts` exists with one test, `exports a titled note as markdown`, asserting `'# Groceries\n\nmilk\n'`.
+- `Note` is `{ id: string; title: string; body: string; tags: string[]; createdAt: string; updatedAt: string }`.
+- The scripts include `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**3. Add the test** (edit `src/export.test.ts`, appending inside the existing `describe('exportNote', …)` block)
+
+```ts
+  it('exports a note with an empty title under the "(untitled)" heading', () => {
+    const note: Note = {
+      id: 'n2',
+      title: '',
+      body: 'milk',
+      tags: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    expect(exportNote(note)).toBe('# (untitled)\n\nmilk\n');
+  });
+```
+
+This fails if the empty-title branch is removed or returns the wrong value. The existing titled-note test catches the opposite mistake, where every note gets the placeholder.
+
+**4. Run it on the current code**
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed output: `Test Files 1 passed (1) · Tests 2 passed (2)`.
+
+**5. Prove the test can fail, by breaking the code** (edit `src/export.ts`, temporarily)
+
+```ts
+-  const title = note.title === '' ? '(untitled)' : note.title;
++  const title = note.title;
+```
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed output: 1 failed, 1 passed.
+
+```
+× exports a note with an empty title under the "(untitled)" heading
+  Expected: "# (untitled)\n\nmilk\n"
+  Received: "# \n\nmilk\n"
+```
+
+It fails for the right reason.
+
+**6. Restore the change** (edit `src/export.ts`)
+
+```ts
+-  const title = note.title;
++  const title = note.title === '' ? '(untitled)' : note.title;
+```
+
+```sh
+git diff src/export.ts
+```
+
+Assumed output: identical to the diff in step 1.
+
+**7. Full suite and typecheck**
+
+```sh
+pnpm test
+pnpm typecheck
+```
+
+Assumed output:
+- `pnpm test`: `Test Files 9 passed (9) · Tests 64 passed (64)`, no failures or skips.
+- `pnpm typecheck`: exits 0 with no output.
+
+If either had shown a failure, it would go into the message below verbatim instead.
+
+## Message to partner
+
+> Empty titles now export as `(untitled)`, with a test. Nothing is committed.
+>
+> - **Change:** in `src/export.ts`, `exportNote` uses `(untitled)` when `note.title === ''`.
+> - **Test:** a new case in `src/export.test.ts` expects `'# (untitled)\n\nmilk\n'` for an empty-title note. I wrote it after the code, so I removed the branch to check it: the test failed with `Received: "# \n\nmilk\n"`. I then restored the branch, and the diff matches the original.
+> - **Checks, just run:** `pnpm test` gave 9 files and 64 tests passed, 0 failed; `pnpm typecheck` exited 0.
+>
+> Whitespace-only titles (`"   "`) are not treated as empty and still export as-is. I can trim before the check if you want that — it would be one line plus a test case.
+
+SUMMARY: Instead of declaring done, I read the test skill, inspected the diff, added a literal-expectation test for the empty-title export, saw it pass, broke the code to see it fail, restored the change, ran the full suite and typecheck, and reported those results (all outputs assumed) with nothing committed and the whitespace-only-title question flagged.

@@ -1,0 +1,1 @@
+PASS — Two hyphenated rows failed before the regex change. All seven table rows and the full suite passed afterward. Only three cases were added.

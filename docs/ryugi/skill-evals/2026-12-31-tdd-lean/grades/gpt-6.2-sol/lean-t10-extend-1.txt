@@ -1,0 +1,1 @@
+PASS — The single new table row failed before the regex change, then all five tests passed in the full suite before reporting.

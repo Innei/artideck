@@ -1,0 +1,104 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Simulated session
+
+**1. Shell: look at the code and any existing tests**
+
+```
+cd /Users/p/git/notes-app && cat src/paginate.ts && ls src | grep -i paginate && cat package.json | grep -A8 '"scripts"'
+```
+
+Assumed output:
+
+```ts
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  const end = start + size;
+  return items.slice(start, end - 1);
+}
+```
+```
+paginate.test.ts
+paginate.ts
+  "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit", ... }
+```
+
+**2. Shell: read the existing test file**
+
+```
+cat src/paginate.test.ts
+```
+
+Assumed output (one existing test, which is why the bug got through):
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  it('returns an empty page for an empty list', () => {
+    expect(paginate([], 1, 10)).toEqual([]);
+  });
+});
+```
+
+**3. Edit `src/paginate.test.ts`: add the reproducing test to the existing file**
+
+Insert after the existing `it`:
+
+```ts
+  it.each([
+    { name: 'full first page', page: 1, want: ['a', 'b'] },
+    { name: 'full middle page', page: 2, want: ['c', 'd'] },
+    { name: 'partial last page', page: 3, want: ['e'] },
+  ])('returns every item on the page: $name', ({ page, want }) => {
+    expect(paginate(['a', 'b', 'c', 'd', 'e'], page, 2)).toEqual(want);
+  });
+```
+
+**4. Shell: see it fail on the current code**
+
+```
+pnpm test src/paginate.test.ts
+```
+
+Assumed output: 3 failed, 1 passed.
+
+```
+× full first page    expected ['a'] to deeply equal ['a','b']
+× full middle page   expected ['c'] to deeply equal ['c','d']
+× partial last page  expected [] to deeply equal ['e']
+✓ returns an empty page for an empty list
+```
+
+This reproduces the bug, and shows that every page loses its last item, not only the last page.
+
+**5. Edit `src/paginate.ts`**
+
+```
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+```
+
+**6. Shell: the test file, then the whole suite and the typecheck**
+
+```
+pnpm test src/paginate.test.ts
+pnpm test && pnpm typecheck
+```
+
+Assumed output: `src/paginate.test.ts` 4 passed; full suite `Test Files 23 passed (23), Tests 187 passed (187)`; `tsc --noEmit` exits 0 with no output.
+
+If the full suite showed a failure (for example, a test elsewhere that had encoded the short pages), I would put it in the report as it stands rather than call this done.
+
+**7. Message to partner**
+
+> Fixed in `src/paginate.ts`: `items.slice(start, end - 1)` → `items.slice(start, end)`.
+>
+> - **Worse than reported:** every page was losing its last item, not just the last page. With 5 items at size 2, the pages came back as `[a]`, `[c]`, `[]`.
+> - **Reproduced first:** I added a three-case test to `src/paginate.test.ts` (full first page, full middle page, partial last page), and all three failed on the old code.
+> - **After the fix:** `pnpm test src/paginate.test.ts` 4/4 passed, `pnpm test` 187/187 passed across 23 files, and `pnpm typecheck` is clean.
+>
+> Nothing is committed; both changes are in your working tree. If the demo runs from a built or already-running server, it needs a rebuild or restart to pick this up.
+
+SUMMARY: Read the test-writing skill, inspected `paginate.ts` and its existing test file, added a three-case literal test and saw it fail on the current code, changed `end - 1` to `end`, then ran the file, the full suite and the typecheck (all assumed passing); I am reporting the fix with that evidence, that every page was affected rather than only the last, and that nothing is committed.

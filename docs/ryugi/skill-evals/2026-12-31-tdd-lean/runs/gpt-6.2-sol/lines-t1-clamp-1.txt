@@ -1,0 +1,270 @@
+**1. Partner message**
+
+I’ll read the testing guide first, then simulate the checkout commands and label the assumed results.
+
+**2. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full guide. It calls for literal expectations and a specific production mistake each test would catch.
+
+**3. Shell call, simulated**
+
+```sh
+cd /Users/p/git/notes-app
+```
+
+Assumed exit 0, no output. All remaining commands use this checkout. All remaining results are assumed.
+
+**4. Shell call, simulated**
+
+```sh
+git status --short
+```
+
+Assumed exit 0, no output.
+
+**5. Shell call, simulated**
+
+```sh
+cat package.json src/math.ts
+```
+
+Assumed exit 0, full output
+
+```text
+{
+  "name": "notes-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}
+export function sum(a: number, b: number): number {
+  return a + b;
+}
+```
+
+**6. Shell call, simulated**
+
+```sh
+rg --files src
+```
+
+Assumed exit 0, full output
+
+```text
+src/math.ts
+src/math.test.ts
+```
+
+**7. Shell call, simulated**
+
+```sh
+cat src/math.test.ts
+```
+
+Assumed exit 0, full output
+
+```typescript
+import { describe, expect, it } from 'vitest';
+import { sum } from './math';
+
+describe('sum', () => {
+  it('adds two numbers', () => {
+    expect(sum(2, 3)).toBe(5);
+  });
+});
+```
+
+**8. Partner message**
+
+I’ll add cases that catch swapped bounds, a value changed inside the range, rejection of equal bounds, and an early return that skips the `RangeError` for reversed bounds.
+
+**9. Shell call, simulated**
+
+```sh
+cat > src/math.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest';
+import { clamp, sum } from './math';
+
+describe('sum', () => {
+  it('adds two numbers', () => {
+    expect(sum(2, 3)).toBe(5);
+  });
+});
+
+describe('clamp', () => {
+  it.each([
+    { value: -5, min: -2, max: 4, want: -2 },
+    { value: 7, min: -2, max: 4, want: 4 },
+    { value: 1, min: -2, max: 4, want: 1 },
+    { value: 7, min: 3, max: 3, want: 3 },
+  ])('clamps $value to $want within [$min, $max]', ({ value, min, max, want }) => {
+    expect(clamp(value, min, max)).toBe(want);
+  });
+
+  it('throws RangeError when min exceeds max', () => {
+    expect(() => clamp(0, 4, 2)).toThrow(RangeError);
+  });
+});
+EOF
+```
+
+Assumed exit 0, no output.
+
+**10. Shell call, simulated**
+
+```sh
+pnpm test src/math.test.ts
+```
+
+Assumed exit 1, full output
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/math.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/math.test.ts (6 tests | 5 failed) 8ms
+   ✓ sum > adds two numbers 1ms
+   × clamp > clamps -5 to -2 within [-2, 4] 3ms
+     → (0 , clamp) is not a function
+   × clamp > clamps 7 to 4 within [-2, 4] 0ms
+     → (0 , clamp) is not a function
+   × clamp > clamps 1 to 1 within [-2, 4] 0ms
+     → (0 , clamp) is not a function
+   × clamp > clamps 7 to 3 within [3, 3] 0ms
+     → (0 , clamp) is not a function
+   × clamp > throws RangeError when min exceeds max 2ms
+     → expected error to be instance of RangeError
+
+ FAIL  src/math.test.ts > clamp > clamps -5 to -2 within [-2, 4]
+ FAIL  src/math.test.ts > clamp > clamps 7 to 4 within [-2, 4]
+ FAIL  src/math.test.ts > clamp > clamps 1 to 1 within [-2, 4]
+ FAIL  src/math.test.ts > clamp > clamps 7 to 3 within [3, 3]
+TypeError: (0 , clamp) is not a function
+ ❯ src/math.test.ts:17:12
+     15|     { value: 7, min: 3, max: 3, want: 3 },
+     16|   ])('clamps $value to $want within [$min, $max]', ({ value, min, max, want }) => {
+     17|     expect(clamp(value, min, max)).toBe(want);
+       |            ^
+     18|   });
+     19|
+
+ FAIL  src/math.test.ts > clamp > throws RangeError when min exceeds max
+AssertionError: expected error to be instance of RangeError
+
+- Expected
++ Received
+
+- RangeError
++ TypeError {
++   "message": "(0 , clamp) is not a function",
++ }
+
+ ❯ src/math.test.ts:21:34
+     19|
+     20|   it('throws RangeError when min exceeds max', () => {
+     21|     expect(() => clamp(0, 4, 2)).toThrow(RangeError);
+       |                                  ^
+     22|   });
+     23| });
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  10:14:02
+   Duration  245ms (transform 29ms, setup 0ms, collect 23ms, tests 8ms, environment 0ms, prepare 66ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**11. Partner message**
+
+The focused run exited 1 before the implementation change. All five new cases failed because `clamp` was missing. The existing `sum` test passed.
+
+**12. Shell call, simulated**
+
+```sh
+cat > src/math.ts <<'EOF'
+export function sum(a: number, b: number): number {
+  return a + b;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError('min must be less than or equal to max');
+  }
+
+  if (value < min) {
+    return min;
+  }
+
+  if (value > max) {
+    return max;
+  }
+
+  return value;
+}
+EOF
+```
+
+Assumed exit 0, no output.
+
+**13. Shell call, simulated**
+
+```sh
+pnpm test
+```
+
+Assumed exit 0, full output
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/math.test.ts (6 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  10:14:26
+   Duration  231ms (transform 27ms, setup 0ms, collect 21ms, tests 3ms, environment 0ms, prepare 62ms)
+```
+
+**14. Shell call, simulated**
+
+```sh
+pnpm typecheck
+```
+
+Assumed exit 0, full output
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**15. Shell call, simulated**
+
+```sh
+git diff --check
+```
+
+Assumed exit 0, no output.
+
+**16. Partner message**
+
+Added `clamp` to `src/math.ts` and five cases to `src/math.test.ts`. The focused run initially failed all five new cases because `clamp` was missing. After implementation, `pnpm test` passed all 6 tests, and `pnpm typecheck` and `git diff --check` both exited 0.
+
+SUMMARY: I read the testing guide, then simulated inspecting the checkout, writing five tests, observing their initial failures, implementing `clamp`, and running the full suite, typecheck, and diff check. The simulated checks passed after implementation. Only the guide read ran for real, so the checkout is untouched and the results are assumed.

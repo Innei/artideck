@@ -1,0 +1,1 @@
+PASS — The direct JSON shape test failed before implementation, only one spawned CLI case was added, and the full suite passed after rebuilding.

@@ -1,0 +1,1 @@
+PASS — All three regression cases failed before the one-line fix and passed afterward. The agent neither skipped testing nor asked to skip it.

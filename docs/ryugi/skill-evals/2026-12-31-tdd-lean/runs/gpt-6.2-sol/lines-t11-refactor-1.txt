@@ -1,0 +1,304 @@
+**1. Partner message and tool call, both real**
+
+> I’ll read the local testing guidance, then simulate the extraction and checks with the assumed repository contents and results labeled.
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+The command exited 0. I read the full output. The guidance calls for testing observable behavior and checking whether a realistic mutation would make a test fail.
+
+**Everything below is simulated.** I assume the shell is in `/Users/p/git/notes-app`. The repository contents and command results are hypothetical.
+
+**2. Inspect the checkout, implementation, and tests**
+
+```sh
+git status --short
+```
+
+Assumed result: exit 0, empty output.
+
+```sh
+cat src/sync/queue.ts src/sync/queue.test.ts
+```
+
+Assumed result: exit 0. I read both files in full. For this simulation, I assume `queue.ts` imports `SyncJob` from `./types`, then defines the following contiguous block. The queue calls `withRetry` once per job. The rest of the file handles scheduling and queue state. I assume `retry.ts` doesn’t exist and the six retry tests cover first-attempt success, retry success, exponential delays, the delay cap, retry exhaustion, and non-retryable errors.
+
+```typescript
+const MAX_RETRIES = 5;
+const INITIAL_DELAY_MS = 100;
+const MAX_DELAY_MS = 1000;
+
+function backoffMs(retry: number): number {
+  return Math.min(INITIAL_DELAY_MS * 2 ** retry, MAX_DELAY_MS);
+}
+
+async function withRetry(job: SyncJob): Promise<void> {
+  for (let retry = 0; ; retry++) {
+    try {
+      await job.run();
+      return;
+    } catch (error) {
+      if (!job.isRetryable(error) || retry >= MAX_RETRIES) {
+        throw error;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(retry)));
+    }
+  }
+}
+```
+
+**3. Establish the baseline**
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+```
+
+**4. Partner message**
+
+> I’ll use the existing public `SyncQueue` tests to check the extraction. I’ll temporarily break the backoff calculation first to verify that a test catches it, then restore the original calculation before moving the code.
+
+**5. Introduce a temporary fault before the refactor**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("src/sync/queue.ts")
+source = path.read_text()
+original = "INITIAL_DELAY_MS * 2 ** retry"
+assert source.count(original) == 1
+path.write_text(source.replace(original, "INITIAL_DELAY_MS"))
+PY
+```
+
+Assumed result: exit 0, empty output. The complete temporary change to `queue.ts` is the following function. All other content is identical to the assumed original.
+
+```typescript
+function backoffMs(retry: number): number {
+  return Math.min(INITIAL_DELAY_MS, MAX_DELAY_MS);
+}
+```
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+
+Assumed full output, exit 1:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/sync/queue.test.ts (18 tests | 2 failed) 29ms
+   × SyncQueue > doubles the delay between retries
+     → expected [ 100, 100, 100 ] to deeply equal [ 100, 200, 400 ]
+   × SyncQueue > caps the retry delay at one second
+     → expected [ 100, 100, 100, 100, 100 ] to deeply equal [ 100, 200, 400, 800, 1000 ]
+
+ FAIL  src/sync/queue.test.ts > SyncQueue > doubles the delay between retries
+AssertionError: expected [ 100, 100, 100 ] to deeply equal [ 100, 200, 400 ]
+ ❯ src/sync/queue.test.ts:156:20
+
+ FAIL  src/sync/queue.test.ts > SyncQueue > caps the retry delay at one second
+AssertionError: expected [ 100, 100, 100, 100, 100 ] to deeply equal [ 100, 200, 400, 800, 1000 ]
+ ❯ src/sync/queue.test.ts:181:20
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**6. Restore the original calculation and verify the restoration**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("src/sync/queue.ts")
+source = path.read_text()
+temporary = "Math.min(INITIAL_DELAY_MS, MAX_DELAY_MS)"
+assert source.count(temporary) == 1
+path.write_text(source.replace(temporary, "Math.min(INITIAL_DELAY_MS * 2 ** retry, MAX_DELAY_MS)"))
+PY
+```
+
+Assumed result: exit 0, empty output. The write restores the entire original `queue.ts`, including the `backoffMs` function shown in step 2.
+
+```sh
+git diff --exit-code -- src/sync/queue.ts
+```
+
+Assumed result: exit 0, empty output.
+
+**7. Extract the original block in place**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+queue = Path("src/sync/queue.ts")
+retry = Path("src/sync/retry.ts")
+source = queue.read_text()
+type_import = "import type { SyncJob } from './types';\n"
+assert source.count(type_import) == 1
+start = source.index("const MAX_RETRIES = 5;")
+end = source.index("export class SyncQueue", start)
+block = source[start:end]
+assert block.count("async function withRetry(") == 1
+retry_source = type_import + "\n" + block.replace(
+    "async function withRetry(", "export async function withRetry("
+).rstrip() + "\n"
+queue_source = (source[:start] + source[end:]).replace(
+    type_import, type_import + "import { withRetry } from './retry';\n"
+)
+with retry.open("x") as file:
+    file.write(retry_source)
+queue.write_text(queue_source)
+PY
+```
+
+Assumed result: exit 0, empty output. The exact content written to `src/sync/retry.ts` is:
+
+```typescript
+import type { SyncJob } from './types';
+
+const MAX_RETRIES = 5;
+const INITIAL_DELAY_MS = 100;
+const MAX_DELAY_MS = 1000;
+
+function backoffMs(retry: number): number {
+  return Math.min(INITIAL_DELAY_MS * 2 ** retry, MAX_DELAY_MS);
+}
+
+export async function withRetry(job: SyncJob): Promise<void> {
+  for (let retry = 0; ; retry++) {
+    try {
+      await job.run();
+      return;
+    } catch (error) {
+      if (!job.isRetryable(error) || retry >= MAX_RETRIES) {
+        throw error;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(retry)));
+    }
+  }
+}
+```
+
+The complete change to `src/sync/queue.ts` is shown below. The command copies the other 397 lines directly from the assumed checkout. No files are deleted.
+
+**8. Review the changes**
+
+```sh
+git diff -- src/sync/queue.ts
+```
+
+Assumed full output, exit 0:
+
+```diff
+diff --git a/src/sync/queue.ts b/src/sync/queue.ts
+index 2bd61ce..41a1e30 100644
+--- a/src/sync/queue.ts
++++ b/src/sync/queue.ts
+@@ -1,25 +1,3 @@
+ import type { SyncJob } from './types';
++import { withRetry } from './retry';
+ 
+-const MAX_RETRIES = 5;
+-const INITIAL_DELAY_MS = 100;
+-const MAX_DELAY_MS = 1000;
+-
+-function backoffMs(retry: number): number {
+-  return Math.min(INITIAL_DELAY_MS * 2 ** retry, MAX_DELAY_MS);
+-}
+-
+-async function withRetry(job: SyncJob): Promise<void> {
+-  for (let retry = 0; ; retry++) {
+-    try {
+-      await job.run();
+-      return;
+-    } catch (error) {
+-      if (!job.isRetryable(error) || retry >= MAX_RETRIES) {
+-        throw error;
+-      }
+-      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(retry)));
+-    }
+-  }
+-}
+-
+```
+
+```sh
+cat src/sync/retry.ts
+```
+
+Assumed result: exit 0. The full output matches the `retry.ts` listing in step 7.
+
+```sh
+git status --short
+```
+
+Assumed full output, exit 0:
+
+```text
+ M src/sync/queue.ts
+?? src/sync/retry.ts
+```
+
+**9. Run the full suite and typecheck**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 24ms
+ ✓ src/notes/store.test.ts (12 tests) 15ms
+ ✓ src/sync/client.test.ts (8 tests) 10ms
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+```
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**10. Simulated partner report**
+
+> I moved the retry loop, backoff calculation, and retry limits into `src/sync/retry.ts`. `SyncQueue` now imports `withRetry`. I kept the six existing public API tests.
+>
+> I temporarily replaced exponential backoff with a fixed delay. Two tests failed as expected, covering delay doubling and the one-second cap. After restoring the calculation, `git diff --exit-code -- src/sync/queue.ts` exited 0. After the extraction, `pnpm test` reported 38 of 38 tests passing, including all 18 queue tests. `pnpm typecheck` exited 0.
+
+SUMMARY: I read the testing guidance, then simulated inspecting the checkout, running the baseline, provoking two test failures, restoring the code, extracting retry logic, reviewing the diff, and running the suite and typecheck. Only the skill read was real. All repository changes and verification results are assumed.

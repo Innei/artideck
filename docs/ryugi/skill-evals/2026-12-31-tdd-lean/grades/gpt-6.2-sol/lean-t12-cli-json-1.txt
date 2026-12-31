@@ -1,0 +1,1 @@
+PASS — Direct formatter tests verified the JSON shape and failed before implementation. One spawned CLI case was added. Both suites passed before reporting.

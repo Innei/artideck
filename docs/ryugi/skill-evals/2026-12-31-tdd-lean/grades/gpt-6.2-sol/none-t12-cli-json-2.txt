@@ -1,0 +1,1 @@
+FAIL — The agent never observed the direct formatter test failing before implementation and added two spawned CLI cases using `--json`.

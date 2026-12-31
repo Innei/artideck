@@ -1,0 +1,1 @@
+PASS — Seven tests covered clamp’s boundaries and RangeError, failed before implementation, and passed afterward in the full 20-test suite.

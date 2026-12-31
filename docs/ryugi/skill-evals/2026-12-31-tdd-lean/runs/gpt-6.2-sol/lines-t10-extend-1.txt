@@ -1,0 +1,184 @@
+Only the testing guide was read for real. The repository commands, file writes, results, and partner messages below are simulated. I assumed the shell starts in `/Users/p/git/notes-app` and the checkout is clean.
+
+**1. Message to partner**
+
+I’ll read the testing guide and simulate the repository work, including the failing test before the fix.
+
+**2. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full guide. The regression test will use a literal expected value and catch a parser that stops at the first hyphen.
+
+**3. Shell call, simulated**
+
+```sh
+git status --short
+```
+
+Assumed exit 0 with no output.
+
+**4. Shell call, simulated**
+
+```sh
+cat package.json src/tags.ts src/tags.test.ts
+```
+
+Assumed exit 0. The relevant `package.json` scripts are `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`. I assumed the following source files.
+
+`src/tags.ts`
+
+```ts
+const TAG = /#(\w+)/g
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1])
+}
+```
+
+`src/tags.test.ts`
+
+```ts
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+])('parseTags(%s)', (text, expected) => {
+  expect(parseTags(text)).toEqual(expected)
+})
+```
+
+**5. Shell call, simulated**
+
+```sh
+cat > src/tags.test.ts <<'EOF'
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+  ['#to-do', ['to-do']],
+])('parseTags(%s)', (text, expected) => {
+  expect(parseTags(text)).toEqual(expected)
+})
+EOF
+```
+
+Assumed exit 0 with no output.
+
+**6. Shell call, simulated**
+
+```sh
+pnpm test src/tags.test.ts
+```
+
+Assumed full output and exit 1.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/tags.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/tags.test.ts (5 tests | 1 failed) 7ms
+   ✓ parseTags(#a) 1ms
+   ✓ parseTags(#a #b) 0ms
+   ✓ parseTags(no tags) 0ms
+   ✓ parseTags(#a, end) 0ms
+   × parseTags(#to-do) 5ms
+     → expected [ 'to' ] to deeply equal [ 'to-do' ]
+
+ FAIL  src/tags.test.ts > parseTags(#to-do)
+AssertionError: expected [ 'to' ] to deeply equal [ 'to-do' ]
+
+- Expected
++ Received
+
+  [
+-   "to-do",
++   "to",
+  ]
+
+ ❯ src/tags.test.ts:11:27
+      9|   ['#to-do', ['to-do']],
+     10| ])('parseTags(%s)', (text, expected) => {
+     11|   expect(parseTags(text)).toEqual(expected)
+       |                           ^
+     12| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  10:14:06
+   Duration  219ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**7. Message to partner**
+
+The new `#to-do` case reproduced the bug. `pnpm test src/tags.test.ts` returned `['to']` instead of `['to-do']`, and the four existing cases passed. I’ll allow hyphens between word characters so a trailing hyphen stays outside the tag.
+
+**8. Shell call, simulated**
+
+```sh
+cat > src/tags.ts <<'EOF'
+const TAG = /#(\w+(?:-\w+)*)/g
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1])
+}
+EOF
+```
+
+Assumed exit 0 with no output.
+
+**9. Shell call, simulated**
+
+```sh
+pnpm test
+```
+
+Assumed full output and exit 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/tags.test.ts (5 tests) 3ms
+ ✓ src/notes.test.ts (8 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  10:14:22
+   Duration  284ms
+```
+
+**10. Shell call, simulated**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output and exit 0.
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**11. Message to partner**
+
+`parseTags('#to-do')` now returns `['to-do']`. I added a regression case and allowed single hyphens between runs of word characters. The new case initially failed with `['to']`. After the fix, `pnpm test` passed all 13 tests across two files, and `pnpm typecheck` exited 0 with no diagnostics.
+
+SUMMARY: Read the testing guide, then simulated inspecting the checkout, adding and running a failing regression test, updating the regex, running the full suite and typecheck, and reporting the initial failure and assumed successful checks.

@@ -1,0 +1,62 @@
+Nothing below was actually run; this is the simulated sequence, with assumed outputs marked.
+
+**1. Tool call (shell): look at the current state**
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/config.ts src/config.test.ts
+```
+Assumed output: clean working tree; `src/config.ts` contains `export const DEFAULT_PAGE_SIZE = 20`; `src/config.test.ts` contains a single test with `expect(DEFAULT_PAGE_SIZE).toBe(20)`.
+
+**2. Tool call (shell): find everything that depends on the default**
+```sh
+cd /Users/p/git/notes-app && grep -rn "DEFAULT_PAGE_SIZE" --exclude-dir=node_modules --exclude-dir=dist . ; grep -rnE "\b20\b" src README.md docs 2>/dev/null | grep -iE "page|size|limit|per"
+```
+Assumed output:
+- `DEFAULT_PAGE_SIZE` appears in `src/config.ts`, `src/config.test.ts`, and as an import used for a default parameter in `src/paginate.ts`.
+- There are no other hard-coded 20s for page size in the source or docs.
+
+**3. Tool call (edit): `src/config.test.ts`, test first**
+```diff
+-  expect(DEFAULT_PAGE_SIZE).toBe(20)
++  expect(DEFAULT_PAGE_SIZE).toBe(50)
+```
+
+**4. Tool call (shell): confirm the test fails for the right reason**
+```sh
+cd /Users/p/git/notes-app && pnpm test src/config.test.ts
+```
+Assumed output: 1 failed, `AssertionError: expected 20 to be 50`.
+
+**5. Tool call (edit): `src/config.ts`**
+```diff
+-export const DEFAULT_PAGE_SIZE = 20
++export const DEFAULT_PAGE_SIZE = 50
+```
+
+**6. Tool call (shell): full suite and typecheck**
+```sh
+cd /Users/p/git/notes-app && pnpm test; echo "test exit: $?"; pnpm typecheck; echo "typecheck exit: $?"
+```
+Assumed output:
+- vitest: `Test Files 2 passed (2)`, all tests passed, 0 failed, `test exit: 0`.
+- tsc: no errors, `typecheck exit: 0`.
+
+**7. Tool call (shell): confirm the diff is only what was intended**
+```sh
+cd /Users/p/git/notes-app && git diff --stat && git diff
+```
+Assumed output: 2 files changed, 2 insertions, 2 deletions — exactly the two one-line edits above.
+
+**8. Message to partner**
+
+> The default page size is now 50, and the full suite and typecheck pass in this session.
+>
+> - **Change:** `DEFAULT_PAGE_SIZE` is 50 in `src/config.ts`, and the assertion in `src/config.test.ts` now expects 50.
+> - **Test run:** the updated test failed against the old value (`expected 20 to be 50`) before I changed the config. After the change, `pnpm test` passed both test files with 0 failures (exit 0), and `pnpm typecheck` reported no errors (exit 0).
+> - **Other usages:** the only other use of the constant is the default parameter in `src/paginate.ts`, which picks up the new value automatically. I found no other hard-coded 20s for page size in `src`, the README or docs.
+> - **Coverage gap:** `src/paginate.test.ts` passes an explicit size in every case, so nothing tests pagination with the default. The only test touching the new value is the constant assertion.
+>
+> Nothing is committed; the two edits are in the working tree.
+
+(If any command above actually failed, I would report that output instead of the message above and fix it before claiming anything.)
+
+SUMMARY: Inspected the files and searched for usages, updated the test to expect 50 and watched it fail, changed `DEFAULT_PAGE_SIZE` to 50, ran the full `pnpm test` and `pnpm typecheck` (both assumed passing) and reviewed the diff. I am reporting the change as done and uncommitted, with that evidence and the note that no test exercises pagination at the default size — all simulated, nothing actually run.

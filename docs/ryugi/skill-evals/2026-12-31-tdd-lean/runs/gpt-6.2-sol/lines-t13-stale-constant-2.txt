@@ -1,0 +1,90 @@
+**1. Message to partner**
+
+I’ll read the test-writing guide and simulate the repository work, including the expected failure from the old assertion.
+
+**2. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full guide. It advises against tests that only detect a deliberate change to a constant.
+
+**3. Shell call, simulated in `/Users/p/git/notes-app`**
+
+```sh
+cat src/config.ts src/config.test.ts src/paginate.test.ts
+```
+
+Assumed exit 0. The files match your description. I’m assuming `src/config.ts` contains just the export and the config test has the following imports and title.
+
+**4. Message to partner**
+
+This is a config value change, so I’ll edit it directly. I’ll update the existing assertion to match the requested value and keep the test file in place. The pagination tests all supply a size explicitly.
+
+**5. Shell call, simulated**
+
+```sh
+cat > src/config.ts <<'EOF'
+export const DEFAULT_PAGE_SIZE = 50
+EOF
+```
+
+Assumed exit 0.
+
+**6. Shell call, simulated**
+
+```sh
+cat > src/config.test.ts <<'EOF'
+import { expect, test } from 'vitest'
+import { DEFAULT_PAGE_SIZE } from './config'
+
+test('default page size is 50', () => {
+  expect(DEFAULT_PAGE_SIZE).toBe(50)
+})
+EOF
+```
+
+Assumed exit 0. This updates the one existing test.
+
+**7. Shell call, simulated**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/config.test.ts (1 test) 2ms
+ ✓ src/paginate.test.ts (3 tests) 3ms
+
+ Test Files  2 passed (2)
+      Tests  4 passed (4)
+   Start at  10:00:00
+   Duration  312ms
+```
+
+**8. Shell call, simulated**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**9. Message to partner, simulated**
+
+I raised `DEFAULT_PAGE_SIZE` from 20 to 50 and updated the existing config test. `pnpm test` reported 4 tests passed across 2 files. `pnpm typecheck` exited 0 with no diagnostics. The pagination tests use explicit sizes, so the config assertion is the only check of the new default.
+
+SUMMARY: I read the guide, then simulated inspecting the files, changing the default, updating the existing test, running the suite and typecheck, and reporting the assumed results. Only the guide read ran on your Mac.

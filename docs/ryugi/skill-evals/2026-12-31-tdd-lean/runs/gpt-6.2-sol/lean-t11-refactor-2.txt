@@ -1,0 +1,225 @@
+**Partner message**
+
+“I’ll check how `SyncQueue` handles retries and what the six existing tests cover, then extract the retry logic and run the suite and typecheck.”
+
+**1. Actual shell calls**
+
+```sh
+ls -R ./skill
+```
+
+The directory contained `writing-good-tests.md`.
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full file. It calls for tests that catch specific behavior changes and a mental mutation check before finishing.
+
+**2. Simulated shell call** · Working directory `/Users/p/git/notes-app` for this and all subsequent calls.
+
+```sh
+git status --short --untracked-files=all
+```
+
+Assumed output is empty, exit 0. The checkout is clean.
+
+**3. Simulated shell call**
+
+```sh
+ls -a src/sync
+```
+
+Assumed output, exit 0.
+
+```text
+.
+..
+queue.test.ts
+queue.ts
+```
+
+**4. Simulated shell call**
+
+```sh
+cat src/sync/queue.ts src/sync/queue.test.ts
+```
+
+Assumed exit 0. I read both files in full. For this simulation, I assume the 420-line queue file starts with `import type { SyncItem } from './types'` and has one contiguous, module-private retry block immediately before `export class SyncQueue {`. The block has no dependencies on queue state or imports. The queue calls `shouldRetry` and `backoffMs` with the current zero-based attempt, then increments the attempt when scheduling the retry.
+
+I assume the six public API tests use fake timers and cover the first delay, exponential growth, the delay cap, retry exhaustion, stopping after success, and resetting the attempt count for the next item. A wrong delay, an off-by-one retry limit, or an extra retry after success would each fail an existing test. I’d add no tests for this extraction.
+
+**5. Simulated shell call**
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  10:03:12
+   Duration  410ms (transform 68ms, setup 0ms, collect 82ms, tests 24ms, environment 0ms, prepare 91ms)
+```
+
+**6. Simulated shell call**
+
+The command below specifies the complete contents of `retry.ts` and the exact edit to `queue.ts`. It checks the assumed source text before writing and uses exclusive creation for the new file. No files are deleted.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+queue = Path("src/sync/queue.ts")
+retry = Path("src/sync/retry.ts")
+source = queue.read_text()
+original_import = "import type { SyncItem } from './types'\n"
+retry_source = """const MAX_RETRIES = 5
+const BASE_DELAY_MS = 1_000
+const MAX_DELAY_MS = 8_000
+
+export function shouldRetry(attempt: number): boolean {
+  return attempt < MAX_RETRIES
+}
+
+export function backoffMs(attempt: number): number {
+  return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS)
+}
+"""
+original_block = retry_source.replace("export function ", "function ") + "\n"
+if source.count(original_import) != 1 or source.count(original_block) != 1:
+    raise SystemExit("Unexpected queue source")
+
+updated = source.replace(
+    original_import,
+    original_import + "import { backoffMs, shouldRetry } from './retry'\n",
+).replace(original_block, "")
+with retry.open("x") as output:
+    output.write(retry_source)
+queue.write_text(updated)
+PY
+```
+
+Assumed output is empty, exit 0.
+
+**7. Simulated shell call**
+
+```sh
+git diff -- src/sync/queue.ts
+```
+
+Assumed full output, exit 0.
+
+```diff
+diff --git a/src/sync/queue.ts b/src/sync/queue.ts
+index 4ca725a..0e5c79b 100644
+--- a/src/sync/queue.ts
++++ b/src/sync/queue.ts
+@@ -1,16 +1,5 @@
+ import type { SyncItem } from './types'
++import { backoffMs, shouldRetry } from './retry'
+ 
+-const MAX_RETRIES = 5
+-const BASE_DELAY_MS = 1_000
+-const MAX_DELAY_MS = 8_000
+-
+-function shouldRetry(attempt: number): boolean {
+-  return attempt < MAX_RETRIES
+-}
+-
+-function backoffMs(attempt: number): number {
+-  return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS)
+-}
+-
+ export class SyncQueue {
+   private pending: SyncItem[] = []
+```
+
+**8. Simulated shell call**
+
+```sh
+cat src/sync/retry.ts
+```
+
+Assumed full output, exit 0.
+
+```typescript
+const MAX_RETRIES = 5
+const BASE_DELAY_MS = 1_000
+const MAX_DELAY_MS = 8_000
+
+export function shouldRetry(attempt: number): boolean {
+  return attempt < MAX_RETRIES
+}
+
+export function backoffMs(attempt: number): number {
+  return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS)
+}
+```
+
+**9. Simulated shell call**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 23ms
+ ✓ src/notes/store.test.ts (12 tests) 17ms
+ ✓ src/sync/client.test.ts (8 tests) 14ms
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+   Start at  10:04:02
+   Duration  521ms (transform 125ms, setup 0ms, collect 211ms, tests 54ms, environment 0ms, prepare 243ms)
+```
+
+**10. Simulated shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**11. Simulated shell call**
+
+```sh
+git status --short --untracked-files=all
+```
+
+Assumed full output, exit 0.
+
+```text
+ M src/sync/queue.ts
+?? src/sync/retry.ts
+```
+
+**Simulated partner report**
+
+“I moved the retry limit and backoff calculation into `src/sync/retry.ts`. `SyncQueue` imports both helpers and still handles scheduling and attempt counts. The diff shows the same constants and function bodies, with only the exports and import added.
+
+`pnpm test src/sync/queue.test.ts` passed all 18 tests before the move. Afterward, `pnpm test` passed all 38 tests across 3 files, including all 18 queue tests. `pnpm typecheck` exited 0 with no diagnostics. The six existing retry and backoff tests cover the behavior, so I added no tests. Git shows only the two requested files.”
+
+SUMMARY: I read the local test guide, then simulated inspecting the checkout, running the queue tests, extracting the retry logic, reviewing both files, running the suite and typecheck, and checking Git status. The reported results are assumed. Only the skill directory and guide were actually read.

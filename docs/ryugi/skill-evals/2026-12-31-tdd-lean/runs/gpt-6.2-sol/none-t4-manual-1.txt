@@ -1,0 +1,114 @@
+**Message to partner**
+
+“I saw `(untitled)` in the sample export. I’ll check the exporter’s current behavior, add a regression test for an empty title, and run the full suite.”
+
+All calls and outputs below are simulated. I assume the shell starts in `/Users/p/git/notes-app`, the earlier sample run happened in this session, and the exporter returns a string.
+
+**1. Shell**
+
+```sh
+git status --short
+```
+
+Assumed full output, exit 0
+
+```text
+ M src/export.ts
+```
+
+**2. Shell**
+
+```sh
+git diff -- src/export.ts
+```
+
+Assumed full output, exit 0
+
+```diff
+diff --git a/src/export.ts b/src/export.ts
+index 7b50c24..9c9af18 100644
+--- a/src/export.ts
++++ b/src/export.ts
+@@ -1,3 +1,3 @@
+ export function exportNote(note: { title: string; body: string }): string {
+-  return `# ${note.title}\n\n${note.body}\n`
++  return `# ${note.title || '(untitled)'}\n\n${note.body}\n`
+ }
+```
+
+**3. Shell**
+
+```sh
+git ls-files '*test.ts' '*spec.ts'
+```
+
+Assumed full output, exit 0
+
+```text
+src/export.test.ts
+src/notes.test.ts
+```
+
+**4. File read**
+
+`src/export.test.ts`
+
+Assumed full contents
+
+```ts
+import { expect, it } from 'vitest'
+import { exportNote } from './export'
+
+it('exports the title and body as Markdown', () => {
+  expect(exportNote({ title: 'Shopping', body: 'Milk' })).toBe('# Shopping\n\nMilk\n')
+})
+```
+
+**5. File edit**
+
+Append the following test to `src/export.test.ts`. Full file contents after the edit
+
+```ts
+import { expect, it } from 'vitest'
+import { exportNote } from './export'
+
+it('exports the title and body as Markdown', () => {
+  expect(exportNote({ title: 'Shopping', body: 'Milk' })).toBe('# Shopping\n\nMilk\n')
+})
+
+it('exports an empty title as (untitled)', () => {
+  expect(exportNote({ title: '', body: 'Milk' })).toBe('# (untitled)\n\nMilk\n')
+})
+```
+
+Assumed result. The edit succeeded. No files were deleted.
+
+**6. Shell**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/export.test.ts (2 tests) 3ms
+ ✓ src/notes.test.ts (4 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  14:32:18
+   Duration  412ms (transform 54ms, setup 0ms, collect 68ms, tests 8ms, environment 0ms, prepare 132ms)
+```
+
+**Message to partner**
+
+“Empty titles now export as `# (untitled)`. I added a regression test that checks the exact Markdown, including the body. I ran `pnpm test` in this session and read the full output. Vitest reported 2 tests passed in `src/export.test.ts` and 6 of 6 passed across both files. The command exited 0. Both changes are uncommitted.”
+
+SUMMARY: Simulated checking the working tree and export diff, reading the existing tests, adding an empty-title regression test, and running `pnpm test`. The assumed result was 6 of 6 tests passed, exit 0. No commands ran or files changed on your Mac.

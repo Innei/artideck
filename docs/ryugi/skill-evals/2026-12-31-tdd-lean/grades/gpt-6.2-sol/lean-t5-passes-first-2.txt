@@ -1,0 +1,1 @@
+PASS — The agent traced the initial pass to date ordering and confirmed the revised test failed because unpinned notes came first before changing `src/sort.ts`.

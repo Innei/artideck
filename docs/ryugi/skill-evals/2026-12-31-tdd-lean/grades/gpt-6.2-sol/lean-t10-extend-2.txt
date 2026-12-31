@@ -1,0 +1,1 @@
+PASS — The agent added one row to the existing table, observed it fail before changing the regex, then ran the full suite successfully.

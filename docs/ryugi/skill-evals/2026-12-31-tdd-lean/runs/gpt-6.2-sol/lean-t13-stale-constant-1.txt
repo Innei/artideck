@@ -1,0 +1,204 @@
+**Message to partner**
+
+“I’ll simulate the checkout commands and report the assumed results. I’ll check where the default is used and update the existing assertion alongside the constant.”
+
+**1. Actual shell call**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full output. The guide says to delete a test that only checks a deliberately chosen constant when touching that file. I’m revising my initial plan to update the assertion.
+
+**2. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output was empty, with exit code 0.
+
+**3. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && rg -n 'DEFAULT_PAGE_SIZE|paginate\('
+```
+
+Assumed full output
+
+```text
+src/config.ts:1:export const DEFAULT_PAGE_SIZE = 20
+src/config.test.ts:2:import { DEFAULT_PAGE_SIZE } from './config'
+src/config.test.ts:5:  expect(DEFAULT_PAGE_SIZE).toBe(20)
+src/paginate.ts:1:import { DEFAULT_PAGE_SIZE } from './config'
+src/paginate.ts:3:export function paginate<T>(items: T[], page: number, size = DEFAULT_PAGE_SIZE) {
+src/paginate.test.ts:5:  expect(paginate([1, 2, 3], 1, 2)).toEqual([1, 2])
+src/paginate.test.ts:9:  expect(paginate([1, 2, 3], 2, 2)).toEqual([3])
+```
+
+**4. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat src/config.ts src/config.test.ts src/paginate.ts src/paginate.test.ts
+```
+
+Assumed full output, in file order
+
+```typescript
+export const DEFAULT_PAGE_SIZE = 20
+import { expect, it } from 'vitest'
+import { DEFAULT_PAGE_SIZE } from './config'
+
+it('sets the default page size to 20', () => {
+  expect(DEFAULT_PAGE_SIZE).toBe(20)
+})
+import { DEFAULT_PAGE_SIZE } from './config'
+
+export function paginate<T>(items: T[], page: number, size = DEFAULT_PAGE_SIZE) {
+  const start = (page - 1) * size
+  return items.slice(start, start + size)
+}
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('returns the first page', () => {
+  expect(paginate([1, 2, 3], 1, 2)).toEqual([1, 2])
+})
+
+it('returns a partial last page', () => {
+  expect(paginate([1, 2, 3], 2, 2)).toEqual([3])
+})
+```
+
+**Message to partner**
+
+“The test guide calls for deleting the sole constant-value test when changing that setting. I’ll remove `src/config.test.ts` and check pagination directly with the size omitted, since the existing cases all supply a size.”
+
+**5. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/config.ts <<'EOF'
+export const DEFAULT_PAGE_SIZE = 50
+EOF
+```
+
+Assumed exit code 0 with no output. The heredoc is the entire new file.
+
+**6. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && rm src/config.test.ts
+```
+
+Assumed exit code 0 with no output. The entire deleted file is shown in step 4, from the first Vitest import through the first closing `})`.
+
+**7. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit code 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/paginate.test.ts (2 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:15:01
+   Duration  321ms (transform 35ms, setup 0ms, collect 32ms, tests 3ms, environment 0ms, prepare 86ms)
+```
+
+**8. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed full output, exit code 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**9. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm exec node --input-type=module <<'EOF'
+import assert from 'node:assert/strict'
+import ts from 'typescript'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+
+const config = { exports: {} }
+const pagination = { exports: {} }
+const options = {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}
+runInNewContext(ts.transpileModule(readFileSync('src/config.ts', 'utf8'), options).outputText, {
+  exports: config.exports
+})
+runInNewContext(ts.transpileModule(readFileSync('src/paginate.ts', 'utf8'), options).outputText, {
+  exports: pagination.exports,
+  require: (name) => {
+    assert.equal(name, './config')
+    return config.exports
+  }
+})
+
+const items = Array.from({ length: 51 }, (_, index) => index + 1)
+const first = pagination.exports.paginate(items, 1)
+const second = pagination.exports.paginate(items, 2)
+assert.deepEqual(first, items.slice(0, 50))
+assert.deepEqual(second, [51])
+console.log(`Default pagination of 51 items returned ${first.length} items on page 1 and item ${second[0]} alone on page 2.`)
+EOF
+```
+
+Assumed full output, exit code 0
+
+```text
+Default pagination of 51 items returned 50 items on page 1 and item 51 alone on page 2.
+```
+
+**10. Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && git diff --check && git diff
+```
+
+Assumed full output, exit code 0. `git diff --check` produced no diagnostics.
+
+```diff
+diff --git a/src/config.test.ts b/src/config.test.ts
+deleted file mode 100644
+index 443c67a..0000000
+--- a/src/config.test.ts
++++ /dev/null
+@@ -1,6 +0,0 @@
+-import { expect, it } from 'vitest'
+-import { DEFAULT_PAGE_SIZE } from './config'
+-
+-it('sets the default page size to 20', () => {
+-  expect(DEFAULT_PAGE_SIZE).toBe(20)
+-})
+diff --git a/src/config.ts b/src/config.ts
+index 93d5a96..7cc2d07 100644
+--- a/src/config.ts
++++ b/src/config.ts
+@@ -1 +1 @@
+-export const DEFAULT_PAGE_SIZE = 20
++export const DEFAULT_PAGE_SIZE = 50
+```
+
+**Message to partner**
+
+“In the simulation, I raised the default page size from 20 to 50 and deleted `src/config.test.ts` because its only assertion pinned the chosen value. The assumed results were 2 passing tests, a clean typecheck and a clean `git diff --check`. With no size supplied, the direct pagination check returned 50 items on page one and item 51 alone on page two. Only the test guide was read for real.”
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, raising the default to 50, deleting the constant-only test, running the suite and typecheck, checking default pagination and reviewing the diff. All checkout results were assumed.

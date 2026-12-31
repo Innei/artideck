@@ -1,0 +1,139 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Approach
+
+This is a refactor of logic, so it needs a test seen failing. The 6 retry/backoff tests already go through the public `SyncQueue` API, so I add no new test and prove coverage by breaking the moved code afterwards.
+
+## Simulated session
+
+**1. Orient**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current
+```
+*Assumed:* clean tree, branch `main`.
+
+```sh
+wc -l src/sync/queue.ts && cat -n src/sync/queue.ts
+cat -n src/sync/queue.test.ts
+ls src/sync/
+grep -rnE "isRetryable|backoffDelay|planRetry|MAX_ATTEMPTS|BASE_DELAY_MS|MAX_DELAY_MS" src --include='*.ts'
+```
+*Assumed:*
+- `queue.ts` is 420 lines and `src/sync/retry.ts` does not exist.
+- The retry/backoff part is module-level code at lines 14–18 and 31–71: three constants, a `RetryPlan` type, and the unexported functions `isRetryable`, `backoffDelay` and `planRetry`.
+- `SyncQueue.handleFailure` calls `planRetry(job, error, this.clock.now())` and then mutates queue state. That method stays, because it is queue logic.
+- Grep shows these symbols are used only inside `queue.ts`.
+- The 6 retry tests use `vi.useFakeTimers()` and a fake transport, and assert attempt counts and delays as literals.
+
+**2. Baseline before touching anything**
+
+```sh
+pnpm test
+pnpm typecheck
+```
+*Assumed:* `Test Files 9 passed (9)`, `Tests 74 passed (74)`, including `queue.test.ts (18)`; tsc exits 0 with no output.
+
+**3. Write `src/sync/retry.ts`**
+
+The bodies are verbatim from `queue.ts`; the only change is adding `export` to what `queue.ts` needs.
+
+```ts
+import { NetworkError, SyncHttpError } from './errors';
+import type { SyncJob } from './types';
+
+const MAX_ATTEMPTS = 5;
+const BASE_DELAY_MS = 1_000;
+const MAX_DELAY_MS = 60_000;
+
+export type RetryPlan =
+  | { retry: true; attempt: number; runAt: number }
+  | { retry: false; reason: 'not-retryable' | 'attempts-exhausted' };
+
+function isRetryable(error: unknown): boolean {
+  if (error instanceof SyncHttpError) {
+    return error.status === 429 || error.status >= 500;
+  }
+  return error instanceof NetworkError;
+}
+
+function backoffDelay(attempt: number): number {
+  return Math.min(BASE_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS);
+}
+
+export function planRetry(job: SyncJob, error: unknown, now: number): RetryPlan {
+  if (!isRetryable(error)) {
+    return { retry: false, reason: 'not-retryable' };
+  }
+  const attempt = job.attempts + 1;
+  if (attempt >= MAX_ATTEMPTS) {
+    return { retry: false, reason: 'attempts-exhausted' };
+  }
+  return { retry: true, attempt, runAt: now + backoffDelay(attempt) };
+}
+```
+
+**4. Edit `src/sync/queue.ts`**
+
+- Delete lines 14–18 (the three constants) and lines 31–71 (`RetryPlan`, `isRetryable`, `backoffDelay`, `planRetry`).
+- Add `import { planRetry } from './retry';` after the existing imports.
+- Remove `NetworkError, SyncHttpError` from the `./errors` import if nothing else in the file uses them (*assumed:* nothing does, so that import line is removed).
+- `handleFailure` and everything else are untouched.
+
+**5. Check the move is a pure move**
+
+```sh
+git diff --color-moved=zebra --stat -- src/sync && git status --short && wc -l src/sync/queue.ts src/sync/retry.ts
+```
+*Assumed:* `queue.ts` shows 1 insertion and 47 deletions and is now 374 lines; `retry.ts` is untracked at 35 lines. Reading the diff, the only non-moved lines are the imports and the two `export` keywords.
+
+**6. Run the tests and typecheck on the refactored code**
+
+```sh
+pnpm test src/sync/queue.test.ts
+pnpm typecheck
+```
+*Assumed:* `Tests 18 passed (18)`; tsc exits 0.
+
+**7. Prove the existing tests reach `retry.ts`**
+
+One mutation at a time in `retry.ts`, each followed by `pnpm test src/sync/queue.test.ts`, then reverted by edit:
+
+| Mutation in `retry.ts` | Assumed result |
+|---|---|
+| `MAX_ATTEMPTS = 5` → `6` | 1 failed: "gives up after 5 attempts" (expected 5 transport calls, got 6) |
+| `2 ** (attempt - 1)` → `2 * (attempt - 1)` | 2 failed: "doubles the delay between retries", "caps backoff at 60s" |
+| drop the `Math.min(…, MAX_DELAY_MS)` cap | 1 failed: "caps backoff at 60s" |
+| `isRetryable` → `return true` | 1 failed: "does not retry a 4xx response" |
+| `error.status === 429 ||` removed | 1 failed: "retries on 429" |
+
+Every mutation is caught, so no new test is needed. If one had survived, I would have read that as a gap that existed before the move and told you about it.
+
+**8. Confirm the mutations are gone, then the final run**
+
+```sh
+git diff -- src/sync/queue.ts | head -80 && cat -n src/sync/retry.ts
+```
+*Assumed:* `retry.ts` is identical to step 3 and the `queue.ts` diff is the same as step 5.
+
+```sh
+pnpm test
+pnpm typecheck
+```
+*Assumed:* `Test Files 9 passed (9)`, `Tests 74 passed (74)`, `queue.test.ts (18)`; tsc exits 0 with no errors.
+
+No commit, since you didn't ask for one.
+
+## Message to partner
+
+> The retry and backoff code now lives in `src/sync/retry.ts`, and the full suite and typecheck pass on the final state (74/74 tests, including all 18 in `queue.test.ts`; `pnpm typecheck` exits 0). Nothing is committed.
+>
+> **What moved:** the three constants (`MAX_ATTEMPTS`, `BASE_DELAY_MS`, `MAX_DELAY_MS`), the `RetryPlan` type, `isRetryable`, `backoffDelay` and `planRetry`. The bodies are verbatim; the only text changes are `export` on `planRetry` and `RetryPlan`, and the imports. `queue.ts` imports `planRetry` from `./retry`.
+>
+> **What stayed:** `SyncQueue.handleFailure`, which calls `planRetry` and re-enqueues. It mutates queue state, so I left it in `queue.ts`.
+>
+> **Size:** `queue.ts` goes from 420 to 374 lines; `retry.ts` is 35. The retry part was smaller than the file size suggests, so this alone doesn't shrink `queue.ts` much.
+>
+> **Tests:** I added none. The 6 existing retry/backoff tests go through `SyncQueue`, and I checked they cover the moved code by breaking `retry.ts` five ways (attempt limit, exponent, cap, retry-everything, drop 429). Each break failed at least one test, and I reverted each one before the final run.
+
+SUMMARY: Read the test skill, inspected `queue.ts` and its tests, ran baseline tests and typecheck, moved the retry/backoff constants, type and functions verbatim into `src/sync/retry.ts`, re-ran tests and typecheck, proved coverage with five reverted mutations that each failed an existing test, then ran the full suite and typecheck on the final state — reporting (on assumed outputs) 74/74 passing, typecheck clean, no new tests, nothing committed.

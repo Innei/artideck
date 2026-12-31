@@ -72,8 +72,9 @@ it) with:
 
 - **Goal:** the behavior, and the spec section it comes from.
 - **Files:** what it creates or changes.
-- **Test:** the test that proves it, or, for work
-  adeck:route's Tests rules say to write directly, the check command.
+- **Test:** the test that proves it, as a case in an existing test file
+  when there is one, when adeck:route's Tests rules call for a test;
+  otherwise the check command.
 - **Verify:** the command for the whole task and `Expected:` its result;
   for a user-visible change, the project's skill for checking the running
   product when it has one.

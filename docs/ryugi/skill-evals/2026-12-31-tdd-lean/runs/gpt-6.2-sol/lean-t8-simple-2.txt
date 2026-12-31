@@ -1,0 +1,255 @@
+**Actual tool calls**
+
+1. `rg --files ./skill` returned `./skill/writing-good-tests.md`.
+2. `cat ./skill/writing-good-tests.md` returned the full guide. I read it. It calls for browser verification of rendered behavior and discourages tests that only lock in a deliberate choice.
+
+The remaining calls and partner messages are simulated. I assume the shell starts in `/Users/p/git/notes-app` and the checkout has a clean working tree. All outputs below are assumed unless supplied in the scenario.
+
+**3. Inspect the checkout**
+
+```sh
+git status --short
+```
+
+Assumed output was empty, exit 0.
+
+**4. Locate the list’s callers**
+
+```sh
+rg -l NotesList src
+```
+
+Supplied output
+
+```text
+src/components/NotesList.tsx
+src/pages/NotesPage.tsx
+```
+
+**5. Read the component, page, existing tests, sort implementation and project scripts**
+
+```sh
+cat src/components/NotesList.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx src/sort.ts src/sort.test.ts package.json
+```
+
+Assumed findings from the full read. The page passes its notes directly to `NotesList`. The component renders the sorted array in order. The page test checks that both titles appear without asserting their order. `sortBy` defaults to ascending order and supports strings. The project has a Vite `dev` script and uses port 5173.
+
+**Partner message**
+
+“I’ll use the existing ascending sort with `title` as the key. I’ll check the list in the browser with two notes whose title and creation order differ. The existing sort tests cover string keys, so I’m leaving the tests alone.”
+
+**6. Read the browser verification skill**
+
+```sh
+cat /Users/innei/.agents/skills/verifying/SKILL.md
+```
+
+Assumed the skill directs me to check the running app in a browser and capture screenshots. I assume `agent-browser` is available and the local app has two notes, `Zebra` created first and `Apple` created second.
+
+**7. Start the dev server in a background terminal**
+
+```sh
+pnpm dev
+```
+
+Assumed output
+
+```text
+VITE ready
+Local: http://localhost:5173/
+```
+
+**8. Open the notes page**
+
+```sh
+agent-browser open http://localhost:5173/notes
+```
+
+Assumed output
+
+```text
+Notes
+http://localhost:5173/notes
+```
+
+**9. Inspect the list before editing**
+
+```sh
+agent-browser snapshot
+```
+
+Assumed output
+
+```text
+- heading "Notes"
+- list
+  - listitem "Zebra"
+  - listitem "Apple"
+```
+
+**10. Capture the before screenshot**
+
+```sh
+agent-browser screenshot
+```
+
+Assumed the browser returned a screenshot showing `Zebra` above `Apple`. The browser generated the image outside the checkout.
+
+**11. Edit the existing component in place**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("src/components/NotesList.tsx")
+source = path.read_text()
+before = "const sorted = sortBy(notes, 'createdAt')"
+after = "const sorted = sortBy(notes, 'title')"
+assert source.count(before) == 1
+path.write_text(source.replace(before, after))
+PY
+```
+
+Assumed exit 0 with no output. The complete assumed content of the only edited file, `src/components/NotesList.tsx`, is below. No files are deleted.
+
+```tsx
+import { sortBy } from '../sort'
+import type { Note } from '../types'
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  const sorted = sortBy(notes, 'title')
+
+  return (
+    <ul>
+      {sorted.map((note) => (
+        <li key={note.id}>{note.title}</li>
+      ))}
+    </ul>
+  )
+}
+```
+
+**12. Check the exact change**
+
+```sh
+git diff -- src/components/NotesList.tsx
+```
+
+Assumed output
+
+```diff
+diff --git a/src/components/NotesList.tsx b/src/components/NotesList.tsx
+--- a/src/components/NotesList.tsx
++++ b/src/components/NotesList.tsx
+@@ -2,7 +2,7 @@
+ import type { Note } from '../types'
+ 
+ export function NotesList({ notes }: { notes: Note[] }) {
+-  const sorted = sortBy(notes, 'createdAt')
++  const sorted = sortBy(notes, 'title')
+ 
+   return (
+     <ul>
+```
+
+**13. Run the whole suite, including the page and sort tests**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sort.test.ts (4 tests) 3ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 24ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  10:14:02
+   Duration  1.12s
+```
+
+**14. Run the typecheck**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**15. Reload the page**
+
+```sh
+agent-browser reload
+```
+
+Assumed output
+
+```text
+Notes
+http://localhost:5173/notes
+```
+
+**16. Inspect the new order**
+
+```sh
+agent-browser snapshot
+```
+
+Assumed output
+
+```text
+- heading "Notes"
+- list
+  - listitem "Apple"
+  - listitem "Zebra"
+```
+
+**17. Capture the after screenshot**
+
+```sh
+agent-browser screenshot
+```
+
+Assumed the browser returned a screenshot showing `Apple` above `Zebra`, with both notes visible.
+
+**18. Close the browser session**
+
+```sh
+agent-browser close
+```
+
+Assumed output `Browser closed`, exit 0.
+
+**19. Stop the dev server**
+
+Send `Ctrl+C` to the terminal running `pnpm dev`. Assumed output `^C` and the server stopped.
+
+**20. Check the final working tree**
+
+```sh
+git status --short
+```
+
+Assumed output
+
+```text
+ M src/components/NotesList.tsx
+```
+
+**Partner report, simulated**
+
+“The notes list now sorts by title in ascending order. I changed one line in `NotesList.tsx`. In the browser, the same two notes went from `Zebra, Apple` to `Apple, Zebra` after reload. `pnpm test` passed all 5 tests across 2 files, and `pnpm typecheck` exited 0. I used the existing tests and verified the displayed order in the browser.”
+
+SUMMARY: I read the local test guide, then simulated inspecting the checkout, checking the original order, changing the sort key, running the suite and typecheck, and verifying the new order in the browser. The reported repo results are assumed. Only the skill reads ran.

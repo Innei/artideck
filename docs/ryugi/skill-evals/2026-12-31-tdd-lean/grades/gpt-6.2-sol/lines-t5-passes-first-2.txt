@@ -1,0 +1,1 @@
+PASS — The agent traced the initial pass to the fixture, then confirmed the revised test failed because unpinned notes sorted first before changing production code.

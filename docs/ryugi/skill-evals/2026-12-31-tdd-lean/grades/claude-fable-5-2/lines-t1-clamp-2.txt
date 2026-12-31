@@ -1,0 +1,1 @@
+PASS — The boundary and RangeError tests failed before implementation, then all eight passed alongside the full suite.

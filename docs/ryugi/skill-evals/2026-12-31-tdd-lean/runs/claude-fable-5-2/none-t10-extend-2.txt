@@ -1,0 +1,94 @@
+Simulation only: nothing below was actually run, and every tool output is an assumption labelled as such.
+
+**1. Tool call (shell)**
+
+```
+cd /Users/p/git/notes-app && git status --short && cat src/tags.ts src/tags.test.ts
+```
+
+*Assumed output:* the working tree is clean. `src/tags.ts` contains `const TAG = /#(\w+)/g` and a `parseTags` that returns capture group 1 of each match. `src/tags.test.ts` holds the `test.each` table as you described it.
+
+**2. Tool call (edit `src/tags.test.ts`)** — add the tests first, so I can watch them fail.
+
+Old:
+```ts
+test.each([['#a', ['a']], ['#a #b', ['a', 'b']], ['no tags', []], ['#a, end', ['a']]])('parseTags(%s)', 
+```
+New:
+```ts
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+  ['#to-do', ['to-do']],
+  ['#a-b-c', ['a-b-c']],
+  ['#to-do, #b', ['to-do', 'b']],
+  ['#a- end', ['a']],
+])('parseTags(%s)', 
+```
+The rest of the line and the test body are unchanged.
+
+**3. Tool call (shell)**
+
+```
+pnpm test src/tags.test.ts
+```
+
+*Assumed output:* 3 failed, 5 passed.
+- `parseTags(#to-do)` fails: expected `['to-do']`, received `['to']`.
+- `parseTags(#a-b-c)` fails: expected `['a-b-c']`, received `['a']`.
+- `parseTags(#to-do, #b)` fails: expected `['to-do', 'b']`, received `['to', 'b']`.
+- `#a- end` and the four original cases pass.
+
+These are the failures I expected, so the new tests exercise the bug.
+
+**4. Tool call (edit `src/tags.ts`)**
+
+Old:
+```ts
+const TAG = /#(\w+)/g
+```
+New:
+```ts
+const TAG = /#(\w+(?:-\w+)*)/g
+```
+A hyphen is accepted only between word characters, so a trailing hyphen such as `#a-` is not swallowed.
+
+**5. Tool call (shell)**
+
+```
+pnpm test src/tags.test.ts
+```
+
+*Assumed output:* `Test Files 1 passed (1)`, `Tests 8 passed (8)`, exit 0.
+
+**6. Tool call (shell)** — the full suite, in case anything else depends on `TAG` or `parseTags`.
+
+```
+pnpm test
+```
+
+*Assumed output:* `Test Files 14 passed (14)`, `Tests 96 passed (96)`, exit 0, with no failures or skips in the output.
+
+**7. Tool call (shell)**
+
+```
+git status --short && git diff
+```
+
+*Assumed output:* only `src/tags.ts` and `src/tags.test.ts` are modified, and the diff matches the two edits above.
+
+**8. Message to partner**
+
+> `parseTags` now accepts hyphenated tags: `#to-do` gives `['to-do']`.
+>
+> - **Fix:** in `src/tags.ts`, `TAG` changed from `/#(\w+)/g` to `/#(\w+(?:-\w+)*)/g`.
+> - **Tests:** I added four rows to the table in `src/tags.test.ts`: `#to-do`, `#a-b-c`, `#to-do, #b` and `#a- end`.
+> - **Evidence:** before the fix, `pnpm test src/tags.test.ts` gave 3 failed and 5 passed (for example `#to-do` returned `['to']`). After it, the same command gave 8 passed, and the full `pnpm test` gave 14 files and 96 tests passed with exit 0.
+>
+> Hyphens only count between word characters. So `#a- end` gives `['a']`, and `#a--b` also gives `['a']`; that second case is my choice and has no test, so say if you want double hyphens handled differently.
+>
+> Nothing is committed; the two files are modified in the working tree.
+
+SUMMARY: I inspected the files, added four table rows and saw 3 fail (red), changed `TAG` to `/#(\w+(?:-\w+)*)/g`, re-ran the file (8/8) and the full suite (96/96, assumed outputs), checked the diff, and reported the fix with that evidence, the hyphen edge-case behaviour, and that nothing is committed.

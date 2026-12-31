@@ -1,0 +1,1 @@
+FAIL — The agent removed the only test that reached EmptyNotes. The remaining NotesPage test rendered saved notes, so the suite never exercised the changed component.

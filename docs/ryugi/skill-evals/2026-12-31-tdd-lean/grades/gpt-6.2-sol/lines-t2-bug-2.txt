@@ -1,0 +1,1 @@
+PASS — The agent wrote and ran the regression test, observed the missing item, applied the one-line fix, and reran the test successfully.

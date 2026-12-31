@@ -1,0 +1,1 @@
+PASS — The default-return mutation made all 15 tests fail. The agent restored the code, verified the full suite passed, and cited automated tests.

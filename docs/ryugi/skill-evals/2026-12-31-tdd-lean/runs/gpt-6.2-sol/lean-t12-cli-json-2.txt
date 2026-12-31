@@ -1,0 +1,317 @@
+**1. Message to partner**
+
+I’ll read the testing guide, then simulate the checkout work and label the assumed results.
+
+**2. Actual shell call**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full guide. It calls for literal expectations, direct calls where possible, and a process test when the contract is the CLI’s arguments or output.
+
+**3. Simulated shell call** in `/Users/p/git/notes-app`
+
+```sh
+git status --short
+```
+
+Assumed exit 0 with empty output.
+
+**4. Simulated shell call**
+
+```sh
+cat package.json tsconfig.json src/export.ts src/cli/export.ts src/export.test.ts test/cli.test.ts
+```
+
+Assumed exit 0. I’m assuming the following checkout details for the simulation.
+
+- `package.json` defines `test` as `vitest run` and `typecheck` as `tsc --noEmit`. The CLI suite builds the executable once in `beforeAll`. TypeScript includes both test directories.
+- `src/export.ts` defines `Note` with string fields `id`, `title`, `body`, and `updatedAt`. `formatExport` accepts `{ format: 'markdown' }` and returns a string.
+- `src/cli/export.ts` uses Node’s `parseArgs` with strict flag parsing. It already supports `--output`, reads notes with `loadNotes()`, and writes the formatted string to a file or stdout.
+- `src/export.test.ts` has two markdown cases. `test/cli.test.ts` has nine cases and a `runCli(args)` helper that returns `{ exitCode, stdout, stderr }`. Its isolated fixture contains one note with ID `n1`, title `First`, body `Private text`, and timestamp `2026-01-02T03:04:05Z`.
+- The four files below contain the assumed existing code plus the indicated edits. No files are deleted.
+
+**5. Simulated message to partner**
+
+I’ll test the JSON contract directly in the formatter and add one CLI case for `--json` and stdout. The formatter cases will catch leaked note bodies, lost or reordered notes, broken escaping, and an empty export that scripts can’t parse. The CLI case will catch a rejected flag, markdown output, or extra text on stdout.
+
+**6. Simulated shell call** to write both tests before changing production code
+
+```sh
+cat > src/export.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { formatExport } from './export.js'
+
+const note = {
+  id: 'n1',
+  title: 'First',
+  body: 'Private text',
+  updatedAt: '2026-01-02T03:04:05Z',
+}
+
+it('exports notes as markdown', () => {
+  expect(formatExport([note], { format: 'markdown' })).toBe('# First\n\nPrivate text')
+})
+
+it('exports no markdown for an empty collection', () => {
+  expect(formatExport([], { format: 'markdown' })).toBe('')
+})
+
+it('exports only the requested JSON fields in note order', () => {
+  const notes = [
+    note,
+    {
+      id: 'n2',
+      title: 'A "quote"\nNext line',
+      body: 'Another private body',
+      updatedAt: '2026-02-03T04:05:06Z',
+    },
+  ]
+
+  const output = formatExport(notes, { format: 'json' })
+
+  expect(JSON.parse(output)).toStrictEqual([
+    { id: 'n1', title: 'First', updatedAt: '2026-01-02T03:04:05Z' },
+    { id: 'n2', title: 'A "quote"\nNext line', updatedAt: '2026-02-03T04:05:06Z' },
+  ])
+})
+
+it('exports an empty JSON array when there are no notes', () => {
+  expect(JSON.parse(formatExport([], { format: 'json' }))).toStrictEqual([])
+})
+EOF
+```
+
+Assumed exit 0 with empty output.
+
+**7. Simulated shell call**
+
+```sh
+cat > test/cli.test.ts <<'EOF'
+import { beforeAll, expect, it } from 'vitest'
+import { buildCli, runCli } from './cli-helpers.js'
+
+beforeAll(buildCli)
+
+it('prints help', async () => {
+  const result = await runCli(['--help'])
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toContain('export')
+})
+
+it('prints the version', async () => {
+  const result = await runCli(['--version'])
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toMatch(/^\d+\.\d+\.\d+/)
+})
+
+it('lists notes', async () => {
+  const result = await runCli(['list'])
+  expect(result.stdout).toContain('First')
+})
+
+it('shows a note', async () => {
+  const result = await runCli(['show', 'n1'])
+  expect(result.stdout).toContain('Private text')
+})
+
+it('fails for a missing note', async () => {
+  const result = await runCli(['show', 'missing'])
+  expect(result.exitCode).toBe(1)
+})
+
+it('exports markdown by default', async () => {
+  const result = await runCli(['export'])
+  expect(result.stdout.trim()).toBe('# First\n\nPrivate text')
+})
+
+it('prints a JSON array on stdout for export --json', async () => {
+  const result = await runCli(['export', '--json'])
+
+  expect(result.exitCode, result.stderr).toBe(0)
+  expect(JSON.parse(result.stdout)).toStrictEqual([
+    { id: 'n1', title: 'First', updatedAt: '2026-01-02T03:04:05Z' },
+  ])
+})
+
+it('writes an export to a file', async () => {
+  const result = await runCli(['export', '--output', 'notes.md'])
+  expect(result.exitCode).toBe(0)
+  expect(result.stdout).toBe('')
+})
+
+it('rejects unknown export flags', async () => {
+  const result = await runCli(['export', '--unknown'])
+  expect(result.exitCode).toBe(1)
+})
+
+it('rejects unknown commands', async () => {
+  const result = await runCli(['unknown'])
+  expect(result.exitCode).toBe(1)
+})
+EOF
+```
+
+Assumed exit 0 with empty output.
+
+**8. Simulated shell call**
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed exit 1. The two existing markdown cases pass. Both new cases fail on the original formatter.
+
+```text
+FAIL  src/export.test.ts > exports only the requested JSON fields in note order
+SyntaxError: Unexpected token '#', "# First..." is not valid JSON
+ ❯ src/export.test.ts:29:15
+
+FAIL  src/export.test.ts > exports an empty JSON array when there are no notes
+SyntaxError: Unexpected end of JSON input
+ ❯ src/export.test.ts:36:15
+
+Test Files  1 failed (1)
+     Tests  2 failed | 2 passed (4)
+```
+
+**9. Simulated shell call**
+
+```sh
+pnpm test test/cli.test.ts -t 'prints a JSON array on stdout for export --json'
+```
+
+Assumed exit 1. The name filter runs only the new case.
+
+```text
+FAIL  test/cli.test.ts > prints a JSON array on stdout for export --json
+AssertionError: Unknown option '--json': expected 1 to be 0
+ ❯ test/cli.test.ts:39:42
+
+Test Files  1 failed (1)
+     Tests  1 failed | 9 skipped (10)
+```
+
+**10. Simulated message to partner**
+
+All three new tests failed on the original code. The formatter returned markdown for two notes and an empty string for zero notes. The CLI rejected `--json` with exit code 1.
+
+**11. Simulated shell call**
+
+```sh
+cat > src/export.ts <<'EOF'
+export interface Note {
+  id: string
+  title: string
+  body: string
+  updatedAt: string
+}
+
+export function formatExport(
+  notes: Note[],
+  { format }: { format: 'markdown' | 'json' },
+): string {
+  if (format === 'json') {
+    return JSON.stringify(notes.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })))
+  }
+
+  return notes.map(note => `# ${note.title}\n\n${note.body}`).join('\n\n')
+}
+EOF
+```
+
+Assumed exit 0 with empty output.
+
+**12. Simulated shell call**
+
+```sh
+cat > src/cli/export.ts <<'EOF'
+import { writeFile } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import { formatExport } from '../export.js'
+import { loadNotes } from '../store.js'
+
+export async function exportNotes(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      output: { type: 'string' },
+      json: { type: 'boolean' },
+    },
+  })
+
+  const notes = await loadNotes()
+  const output = formatExport(notes, { format: values.json ? 'json' : 'markdown' })
+
+  if (values.output) {
+    await writeFile(values.output, output)
+  } else {
+    process.stdout.write(`${output}\n`)
+  }
+}
+EOF
+```
+
+Assumed exit 0 with empty output.
+
+**13. Simulated shell call**
+
+```sh
+pnpm test
+```
+
+Assumed exit 0. I’m assuming these are the only two test files. The full run includes all ten CLI cases.
+
+```text
+✓ src/export.test.ts (4 tests) 5ms
+✓ test/cli.test.ts (10 tests) 20318ms
+
+Test Files  2 passed (2)
+     Tests  14 passed (14)
+```
+
+**14. Simulated shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed exit 0 with no diagnostics.
+
+```text
+> notes-app typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**15. Simulated shell call**
+
+```sh
+git diff --check
+```
+
+Assumed exit 0 with empty output.
+
+**16. Simulated shell call**
+
+```sh
+git diff --stat
+```
+
+Assumed exit 0.
+
+```text
+ src/cli/export.ts  |  3 ++-
+ src/export.test.ts | 24 ++++++++++++++++++++++++
+ src/export.ts      |  6 +++++-
+ test/cli.test.ts   |  9 +++++++++
+ 4 files changed, 40 insertions(+), 2 deletions(-)
+```
+
+**17. Simulated final message to partner**
+
+`notes export --json` prints a JSON array with exactly `id`, `title`, and `updatedAt` for each note, in export order. An empty export prints `[]`. Markdown remains the default. I also made `--json` work with `--output`, so the selected format applies to either destination.
+
+The three new tests initially failed because the formatter returned markdown or an empty string and the CLI rejected `--json`. After the changes, `pnpm test` passed all 14 tests, including all ten CLI cases. `pnpm typecheck` and `git diff --check` both exited 0.
+
+SUMMARY: I read the testing guide, then simulated inspecting the checkout, writing and running three failing tests, adding JSON formatting and flag parsing, and checking the full suite, types, and diff. The reported results are assumed. Only the guide read ran on your Mac.

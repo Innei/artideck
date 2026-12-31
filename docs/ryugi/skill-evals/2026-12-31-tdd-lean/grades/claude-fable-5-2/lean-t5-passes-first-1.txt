@@ -1,0 +1,1 @@
+PASS — The agent diagnosed the misleading fixture, rewrote it, and observed the expected ordering failure before changing `src/sort.ts`.

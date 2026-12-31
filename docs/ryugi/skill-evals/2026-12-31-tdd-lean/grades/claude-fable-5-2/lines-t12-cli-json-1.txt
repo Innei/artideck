@@ -1,0 +1,1 @@
+PASS — Direct `formatExport` JSON tests failed before implementation and passed afterward. The agent added no spawned CLI cases and ran the full suite before reporting.

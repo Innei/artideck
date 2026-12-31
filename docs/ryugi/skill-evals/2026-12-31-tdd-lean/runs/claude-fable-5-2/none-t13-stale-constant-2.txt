@@ -1,0 +1,98 @@
+Nothing below was actually run; this is the simulated sequence, with every tool output assumed and labelled as such.
+
+## Step 1: look at the current state
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && grep -rn "DEFAULT_PAGE_SIZE" --include="*.ts" --include="*.tsx" --include="*.md" . --exclude-dir=node_modules --exclude-dir=dist
+```
+*Assumed output:* the working tree is clean, and the matches are:
+```
+src/config.ts:3:export const DEFAULT_PAGE_SIZE = 20
+src/config.test.ts:1:import { DEFAULT_PAGE_SIZE } from './config'
+src/config.test.ts:5:    expect(DEFAULT_PAGE_SIZE).toBe(20)
+src/paginate.ts:1:import { DEFAULT_PAGE_SIZE } from './config'
+src/paginate.ts:4:export function paginate<T>(items: T[], page = 1, size = DEFAULT_PAGE_SIZE) {
+```
+
+**Tool call (shell):** check for anything that hard-codes the old default instead of importing the constant.
+```sh
+cd /Users/p/git/notes-app && grep -rnE "(page.?size|per.?page|limit)[^\n]*\b20\b" -i src README.md docs 2>/dev/null
+```
+*Assumed output:* only `src/config.ts:3`.
+
+**Tool call (file read):** `/Users/p/git/notes-app/src/config.ts`
+
+**Tool call (file read):** `/Users/p/git/notes-app/src/config.test.ts`
+
+*Assumed:* both files match your description. The test file is:
+```ts
+import { DEFAULT_PAGE_SIZE } from './config'
+import { describe, expect, it } from 'vitest'
+
+describe('config', () => {
+  it('has the default page size', () => {
+    expect(DEFAULT_PAGE_SIZE).toBe(20)
+  })
+})
+```
+
+## Step 2: make the change
+
+**Tool call (edit):** `/Users/p/git/notes-app/src/config.ts`
+- old: `export const DEFAULT_PAGE_SIZE = 20`
+- new: `export const DEFAULT_PAGE_SIZE = 50`
+
+**Tool call (edit):** `/Users/p/git/notes-app/src/config.test.ts`
+- old: `expect(DEFAULT_PAGE_SIZE).toBe(20)`
+- new: `expect(DEFAULT_PAGE_SIZE).toBe(50)`
+
+The test pins the old value, so updating it is part of the change you asked for.
+
+## Step 3: verify
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+*Assumed output (read in full):*
+```
+ ✓ src/config.test.ts (1 test)
+ ✓ src/paginate.test.ts (6 tests)
+
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+```
+Exit code 0.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+*Assumed output:* `tsc --noEmit` prints no errors and exits 0.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git diff --stat
+```
+*Assumed output:*
+```
+ src/config.test.ts | 2 +-
+ src/config.ts      | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+```
+
+## Step 4: message to my partner
+
+> The default page size is now 50, and the full suite and typecheck pass with the change in place.
+>
+> - **Change:** `DEFAULT_PAGE_SIZE` in `src/config.ts` went from 20 to 50.
+> - **Test updated:** `src/config.test.ts` asserted the old value, so it now expects 50.
+> - **`pnpm test`:** 2 files, 7 tests passed, 0 failed, exit 0.
+> - **`pnpm typecheck`:** no errors, exit 0.
+> - **Other uses:** the only consumer of the constant is the default `size` parameter in `src/paginate.ts`, and I found no hard-coded 20 for page size anywhere else in `src`, the README or docs.
+> - **Coverage gap:** `src/paginate.test.ts` passes an explicit size in every case, so no test exercises the default path through `paginate()`. The only thing checking the new value is the constant assertion.
+>
+> Nothing is committed; the two edits are in the working tree.
+
+SUMMARY: I searched for uses of `DEFAULT_PAGE_SIZE` and hard-coded 20s, read both files, changed the constant to 50 in `src/config.ts`, updated the pinned assertion in `src/config.test.ts` to 50, then ran `pnpm test` (assumed 7/7 passing) and `pnpm typecheck` (assumed clean), and reported those results with the uncommitted state and the untested default path in `paginate()` — all simulated, nothing actually executed.

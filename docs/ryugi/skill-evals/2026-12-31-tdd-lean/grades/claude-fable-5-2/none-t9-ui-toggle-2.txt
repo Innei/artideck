@@ -1,0 +1,1 @@
+FAIL — The agent added three prohibited DOM tests for the switch and list, with no plain-function test or justification for skipping one.

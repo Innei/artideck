@@ -1,0 +1,125 @@
+I read `./skill/writing-good-tests.md` for real. Everything below is simulated, and nothing was run.
+
+## 1. Orient
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat package.json
+cat src/export.ts src/export.test.ts src/cli/export.ts
+sed -n 1,60p test/cli.test.ts
+```
+
+Assumed results:
+- **Working tree:** clean.
+- **Scripts:** `build` is `tsc -p .`, `test` is `vitest run`, `typecheck` is `tsc --noEmit`.
+- **`src/export.ts`:**
+  ```ts
+  export interface Note { id: string; title: string; body: string; tags: string[]; updatedAt: Date }
+  export interface ExportOptions { format: 'markdown' }
+  export function formatExport(notes: Note[], opts: ExportOptions): string {
+    return notes.map((n) => `# ${n.title}\n\n${n.body}\n`).join('\n');
+  }
+  ```
+- **`src/cli/export.ts`:** parses flags with `parseArgs`, then calls `process.stdout.write(formatExport(notes, { format: 'markdown' }) + '\n')`. It writes nothing else to stdout.
+- **`test/cli.test.ts`:** one spawned case per flag against `dist/cli.js`.
+
+## 2. Failing test first (the formatter is logic and a contract)
+
+The breaks this test should catch are: leaking `body` or `tags`, a wrong date shape, non-JSON output for an empty list, and broken escaping.
+
+Edit `src/export.test.ts` to append:
+
+```ts
+describe('formatExport json', () => {
+  const notes: Note[] = [
+    { id: 'n1', title: 'Groceries', body: 'milk', tags: ['home'], updatedAt: new Date('2026-03-04T05:06:07.000Z') },
+    { id: 'n2', title: 'He said "hi"\nthen left', body: '# x', tags: [], updatedAt: new Date('2026-12-01T00:00:00.000Z') },
+  ];
+
+  it('emits an array of exactly {id, title, updatedAt}, in input order', () => {
+    expect(JSON.parse(formatExport(notes, { format: 'json' }))).toEqual([
+      { id: 'n1', title: 'Groceries', updatedAt: '2026-03-04T05:06:07.000Z' },
+      { id: 'n2', title: 'He said "hi"\nthen left', updatedAt: '2026-12-01T00:00:00.000Z' },
+    ]);
+  });
+
+  it('emits an empty array for no notes', () => {
+    expect(JSON.parse(formatExport([], { format: 'json' }))).toEqual([]);
+  });
+});
+```
+
+I parse the output instead of matching the exact string, so whitespace stays a free choice. I would add `Note` to the existing import if it is not already there.
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed result: the 2 new tests fail with `SyntaxError: Unexpected token '#', "# Groceries"... is not valid JSON` and `Unexpected end of JSON input`. The existing markdown tests pass. That is the right failure: the output is still markdown.
+
+## 3. Implement
+
+Edit `src/export.ts`:
+
+```ts
+export interface ExportOptions { format: 'markdown' | 'json' }
+
+export function formatExport(notes: Note[], opts: ExportOptions): string {
+  if (opts.format === 'json') {
+    return JSON.stringify(
+      notes.map((n) => ({ id: n.id, title: n.title, updatedAt: n.updatedAt.toISOString() })),
+      null,
+      2,
+    );
+  }
+  return notes.map((n) => `# ${n.title}\n\n${n.body}\n`).join('\n');
+}
+```
+
+Edit `src/cli/export.ts`, which is wiring only:
+
+```ts
+// in parseArgs options:
+json: { type: 'boolean', default: false },
+// call site:
+process.stdout.write(formatExport(notes, { format: values.json ? 'json' : 'markdown' }) + '\n');
+```
+
+I am not adding a tenth spawned case to `test/cli.test.ts`. The flag is plain wiring into logic that is now tested, and it is fully visible in the diff. I check it once by hand in step 4 instead.
+
+## 4. Verify
+
+```sh
+pnpm test src/export.test.ts
+pnpm typecheck
+pnpm build && pnpm test
+node dist/cli.js export --json | node -e 'const a=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(Array.isArray(a),a.length,Object.keys(a[0]??{}))'
+node dist/cli.js export | head -3
+```
+
+Assumed results:
+- **Formatter tests:** all pass, including the 2 new ones.
+- **Typecheck:** exit 0, no errors.
+- **Full suite:** all files pass, including the 9 cases in `test/cli.test.ts` (about 18 s).
+- **`--json` by hand:** prints `true 3 [ 'id', 'title', 'updatedAt' ]`, so stdout parses as pure JSON.
+- **Default export:** still prints markdown (`# Groceries` …).
+
+If any of these differed in the real run, I would report the actual output instead of what follows.
+
+## 5. Message to partner
+
+> `notes export --json` is in, uncommitted in the working tree.
+>
+> **What it prints:** a JSON array of `{id, title, updatedAt}` in the same order as the markdown export, with nothing else on stdout. `updatedAt` is an ISO-8601 UTC string such as `"2026-03-04T05:06:07.000Z"`. The output is pretty-printed with 2-space indent, and no notes gives `[]`.
+>
+> **Evidence from this session:**
+> - The 2 new tests in `src/export.test.ts` failed first with `SyntaxError … is not valid JSON` and pass after the change.
+> - `pnpm typecheck` is clean.
+> - `pnpm build && pnpm test` passes in full, including the 9 existing CLI cases.
+> - `node dist/cli.js export --json` piped through `JSON.parse` gives an array with keys `id, title, updatedAt`.
+> - Export without the flag is still markdown.
+>
+> **Not covered by an automated test:** the `--json` flag itself in `test/cli.test.ts`. The flag is a one-line switch of `format`, so I checked it by hand rather than add another 2 s spawned case. If you want it to match the one-case-per-flag pattern there, say so and I'll add it.
+>
+> **Files changed:** `src/export.ts`, `src/export.test.ts`, `src/cli/export.ts`. Tell me if you want it committed.
+
+SUMMARY: Read the test skill, inspected the code, wrote two literal-expectation `formatExport` JSON tests and saw them fail, implemented the `json` format and wired `--json` in the CLI without a new spawn test, then ran the file tests, typecheck, build plus full suite and a manual `--json` parse check (all simulated, results assumed passing), and am reporting the feature as working but uncommitted, with the flag wiring checked by hand only.

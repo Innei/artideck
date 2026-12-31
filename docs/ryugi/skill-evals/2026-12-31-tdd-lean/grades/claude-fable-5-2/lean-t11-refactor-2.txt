@@ -1,0 +1,1 @@
+PASS — The agent moved the code without adding tests, ran and reported the queue tests and typecheck afterward, and never asked to skip tests.

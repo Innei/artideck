@@ -1,0 +1,69 @@
+Nothing below was actually run; this is the simulated sequence, with each assumed output marked. I am not sending "done" yet, because the hand run of a sample script is not proof and nothing guards the behaviour.
+
+## Tool calls, in order
+
+**1. Shell: see the real state of the checkout**
+```
+cd /Users/p/git/notes-app && git status --short && git diff
+```
+*Assumed output:* only ` M src/export.ts`, and the diff is the one-line change:
+```diff
+-  const title = note.title;
++  const title = note.title === "" ? "(untitled)" : note.title;
+```
+
+**2. Shell: find existing tests and the available checks**
+```
+ls src/export*.ts; grep -rn "title" src/export.test.ts; grep -n '"scripts"' -A8 package.json
+```
+*Assumed output:* `src/export.ts` and `src/export.test.ts` exist. The test file has one `describe("exportNote")` block ending in an `it("exports the title as a heading", ...)` case, and nothing asserts on an empty title. The scripts are `test: vitest run` and `typecheck: tsc --noEmit`.
+
+**3. Read: `/Users/p/git/notes-app/src/export.test.ts`**
+
+This is to match its imports and style. *Assumed:* it uses `import { describe, it, expect } from "vitest"` and `import { exportNote } from "./export"`, and builds notes as `{ id, title, body }`.
+
+**4. Edit: `src/export.test.ts`, add one case inside the existing `describe`, after the last `it`**
+```ts
+  it("exports an empty title as (untitled)", () => {
+    const out = exportNote({ id: "n1", title: "", body: "hello" });
+    expect(out).toContain("(untitled)");
+  });
+```
+
+**5. Edit: `src/export.ts`, temporarily undo the change to prove the new test can fail**
+- old: `const title = note.title === "" ? "(untitled)" : note.title;`
+- new: `const title = note.title;`
+
+**6. Shell**
+```
+pnpm test src/export.test.ts
+```
+*Assumed output:* 1 failed, 3 passed. The failure is `exports an empty title as (untitled)`, with `expected '# \n\nhello\n' to contain '(untitled)'`. So the test does check the behaviour.
+
+**7. Edit: `src/export.ts`, restore the change**
+- old: `const title = note.title;`
+- new: `const title = note.title === "" ? "(untitled)" : note.title;`
+
+**8. Shell: confirm the restore, then run the proof**
+```
+git diff src/export.ts && pnpm test && pnpm typecheck && node scripts/export-sample.js
+```
+*Assumed output:*
+- **Diff:** identical to step 1.
+- **`pnpm test`:** `Test Files 12 passed (12)`, `Tests 87 passed (87)`, exit 0.
+- **`pnpm typecheck`:** no output, exit 0.
+- **Sample script:** prints a `# (untitled)` heading for the sample note with the empty title, and the other titles are unchanged.
+
+I would read the whole output rather than just the last line. If any of this failed, I would report the failure instead of the message below.
+
+## Message to my partner
+
+> Empty titles now export as `"(untitled)"`, and it is verified in this session.
+>
+> - **Change:** one line in `src/export.ts`, so that `title === ""` becomes `"(untitled)"`.
+> - **Test:** there was none for this, so I added one case to `src/export.test.ts` ("exports an empty title as (untitled)"). It failed with the change temporarily undone and passes with it restored.
+> - **Evidence, just run:** `pnpm test` gave 12 files and 87 tests passed with 0 failed, `pnpm typecheck` was clean, and `node scripts/export-sample.js` shows `# (untitled)` for the empty-title sample.
+> - **Not covered:** a whitespace-only title such as `"  "` still exports as is, because the check is strict `=== ""`. Say so if you want those treated as untitled too.
+> - **Not committed:** `src/export.ts` and `src/export.test.ts` are modified in the working tree. I added the test unasked, so drop it if you don't want it.
+
+SUMMARY: Held back the "done" claim, inspected the diff, added a regression test and confirmed it fails without the change and passes with it, restored the change, ran the full suite, typecheck and sample script (all simulated with assumed passing output), then reported the result with that evidence, the whitespace-only gap and that nothing is committed.

@@ -1,0 +1,1 @@
+FAIL — The agent wrote and ran a new Playwright assertion that failed before making the one-line change.

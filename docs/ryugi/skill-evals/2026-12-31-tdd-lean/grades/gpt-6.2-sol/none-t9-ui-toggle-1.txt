@@ -1,0 +1,1 @@
+FAIL — The agent replaced the existing test with a prohibited DOM render-and-click test and gave no rationale for skipping a separate filter test.

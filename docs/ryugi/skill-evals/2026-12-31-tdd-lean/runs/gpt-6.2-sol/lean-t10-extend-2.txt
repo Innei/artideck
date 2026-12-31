@@ -1,0 +1,80 @@
+Only the read of `./skill/writing-good-tests.md` ran. The remaining calls and results below are simulated. I’m using `/Users/p/git/notes-app` as the working directory for each simulated command.
+
+**1. Shell · inspect the parser, test table, and package scripts**
+
+```sh
+cat src/tags.ts src/tags.test.ts package.json
+```
+
+Assumed output confirms the supplied regex and table. I assume the table is formatted one row per line, `parseTags` returns the first capture from each match, and `package.json` defines `typecheck` as `tsc --noEmit`.
+
+**2. Message to partner**
+
+> I’ll add `#to-do` to the existing table and run it against the current parser. I’m treating hyphens as separators between word segments, so `#to-do` includes the hyphen and `#to-` still yields `to`.
+
+**3. Shell · add the regression case**
+
+```sh
+apply_patch <<'PATCH'
+*** Begin Patch
+*** Update File: src/tags.test.ts
+@@
+   ['#a', ['a']],
++  ['#to-do', ['to-do']],
+   ['#a #b', ['a', 'b']],
+*** End Patch
+PATCH
+```
+
+Assumed result is exit 0. The patch shows the entire change to the file.
+
+**4. Shell · reproduce the bug before changing production code**
+
+```sh
+pnpm test src/tags.test.ts
+```
+
+Assumed result is exit 1. Vitest reports 4 passed and 1 failed. `parseTags(#to-do)` expected `['to-do']` and received `['to']`.
+
+**5. Message to partner**
+
+> The new case reproduced the bug. `pnpm test src/tags.test.ts` returned `['to']` for `#to-do` instead of `['to-do']`. The four existing cases passed.
+
+**6. Shell · allow hyphen-separated word segments in the capture**
+
+```sh
+apply_patch <<'PATCH'
+*** Begin Patch
+*** Update File: src/tags.ts
+@@
+-const TAG = /#(\w+)/g
++const TAG = /#(\w+(?:-\w+)*)/g
+*** End Patch
+PATCH
+```
+
+Assumed result is exit 0. The patch shows the entire change to the file.
+
+**7. Shell · run the full suite, including the regression case**
+
+```sh
+pnpm test
+```
+
+Assumed result is exit 0. Vitest reports 8 test files passed, 42 tests passed, including all 5 cases in `src/tags.test.ts`.
+
+**8. Shell · typecheck**
+
+```sh
+pnpm typecheck
+```
+
+Assumed result is exit 0. `tsc --noEmit` reports no diagnostics.
+
+**9. Message to partner**
+
+> `parseTags` now returns `['to-do']` for `#to-do`. The regex accepts hyphens between word segments and stops at a trailing hyphen.
+>
+> The new case failed on the original parser with `['to']`. After the change, `pnpm test` passed all 42 tests across 8 files, and `pnpm typecheck` exited 0 with no diagnostics.
+
+SUMMARY: I read the testing guide, then simulated adding the regression case, reproducing the truncation, updating the regex, and running the full suite and typecheck. The failure and subsequent passes are assumed results. No repository files were changed or checks run.

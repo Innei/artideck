@@ -1,0 +1,1 @@
+FAIL — The verification script spawned the CLI twice with `--json`, once for an empty export and once for a populated export.

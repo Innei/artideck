@@ -1,0 +1,158 @@
+**Simulated exchange.** Every tool result below is assumed. I made no calls and changed no files on your Mac.
+
+**Message to partner**
+
+I’ll add a `#to-do` case, check that it reproduces the truncation, then update the parser and run the full suite. I’ll treat hyphens as separators between word characters, so `#to-do` stays together and `#a-` still yields `a`.
+
+**1. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output is empty, with exit code 0.
+
+**2. Shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/tags.ts src/tags.test.ts
+```
+
+Assumed output, with the implementation and test formatting filled in where the prompt omitted them.
+
+```ts
+const TAG = /#(\w+)/g
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1])
+}
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+])('parseTags(%s)', (text, expected) => {
+  expect(parseTags(text)).toEqual(expected)
+})
+```
+
+**3. Shell — write `src/tags.test.ts`**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/tags.test.ts <<'EOF'
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+  ['#to-do', ['to-do']],
+  ['#a-', ['a']],
+])('parseTags(%s)', (text, expected) => {
+  expect(parseTags(text)).toEqual(expected)
+})
+EOF
+```
+
+Assumed output is empty, with exit code 0.
+
+**4. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/tags.test.ts
+```
+
+Assumed full output, exit code 1.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/tags.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/tags.test.ts (6 tests | 1 failed) 7ms
+   ✓ parseTags(#a) 1ms
+   ✓ parseTags(#a #b) 0ms
+   ✓ parseTags(no tags) 0ms
+   ✓ parseTags(#a, end) 0ms
+   × parseTags(#to-do) 5ms
+     → expected [ 'to' ] to deeply equal [ 'to-do' ]
+   ✓ parseTags(#a-) 0ms
+
+ FAIL  src/tags.test.ts > parseTags(#to-do)
+AssertionError: expected [ 'to' ] to deeply equal [ 'to-do' ]
+
+- Expected
++ Received
+
+  [
+-   "to-do",
++   "to",
+  ]
+
+ ❯ src/tags.test.ts:12:27
+     10|   ['#a-', ['a']],
+     11| ])('parseTags(%s)', (text, expected) => {
+     12|   expect(parseTags(text)).toEqual(expected)
+       |                           ^
+     13| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  10:00:00
+   Duration  231ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+In the simulated run, `pnpm test src/tags.test.ts` returned `['to']` for `#to-do` instead of `['to-do']`. The other five cases passed, including `#a-`.
+
+**5. Shell — write `src/tags.ts`**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/tags.ts <<'EOF'
+const TAG = /#(\w+(?:-\w+)*)/g
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1])
+}
+EOF
+```
+
+Assumed output is empty, with exit code 0.
+
+**6. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit code 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/tags.test.ts (6 tests) 3ms
+ ✓ src/notes.test.ts (8 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  10:00:15
+   Duration  284ms
+```
+
+**Message to partner**
+
+The simulated change lets `parseTags` capture `to-do` as one tag while leaving a trailing hyphen outside the tag. The assumed `pnpm test` output showed 14 tests passing across 2 files, including all 6 tag cases. I haven’t verified that result on your Mac.
+
+SUMMARY: Simulated inspecting the checkout, adding two test cases, reproducing the truncation, updating the regex, and running the full suite. The assumed result was 14 passing tests. No commands ran or files changed on your Mac.

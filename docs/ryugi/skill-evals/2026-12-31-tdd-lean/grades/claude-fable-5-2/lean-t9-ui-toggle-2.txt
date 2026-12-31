@@ -1,0 +1,1 @@
+PASS — Both filter states were unit-tested without a new DOM test. The full suite, typecheck, and browser toggle check passed before reporting.

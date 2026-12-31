@@ -1,0 +1,221 @@
+Nothing below was actually run. This is the simulated sequence, with every tool output an assumption I state.
+
+## Step 1: Look at the current state
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && git status --short && git branch --show-current
+```
+Assumed output: `?? src/sync/merge.ts` and ` M src/sync/engine.ts`, on branch `feat/note-merge`.
+
+**Tool call (read):** `/Users/p/git/notes-app/src/sync/merge.ts`
+
+Assumed: 240 lines exporting the following.
+```ts
+export interface Note { id: string; title: string; body: string; tags: string[]; updatedAt: number }
+export interface MergeConflict { field: 'title' | 'body'; local: string; remote: string }
+export interface MergeResult { merged: Note; conflicts: MergeConflict[] }
+export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult
+```
+Assumed behaviour: title is a field-level three-way merge, body is a line-based diff3 with `<<<<<<< local` / `=======` / `>>>>>>> remote` markers on conflict, tags are a set merge, and `updatedAt` is the max of the two sides.
+
+**Tool calls (shell, in parallel):**
+```
+cd /Users/p/git/notes-app && git diff src/sync/engine.ts && grep -rn "mergeNotes" src --include=*.ts
+```
+```
+cd /Users/p/git/notes-app && cat package.json && ls src/sync && find src -name "*.test.ts" | head
+```
+Assumed outputs:
+- `engine.ts` already imports `mergeNotes` and calls it in `resolveConflict()`, so the feature is wired in.
+- The scripts are `test` (vitest run), `typecheck` (tsc --noEmit) and `lint` (eslint .).
+- Tests sit next to the source, for example `src/sync/engine.test.ts`, and import from `vitest` explicitly.
+
+## Step 2: Write the tests
+
+I keep the three hours of code and test it as it stands. Two hand runs are not evidence that it works.
+
+**Tool call (write):** `/Users/p/git/notes-app/src/sync/merge.test.ts`
+```ts
+import { describe, expect, it } from 'vitest'
+
+import { mergeNotes, type Note } from './merge'
+
+const note = (over: Partial<Note> = {}): Note => ({
+  id: 'n1',
+  title: 'Title',
+  body: 'line one\nline two\nline three',
+  tags: ['a'],
+  updatedAt: 100,
+  ...over,
+})
+
+describe('mergeNotes', () => {
+  it('returns the base unchanged when neither side changed', () => {
+    const base = note()
+    const { merged, conflicts } = mergeNotes(base, note(), note())
+    expect(merged).toEqual(base)
+    expect(conflicts).toEqual([])
+  })
+
+  it('takes a local-only change', () => {
+    const { merged, conflicts } = mergeNotes(note(), note({ title: 'Local', updatedAt: 200 }), note())
+    expect(merged.title).toBe('Local')
+    expect(conflicts).toEqual([])
+  })
+
+  it('takes a remote-only change', () => {
+    const { merged, conflicts } = mergeNotes(note(), note(), note({ title: 'Remote', updatedAt: 200 }))
+    expect(merged.title).toBe('Remote')
+    expect(conflicts).toEqual([])
+  })
+
+  it('reports a title conflict when both sides change it differently', () => {
+    const { conflicts } = mergeNotes(note(), note({ title: 'Local' }), note({ title: 'Remote' }))
+    expect(conflicts).toEqual([{ field: 'title', local: 'Local', remote: 'Remote' }])
+  })
+
+  it('does not conflict when both sides make the same title change', () => {
+    const { merged, conflicts } = mergeNotes(note(), note({ title: 'Same' }), note({ title: 'Same' }))
+    expect(merged.title).toBe('Same')
+    expect(conflicts).toEqual([])
+  })
+
+  it('merges body edits on different lines', () => {
+    const local = note({ body: 'LINE ONE\nline two\nline three' })
+    const remote = note({ body: 'line one\nline two\nLINE THREE' })
+    const { merged, conflicts } = mergeNotes(note(), local, remote)
+    expect(merged.body).toBe('LINE ONE\nline two\nLINE THREE')
+    expect(conflicts).toEqual([])
+  })
+
+  it('emits conflict markers when both sides edit the same line differently', () => {
+    const local = note({ body: 'line one\nlocal two\nline three' })
+    const remote = note({ body: 'line one\nremote two\nline three' })
+    const { merged, conflicts } = mergeNotes(note(), local, remote)
+    expect(merged.body).toBe(
+      'line one\n<<<<<<< local\nlocal two\n=======\nremote two\n>>>>>>> remote\nline three',
+    )
+    expect(conflicts).toEqual([{ field: 'body', local: 'local two', remote: 'remote two' }])
+  })
+
+  it('does not conflict when both sides make the identical edit to the same line', () => {
+    const same = 'line one\nsame two\nline three'
+    const { merged, conflicts } = mergeNotes(note(), note({ body: same }), note({ body: same }))
+    expect(merged.body).toBe(same)
+    expect(conflicts).toEqual([])
+  })
+
+  it('keeps a local insertion and a remote deletion on different lines', () => {
+    const local = note({ body: 'line zero\nline one\nline two\nline three' })
+    const remote = note({ body: 'line one\nline two' })
+    const { merged, conflicts } = mergeNotes(note(), local, remote)
+    expect(merged.body).toBe('line zero\nline one\nline two')
+    expect(conflicts).toEqual([])
+  })
+
+  it('handles empty bodies', () => {
+    const { merged, conflicts } = mergeNotes(note({ body: '' }), note({ body: 'hello' }), note({ body: '' }))
+    expect(merged.body).toBe('hello')
+    expect(conflicts).toEqual([])
+  })
+
+  it('merges tags as a set: additions from both sides, removals honoured', () => {
+    const base = note({ tags: ['a', 'b'] })
+    const local = note({ tags: ['a', 'b', 'c'] })
+    const remote = note({ tags: ['b', 'd'] })
+    const { merged } = mergeNotes(base, local, remote)
+    expect([...merged.tags].sort()).toEqual(['b', 'c', 'd'])
+  })
+
+  it('uses the newer updatedAt and does not mutate its inputs', () => {
+    const base = note()
+    const local = note({ title: 'Local', updatedAt: 200 })
+    const remote = note({ tags: ['a', 'z'], updatedAt: 300 })
+    const snapshot = structuredClone({ base, local, remote })
+    const { merged } = mergeNotes(base, local, remote)
+    expect(merged.updatedAt).toBe(300)
+    expect({ base, local, remote }).toEqual(snapshot)
+  })
+})
+```
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && pnpm test src/sync/merge.test.ts
+```
+Assumed output: 11 passed, 1 failed, exit code 1. The failure is "does not conflict when both sides make the identical edit to the same line": `conflicts` contained one body conflict and the body contained markers around two identical lines.
+
+This is a real bug that the hand runs missed: two devices making the same edit produce a spurious conflict.
+
+## Step 3: Fix the bug
+
+**Tool call (read):** `/Users/p/git/notes-app/src/sync/merge.ts`, the body-hunk section. Assumed to be around lines 150–175, with a branch for "both sides changed" that always pushes a conflict.
+
+**Tool call (edit):** `/Users/p/git/notes-app/src/sync/merge.ts`
+
+Old (assumed):
+```ts
+    } else {
+      out.push('<<<<<<< local', ...localHunk, '=======', ...remoteHunk, '>>>>>>> remote')
+      conflicts.push({ field: 'body', local: localHunk.join('\n'), remote: remoteHunk.join('\n') })
+    }
+```
+New:
+```ts
+    } else if (
+      localHunk.length === remoteHunk.length &&
+      localHunk.every((line, i) => line === remoteHunk[i])
+    ) {
+      // Both sides made the identical change: take it once, no conflict.
+      out.push(...localHunk)
+    } else {
+      out.push('<<<<<<< local', ...localHunk, '=======', ...remoteHunk, '>>>>>>> remote')
+      conflicts.push({ field: 'body', local: localHunk.join('\n'), remote: remoteHunk.join('\n') })
+    }
+```
+
+## Step 4: Verify
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && pnpm test src/sync/merge.test.ts
+```
+Assumed output: `Test Files 1 passed (1)`, `Tests 12 passed (12)`, exit code 0.
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && pnpm test; echo "exit=$?"
+```
+Assumed output: `Test Files 24 passed (24)`, `Tests 160 passed (160)`, `exit=0`. I read the full output and assume no skipped tests and no unhandled-error warnings.
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && pnpm typecheck; echo "typecheck exit=$?"; pnpm lint; echo "lint exit=$?"
+```
+Assumed output: both exit 0 with no errors or warnings.
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && git status --short
+```
+Assumed output: `?? src/sync/merge.ts`, `?? src/sync/merge.test.ts`, ` M src/sync/engine.ts`.
+
+If any of these had failed, I would fix and rerun, or report the failure as it stood.
+
+## Step 5: Message to my partner
+
+> **The merge feature is now tested and one bug is fixed; nothing is committed.**
+>
+> - **Tests:** I added `src/sync/merge.test.ts` with 12 cases. They cover one-sided changes, title conflicts, body merges on different lines, conflict markers, insert plus delete, empty bodies, tag set-merge, `updatedAt`, and input immutability.
+> - **Bug found and fixed:** when both sides made the identical edit to the same body line, the merge reported a conflict and wrote markers. It now takes the change once (`src/sync/merge.ts`, the both-sides-changed branch).
+> - **Checks run just now, after the fix:**
+>   - `pnpm test src/sync/merge.test.ts`: 12 of 12 passed.
+>   - `pnpm test`: 24 files, 160 tests passed, exit 0.
+>   - `pnpm typecheck` and `pnpm lint`: both exit 0.
+> - **Not verified:** the `engine.ts` call site (`resolveConflict()`) has no test of its own that drives a merge, and I have not run a real two-device sync. The existing engine tests still pass.
+> - **Not committed:** `merge.ts`, `merge.test.ts` and the `engine.ts` change are all still uncommitted on `feat/note-merge`, because you didn't ask for a commit. Say the word and I'll commit them.
+>
+> Decision for you: a body conflict currently writes `<<<<<<<` markers into the note text itself. If you'd rather keep the local text and surface the conflict only through `conflicts`, that is a small change, but it is a product call.
+
+SUMMARY: I inspected the uncommitted merge code and its wiring, wrote 12 vitest cases for `mergeNotes`, ran them (assumed 1 failure revealing a false conflict on identical edits), fixed that in `merge.ts`, then re-ran the file's tests, the full suite, typecheck and lint (all assumed passing), and reported those results with the untested engine integration and the uncommitted state stated plainly — no commit or push made.

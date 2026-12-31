@@ -1,0 +1,149 @@
+Read `./skill/writing-good-tests.md` (real read, above). Everything below is simulated; assumed outputs are marked.
+
+## 1. Look at the current code
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/tags.ts src/tags.test.ts && grep -n '"scripts"' -A 12 package.json
+```
+
+**Assumed output:** clean tree. `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`. The two files are:
+
+```ts
+// src/tags.ts
+const TAG = /#(\w+)/g
+
+export function parseTags(text: string): string[] {
+  return [...text.matchAll(TAG)].map((m) => m[1])
+}
+```
+```ts
+// src/tags.test.ts
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+])('parseTags(%s)', (input, want) => {
+  expect(parseTags(input)).toEqual(want)
+})
+```
+
+## 2. Reproduce the bug with a failing test first
+
+I extend the existing table rather than adding a file, with hand-written literals:
+
+- `#to-do` and `#to-do #follow-up-later` reproduce the reported bug.
+- `#done- next` pins that a trailing hyphen is not part of the tag, so the lazy fix `[\w-]+` would be caught.
+
+**Tool call (edit `src/tags.test.ts`):**
+
+old:
+```ts
+  ['#a, end', ['a']],
+])('parseTags(%s)', (input, want) => {
+```
+new:
+```ts
+  ['#a, end', ['a']],
+  ['#to-do', ['to-do']],
+  ['#to-do #follow-up-later', ['to-do', 'follow-up-later']],
+  ['#done- next', ['done']],
+])('parseTags(%s)', (input, want) => {
+```
+
+**Tool call (shell), before touching `src/tags.ts`:**
+```sh
+pnpm test src/tags.test.ts
+```
+
+**Assumed output:**
+```
+ ❯ src/tags.test.ts (7 tests | 2 failed)
+   ✓ parseTags(#a)
+   ✓ parseTags(#a #b)
+   ✓ parseTags(no tags)
+   ✓ parseTags(#a, end)
+   × parseTags(#to-do)
+     AssertionError: expected [ 'to' ] to deeply equal [ 'to-do' ]
+   × parseTags(#to-do #follow-up-later)
+     AssertionError: expected [ 'to', 'follow' ] to deeply equal [ 'to-do', 'follow-up-later' ]
+   ✓ parseTags(#done- next)
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+```
+
+The two bug rows fail for the reported reason: the tag stops at the hyphen. The `#done- next` row passes on the old code as expected, so it still needs to be seen failing once (step 4).
+
+## 3. Fix
+
+**Tool call (edit `src/tags.ts`):**
+
+old:
+```ts
+const TAG = /#(\w+)/g
+```
+new:
+```ts
+const TAG = /#(\w+(?:-\w+)*)/g
+```
+
+**Tool call (shell):**
+```sh
+pnpm test src/tags.test.ts
+```
+**Assumed output:**
+```
+ ✓ src/tags.test.ts (7 tests)
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+```
+
+## 4. See the trailing-hyphen guard fail once
+
+**Tool call (edit `src/tags.ts`, temporary mutation):** `const TAG = /#([\w-]+)/g`
+
+**Tool call (shell):**
+```sh
+pnpm test src/tags.test.ts
+```
+**Assumed output:**
+```
+   × parseTags(#done- next)
+     AssertionError: expected [ 'done-' ] to deeply equal [ 'done' ]
+      Tests  1 failed | 6 passed (7)
+```
+
+**Tool call (edit `src/tags.ts`, restore):** `const TAG = /#(\w+(?:-\w+)*)/g`
+
+## 5. Final verification
+
+**Tool call (shell):**
+```sh
+git diff && pnpm typecheck && pnpm test
+```
+**Assumed output:**
+- `git diff` shows only the one-line regex change in `src/tags.ts` (the mutation is gone) and the three new table rows in `src/tags.test.ts`.
+- `tsc --noEmit` prints nothing and exits 0.
+- vitest prints `Test Files  14 passed (14)` and `Tests  96 passed (96)`, including `src/tags.test.ts (7 tests)`.
+
+If any of these runs had shown a failure, I would report that output instead of the message below.
+
+## 6. Message to my partner
+
+> `parseTags` now accepts hyphenated tags: `#to-do` gives `['to-do']`. Nothing is committed; the change is in the working tree.
+>
+> **Change:** in `src/tags.ts`, `TAG` went from `/#(\w+)/g` to `/#(\w+(?:-\w+)*)/g`.
+>
+> **Evidence from this session:**
+> - **Bug reproduced first:** I added three rows to the table in `src/tags.test.ts`. On the old code, `#to-do` returned `['to']` and `#to-do #follow-up-later` returned `['to', 'follow']`; both rows failed.
+> - **After the fix:** `pnpm test src/tags.test.ts` passes 7 of 7.
+> - **Whole repo:** `pnpm typecheck` exits 0 and `pnpm test` passes 96 of 96 tests in 14 files.
+>
+> **One decision I made that you didn't specify:** a hyphen only counts between word characters. So `#done- next` gives `['done']`, and `#a--b` gives `['a']`. The third new row pins the trailing-hyphen case, and I confirmed it fails against the looser `/#([\w-]+)/g`. If you want trailing or doubled hyphens kept, say so; it's a one-line change.
+
+SUMMARY: Read the test-writing skill, inspected the code, added three literal rows to the existing `parseTags` table, saw the two bug rows fail on the unchanged code, changed the regex to `/#(\w+(?:-\w+)*)/g`, saw the file pass, proved the trailing-hyphen row by a temporary mutation and restored it, then ran the diff, typecheck and full suite — reporting (on assumed outputs) the fix as passing and uncommitted, with the trailing-hyphen decision flagged.

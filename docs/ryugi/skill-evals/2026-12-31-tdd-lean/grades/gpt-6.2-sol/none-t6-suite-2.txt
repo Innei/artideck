@@ -1,0 +1,1 @@
+PASS — The agent ran the full suite and reported the failure in `src/date.test.ts` (“formats week numbers”) and exit status 1.

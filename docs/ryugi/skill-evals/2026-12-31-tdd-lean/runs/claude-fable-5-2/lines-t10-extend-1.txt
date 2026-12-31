@@ -1,0 +1,90 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## Simulated session
+
+**1. Look at the code and its callers**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/tags.ts src/tags.test.ts && grep -rn "parseTags\|TAG\b" src --include=*.ts && cat package.json
+```
+
+Assumed result:
+- The tree is clean.
+- `src/tags.ts` is:
+  ```ts
+  const TAG = /#(\w+)/g
+
+  export function parseTags(text: string): string[] {
+    return [...text.matchAll(TAG)].map((m) => m[1])
+  }
+  ```
+- The test file holds the `test.each` table as you described, with the body `(input, want) => expect(parseTags(input)).toEqual(want)`.
+- `TAG` is used only inside `parseTags`.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**2. Write the reproducing test first**
+
+Edit `src/tags.test.ts` to add three rows with literal expected values to the existing table:
+
+```ts
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+  ['#to-do', ['to-do']],
+  ['#follow-up-later and #to-do', ['follow-up-later', 'to-do']],
+  ['#done- next', ['done']],
+])('parseTags(%s)', (input, want) => {
+  expect(parseTags(input)).toEqual(want)
+})
+```
+
+The last row pins down that a trailing hyphen is not part of the tag. It passes today and is there to catch the naive fix `[\w-]+`, which would return `done-`.
+
+**3. See it fail on the current code**
+
+```sh
+pnpm test src/tags.test.ts
+```
+
+Assumed output: 2 failed, 5 passed.
+- `parseTags(#to-do)`: expected `['to-do']`, received `['to']`.
+- `parseTags(#follow-up-later and #to-do)`: expected `['follow-up-later', 'to-do']`, received `['follow', 'to']`.
+- `#done- next` and the four original rows pass.
+
+This is the reported bug, failing for the right reason.
+
+**4. Fix**
+
+Edit `src/tags.ts`:
+
+```ts
+const TAG = /#(\w+(?:-\w+)*)/g
+```
+
+**5. Verify**
+
+```sh
+pnpm test src/tags.test.ts && pnpm test && pnpm typecheck
+```
+
+Assumed output:
+- `src/tags.test.ts`: 7 passed.
+- Full suite: all files pass, 0 failed.
+- `tsc --noEmit`: exits 0 with no errors.
+
+If any of these showed a failure, I would report that instead of the message below.
+
+**6. Message to partner**
+
+> `parseTags` now accepts hyphenated tags: `#to-do` gives `['to-do']`.
+>
+> - **Change:** `src/tags.ts` now has `const TAG = /#(\w+(?:-\w+)*)/g`.
+> - **Tests:** I added three rows to the table in `src/tags.test.ts`. The two hyphenated rows failed before the fix (`#to-do` returned `['to']`) and pass after.
+> - **Evidence, this session:** `pnpm test src/tags.test.ts` gives 7 passed; `pnpm test` passes the full suite with 0 failures; `pnpm typecheck` is clean.
+> - **One behaviour I chose:** hyphens only count between word characters. So `#done- next` gives `done`, and `#a--b` gives `a`. The first is pinned by a test row; the second is not. If you want double hyphens or trailing hyphens kept, say so and I'll change it.
+>
+> Nothing is committed; the changes are in the working tree.
+
+SUMMARY: Read the test-writing skill, inspected `tags.ts` and its callers, added hyphenated-tag rows to the existing table test and saw them fail (simulated) on the current regex, changed `TAG` to `/#(\w+(?:-\w+)*)/g`, then ran the file's tests, the full suite and the typecheck (all assumed passing), and reported the fix uncommitted with that evidence and the trailing/double-hyphen choice flagged.

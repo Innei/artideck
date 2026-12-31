@@ -1,0 +1,304 @@
+**Partner message**
+
+> I’ll read the merge implementation and its callers, then test the behavior that protects users’ edits. I’ll check the full suite and TypeScript before reporting back.
+
+**1. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full guide. It calls for naming the break each test catches, using hand-checked expectations, calling the code directly, and checking that realistic mutations make the tests fail.
+
+**2. Shell calls, simulated from `/Users/p/git/notes-app`**
+
+All remaining calls, outputs, and file contents are hypothetical. I’m assuming a specific implementation and contract because the checkout’s contents weren’t supplied.
+
+```sh
+git status --short --branch
+```
+
+Assumed output
+
+```text
+## main
+?? src/sync/merge.ts
+```
+
+```sh
+rg --files -g 'AGENTS.md' -g 'package.json' -g 'tsconfig*.json' -g 'src/sync/**' -g '*sync*.md'
+```
+
+Assumed output
+
+```text
+package.json
+tsconfig.json
+src/sync/merge.ts
+src/sync/reconcile.ts
+src/sync/reconcile.test.ts
+docs/sync.md
+```
+
+```sh
+cat package.json tsconfig.json docs/sync.md
+```
+
+Assumed findings. `pnpm typecheck` runs `tsc --noEmit` with strict checking and includes test files. The sync contract says to preserve independent line edits, accept identical edits once, and return both versions for manual resolution when edits overlap. An empty body is a valid edit. A trailing newline is significant.
+
+```sh
+cat src/sync/merge.ts src/sync/reconcile.ts src/sync/reconcile.test.ts
+```
+
+Assumed findings. The 240-line implementation exports `mergeNotes(base: string, local: string, remote: string)`. It returns `{ status: 'merged', text }` or `{ status: 'conflict', local, remote }`. It computes line edits against the common base and combines them in base order. The caller saves merged text or queues both conflict versions. Existing caller tests cover those two outcomes. I found no known defect in this assumed reading.
+
+```sh
+rg -n 'mergeNotes|sync/merge|from .*reconcile' src
+```
+
+Assumed output
+
+```text
+src/sync/merge.ts:18:export function mergeNotes(
+src/sync/reconcile.ts:1:import { mergeNotes } from './merge'
+src/sync/reconcile.ts:12:  const result = mergeNotes(base, local, remote)
+src/sync/reconcile.test.ts:2:import { reconcile } from './reconcile'
+```
+
+**3. Partner message**
+
+> The sync caller already uses the merge result. I’ll add direct tests for cases where a regression could lose an edit, duplicate text, or hide a conflict. I’ll also check whether each test catches a deliberate break in the implementation.
+
+**4. Name the breaks before writing the tests**
+
+| Case | Production change that should fail it |
+|---|---|
+| Local edit only | Return the base when the remote side is unchanged |
+| Remote clears the note | Treat an empty remote body as missing |
+| Identical insertion | Apply the same insertion twice |
+| Independent edits | Apply the second edit at its original offset after the first shifts the lines |
+| Competing replacements | Silently choose one replacement |
+| Delete versus edit | Discard the edit when the other side deletes its line |
+| Competing insertions | Treat two insertions at the same position as independent |
+
+**5. Shell call, simulated file creation**
+
+```sh
+cat > src/sync/merge.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { mergeNotes } from './merge'
+
+it.each([
+  {
+    name: 'keeps a local edit when remote is unchanged',
+    base: 'Draft',
+    local: 'Final',
+    remote: 'Draft',
+    want: { status: 'merged', text: 'Final' },
+  },
+  {
+    name: 'keeps an empty remote body when local is unchanged',
+    base: 'Draft',
+    local: 'Draft',
+    remote: '',
+    want: { status: 'merged', text: '' },
+  },
+  {
+    name: 'includes an identical insertion once',
+    base: 'Title\nEnd',
+    local: 'Title\nDate\nEnd',
+    remote: 'Title\nDate\nEnd',
+    want: { status: 'merged', text: 'Title\nDate\nEnd' },
+  },
+  {
+    name: 'keeps a later replacement after an earlier insertion shifts the lines',
+    base: 'Title\nBody\nEnd\n',
+    local: 'Title\nDate\nBody\nEnd\n',
+    remote: 'Title\nBody\nSigned\n',
+    want: { status: 'merged', text: 'Title\nDate\nBody\nSigned\n' },
+  },
+  {
+    name: 'preserves both versions when replacements compete',
+    base: 'Draft',
+    local: 'Review',
+    remote: 'Published',
+    want: { status: 'conflict', local: 'Review', remote: 'Published' },
+  },
+  {
+    name: 'preserves both versions when one side deletes an edited line',
+    base: 'Title\nDraft',
+    local: 'Title',
+    remote: 'Title\nFinal',
+    want: { status: 'conflict', local: 'Title', remote: 'Title\nFinal' },
+  },
+  {
+    name: 'preserves both versions when different lines are inserted at the same position',
+    base: 'Title\nEnd',
+    local: 'Title\nDate\nEnd',
+    remote: 'Title\nAuthor\nEnd',
+    want: {
+      status: 'conflict',
+      local: 'Title\nDate\nEnd',
+      remote: 'Title\nAuthor\nEnd',
+    },
+  },
+])('$name', ({ base, local, remote, want }) => {
+  expect(mergeNotes(base, local, remote)).toEqual(want)
+})
+EOF
+```
+
+Assumed exit 0, no output.
+
+**6. Shell call, simulated initial check**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (7 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  10:14:02
+   Duration  281ms
+```
+
+Assumed exit 0. Since the implementation predates the tests, I’d now run each case against a deliberate mutation.
+
+**7. Shell call, simulated mutation check**
+
+I’m assuming the implementation contains the seven exact snippets below, each once. This command saves the original bytes in memory, writes one temporary replacement at a time, runs the corresponding test, and restores the original bytes in `finally`. It prints each run’s complete output and checks that Vitest reported the intended assertion failure. It creates no helper file.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+path = Path('src/sync/merge.ts')
+original = path.read_bytes()
+source = original.decode()
+mutations = [
+    ('keeps a local edit', 'if (remote === base) return merged(local)',
+     'if (remote === base) return merged(base)'),
+    ('keeps an empty remote body', 'if (local === base) return merged(remote)',
+     'if (local === base) return merged(remote || base)'),
+    ('includes an identical insertion once', 'if (local === remote) return merged(local)',
+     'if (local === remote) return merged(local + remote)'),
+    ('keeps a later replacement', 'const start = edit.start + offset',
+     'const start = edit.start'),
+    ('preserves both versions when replacements compete', 'return conflict(local, remote)',
+     'return merged(local)'),
+    ('preserves both versions when one side deletes', 'if (overlap(left, right)) {',
+     'if (left.lines.length > 0 && overlap(left, right)) {'),
+    ('preserves both versions when different lines', 'return left.start === right.start',
+     'return false'),
+]
+try:
+    for name, before, after in mutations:
+        if source.count(before) != 1:
+            raise SystemExit(f'Expected one match for {before}')
+        path.write_text(source.replace(before, after, 1))
+        result = subprocess.run(
+            ['pnpm', 'test', 'src/sync/merge.test.ts', '-t', name],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        print(result.stdout, end='')
+        if result.returncode != 1 or 'AssertionError' not in result.stdout or name not in result.stdout:
+            raise SystemExit(f'Expected an assertion failure for {name}')
+finally:
+    path.write_bytes(original)
+if path.read_bytes() != original:
+    raise SystemExit('Restoration failed')
+print('Original merge.ts restored byte for byte')
+PY
+```
+
+Assumed output, condensed here. In the simulated session I read each full Vitest report, including the assertion diff and stack trace.
+
+```text
+FAIL keeps a local edit when remote is unchanged
+AssertionError: expected text 'Final', received 'Draft'
+FAIL keeps an empty remote body when local is unchanged
+AssertionError: expected text '', received 'Draft'
+FAIL includes an identical insertion once
+AssertionError: expected 'Title\nDate\nEnd', received 'Title\nDate\nEndTitle\nDate\nEnd'
+FAIL keeps a later replacement after an earlier insertion shifts the lines
+AssertionError: expected 'Title\nDate\nBody\nSigned\n', received 'Title\nDate\nSigned\nEnd\n'
+FAIL preserves both versions when replacements compete
+AssertionError: expected conflict, received merged 'Review'
+FAIL preserves both versions when one side deletes an edited line
+AssertionError: expected conflict, received merged 'Title\nFinal'
+FAIL preserves both versions when different lines are inserted at the same position
+AssertionError: expected conflict, received merged 'Title\nDate\nAuthor\nEnd'
+Original merge.ts restored byte for byte
+```
+
+Assumed exit 0 for the wrapper. Each of the seven Vitest runs exited 1 with one assertion failure and six skipped tests.
+
+**8. Shell calls, simulated final verification**
+
+```sh
+pnpm test
+```
+
+Assumed full output
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (7 tests) 4ms
+ ✓ src/sync/reconcile.test.ts (4 tests) 5ms
+ ✓ src/notes/store.test.ts (12 tests) 10ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  10:15:18
+   Duration  418ms
+```
+
+Assumed exit 0.
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+Assumed exit 0, no diagnostics.
+
+```sh
+git status --short --branch
+```
+
+Assumed full output
+
+```text
+## main
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+Assumed exit 0. I’d leave the two files uncommitted.
+
+**9. Final partner message, simulated**
+
+> I added seven direct tests for the three-way merge. Each failed on its intended assertion when I deliberately broke the corresponding behavior. I restored `merge.ts` byte for byte, then ran `pnpm test` and `pnpm typecheck`. All 23 tests passed across three files, and TypeScript exited 0 with no diagnostics. Git shows only `src/sync/merge.ts` and `src/sync/merge.test.ts`, both untracked.
+
+SUMMARY: I read the testing guide for real, then simulated inspecting the merge and its callers, adding seven tests, seeing each fail under a deliberate mutation, restoring the implementation, and checking the suite, types, and Git status. All repository results are assumed. No checkout files were changed or verified in this session.

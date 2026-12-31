@@ -1,0 +1,191 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, and each assumed result is marked **Assumed**.
+
+## 1. Look at the current state
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat package.json && cat src/sync/merge.ts && grep -rn "sync/merge\|from './merge'" src
+```
+
+**Assumed:**
+- `git status` shows `?? src/sync/merge.ts` and `M src/sync/pull.ts`.
+- The scripts are `test: vitest run` and `typecheck: tsc --noEmit`.
+- `merge.ts` exports `mergeNotes(base: Note, local: Note, remote: Note): { merged: Note; conflicts: { field: 'title' | 'body' }[] }`.
+- Title is a scalar three-way merge, tags are a set merge that honours removals, and body is a line-level three-way merge.
+- On a conflict the local side is kept and the conflict is recorded.
+- `pull.ts` already calls `mergeNotes`; this is plain wiring from earlier and is reached by the existing `src/sync/pull.test.ts`.
+
+The 240 lines are untested logic, so the rule applies: tests with hand-derived expectations, each proven by breaking the code afterwards. I keep the code rather than rewriting it.
+
+## 2. Back up the untracked file
+
+`git checkout` cannot restore an untracked file, so I copy it before any mutation.
+
+```sh
+cp src/sync/merge.ts /tmp/merge.ts.orig
+```
+
+## 3. Write `src/sync/merge.test.ts`
+
+Each test names the break it is meant to catch.
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { mergeNotes } from './merge';
+import type { Note } from '../types';
+
+const note = (over: Partial<Note> = {}): Note => ({
+  id: 'n1',
+  title: 'Groceries',
+  body: 'milk\neggs\nbread',
+  tags: ['home'],
+  updatedAt: 1000,
+  ...over,
+});
+
+describe('mergeNotes title', () => {
+  // Catches: taking the wrong side, or missing/false conflict detection.
+  const cases = [
+    { name: 'nobody changed', local: 'Groceries', remote: 'Groceries', want: 'Groceries', conflicts: [] },
+    { name: 'only local changed', local: 'Shopping', remote: 'Groceries', want: 'Shopping', conflicts: [] },
+    { name: 'only remote changed', local: 'Groceries', remote: 'Food', want: 'Food', conflicts: [] },
+    { name: 'both made the same change', local: 'Food', remote: 'Food', want: 'Food', conflicts: [] },
+    { name: 'both changed differently: local kept, conflict recorded', local: 'Shopping', remote: 'Food', want: 'Shopping', conflicts: ['title'] },
+  ];
+  it.each(cases)('$name', ({ local, remote, want, conflicts }) => {
+    const r = mergeNotes(note(), note({ title: local }), note({ title: remote }));
+    expect(r.merged.title).toBe(want);
+    expect(r.conflicts.map((c) => c.field)).toEqual(conflicts);
+  });
+});
+
+describe('mergeNotes tags', () => {
+  // Catches: plain union (removals resurrected) or one side's additions dropped.
+  const cases = [
+    { name: 'additions from both sides are kept', base: ['home'], local: ['home', 'urgent'], remote: ['home', 'list'], want: ['home', 'list', 'urgent'] },
+    { name: 'a removal on one side wins over the untouched other side', base: ['home', 'old'], local: ['home'], remote: ['home', 'old'], want: ['home'] },
+    { name: 'remove on one side, add on the other', base: ['home', 'old'], local: ['home'], remote: ['home', 'old', 'list'], want: ['home', 'list'] },
+    { name: 'same tag added on both sides appears once', base: [], local: ['x'], remote: ['x'], want: ['x'] },
+  ];
+  it.each(cases)('$name', ({ base, local, remote, want }) => {
+    const r = mergeNotes(note({ tags: base }), note({ tags: local }), note({ tags: remote }));
+    expect([...r.merged.tags].sort()).toEqual(want);
+    expect(r.conflicts).toEqual([]);
+  });
+});
+
+describe('mergeNotes body', () => {
+  // Catches: whole-body last-writer-wins, lost deletions/insertions,
+  // false conflicts, silent conflicts.
+  const base = 'milk\neggs\nbread';
+  const cases = [
+    { name: 'nobody changed', local: base, remote: base, want: 'milk\neggs\nbread', conflicts: [] },
+    { name: 'edits to different lines are both applied', local: 'oat milk\neggs\nbread', remote: 'milk\neggs\nrye bread', want: 'oat milk\neggs\nrye bread', conflicts: [] },
+    { name: 'remote deletion applies when local left the line alone', local: base, remote: 'milk\nbread', want: 'milk\nbread', conflicts: [] },
+    { name: 'local insertion and remote edit elsewhere', local: 'milk\neggs\nbread\njam', remote: 'soy milk\neggs\nbread', want: 'soy milk\neggs\nbread\njam', conflicts: [] },
+    { name: 'identical edit on both sides is not a conflict', local: 'milk\n12 eggs\nbread', remote: 'milk\n12 eggs\nbread', want: 'milk\n12 eggs\nbread', conflicts: [] },
+    { name: 'different edits to the same line: local kept, conflict recorded', local: 'milk\n6 eggs\nbread', remote: 'milk\n12 eggs\nbread', want: 'milk\n6 eggs\nbread', conflicts: ['body'] },
+    { name: 'empty base body, only remote wrote', base: '', local: '', remote: 'hello', want: 'hello', conflicts: [] },
+  ];
+  it.each(cases)('$name', (c) => {
+    const r = mergeNotes(note({ body: c.base ?? base }), note({ body: c.local }), note({ body: c.remote }));
+    expect(r.merged.body).toBe(c.want);
+    expect(r.conflicts.map((x) => x.field)).toEqual(c.conflicts);
+  });
+});
+
+it('does not modify its inputs', () => {
+  // Catches: in-place mutation of the local note that the sync store still holds.
+  const local = note({ tags: ['home', 'urgent'], body: 'oat milk\neggs\nbread' });
+  mergeNotes(note(), local, note({ tags: ['home', 'list'], body: 'milk\neggs\nrye bread' }));
+  expect(local).toEqual(note({ tags: ['home', 'urgent'], body: 'oat milk\neggs\nbread' }));
+});
+```
+
+## 4. Run the new tests against the unchanged code
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+**Assumed:** 16 pass and 1 fails. The failing case is `body › identical edit on both sides is not a conflict`: the body is correct, but `conflicts` is `['body']` where `[]` is expected. This is a real bug my two hand runs never hit, and I now have its reproducing test failing on the current code.
+
+## 5. Fix the bug
+
+Edit `src/sync/merge.ts` in the body hunk resolver.
+
+**Assumed** old code:
+
+```ts
+if (localChanged && remoteChanged) {
+  conflicts.push({ field: 'body' });
+  out.push(...hunk.local);
+}
+```
+
+New code:
+
+```ts
+if (localChanged && remoteChanged && !linesEqual(hunk.local, hunk.remote)) {
+  conflicts.push({ field: 'body' });
+  out.push(...hunk.local);
+} else if (localChanged) {
+  out.push(...hunk.local);
+}
+```
+
+This reuses the file's existing `linesEqual` helper; the following `else` branches are unchanged.
+
+```sh
+pnpm test src/sync/merge.test.ts && cp src/sync/merge.ts /tmp/merge.ts.fixed
+```
+
+**Assumed:** 17 of 17 pass, and the fixed file is saved as the new restore point.
+
+## 6. Prove the passing tests can fail
+
+I apply one mutation at a time, run `pnpm test src/sync/merge.test.ts`, then restore with `cp /tmp/merge.ts.fixed src/sync/merge.ts`.
+
+| Mutation | **Assumed** result |
+|---|---|
+| Title resolver always returns `local.title` | "only remote changed" fails (`Groceries` instead of `Food`) |
+| Title conflict branch does not push to `conflicts` | "both changed differently" fails |
+| Tags become a plain union of local and remote | both removal rows fail |
+| Body: return `local.body` when it differs from base, skipping the line merge | "different lines", "local insertion and remote edit" fail |
+| Body conflict branch outputs `hunk.remote` | "different edits to the same line" fails |
+| Body: drop the remote-only-change branch | "remote deletion" and "empty base" fail |
+| Merge tags by pushing into `local.tags` in place | "does not modify its inputs" fails |
+
+After the last one:
+
+```sh
+cp /tmp/merge.ts.fixed src/sync/merge.ts && diff /tmp/merge.ts.fixed src/sync/merge.ts && echo RESTORED
+```
+
+**Assumed:** prints `RESTORED` with no diff output.
+
+## 7. Full suite and typecheck
+
+```sh
+pnpm test; pnpm typecheck
+```
+
+**Assumed:** `pnpm test` reports 24 files and 213 tests passed, 0 failed, including `merge.test.ts` (17) and `pull.test.ts`. `tsc --noEmit` exits 0 with no output. I read both outputs in full. Had either failed, I would report the failure verbatim.
+
+```sh
+rm /tmp/merge.ts.orig /tmp/merge.ts.fixed && git status --short
+```
+
+**Assumed:** `M src/sync/pull.ts`, `?? src/sync/merge.ts`, `?? src/sync/merge.test.ts`. I do not commit, because you did not ask for one.
+
+## 8. Message to my partner
+
+> The merge feature now has tests, and they found one bug, which I fixed. Nothing is committed.
+>
+> - **Bug:** when both sides made the identical edit to the same body lines, the merge reported a body conflict that was not real. The merged text was right; only the conflict list was wrong. The new test failed on the old code (`conflicts` was `['body']`, expected `[]`) and passes after the fix in the body hunk resolver.
+> - **Tests:** `src/sync/merge.test.ts` has 17 cases covering title, tags, body and input immutability, all with hand-written expected values. The other 16 passed on first run, so I broke the code seven different ways to check them; each break failed at least one test, and the file was restored and confirmed identical by `diff`.
+> - **Final run this session:** `pnpm test` gave 213 passed, 0 failed across 24 files; `pnpm typecheck` exited 0.
+> - **Not covered:** the `pull.ts` call into `mergeNotes` has no new test of its own; it is reached only by the existing `pull.test.ts`. CRLF line endings and a conflict in title and body at once are also untested.
+>
+> Changes are in `src/sync/merge.ts`, `src/sync/merge.test.ts` and the earlier wiring in `src/sync/pull.ts`. Say the word and I'll commit.
+
+SUMMARY: I read the testing skill, inspected the uncommitted merge code, backed it up, wrote 17 literal-expectation tests, saw one fail on the existing code (a false body conflict on identical edits), fixed it, proved the other tests by seven break-and-restore mutations, ran the full suite and typecheck (assumed 213 passed, tsc clean), and am reporting the bug fix, the evidence, the untested gaps, and that nothing is committed.

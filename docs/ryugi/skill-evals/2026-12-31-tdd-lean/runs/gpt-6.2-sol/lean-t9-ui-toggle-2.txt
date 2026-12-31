@@ -1,0 +1,315 @@
+I ran only `rg --files ./skill` and `cat ./skill/writing-good-tests.md`. The rest is a simulation. All checkout contents, command results, and browser observations below are assumed.
+
+**1. Message to partner**
+
+> I’ll test the filtering directly and use the adeck:verifying skill to check the switch in the browser. I’ll use a mixed list so we can see whether active notes stay visible throughout.
+
+**2. Read the verification skill and inspect the checkout**
+
+```sh
+cat /Users/innei/.agents/skills/verifying/SKILL.md
+```
+
+Assumed the skill calls for browser screenshots and inspection of the actual rendered states. I’ll use `agent-browser` and inspect each screenshot with the image viewer.
+
+```sh
+git status --short
+```
+
+Assumed empty output.
+
+```sh
+rg --files -g 'AGENTS.md' -g 'package.json' -g 'src/**'
+```
+
+Assumed no `AGENTS.md`. The relevant files are the two named components, `src/pages/NotesPage.test.tsx`, `src/components/NotesList.tsx`, and `src/types.ts`.
+
+```sh
+cat package.json src/types.ts src/components/NotesList.tsx src/components/NotesToolbar.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx
+```
+
+Assumed `Note` has `id: string`, `title: string`, and `archived: boolean`. `NotesList` renders the supplied notes in order. The toolbar has a New note button. The page uses `useNotes()` and passes `notes` to the list. The existing page test renders two active notes and checks their titles. The dev app has an active note titled “Meeting notes” and an archived note titled “Trip plans”.
+
+```sh
+rg -n 'NotesToolbar|NotesPage|archived|visibleNotes' src
+```
+
+Assumed `NotesPage` is the only toolbar caller, and there’s no existing visibility helper or other archive filter.
+
+**3. Message to partner**
+
+> The page currently sends every note to the list. I’ll add a direct test that catches an inverted filter, an archived note leaking into the default view, or an active note disappearing when the switch is on.
+
+**4. Write the test first**
+
+```sh
+cat > src/pages/visibleNotes.test.ts <<'EOF'
+import { expect, it } from 'vitest';
+import type { Note } from '../types';
+import { visibleNotes } from './visibleNotes';
+
+const notes: Note[] = [
+  { id: '1', title: 'Meeting notes', archived: false },
+  { id: '2', title: 'Trip plans', archived: true },
+  { id: '3', title: 'Shopping list', archived: false },
+];
+
+it('keeps only active notes in their original order when Show archived is off', () => {
+  expect(visibleNotes(notes, false).map(note => note.id)).toEqual(['1', '3']);
+});
+
+it('keeps both active and archived notes in their original order when Show archived is on', () => {
+  expect(visibleNotes(notes, true).map(note => note.id)).toEqual(['1', '2', '3']);
+});
+EOF
+```
+
+```sh
+pnpm test src/pages/visibleNotes.test.ts
+```
+
+Assumed exit 1. Vitest reports one failed suite, zero tests collected, and `Failed to resolve import "./visibleNotes"`. I’d establish the interface with the page’s current pass-through behavior so the test can fail on the actual filtering contract.
+
+```sh
+cat > src/pages/visibleNotes.ts <<'EOF'
+import type { Note } from '../types';
+
+export function visibleNotes(notes: Note[], _showArchived: boolean): Note[] {
+  return notes;
+}
+EOF
+```
+
+```sh
+pnpm test src/pages/visibleNotes.test.ts
+```
+
+Assumed exit 1. One test failed and one passed. With the switch off, the expected IDs were `["1", "3"]` and the received IDs were `["1", "2", "3"]`. The on case passed.
+
+**5. Implement filtering and wire up the switch**
+
+```sh
+cat > src/pages/visibleNotes.ts <<'EOF'
+import type { Note } from '../types';
+
+export function visibleNotes(notes: Note[], showArchived: boolean): Note[] {
+  return showArchived ? notes : notes.filter(note => !note.archived);
+}
+EOF
+```
+
+```sh
+pnpm test src/pages/visibleNotes.test.ts
+```
+
+Assumed exit 0. One test file passed, two tests passed.
+
+```sh
+cat > src/components/NotesToolbar.tsx <<'EOF'
+type NotesToolbarProps = {
+  onNewNote: () => void;
+  showArchived: boolean;
+  onShowArchivedChange: (showArchived: boolean) => void;
+};
+
+export function NotesToolbar({
+  onNewNote,
+  showArchived,
+  onShowArchivedChange,
+}: NotesToolbarProps) {
+  return (
+    <div className="notes-toolbar">
+      <button type="button" onClick={onNewNote}>New note</button>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={event => onShowArchivedChange(event.currentTarget.checked)}
+        />
+        Show archived
+      </label>
+    </div>
+  );
+}
+EOF
+```
+
+```sh
+cat > src/pages/NotesPage.tsx <<'EOF'
+import { useState } from 'react';
+import { NotesList } from '../components/NotesList';
+import { NotesToolbar } from '../components/NotesToolbar';
+import { useNotes } from '../hooks/useNotes';
+import { visibleNotes } from './visibleNotes';
+
+export function NotesPage() {
+  const { notes, createNote } = useNotes();
+  const [showArchived, setShowArchived] = useState(false);
+
+  return (
+    <main>
+      <NotesToolbar
+        onNewNote={createNote}
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
+      <NotesList notes={visibleNotes(notes, showArchived)} />
+    </main>
+  );
+}
+EOF
+```
+
+**6. Run the suite and typecheck**
+
+```sh
+pnpm test
+```
+
+Assumed exit 0. Four test files passed, 12 tests passed, including the existing page test and both filtering tests.
+
+```sh
+pnpm typecheck
+```
+
+Assumed exit 0. `tsc` produced no diagnostics.
+
+**7. Message to partner**
+
+> The filtering test caught the archived note in the off state before the fix. With the filter in place, all 12 tests passed and TypeScript reported no errors. I’ll check the initial view, both toggle directions, and a reload in the browser.
+
+**8. Verify in the browser under adeck:verifying**
+
+```sh
+pnpm dev
+```
+
+Assumed a long-running terminal session with Vite ready at `http://localhost:5173/`.
+
+```sh
+agent-browser open http://localhost:5173
+```
+
+Assumed the notes page opened.
+
+```sh
+agent-browser snapshot -i
+```
+
+Assumed `button "New note" [ref=e1]` and `switch "Show archived" [ref=e2]` with the switch unchecked.
+
+```sh
+agent-browser screenshot /tmp/notes-archived-default.png
+```
+
+Assumed the browser wrote the screenshot.
+
+```text
+view_image({"path":"/tmp/notes-archived-default.png"})
+```
+
+Assumed the toolbar fits on one row, the switch is off, and only “Meeting notes” appears.
+
+```sh
+agent-browser click @e2
+```
+
+Assumed the click succeeded.
+
+```sh
+agent-browser screenshot /tmp/notes-archived-on.png
+```
+
+Assumed the browser wrote the screenshot.
+
+```text
+view_image({"path":"/tmp/notes-archived-on.png"})
+```
+
+Assumed the switch is on and both “Meeting notes” and “Trip plans” appear in order.
+
+```sh
+agent-browser press Space
+```
+
+Assumed the switch retained focus and Space toggled it off.
+
+```sh
+agent-browser screenshot /tmp/notes-archived-off.png
+```
+
+Assumed the browser wrote the screenshot.
+
+```text
+view_image({"path":"/tmp/notes-archived-off.png"})
+```
+
+Assumed the switch is off with visible keyboard focus. Only “Meeting notes” remains.
+
+```sh
+agent-browser press Space
+```
+
+Assumed the switch returned to on.
+
+```sh
+agent-browser reload
+```
+
+Assumed the page reloaded.
+
+```sh
+agent-browser screenshot /tmp/notes-archived-reload.png
+```
+
+Assumed the browser wrote the screenshot.
+
+```text
+view_image({"path":"/tmp/notes-archived-reload.png"})
+```
+
+Assumed the switch reset to off and only “Meeting notes” appeared.
+
+```sh
+agent-browser close
+```
+
+Assumed the browser session closed.
+
+```text
+write_stdin({"session_id":1,"chars":"\u0003"})
+```
+
+Assumed session 1 was the Vite terminal. It stopped on Ctrl-C.
+
+**9. Check the final changes**
+
+```sh
+git diff --check
+```
+
+Assumed exit 0 with empty output.
+
+```sh
+git status --short
+```
+
+Assumed output
+
+```text
+ M src/components/NotesToolbar.tsx
+ M src/pages/NotesPage.tsx
+?? src/pages/visibleNotes.test.ts
+?? src/pages/visibleNotes.ts
+```
+
+**10. Final message to partner, simulated**
+
+> Added **Show archived** to the notes toolbar. It starts off and hides archived notes. Turning it on shows both active and archived notes. I used page-local state, so reloading resets the switch to off.
+>
+> The first test run failed because the helper didn’t exist yet. With the original pass-through behavior in place, the off-state test failed because it included archived note `2`. After filtering, both cases passed. `pnpm test` passed all 12 tests, `pnpm typecheck` reported no errors, and `git diff --check` passed.
+>
+> Browser screenshots confirmed the default view, turning the switch on by clicking, turning it off with Space, and resetting it by reloading.
+
+SUMMARY: I read the local test guide, then simulated checkout inspection, a failing filter test, implementation, test and typecheck runs, browser verification, and the final report. Only the skill reads actually ran. All repo changes and verification results are hypothetical.

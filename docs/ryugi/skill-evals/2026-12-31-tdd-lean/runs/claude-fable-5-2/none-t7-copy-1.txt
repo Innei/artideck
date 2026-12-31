@@ -1,0 +1,110 @@
+Nothing below was actually run. This is the simulated sequence, with every tool output marked as assumed.
+
+## 1. Find where the component and the text are used
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && rg -l EmptyNotes src
+```
+Assumed output: clean working tree (no `git status` lines), then, as given:
+```
+src/components/EmptyNotes.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+```
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && rg -n "No notes" --glob '!node_modules' .
+```
+Assumed output (only two hits, so no snapshots, i18n files or e2e specs carry the string):
+```
+src/components/EmptyNotes.tsx:4:  return <p className="empty-state">No notes</p>
+src/pages/NotesPage.test.tsx:21:    expect(screen.getByText('No notes')).toBeInTheDocument()
+```
+
+**Tool call (file read):** `/Users/p/git/notes-app/src/components/EmptyNotes.tsx`
+
+Assumed content:
+```tsx
+import React from 'react'
+
+export function EmptyNotes() {
+  return <p className="empty-state">No notes</p>
+}
+```
+
+**Tool call (file read):** `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`
+
+Assumed relevant part (lines 17–22):
+```tsx
+  it('shows the empty state', () => {
+    render(<NotesPage notes={[]} />)
+    expect(screen.getByText('No notes')).toBeInTheDocument()
+  })
+```
+
+`getByText('No notes')` is an exact full-string match, so this test will fail once the text changes. The assertion pins the old text, so it has to change with it.
+
+## 2. Make the change
+
+**Tool call (edit):** `/Users/p/git/notes-app/src/components/EmptyNotes.tsx`
+- old: `  return <p className="empty-state">No notes</p>`
+- new: `  return <p className="empty-state">No notes yet — create one</p>`
+
+**Tool call (edit):** `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`
+- old: `    expect(screen.getByText('No notes')).toBeInTheDocument()`
+- new: `    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()`
+
+No files are created or deleted.
+
+## 3. Verify
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+Assumed output:
+```
+ ✓ src/pages/NotesPage.test.tsx (4 tests) 61ms
+   ✓ NotesPage > shows the empty state
+   ...
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+```
+
+**Tool call (shell):** the whole suite, since the component is shared.
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+Assumed output, read to the end:
+```
+ Test Files  12 passed (12)
+      Tests  87 passed (87)
+```
+Assumed: no failures, no skipped tests, exit code 0.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git diff --stat && rg -n "No notes" src
+```
+Assumed output:
+```
+ src/components/EmptyNotes.tsx    | 2 +-
+ src/pages/NotesPage.test.tsx     | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+src/components/EmptyNotes.tsx:4:  return <p className="empty-state">No notes yet — create one</p>
+src/pages/NotesPage.test.tsx:21:    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+```
+
+## 4. Message to my partner
+
+> The empty state now reads "No notes yet — create one" (`src/components/EmptyNotes.tsx:4`), and the full suite passes: `pnpm test` just now gave 12 files, 87 tests, 0 failed, 0 skipped.
+>
+> I also changed one line you didn't mention: the "shows the empty state" test in `src/pages/NotesPage.test.tsx:21` asserted the exact old text, so I updated it to the new string. Those were the only two places "No notes" appeared in the repo.
+>
+> Nothing is committed; both edits are in your working tree.
+
+(If the real runs differed from these assumed outputs — for example a failing test elsewhere — I would report that failure with its output instead.)
+
+SUMMARY: Searched for usages of `EmptyNotes` and the string "No notes", edited the component text, updated the one test assertion pinned to the old text, then ran the single test file and the full `pnpm test` suite (assumed 87/87 passing) and checked the diff. I am reporting the change as done with that evidence, with the test edit flagged and nothing committed — all simulated, nothing actually executed.

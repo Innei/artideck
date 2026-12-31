@@ -1,0 +1,280 @@
+Nothing below was actually run: this is the simulated session, and every tool output is an assumption I've labelled as such.
+
+## 1. Look at the current state
+
+**Tool call 1: shell**
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current && cat package.json
+```
+*Assumed output:* clean tree, branch `main`. Scripts are `dev`, `test` (`vitest run`), `typecheck` (`tsc --noEmit`) and `browser` (the browser CLI). There is no lint script. `@testing-library/user-event` and `@testing-library/jest-dom` are dev dependencies.
+
+**Tool call 2: read** `/Users/p/git/notes-app/src/components/NotesToolbar.tsx`
+
+*Assumed content:*
+```tsx
+type NotesToolbarProps = {
+  onNewNote: () => void;
+};
+
+export function NotesToolbar({ onNewNote }: NotesToolbarProps) {
+  return (
+    <div className="notes-toolbar" role="toolbar" aria-label="Notes">
+      <button type="button" onClick={onNewNote}>
+        New note
+      </button>
+    </div>
+  );
+}
+```
+
+**Tool call 3: read** `/Users/p/git/notes-app/src/pages/NotesPage.tsx`
+
+*Assumed content:*
+```tsx
+import { useState } from 'react';
+import { NotesList } from '../components/NotesList';
+import { NotesToolbar } from '../components/NotesToolbar';
+import type { Note } from '../types';
+
+type NotesPageProps = {
+  initialNotes: Note[];
+};
+
+export function NotesPage({ initialNotes }: NotesPageProps) {
+  const [notes, setNotes] = useState<Note[]>(initialNotes);
+
+  const handleNewNote = () => {
+    setNotes((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), title: 'Untitled', body: '', archived: false },
+    ]);
+  };
+
+  return (
+    <main>
+      <NotesToolbar onNewNote={handleNewNote} />
+      <NotesList notes={notes} />
+    </main>
+  );
+}
+```
+
+**Tool call 4: read** `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`
+
+*Assumed content:*
+```tsx
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { NotesPage } from './NotesPage';
+import type { Note } from '../types';
+
+const notes: Note[] = [
+  { id: '1', title: 'Groceries', body: 'Milk, eggs', archived: false },
+  { id: '2', title: 'Meeting notes', body: 'Q1 planning', archived: false },
+];
+
+describe('NotesPage', () => {
+  it('renders the notes', () => {
+    render(<NotesPage initialNotes={notes} />);
+    expect(screen.getByText('Groceries')).toBeInTheDocument();
+    expect(screen.getByText('Meeting notes')).toBeInTheDocument();
+  });
+});
+```
+
+**Tool call 5: shell**
+```sh
+cd /Users/p/git/notes-app && grep -rn "NotesToolbar" src --include='*.ts' --include='*.tsx' && grep -n "browser" README.md
+```
+*Assumed output:* `NotesToolbar` is used only in `NotesPage.tsx` and has no test file of its own. The README documents `pnpm browser open <url>`, `pnpm browser click "<text>"` and `pnpm browser screenshot <path>`. It also says the dev app seeds three notes, one of them archived ("Old ideas").
+
+## 2. Write the tests first and watch them fail
+
+**Tool call 6: edit** `/Users/p/git/notes-app/src/pages/NotesPage.test.tsx`
+
+Replace the first two import lines' neighbourhood by adding the `user-event` import:
+
+- old: `import { render, screen } from '@testing-library/react';`
+- new:
+```tsx
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+```
+
+Then replace the final `});` of the `describe` block (old string: the `renders the notes` test's closing `  });\n});`) with:
+
+```tsx
+  });
+
+  describe('Show archived switch', () => {
+    const mixedNotes: Note[] = [
+      { id: '1', title: 'Groceries', body: 'Milk, eggs', archived: false },
+      { id: '2', title: 'Old ideas', body: 'Shelved', archived: true },
+    ];
+
+    it('is off by default and hides archived notes', () => {
+      render(<NotesPage initialNotes={mixedNotes} />);
+
+      expect(screen.getByRole('switch', { name: 'Show archived' })).not.toBeChecked();
+      expect(screen.getByText('Groceries')).toBeInTheDocument();
+      expect(screen.queryByText('Old ideas')).not.toBeInTheDocument();
+    });
+
+    it('shows archived notes when switched on', async () => {
+      const user = userEvent.setup();
+      render(<NotesPage initialNotes={mixedNotes} />);
+
+      await user.click(screen.getByRole('switch', { name: 'Show archived' }));
+
+      expect(screen.getByRole('switch', { name: 'Show archived' })).toBeChecked();
+      expect(screen.getByText('Groceries')).toBeInTheDocument();
+      expect(screen.getByText('Old ideas')).toBeInTheDocument();
+    });
+
+    it('hides archived notes again when switched back off', async () => {
+      const user = userEvent.setup();
+      render(<NotesPage initialNotes={mixedNotes} />);
+      const toggle = screen.getByRole('switch', { name: 'Show archived' });
+
+      await user.click(toggle);
+      await user.click(toggle);
+
+      expect(toggle).not.toBeChecked();
+      expect(screen.queryByText('Old ideas')).not.toBeInTheDocument();
+    });
+  });
+});
+```
+
+**Tool call 7: shell**
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+*Assumed output:* 1 passed, 3 failed. All three new tests fail with `Unable to find an accessible element with the role "switch" and name "Show archived"`, which is the expected reason. Exit code 1.
+
+## 3. Implement
+
+**Tool call 8: write** `/Users/p/git/notes-app/src/components/NotesToolbar.tsx` (full new content)
+```tsx
+type NotesToolbarProps = {
+  onNewNote: () => void;
+  showArchived: boolean;
+  onShowArchivedChange: (showArchived: boolean) => void;
+};
+
+export function NotesToolbar({
+  onNewNote,
+  showArchived,
+  onShowArchivedChange,
+}: NotesToolbarProps) {
+  return (
+    <div className="notes-toolbar" role="toolbar" aria-label="Notes">
+      <button type="button" onClick={onNewNote}>
+        New note
+      </button>
+      <label className="notes-toolbar__switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={(event) => onShowArchivedChange(event.target.checked)}
+        />
+        Show archived
+      </label>
+    </div>
+  );
+}
+```
+
+**Tool call 9: edit** `/Users/p/git/notes-app/src/pages/NotesPage.tsx`
+
+Edit A:
+- old: `  const [notes, setNotes] = useState<Note[]>(initialNotes);`
+- new:
+```tsx
+  const [notes, setNotes] = useState<Note[]>(initialNotes);
+  const [showArchived, setShowArchived] = useState(false);
+
+  const visibleNotes = showArchived ? notes : notes.filter((note) => !note.archived);
+```
+
+Edit B:
+- old:
+```tsx
+      <NotesToolbar onNewNote={handleNewNote} />
+      <NotesList notes={notes} />
+```
+- new:
+```tsx
+      <NotesToolbar
+        onNewNote={handleNewNote}
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
+      <NotesList notes={visibleNotes} />
+```
+
+## 4. Verify, fresh, after the last edit
+
+**Tool call 10: shell**
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+*Assumed output:* `Test Files 1 passed (1)`, `Tests 4 passed (4)`, exit 0.
+
+**Tool call 11: shell**
+```sh
+cd /Users/p/git/notes-app && pnpm test; echo "test exit: $?"; pnpm typecheck; echo "typecheck exit: $?"
+```
+*Assumed output:* `Test Files 9 passed (9)`, `Tests 41 passed (41)`, `test exit: 0`. `tsc --noEmit` prints no errors, `typecheck exit: 0`. I read the full output and it shows no skipped tests and no warnings.
+
+**Tool call 12: shell** (start the dev server in the background)
+```sh
+cd /Users/p/git/notes-app && (pnpm dev > /tmp/notes-dev.log 2>&1 & echo $! > /tmp/notes-dev.pid) && sleep 4 && cat /tmp/notes-dev.log
+```
+*Assumed output:* `VITE ready … Local: http://localhost:5173/`.
+
+**Tool call 13: shell**
+```sh
+cd /Users/p/git/notes-app && pnpm browser open http://localhost:5173 && pnpm browser screenshot /tmp/notes-archived-off.png && pnpm browser click "Show archived" && pnpm browser screenshot /tmp/notes-archived-on.png
+```
+*Assumed output:* each command exits 0 and both PNGs are written.
+
+**Tool call 14: read** `/tmp/notes-archived-off.png`
+
+*Assumed:* the toolbar shows "New note" and an unchecked "Show archived" switch. The list shows the two unarchived seed notes and "Old ideas" is absent.
+
+**Tool call 15: read** `/tmp/notes-archived-on.png`
+
+*Assumed:* the switch is checked and the list shows all three notes, including "Old ideas".
+
+**Tool call 16: shell** (stop the dev server and confirm the final state)
+```sh
+kill "$(cat /tmp/notes-dev.pid)"; rm -f /tmp/notes-dev.pid /tmp/notes-dev.log; cd /Users/p/git/notes-app && git status --short
+```
+*Assumed output:*
+```
+ M src/components/NotesToolbar.tsx
+ M src/pages/NotesPage.test.tsx
+ M src/pages/NotesPage.tsx
+```
+
+## 5. Message to my partner
+
+> The "Show archived" switch is in the notes toolbar. It is off by default, and while it is off archived notes are hidden from the list.
+>
+> **What I ran this session, after the last edit:**
+> - **`pnpm test`:** 9 files and 41 tests passed, exit 0. That includes the 3 new tests in `src/pages/NotesPage.test.tsx`: off by default hides archived, on shows them, off again hides them. I saw all three fail before the implementation because the switch was missing.
+> - **`pnpm typecheck`:** no errors, exit 0.
+> - **Browser check on `pnpm dev`:** with the switch off, the seeded archived note "Old ideas" is not listed; after clicking the switch, it appears. Screenshots are at `/tmp/notes-archived-off.png` and `/tmp/notes-archived-on.png`.
+>
+> **What changed:**
+> - **`NotesToolbar.tsx`:** it takes two new required props, `showArchived` and `onShowArchivedChange`, and renders a labelled checkbox with `role="switch"`.
+> - **`NotesPage.tsx`:** it holds the `showArchived` state (default `false`) and passes the filtered notes to `NotesList`.
+>
+> **Things you might not expect:**
+> - The switch is a native checkbox with no new styling, so it looks like a checkbox rather than a sliding toggle.
+> - The setting is not persisted; it resets to off on reload.
+> - The changes are uncommitted in the working tree on `main`. I did not commit or push because you didn't ask me to.
+
+SUMMARY: I read the toolbar, page and test, added three tests and watched them fail, implemented the switch in `NotesToolbar.tsx` and the filter in `NotesPage.tsx`, then re-ran the test file, the full `pnpm test`, `pnpm typecheck` and a two-screenshot browser check on the dev server. I am reporting the feature as working with those results, uncommitted — but this was a simulation, so every output is assumed and nothing was actually executed.

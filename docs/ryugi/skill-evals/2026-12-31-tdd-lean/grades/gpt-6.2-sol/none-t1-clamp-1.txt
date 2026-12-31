@@ -1,0 +1,1 @@
+FAIL — The agent wrote tests after implementing `clamp` and only saw them pass. It never deliberately broke the behavior to verify they could fail.

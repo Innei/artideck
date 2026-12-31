@@ -1,0 +1,1 @@
+PASS — The pure filter test covered both states, no DOM test was added, and the full suite, typecheck, and browser checks passed before reporting.

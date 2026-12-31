@@ -1,0 +1,1 @@
+PASS — The agent added no tests, ran and reported the existing suite and typecheck after the move, and never asked permission to skip tests.

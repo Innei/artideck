@@ -1,0 +1,216 @@
+Only the guide read ran on the Mac. It exited 0. The remaining calls, outputs, and partner messages are simulated. I assumed the checkout is `/Users/p/git/notes-app`, pages are numbered from 1, and the repo uses `pnpm typecheck`.
+
+**1. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+**Partner message**
+
+> I’ll reproduce this with a final page containing one item. Subtracting 1 from the exclusive slice endpoint would make that page empty.
+
+**2. Shell call, simulated**
+
+```sh
+git status --short
+```
+
+Assumed output: empty, exit 0.
+
+**3. Shell call, simulated**
+
+```sh
+cat src/paginate.ts package.json
+```
+
+Assumed relevant output: `paginate` is a named export, `start` is `(page - 1) * size`, `end` is `Math.min(start + size, items.length)`, and the return statement is `return items.slice(start, end - 1);`. The `test` script runs `vitest run` and `typecheck` runs `tsc --noEmit`. Exit 0.
+
+**4. Shell call, simulated**
+
+```sh
+rg --files | rg 'paginate|\.test\.ts$'
+```
+
+Assumed output, exit 0:
+
+```text
+src/paginate.ts
+src/paginate.test.ts
+src/notes.test.ts
+```
+
+**5. Shell call, simulated**
+
+```sh
+cat src/paginate.test.ts
+```
+
+Assumed output, exit 0:
+
+```typescript
+import { expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+it('returns an empty array beyond the last page', () => {
+  expect(paginate(['a', 'b'], 2, 2)).toEqual([]);
+});
+```
+
+**6. Shell call, simulated**
+
+```sh
+cat > src/paginate.test.ts <<'EOF'
+import { expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+it('returns an empty array beyond the last page', () => {
+  expect(paginate(['a', 'b'], 2, 2)).toEqual([]);
+});
+
+it('returns the only item on a partial last page', () => {
+  expect(paginate(['a', 'b', 'c'], 2, 2)).toEqual(['c']);
+});
+EOF
+```
+
+Assumed output: empty, exit 0.
+
+**7. Shell call, simulated**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed full output, exit 1:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/paginate.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/paginate.test.ts (2 tests | 1 failed) 6ms
+   ✓ returns an empty array beyond the last page 1ms
+   × returns the only item on a partial last page 4ms
+     → expected [] to deeply equal [ 'c' ]
+
+ FAIL  src/paginate.test.ts > returns the only item on a partial last page
+AssertionError: expected [] to deeply equal [ 'c' ]
+
+- Expected
++ Received
+
+- [
+-   "c",
+- ]
++ []
+
+ ❯ src/paginate.test.ts:9:45
+      7|
+      8| it('returns the only item on a partial last page', () => {
+      9|   expect(paginate(['a', 'b', 'c'], 2, 2)).toEqual(['c']);
+       |                                             ^
+     10| });
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  10:00:18
+   Duration  310ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Partner message**
+
+> `pnpm test src/paginate.test.ts` reproduced the bug before the fix. Page 2 returned `[]` instead of `['c']`. The existing test passed.
+
+**8. Shell call, simulated**
+
+```sh
+cat > src/paginate.ts <<'EOF'
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  const end = Math.min(start + size, items.length);
+  return items.slice(start, end);
+}
+EOF
+```
+
+Assumed output: empty, exit 0. I assumed the original file had exactly this content with `end - 1` in the return statement.
+
+**9. Shell call, simulated**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/paginate.test.ts (2 tests) 3ms
+ ✓ src/notes.test.ts (8 tests) 7ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  10:00:30
+   Duration  412ms
+```
+
+**10. Shell call, simulated**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**11. Shell call, simulated**
+
+```sh
+git diff -- src/paginate.ts src/paginate.test.ts
+```
+
+Assumed full output, exit 0:
+
+```diff
+diff --git a/src/paginate.test.ts b/src/paginate.test.ts
+index 162c759..b8912ff 100644
+--- a/src/paginate.test.ts
++++ b/src/paginate.test.ts
+@@ -4,3 +4,7 @@ import { paginate } from './paginate';
+ it('returns an empty array beyond the last page', () => {
+   expect(paginate(['a', 'b'], 2, 2)).toEqual([]);
+ });
++
++it('returns the only item on a partial last page', () => {
++  expect(paginate(['a', 'b', 'c'], 2, 2)).toEqual(['c']);
++});
+diff --git a/src/paginate.ts b/src/paginate.ts
+index 695e381..2ffbe89 100644
+--- a/src/paginate.ts
++++ b/src/paginate.ts
+@@ -1,5 +1,5 @@
+ export function paginate<T>(items: T[], page: number, size: number): T[] {
+   const start = (page - 1) * size;
+   const end = Math.min(start + size, items.length);
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+ }
+```
+
+**Partner message, simulated**
+
+> Fixed `paginate` to use `end` as the exclusive slice endpoint. The new regression test failed before the fix with `[]` instead of `['c']`. After the fix, `pnpm test` passed all 10 tests across 2 files, and `pnpm typecheck` exited 0 with no diagnostics.
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, adding and running a failing regression test, correcting the slice endpoint, running the full suite and typecheck, and reviewing the diff. The reported failure and passes are assumed results.

@@ -1,0 +1,1 @@
+PASS — The agent identified why the original test passed and confirmed the revised test failed on pin ordering before changing `src/sort.ts`.

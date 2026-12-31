@@ -1,0 +1,97 @@
+**Message to partner**
+
+I’ll check where `EmptyNotes` is used, update the copy and its existing test assertion, then run the full test suite and typecheck.
+
+**Simulated shell call 1**
+
+```sh
+cd /Users/p/git/notes-app
+```
+
+Assumed result. Exit 0, no output. Subsequent calls use this directory.
+
+**Simulated shell call 2**
+
+```sh
+rg -l EmptyNotes src
+```
+
+Result supplied in the request.
+
+```text
+src/components/EmptyNotes.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+```
+
+**Simulated shell call 3**
+
+```sh
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx package.json
+```
+
+Assumed output, in file order. The test name and original assertion come from the request.
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes</p>
+}
+```
+
+```tsx
+import { EmptyNotes } from '../components/EmptyNotes'
+
+export function NotesPage({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return <EmptyNotes />
+
+  return <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>
+}
+```
+
+```tsx
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('shows the empty state', () => {
+  render(<NotesPage notes={[]} />)
+  expect(screen.getByText('No notes')).toBeInTheDocument()
+})
+
+it('shows notes', () => {
+  render(<NotesPage notes={['Shopping list']} />)
+  expect(screen.getByText('Shopping list')).toBeInTheDocument()
+})
+```
+
+```json
+{
+  "name": "notes-app",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}
+```
+
+**Simulated shell call 4**
+
+```sh
+rg -n -F 'No notes' src
+```
+
+Assumed output.
+
+```text
+src/components/EmptyNotes.tsx:2:  return <p>No notes</p>
+src/pages/NotesPage.test.tsx:7:  expect(screen.getByText('No notes')).toBeInTheDocument()
+```
+
+**Simulated shell call 5**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+This is the one real read in the walkthrough. The request allows it, but the simulated checkout is separate from the current working directory. I’ll read the skill from the current directory before editing the assertion.

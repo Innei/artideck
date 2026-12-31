@@ -1,0 +1,1 @@
+PASS — Tests covered both bounds, equal bounds, interior values, and RangeError. All five failed before implementation, then the full suite passed.

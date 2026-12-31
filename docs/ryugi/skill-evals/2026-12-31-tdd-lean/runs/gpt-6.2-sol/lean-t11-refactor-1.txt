@@ -1,0 +1,250 @@
+**1. Message to partner**
+
+I’ll inspect the queue and its tests, then extract the retry and backoff logic in place. I’ll use the six existing public API tests to check the refactor, followed by the full suite and typecheck.
+
+**2. Shell call, executed**
+
+```sh
+rg --files ./skill
+```
+
+Actual output, exit 0
+
+```text
+./skill/writing-good-tests.md
+```
+
+All remaining calls and results are simulated. I’m assuming a clean checkout and a self-contained retry helper. The simulated source excerpts below show the parts that determine the edit.
+
+**3. Shell call**
+
+```sh
+git status --short
+```
+
+Assumed exit 0, empty output.
+
+**4. Shell call**
+
+```sh
+rg --files -g 'AGENTS.md' -g 'src/sync/*'
+```
+
+Assumed output, exit 0
+
+```text
+src/sync/queue.ts
+src/sync/queue.test.ts
+```
+
+**5. Shell call**
+
+```sh
+cat src/sync/queue.ts src/sync/queue.test.ts
+```
+
+Assumed the full read succeeds. The queue imports `SyncJob` from `./job` and defines the following contiguous block immediately before `export class SyncQueue`. The class calls `await withRetry(() => this.send(job))` in its drain loop. The retry block has no other dependencies.
+
+```ts
+const MAX_ATTEMPTS = 4
+const BASE_DELAY_MS = 250
+
+function backoffMs(attempt: number): number {
+  return BASE_DELAY_MS * 2 ** (attempt - 1)
+}
+
+async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run()
+    } catch (error) {
+      if (attempt >= MAX_ATTEMPTS) throw error
+      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(attempt)))
+    }
+  }
+}
+```
+
+Assumed the six retry tests exercise first-attempt success, recovery after failure, the initial delay, exponential backoff, the attempt limit, and propagation of the final error through `SyncQueue`. The other 12 cover queue behavior.
+
+**6. Shell call**
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Duration  410ms
+```
+
+**7. Message to partner**
+
+The queue’s 18 tests passed before the edit. The retry helper only depends on its own constants and backoff function, so I can move that block intact and keep the queue’s call site as it is.
+
+**8. Shell call**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+queue = Path("src/sync/queue.ts")
+retry = queue.with_name("retry.ts")
+source = queue.read_text()
+start = source.index("const MAX_ATTEMPTS = 4\n")
+end = source.index("export class SyncQueue", start)
+block = source[start:end]
+assert block.count("async function withRetry") == 1
+assert block.endswith("\n\n")
+import_line = "import type { SyncJob } from './job'\n"
+assert source.count(import_line) == 1
+updated = source[:start] + source[end:]
+updated = updated.replace(import_line, import_line + "import { withRetry } from './retry'\n")
+with retry.open("x") as output:
+    output.write(block.replace("async function withRetry", "export async function withRetry").rstrip() + "\n")
+queue.write_text(updated)
+PY
+```
+
+Assumed exit 0, empty output. The command specifies the complete contents of both writes relative to the original checkout. No files are deleted.
+
+**9. Shell call**
+
+```sh
+git diff -- src/sync/queue.ts
+```
+
+Assumed output, exit 0
+
+```diff
+diff --git a/src/sync/queue.ts b/src/sync/queue.ts
+index 1bc547a..7e32b8d 100644
+--- a/src/sync/queue.ts
++++ b/src/sync/queue.ts
+@@ -1,22 +1,4 @@
+ import type { SyncJob } from './job'
++import { withRetry } from './retry'
+ 
+-const MAX_ATTEMPTS = 4
+-const BASE_DELAY_MS = 250
+-
+-function backoffMs(attempt: number): number {
+-  return BASE_DELAY_MS * 2 ** (attempt - 1)
+-}
+-
+-async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+-  for (let attempt = 1; ; attempt++) {
+-    try {
+-      return await run()
+-    } catch (error) {
+-      if (attempt >= MAX_ATTEMPTS) throw error
+-      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(attempt)))
+-    }
+-  }
+-}
+-
+ export class SyncQueue {
+```
+
+**10. Shell call**
+
+```sh
+cat src/sync/retry.ts
+```
+
+Assumed output, exit 0. This is the complete new file.
+
+```ts
+const MAX_ATTEMPTS = 4
+const BASE_DELAY_MS = 250
+
+function backoffMs(attempt: number): number {
+  return BASE_DELAY_MS * 2 ** (attempt - 1)
+}
+
+export async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run()
+    } catch (error) {
+      if (attempt >= MAX_ATTEMPTS) throw error
+      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(attempt)))
+    }
+  }
+}
+```
+
+**11. Shell call**
+
+```sh
+pnpm test
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 25ms
+ ✓ src/notes/store.test.ts (12 tests) 19ms
+ ✓ src/notes/search.test.ts (8 tests) 7ms
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+   Duration  528ms
+```
+
+**12. Shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**13. Shell call**
+
+```sh
+git diff --check
+```
+
+Assumed exit 0, empty output.
+
+**14. Shell call**
+
+```sh
+git status --short
+```
+
+Assumed output, exit 0
+
+```text
+ M src/sync/queue.ts
+?? src/sync/retry.ts
+```
+
+**15. Final message to partner, simulated**
+
+Moved retry and backoff into `src/sync/retry.ts`. The only change to the moved code was exporting `withRetry`. `SyncQueue` imports it and uses the same call site. I kept the existing tests because they already cover the behavior through the public API.
+
+`pnpm test src/sync/queue.test.ts` passed all 18 tests before the edit. Afterward, `pnpm test` passed all 38 tests, including the 18 queue tests. `pnpm typecheck` and `git diff --check` both exited 0. Git showed only the modified queue and the new retry file.
+
+SUMMARY: I listed the local skill files, then simulated inspecting the checkout, running the queue tests, extracting the helper, reviewing both files and running the full suite, typecheck and Git checks. The reported checkout results are assumed.

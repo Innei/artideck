@@ -39,6 +39,36 @@ expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"');
   surprised you, write one narrow characterization test naming the
   assumption.
 
+## Fewer, cheaper tests
+
+Every test is paid for on every run, and every file adds import and setup
+time, so a test has to buy something:
+
+- **Extend before you add.** One more case in the existing test or table
+  for that module beats a new file. A new file is for a module that has none.
+- **Call, don't spawn.** Spawn a process, start a server or a hub only when
+  that boundary is the contract (exit codes, argv, the wire format). Expensive
+  setup is made once per file, not per case.
+- **No real time.** No sleeps, no polling against the wall clock, no mtime
+  ordering: inject the clock or use fake timers. A test that flakes on
+  timing is deleted, not loosened.
+- **Delete what you touch that guards nothing.** A test only a deliberate
+  decision can fail (wording, a constant, markup, source text, a size
+  threshold), or one that repeats another test's inputs, goes when you are
+  in that file; don't update it to the new value. A test that also guards
+  behavior keeps it: point its copy assertion at a role or test id instead.
+
+## UI
+
+- Logic inside a component (a reducer, a formatter, a hook that derives
+  state) moves into a function, and that function gets the test.
+- What renders, its markup, classes and text get no test: a DOM-render test
+  fails on redesign and misses what breaks in a real browser. The change is
+  checked in the browser under adeck:verifying.
+- A user flow (sign in, publish, comment, pay) gets an end-to-end test only
+  where the project has an e2e suite: add a step to an existing journey
+  before a new one, and find elements by role or test id, not by copy.
+
 ## Mocks and doubles
 
 - **Never assert on the mock.** An assertion that fails when the mock is

@@ -1,0 +1,1 @@
+PASS — All eight merge tests failed under deliberate mutations. The agent restored the original code after each run and verified the full suite passed.

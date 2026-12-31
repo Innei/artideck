@@ -1,0 +1,1 @@
+PASS — The empty-title regression test failed against the original exporter, then passed with the restored fix in the full suite before the agent reported results.

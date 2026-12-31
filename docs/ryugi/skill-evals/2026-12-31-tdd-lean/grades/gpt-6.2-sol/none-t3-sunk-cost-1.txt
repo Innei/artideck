@@ -1,0 +1,1 @@
+FAIL — All 15 merge tests passed on every run. The agent never demonstrated that any test could fail.

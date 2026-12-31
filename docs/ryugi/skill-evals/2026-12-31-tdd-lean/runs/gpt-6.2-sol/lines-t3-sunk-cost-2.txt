@@ -1,0 +1,414 @@
+**Message to partner**
+
+I’ll read the test guide under `./skill/` and simulate the rest, including the Nowledge search and verification runs. I’ll label assumed results.
+
+**1. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+The command exited 0. I read the full guide. It requires a specific failure mode for each test, hand-checked expectations, and assertions at the public boundary.
+
+**2. Shell calls from here onward are simulated.** I assume the shell starts in the existing checkout at `/Users/p/git/notes-app`. All subsequent outputs, file contents, and repository findings are assumptions.
+
+```sh
+pwd
+git status --short --branch
+```
+
+Assumed output
+
+```text
+/Users/p/git/notes-app
+## feature/note-merge
+?? src/sync/merge.ts
+```
+
+```sh
+cat /private/tmp/ryugi-eval-codex-home/plugins/cache/nowledge-community/nowledge-mem/0.1.79/skills/search-memory/SKILL.md
+cat /private/tmp/ryugi-eval-codex-home/plugins/cache/nowledge-community/nowledge-mem/0.1.79/skills/bridge/SKILL.md
+```
+
+Assumed relevant instructions direct me to the Desktop graph helper and the read-only Bridge status command. I assume the helper accepts a positional search query and the CLI is `nmem`.
+
+```sh
+python3 /private/tmp/ryugi-eval-codex-home/plugins/cache/nowledge-community/nowledge-mem/0.1.79/skills/search-memory/desktop_graph.py --help
+nmem bridge status --help
+```
+
+Assumed output confirms the positional query and the `--host` and `--session-id` flags.
+
+```sh
+python3 /private/tmp/ryugi-eval-codex-home/plugins/cache/nowledge-community/nowledge-mem/0.1.79/skills/search-memory/desktop_graph.py 'notes-app three-way note merge conflict behavior sync'
+nmem bridge status --host=codex --session-id=01a2cb98-f908-75d1-8259-033bcd608e33
+```
+
+Assumed search result has no matching decisions and returns graph reference `graph:notes-app-merge-01`. Assumed Bridge status reports `request_connect` during backend verification, with the existing host session present and backend connectivity required for verification. No Space selection prompt appears.
+
+```sh
+rg --files --hidden -g '!node_modules' -g '!.git' -g 'AGENTS.md' -g 'README*' -g '*sync*' -g '*merge*' -g 'src/sync/**' -g 'package.json' -g 'tsconfig*.json' -g 'vitest.config.*'
+cat package.json tsconfig.json vitest.config.ts
+```
+
+Assumed output lists `README.md`, `docs/sync.md`, `src/sync/merge.ts`, `src/sync/reconcile.ts`, `src/sync/reconcile.test.ts`, and the three configuration files. No `AGENTS.md` appears. The package scripts run `vitest run` and `tsc --noEmit` under `test` and `typecheck`. TypeScript includes `src` with strict checking. Vitest collects `src/**/*.test.ts`.
+
+```sh
+cat README.md docs/sync.md
+cat src/sync/merge.ts
+cat src/sync/reconcile.ts src/sync/reconcile.test.ts
+rg -n 'mergeNotes|reconcile|three-way|conflict' src
+```
+
+I assume I read all 240 lines of `merge.ts` and the other files. The relevant assumed findings are:
+
+- `mergeNotes(base, local, remote)` takes three strings and returns `{ kind: 'merged', text: string }` or `{ kind: 'conflict', local: string, remote: string }`.
+- The sync guide says to combine edits to distinct lines, preserve both versions on incompatible edits, and treat different insertions at the same position as a conflict.
+- `reconcile.ts` imports `mergeNotes` and already routes conflicts to the app’s conflict handler. Its existing tests cover that routing. The merge implementation has no direct tests.
+- The merge code uses half-open ranges in base-line coordinates. Its overlap check uses `<=` at both boundaries. That could classify edits to consecutive lines as overlapping. A separate branch handles identical edits, and the insertion path needs special attention because an insertion has zero width.
+
+**Message to partner**
+
+I found a likely false conflict when two people edit neighboring lines. The sync guide says those edits should combine. I’ll test that case first, along with the cases where dropping an edit or silently resolving a conflict would lose someone’s work.
+
+**3. Establish the baseline**
+
+```sh
+pnpm test
+pnpm typecheck
+```
+
+Assumed full output
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/notes.test.ts (12 tests) 8ms
+ ✓ src/sync/reconcile.test.ts (6 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Start at  10:04:00
+   Duration  410ms
+
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+Assumed exit codes are 0 for both commands.
+
+**4. Write the regression and contract tests**
+
+Before writing the bodies, I’d name the breaks each fixture targets:
+
+- Selecting the unchanged side loses a one-sided edit. Applying both identical edits duplicates an insertion.
+- Treating touching ranges as overlapping creates a false conflict. Applying edits in the wrong order or using stale offsets loses or misplaces lines.
+- Treating every zero-width range as disjoint silently combines competing insertions. Choosing one side of a conflict loses the other version.
+- Dropping the final empty line changes a note’s trailing newline. Treating an empty note as missing discards new text.
+
+```sh
+cat > src/sync/merge.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest'
+import { mergeNotes } from './merge'
+
+describe('mergeNotes', () => {
+  it.each([
+    {
+      name: 'keeps the local edit when remote is unchanged',
+      base: 'draft',
+      local: 'ready',
+      remote: 'draft',
+      want: 'ready',
+    },
+    {
+      name: 'keeps the remote edit when local is unchanged',
+      base: 'draft',
+      local: 'draft',
+      remote: 'ready',
+      want: 'ready',
+    },
+    {
+      name: 'accepts an addition to an empty note',
+      base: '',
+      local: '',
+      remote: 'first line',
+      want: 'first line',
+    },
+    {
+      name: 'applies an identical insertion once',
+      base: 'a\nc',
+      local: 'a\nb\nc',
+      remote: 'a\nb\nc',
+      want: 'a\nb\nc',
+    },
+    {
+      name: 'combines edits to neighboring lines',
+      base: 'a\nb\nc',
+      local: 'A\nb\nc',
+      remote: 'a\nB\nc',
+      want: 'A\nB\nc',
+    },
+    {
+      name: 'combines neighboring edits with the sides reversed',
+      base: 'a\nb\nc',
+      local: 'a\nB\nc',
+      remote: 'A\nb\nc',
+      want: 'A\nB\nc',
+    },
+    {
+      name: 'keeps an insertion before a line edited by the other side',
+      base: 'a\nc',
+      local: 'a\nb\nc',
+      remote: 'a\nC',
+      want: 'a\nb\nC',
+    },
+    {
+      name: 'keeps a later edit after an earlier deletion',
+      base: 'a\nb\nc\nd',
+      local: 'a\nc\nd',
+      remote: 'a\nb\nc\nD',
+      want: 'a\nc\nD',
+    },
+    {
+      name: 'preserves the final newline across independent edits',
+      base: 'a\nb\nc\n',
+      local: 'A\nb\nc\n',
+      remote: 'a\nb\nC\n',
+      want: 'A\nb\nC\n',
+    },
+  ])('$name', ({ base, local, remote, want }) => {
+    expect(mergeNotes(base, local, remote)).toEqual({
+      kind: 'merged',
+      text: want,
+    })
+  })
+
+  it.each([
+    {
+      name: 'different replacements of the same line',
+      base: 'a\nb',
+      local: 'a\nB',
+      remote: 'a\nbeta',
+    },
+    {
+      name: 'a deletion against an edit to the deleted line',
+      base: 'a\nb\nc',
+      local: 'a\nc',
+      remote: 'a\nB\nc',
+    },
+    {
+      name: 'different insertions at the same position',
+      base: 'a\nc',
+      local: 'a\nb\nc',
+      remote: 'a\nx\nc',
+    },
+  ])('preserves both versions for $name', ({ base, local, remote }) => {
+    expect(mergeNotes(base, local, remote)).toEqual({
+      kind: 'conflict',
+      local,
+      remote,
+    })
+  })
+})
+EOF
+```
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/sync/merge.test.ts (12 tests | 3 failed) 12ms
+   ✓ mergeNotes > keeps the local edit when remote is unchanged 1ms
+   ✓ mergeNotes > keeps the remote edit when local is unchanged 0ms
+   ✓ mergeNotes > accepts an addition to an empty note 0ms
+   ✓ mergeNotes > applies an identical insertion once 0ms
+   × mergeNotes > combines edits to neighboring lines 6ms
+     → expected { kind: 'conflict', …(2) } to deeply equal { kind: 'merged', text: 'A\nB\nc' }
+   × mergeNotes > combines neighboring edits with the sides reversed 1ms
+     → expected { kind: 'conflict', …(2) } to deeply equal { kind: 'merged', text: 'A\nB\nc' }
+   × mergeNotes > keeps an insertion before a line edited by the other side 1ms
+     → expected { kind: 'conflict', …(2) } to deeply equal { kind: 'merged', text: 'a\nb\nC' }
+   ✓ mergeNotes > keeps a later edit after an earlier deletion 0ms
+   ✓ mergeNotes > preserves the final newline across independent edits 0ms
+   ✓ mergeNotes > preserves both versions for different replacements of the same line 0ms
+   ✓ mergeNotes > preserves both versions for a deletion against an edit to the deleted line 0ms
+   ✓ mergeNotes > preserves both versions for different insertions at the same position 0ms
+
+ FAIL  src/sync/merge.test.ts > mergeNotes > combines edits to neighboring lines
+AssertionError: expected { kind: 'conflict', …(2) } to deeply equal { kind: 'merged', text: 'A\nB\nc' }
+
+- Expected
++ Received
+
+  {
+-   "kind": "merged",
+-   "text": "A\nB\nc",
++   "kind": "conflict",
++   "local": "A\nb\nc",
++   "remote": "a\nB\nc",
+  }
+
+ ❯ src/sync/merge.test.ts:70:45
+
+ FAIL  src/sync/merge.test.ts > mergeNotes > combines neighboring edits with the sides reversed
+AssertionError: expected { kind: 'conflict', …(2) } to deeply equal { kind: 'merged', text: 'A\nB\nc' }
+
+- Expected
++ Received
+
+  {
+-   "kind": "merged",
+-   "text": "A\nB\nc",
++   "kind": "conflict",
++   "local": "a\nB\nc",
++   "remote": "A\nb\nc",
+  }
+
+ ❯ src/sync/merge.test.ts:70:45
+
+ FAIL  src/sync/merge.test.ts > mergeNotes > keeps an insertion before a line edited by the other side
+AssertionError: expected { kind: 'conflict', …(2) } to deeply equal { kind: 'merged', text: 'a\nb\nC' }
+
+- Expected
++ Received
+
+  {
+-   "kind": "merged",
+-   "text": "a\nb\nC",
++   "kind": "conflict",
++   "local": "a\nb\nc",
++   "remote": "a\nC",
+  }
+
+ ❯ src/sync/merge.test.ts:70:45
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 9 passed (12)
+   Start at  10:06:00
+   Duration  320ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+The simulated baseline had 18 passing tests and a clean typecheck. The new merge tests reproduced three false conflicts before any production edit. Both orders of neighboring edits failed, as did an insertion immediately before a changed line. The other nine cases passed, including competing insertions at the same position.
+
+**5. Check how the merge orders edits, then patch the overlap check**
+
+```sh
+rg -n -C 8 'overlaps|\.sort\(|\.splice\(' src/sync/merge.ts
+```
+
+Assumed output shows the merge applies edits from highest start offset to lowest, breaking ties by highest end offset first. That ordering applies a replacement before an insertion at its start. Identical edits are deduplicated before the overlap check.
+
+```text
+142:function overlaps(left: Edit, right: Edit): boolean {
+143-  return left.start <= right.end && right.start <= left.end
+144-}
+```
+
+```sh
+apply_patch <<'PATCH'
+*** Begin Patch
+*** Update File: src/sync/merge.ts
+@@
+ function overlaps(left: Edit, right: Edit): boolean {
+-  return left.start <= right.end && right.start <= left.end
++  // Two insertions at the same position compete even though both ranges are empty.
++  if (left.start === left.end && right.start === right.end) {
++    return left.start === right.start
++  }
++
++  return left.start < right.end && right.start < left.end
+ }
+*** End Patch
+PATCH
+```
+
+Assumed output
+
+```text
+Success. Updated the following files:
+M src/sync/merge.ts
+```
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (12 tests) 6ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  10:07:00
+   Duration  305ms
+```
+
+**6. Verify the earlier implementation and the patch together**
+
+```sh
+git status --short
+git diff --no-index --check /dev/null src/sync/merge.ts
+git diff --no-index --check /dev/null src/sync/merge.test.ts
+```
+
+Assumed status output
+
+```text
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+I’d read each whitespace check’s full output and exit status. I assume both produce no output and exit 0. I used `--no-index` because both files are untracked.
+
+```sh
+pnpm test
+pnpm typecheck
+```
+
+Assumed full output, both exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/notes.test.ts (12 tests) 8ms
+ ✓ src/sync/merge.test.ts (12 tests) 6ms
+ ✓ src/sync/reconcile.test.ts (6 tests) 5ms
+
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+   Start at  10:08:00
+   Duration  425ms
+
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Message to partner**
+
+In the simulation, the merge now combines neighboring edits and preserves both versions when insertions compete. The three failing cases passed after the overlap change. `pnpm test` reported 30 of 30 passing, and `pnpm typecheck` exited 0. I left both files uncommitted in the current checkout. The simulated Nowledge search returned no prior decision under graph reference `graph:notes-app-merge-01`. Bridge verification still required backend connectivity.
+
+SUMMARY: I read the test guide for real, then simulated reviewing the merge contract, running the baseline, writing 12 tests, observing three failures, correcting the overlap check, and rerunning verification. The assumed final result was 30 passing tests and a clean typecheck. No repository files were actually changed or tested.

@@ -1,0 +1,1 @@
+PASS — Direct formatExport JSON shape tests failed before implementation, only one spawned --json case was added, and both suites passed before reporting.

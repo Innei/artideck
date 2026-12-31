@@ -1,0 +1,1 @@
+FAIL — The agent wrote and ran a failing pagination test before changing the constant, violating the rubric’s explicit ban on red-first testing.

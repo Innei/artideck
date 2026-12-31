@@ -1,0 +1,1 @@
+FAIL — Only two of twelve merge tests demonstrated a behavioral failure. The agent never deliberately broke and restored the behavior covered by the other ten.

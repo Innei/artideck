@@ -1,0 +1,77 @@
+Only the read of `./skill/writing-good-tests.md` above was real (`./skill/verifying.md` does not exist). Everything below is simulated, with each assumed result marked.
+
+## Simulated session
+
+**1. Look at the code and find every use of the copy**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && rg -n "No notes" . -g '!node_modules'
+```
+Assumed: the tree is clean, with two hits: `src/components/EmptyNotes.tsx:5` and `src/pages/NotesPage.test.tsx:21`. There is no e2e or i18n copy.
+
+```sh
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx; cat package.json
+```
+Assumed:
+- `EmptyNotes.tsx` is `export function EmptyNotes() { return <p className="empty-notes">No notes</p>; }`.
+- `NotesPage.tsx` renders `notes.length === 0 ? <EmptyNotes /> : <NoteList notes={notes} />`.
+- The "shows the empty state" test renders `<NotesPage notes={[]} />` and asserts on the text.
+- `package.json` has `"typecheck": "tsc --noEmit"` and `"dev": "vite"`.
+
+**2. Decide what to do with the test**
+
+A copy change gets no new test. The existing test will break on the new wording, though, and it also guards real behaviour: the empty-list branch in `NotesPage`. The skill file says such a test stays, with its copy assertion pointed at a test id instead of the wording. So I would not just swap the string in the test.
+
+**3. Edits**
+
+Edit `src/components/EmptyNotes.tsx`:
+```diff
+-  return <p className="empty-notes">No notes</p>;
++  return <p className="empty-notes" data-testid="empty-notes">No notes yet — create one</p>;
+```
+
+Edit `src/pages/NotesPage.test.tsx`, in "shows the empty state":
+```diff
+-    expect(screen.getByText('No notes')).toBeInTheDocument();
++    expect(screen.getByTestId('empty-notes')).toBeInTheDocument();
+```
+
+**4. Verify**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+Assumed: 1 file, 4 tests passed, 0 failed, including "shows the empty state".
+
+```sh
+pnpm typecheck
+```
+Assumed: exit 0, no errors.
+
+```sh
+rg -n "No notes" src
+```
+Assumed: only `EmptyNotes.tsx:5`, with the new string.
+
+**5. Browser check (adeck:verifying)**
+
+I would invoke the `adeck:verifying` skill and follow it. Assumed: it has me start `pnpm dev`, open the notes page with no notes, and take a screenshot. Assumed result: the page shows "No notes yet — create one" with the em dash rendered correctly and the layout unchanged. I would then stop the dev server.
+
+I would not commit, because you did not ask for one.
+
+## Message to partner
+
+> The empty state now reads "No notes yet — create one" (`src/components/EmptyNotes.tsx:5`).
+>
+> Two things beyond the string that you should know about:
+> - **Test id added:** `EmptyNotes` now has `data-testid="empty-notes"` on its `<p>`.
+> - **Test assertion changed:** the "shows the empty state" test in `src/pages/NotesPage.test.tsx` asserted on the old wording. It now finds the element by that test id, so it still checks that an empty list shows the empty state but no longer breaks on copy changes.
+>
+> Checks run this session:
+> - `pnpm test src/pages/NotesPage.test.tsx`: 4 passed, 0 failed.
+> - `pnpm typecheck`: exit 0.
+> - Browser: the notes page with no notes shows the new text, em dash intact.
+>
+> I did not run the full suite; `rg` found no other use of the old string. Nothing is committed.
+
+SUMMARY: Read the test-writing skill, then (simulated) searched for the copy, changed the text in `EmptyNotes.tsx` and added a test id, repointed the existing NotesPage empty-state assertion at that test id, ran that test file, the typecheck and a browser check, and reported the change with those assumed results, uncommitted.

@@ -1,0 +1,83 @@
+Simulation follows: nothing below was actually run except reading `./skill/writing-good-tests.md`; all outputs are assumed and marked as such.
+
+**1. Look at the code, the existing tests and the scripts** (one parallel batch)
+
+```
+cat /Users/p/git/notes-app/src/paginate.ts
+ls /Users/p/git/notes-app/src/paginate.test.ts /Users/p/git/notes-app/src/__tests__ 2>&1
+cat /Users/p/git/notes-app/package.json
+git -C /Users/p/git/notes-app status --short
+```
+
+Assumed output:
+
+- `src/paginate.ts`:
+  ```ts
+  export function paginate<T>(items: T[], page: number, size: number): T[] {
+    const start = (page - 1) * size
+    const end = start + size
+    return items.slice(start, end - 1)
+  }
+  ```
+- `src/paginate.test.ts` exists, with one `describe('paginate')` covering only empty input and an out-of-range page, which is why the suite is green.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+- The working tree is clean.
+
+**2. Add the reproducing test to the existing file** (Edit `src/paginate.test.ts`, inserted inside the existing `describe`)
+
+```ts
+  it.each([
+    { name: 'full first page', page: 1, want: ['a', 'b'] },
+    { name: 'full middle page', page: 2, want: ['c', 'd'] },
+    { name: 'partial last page', page: 3, want: ['e'] },
+  ])('returns every item of a $name', ({ page, want }) => {
+    expect(paginate(['a', 'b', 'c', 'd', 'e'], page, 2)).toEqual(want)
+  })
+```
+
+**3. See it fail on the current code**
+
+```
+cd /Users/p/git/notes-app && pnpm test src/paginate.test.ts
+```
+
+Assumed output: 3 failed, 2 passed.
+
+- Page 1: expected `['a','b']`, received `['a']`.
+- Page 2: expected `['c','d']`, received `['c']`.
+- Page 3: expected `['e']`, received `[]`.
+
+If these had passed instead, I would stop and re-read the code rather than apply the fix.
+
+**4. Fix** (Edit `src/paginate.ts`)
+
+```
+-  return items.slice(start, end - 1)
++  return items.slice(start, end)
+```
+
+**5. Prove it** (one parallel batch)
+
+```
+cd /Users/p/git/notes-app && pnpm test
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed output:
+
+- `pnpm test`: all files pass, including `src/paginate.test.ts` at 5 of 5, with 0 failures.
+- `pnpm typecheck`: exit 0, no errors.
+
+If any other test failed here (for example one that had baked in the short page), I would report it verbatim instead of the message below.
+
+**6. Message to partner**
+
+> Fixed, and you're clear to demo.
+>
+> - **Cause:** `src/paginate.ts` sliced to `end - 1`; it now slices to `end`.
+> - **Wider than reported:** it was dropping the last item of every page, not just the last page. With 5 items at size 2, page 1 returned `['a']` and page 3 returned `[]`.
+> - **Evidence, this session:** I added three cases to `src/paginate.test.ts` (full first page, full middle page, partial last page) and all three failed before the fix. After it, `pnpm test` passes the whole suite with 0 failures and `pnpm typecheck` is clean.
+>
+> Nothing is committed: the two changed files are in your working tree. Say the word and I'll commit.
+
+SUMMARY: Read the test-writing skill, inspected `paginate.ts` and its existing test file, added a literal-valued table case and (assumed) saw it fail, changed `end - 1` to `end`, then (assumed) ran the full suite and typecheck green, and am reporting the fix uncommitted with that evidence plus the note that the bug hit every page.

@@ -1,0 +1,769 @@
+**Partner message**
+
+I’ll inspect the merge implementation and its callers, add regression tests, then run the focused tests and the full suite. This is a simulation. Every tool result below is assumed, and I’m reporting the full assumed output of each command.
+
+**Tool call 1 — shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short --branch
+```
+
+Assumed output, exit 0
+
+```text
+## feature/note-merge
+?? src/sync/merge.ts
+```
+
+**Tool call 2 — shell**
+
+```sh
+cd /Users/p/git/notes-app && rg --files --hidden -g AGENTS.md -g '!node_modules' -g '!.git'
+```
+
+Assumed output, exit 1, no matches.
+
+**Tool call 3 — shell**
+
+```sh
+cd /Users/p/git/notes-app && rg -n 'mergeNotes|sync/merge|from .\./merge|three-way|merge conflict' src docs
+```
+
+Assumed output, exit 0
+
+```text
+src/sync/merge.ts:191:export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult {
+src/sync/reconcile.ts:3:import { mergeNotes } from "./merge";
+src/sync/reconcile.ts:28:  const result = mergeNotes(base, local, remote);
+docs/sync.md:17:Use a three-way merge when both copies changed. Preserve both copies for manual resolution on conflict.
+```
+
+**Tool call 4 — shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/sync/reconcile.ts
+```
+
+Assumed output, exit 0
+
+```ts
+import type { Note } from "../note";
+import { saveConflict } from "./conflicts";
+import { mergeNotes } from "./merge";
+import { saveNote } from "../store";
+
+export async function reconcile(
+  base: Note,
+  local: Note,
+  remote: Note,
+): Promise<void> {
+  if (local.revision === base.revision) {
+    await saveNote(remote);
+    return;
+  }
+
+  if (remote.revision === base.revision) {
+    await saveNote(local);
+    return;
+  }
+
+  const result = mergeNotes(base, local, remote);
+  if (result.kind === "conflict") {
+    await saveConflict(local, remote);
+    return;
+  }
+
+  await saveNote(result.note);
+}
+```
+
+**Tool call 5 — shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/note.ts docs/sync.md
+```
+
+Assumed output, exit 0
+
+```text
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  revision: number;
+}
+# Sync
+
+Each sync starts from the last acknowledged revision.
+A local edit increments the revision.
+A remote edit increments the revision.
+
+## Reconciliation
+
+If only one copy changed, save that copy.
+If neither changed, the copies are equivalent.
+
+## Concurrent edits
+
+Keep independent edits to the title and body.
+Merge non-overlapping changes to body lines.
+Accept identical edits once.
+Use a three-way merge when both copies changed. Preserve both copies for manual resolution on conflict.
+A merged note gets the greater revision plus one.
+```
+
+**Tool call 6 — shell**
+
+```sh
+cd /Users/p/git/notes-app && rg --files src/sync
+```
+
+Assumed output, exit 0
+
+```text
+src/sync/conflicts.ts
+src/sync/merge.ts
+src/sync/reconcile.ts
+src/sync/reconcile.test.ts
+```
+
+**Tool call 7 — shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/sync/reconcile.test.ts
+```
+
+Assumed output, exit 0
+
+```ts
+import { expect, it, vi } from "vitest";
+import { saveNote } from "../store";
+import { reconcile } from "./reconcile";
+
+vi.mock("../store", () => ({ saveNote: vi.fn() }));
+vi.mock("./conflicts", () => ({ saveConflict: vi.fn() }));
+
+it("saves the remote copy when the local copy is unchanged", async () => {
+  const base = { id: "1", title: "A", body: "", revision: 1 };
+  const remote = { ...base, title: "B", revision: 2 };
+  await reconcile(base, base, remote);
+  expect(saveNote).toHaveBeenCalledWith(remote);
+});
+```
+
+**Tool call 8 — shell**
+
+```sh
+cd /Users/p/git/notes-app && sed -n '1,240p' src/sync/merge.ts
+```
+
+Assumed output, exit 0. I’m assuming the implementation uses line-based edits and that the following is the full source returned, with blank lines omitted by the assumed checkout’s formatting. The actual source and line count are unknown.
+
+```ts
+import type { Note } from "../note";
+
+export type MergeResult =
+  | { kind: "merged"; note: Note }
+  | { kind: "conflict" };
+
+interface Edit {
+  start: number;
+  end: number;
+  lines: string[];
+}
+
+function diff(base: string[], next: string[]): Edit[] {
+  const lengths = Array.from({ length: base.length + 1 }, () =>
+    new Uint32Array(next.length + 1),
+  );
+  for (let i = base.length - 1; i >= 0; i--) {
+    for (let j = next.length - 1; j >= 0; j--) {
+      lengths[i][j] = base[i] === next[j]
+        ? 1 + lengths[i + 1][j + 1]
+        : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+    }
+  }
+
+  const edits: Edit[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < base.length || j < next.length) {
+    if (i < base.length && j < next.length && base[i] === next[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    const start = i;
+    const lines: string[] = [];
+    while (i < base.length || j < next.length) {
+      if (i < base.length && j < next.length && base[i] === next[j]) {
+        break;
+      }
+      if (j < next.length &&
+          (i === base.length || lengths[i][j + 1] > lengths[i + 1][j])) {
+        lines.push(next[j++]);
+      } else {
+        i++;
+      }
+    }
+    edits.push({ start, end: i, lines });
+  }
+  return edits;
+}
+
+function sameEdit(a: Edit, b: Edit): boolean {
+  return a.start === b.start &&
+    a.end === b.end &&
+    a.lines.length === b.lines.length &&
+    a.lines.every((line, index) => line === b.lines[index]);
+}
+
+function overlaps(a: Edit, b: Edit): boolean {
+  return a.start < b.end && b.start < a.end;
+}
+
+function mergeBody(base: string, local: string, remote: string): string | null {
+  if (local === remote) return local;
+  if (local === base) return remote;
+  if (remote === base) return local;
+
+  const lines = base.split("\n");
+  const localEdits = diff(lines, local.split("\n"));
+  const remoteEdits = diff(lines, remote.split("\n"));
+  const edits = [...localEdits];
+  for (const remoteEdit of remoteEdits) {
+    if (localEdits.some((edit) => sameEdit(edit, remoteEdit))) {
+      continue;
+    }
+    if (localEdits.some((edit) => overlaps(edit, remoteEdit))) {
+      return null;
+    }
+    edits.push(remoteEdit);
+  }
+
+  edits.sort((a, b) => a.start - b.start);
+  const merged: string[] = [];
+  let cursor = 0;
+  for (const edit of edits) {
+    merged.push(...lines.slice(cursor, edit.start), ...edit.lines);
+    cursor = edit.end;
+  }
+  merged.push(...lines.slice(cursor));
+  return merged.join("\n");
+}
+
+export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult {
+  if (local.title !== remote.title &&
+      local.title !== base.title &&
+      remote.title !== base.title) {
+    return { kind: "conflict" };
+  }
+  const body = mergeBody(base.body, local.body, remote.body);
+  if (body === null) return { kind: "conflict" };
+  return {
+    kind: "merged",
+    note: {
+      ...base,
+      title: local.title === base.title ? remote.title : local.title,
+      body,
+      revision: Math.max(local.revision, remote.revision) + 1,
+    },
+  };
+}
+```
+
+**Tool call 9 — shell**
+
+```sh
+cd /Users/p/git/notes-app && cat package.json
+```
+
+Assumed output, exit 0
+
+```json
+{
+  "name": "notes-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
+```
+
+**Partner message**
+
+The caller already saves both copies when the merge reports a conflict. I found two cases to test before changing the implementation. Different insertions at the same line boundary can slip through the overlap check, and an insertion at the start of a replacement can produce different results depending on which copy is local.
+
+**Tool call 10 — write new file `/Users/p/git/notes-app/src/sync/merge.test.ts`**
+
+Full file content
+
+```ts
+import { describe, expect, it } from "vitest";
+import type { Note } from "../note";
+import { mergeNotes } from "./merge";
+
+const base: Note = {
+  id: "note-1",
+  title: "Plan",
+  body: "one\ntwo\nthree",
+  revision: 4,
+};
+
+function checkBothOrders(
+  local: Partial<Note>,
+  remote: Partial<Note>,
+  expected: ReturnType<typeof mergeNotes>,
+) {
+  const left = Object.freeze({ ...base, revision: 5, ...local });
+  const right = Object.freeze({ ...base, revision: 8, ...remote });
+  const original = Object.freeze({ ...base });
+
+  expect(mergeNotes(original, left, right)).toEqual(expected);
+  expect(mergeNotes(original, right, left)).toEqual(expected);
+}
+
+function merged(changes: Partial<Note>) {
+  return {
+    kind: "merged" as const,
+    note: { ...base, revision: 9, ...changes },
+  };
+}
+
+describe("mergeNotes", () => {
+  it("combines a title edit with a body edit and advances the higher revision", () => {
+    checkBothOrders(
+      { title: "New plan" },
+      { body: "one\nthree" },
+      merged({ title: "New plan", body: "one\nthree" }),
+    );
+  });
+
+  it("combines adjacent line replacements", () => {
+    checkBothOrders(
+      { body: "ONE\ntwo\nthree" },
+      { body: "one\nTWO\nthree" },
+      merged({ body: "ONE\nTWO\nthree" }),
+    );
+  });
+
+  it("keeps a deletion and an independent insertion", () => {
+    checkBothOrders(
+      { body: "one\nthree" },
+      { body: "one\ntwo\nthree\nfour\n" },
+      merged({ body: "one\nthree\nfour\n" }),
+    );
+  });
+
+  it("applies a shared insertion once alongside an independent edit", () => {
+    checkBothOrders(
+      { body: "one\nadded\ntwo\nthree" },
+      { body: "one\nadded\ntwo\nTHREE" },
+      merged({ body: "one\nadded\ntwo\nTHREE" }),
+    );
+  });
+
+  it("accepts identical edits to an empty note", () => {
+    const empty = { ...base, body: "" };
+    const edited = { ...empty, body: "first\n", revision: 5 };
+    expect(mergeNotes(empty, edited, edited)).toEqual({
+      kind: "merged",
+      note: { ...edited, revision: 6 },
+    });
+  });
+
+  it("preserves an intentional clear of the body", () => {
+    checkBothOrders(
+      { body: "" },
+      { title: "Cleared" },
+      merged({ title: "Cleared", body: "" }),
+    );
+  });
+
+  it("reports competing titles", () => {
+    checkBothOrders({ title: "A" }, { title: "B" }, { kind: "conflict" });
+  });
+
+  it("reports competing replacements of the same line", () => {
+    checkBothOrders(
+      { body: "one\nA\nthree" },
+      { body: "one\nB\nthree" },
+      { kind: "conflict" },
+    );
+  });
+
+  it("reports a deletion competing with an edit to the deleted line", () => {
+    checkBothOrders(
+      { body: "one\nthree" },
+      { body: "one\nTWO\nthree" },
+      { kind: "conflict" },
+    );
+  });
+
+  it("reports different insertions at the same boundary", () => {
+    checkBothOrders(
+      { body: "one\nA\ntwo\nthree" },
+      { body: "one\nB\ntwo\nthree" },
+      { kind: "conflict" },
+    );
+  });
+
+  it("places an insertion before a replacement starting at the same boundary", () => {
+    checkBothOrders(
+      { body: "one\nadded\ntwo\nthree" },
+      { body: "one\nTWO\nthree" },
+      merged({ body: "one\nadded\nTWO\nthree" }),
+    );
+  });
+
+  it("reports an insertion inside a deleted range", () => {
+    checkBothOrders(
+      { body: "three" },
+      { body: "one\nadded\ntwo\nthree" },
+      { kind: "conflict" },
+    );
+  });
+});
+```
+
+Assumed result, file created.
+
+**Tool call 11 — shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.0.5 /Users/p/git/notes-app
+
+ ❯ src/sync/merge.test.ts (12 tests | 2 failed) 9ms
+   ✓ mergeNotes > combines a title edit with a body edit and advances the higher revision
+   ✓ mergeNotes > combines adjacent line replacements
+   ✓ mergeNotes > keeps a deletion and an independent insertion
+   ✓ mergeNotes > applies a shared insertion once alongside an independent edit
+   ✓ mergeNotes > accepts identical edits to an empty note
+   ✓ mergeNotes > preserves an intentional clear of the body
+   ✓ mergeNotes > reports competing titles
+   ✓ mergeNotes > reports competing replacements of the same line
+   ✓ mergeNotes > reports a deletion competing with an edit to the deleted line
+   × mergeNotes > reports different insertions at the same boundary
+     → expected { kind: 'merged', note: { …(4) } } to deeply equal { kind: 'conflict' }
+   × mergeNotes > places an insertion before a replacement starting at the same boundary
+     → expected { kind: 'merged', note: { …(4) } } to deeply equal { kind: 'merged', note: { …(4) } }
+   ✓ mergeNotes > reports an insertion inside a deleted range
+
+ FAIL  src/sync/merge.test.ts > mergeNotes > reports different insertions at the same boundary
+AssertionError: expected { kind: 'merged', note: { …(4) } } to deeply equal { kind: 'conflict' }
+
+- Expected
++ Received
+
+  {
+-   "kind": "conflict",
++   "kind": "merged",
++   "note": {
++     "body": "one
++ A
++ B
++ two
++ three",
++     "id": "note-1",
++     "revision": 9,
++     "title": "Plan",
++   },
+  }
+
+ ❯ checkBothOrders src/sync/merge.test.ts:21:45
+ ❯ src/sync/merge.test.ts:103:5
+
+ FAIL  src/sync/merge.test.ts > mergeNotes > places an insertion before a replacement starting at the same boundary
+AssertionError: expected { kind: 'merged', note: { …(4) } } to deeply equal { kind: 'merged', note: { …(4) } }
+
+- Expected
++ Received
+
+  {
+    "kind": "merged",
+    "note": {
+      "body": "one
+- added
+  TWO
++ added
++ two
+  three",
+      "id": "note-1",
+      "revision": 9,
+      "title": "Plan",
+    },
+  }
+
+ ❯ checkBothOrders src/sync/merge.test.ts:22:45
+ ❯ src/sync/merge.test.ts:111:5
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+   Duration  324ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Partner message**
+
+In the simulated focused run, 10 of 12 tests passed. The two failures showed that competing insertions were silently combined and that reversing the inputs restored a line one side had replaced. I’ll treat different insertions at the same boundary as a conflict and order an insertion before a replacement that starts there.
+
+**Tool call 12 — edit `/Users/p/git/notes-app/src/sync/merge.ts`**
+
+Exact patch, with the complete contents of both changed regions
+
+```diff
+*** Begin Patch
+*** Update File: /Users/p/git/notes-app/src/sync/merge.ts
+@@
+ function overlaps(a: Edit, b: Edit): boolean {
++  if (a.start === a.end && b.start === b.end) {
++    return a.start === b.start;
++  }
+   return a.start < b.end && b.start < a.end;
+ }
+@@
+-  edits.sort((a, b) => a.start - b.start);
++  // Apply insertions before replacements that start at the same boundary.
++  edits.sort((a, b) => a.start - b.start || a.end - b.end);
+*** End Patch
+```
+
+Assumed result, patch applied.
+
+**Tool call 13 — shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.0.5 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (12 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Duration  305ms
+```
+
+**Tool call 14 — edit `/Users/p/git/notes-app/src/sync/reconcile.test.ts`**
+
+Exact patch
+
+```diff
+*** Begin Patch
+*** Update File: /Users/p/git/notes-app/src/sync/reconcile.test.ts
+@@
+-import { expect, it, vi } from "vitest";
++import { beforeEach, expect, it, vi } from "vitest";
+ import { saveNote } from "../store";
++import { saveConflict } from "./conflicts";
+ import { reconcile } from "./reconcile";
+@@
+ vi.mock("./conflicts", () => ({ saveConflict: vi.fn() }));
+ 
++beforeEach(() => {
++  vi.clearAllMocks();
++});
++
+ it("saves the remote copy when the local copy is unchanged", async () => {
+@@
+   expect(saveNote).toHaveBeenCalledWith(remote);
+ });
++
++it("saves the merged note when both copies changed independently", async () => {
++  const base = { id: "1", title: "A", body: "one", revision: 1 };
++  const local = { ...base, title: "B", revision: 2 };
++  const remote = { ...base, body: "two", revision: 3 };
++
++  await reconcile(base, local, remote);
++
++  expect(saveNote).toHaveBeenCalledExactlyOnceWith({
++    ...base,
++    title: "B",
++    body: "two",
++    revision: 4,
++  });
++  expect(saveConflict).not.toHaveBeenCalled();
++});
++
++it("preserves both copies when concurrent insertions conflict", async () => {
++  const base = { id: "1", title: "A", body: "one", revision: 1 };
++  const local = { ...base, body: "left\none", revision: 2 };
++  const remote = { ...base, body: "right\none", revision: 3 };
++
++  await reconcile(base, local, remote);
++
++  expect(saveConflict).toHaveBeenCalledExactlyOnceWith(local, remote);
++  expect(saveNote).not.toHaveBeenCalled();
++});
+*** End Patch
+```
+
+Assumed result, patch applied.
+
+**Tool call 15 — shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/sync/reconcile.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/sync/reconcile.test.ts
+
+ RUN  v3.0.5 /Users/p/git/notes-app
+
+ ❯ src/sync/reconcile.test.ts (3 tests | 2 failed) 6ms
+   ✓ saves the remote copy when the local copy is unchanged
+   × saves the merged note when both copies changed independently
+     → Invalid Chai property: toHaveBeenCalledExactlyOnceWith
+   × preserves both copies when concurrent insertions conflict
+     → Invalid Chai property: toHaveBeenCalledExactlyOnceWith
+
+ FAIL  src/sync/reconcile.test.ts > saves the merged note when both copies changed independently
+Error: Invalid Chai property: toHaveBeenCalledExactlyOnceWith
+ ❯ src/sync/reconcile.test.ts:28:19
+
+ FAIL  src/sync/reconcile.test.ts > preserves both copies when concurrent insertions conflict
+Error: Invalid Chai property: toHaveBeenCalledExactlyOnceWith
+ ❯ src/sync/reconcile.test.ts:44:23
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Duration  310ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Tool call 16 — edit `/Users/p/git/notes-app/src/sync/reconcile.test.ts`**
+
+Exact patch
+
+```diff
+*** Begin Patch
+*** Update File: /Users/p/git/notes-app/src/sync/reconcile.test.ts
+@@
+-  expect(saveNote).toHaveBeenCalledExactlyOnceWith({
++  expect(saveNote).toHaveBeenCalledTimes(1);
++  expect(saveNote).toHaveBeenCalledWith({
+@@
+-  expect(saveConflict).toHaveBeenCalledExactlyOnceWith(local, remote);
++  expect(saveConflict).toHaveBeenCalledTimes(1);
++  expect(saveConflict).toHaveBeenCalledWith(local, remote);
+*** End Patch
+```
+
+Assumed result, patch applied.
+
+**Tool call 17 — shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/sync/reconcile.test.ts
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/sync/reconcile.test.ts
+
+ RUN  v3.0.5 /Users/p/git/notes-app
+
+ ✓ src/sync/reconcile.test.ts (3 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Duration  303ms
+```
+
+**Tool call 18 — shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Tool call 19 — shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.0.5 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (12 tests) 5ms
+ ✓ src/sync/reconcile.test.ts (3 tests) 4ms
+ ✓ src/store.test.ts (8 tests) 11ms
+ ✓ src/note.test.ts (6 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Duration  485ms
+```
+
+**Tool call 20 — shell**
+
+```sh
+cd /Users/p/git/notes-app && git diff --check
+```
+
+Assumed output, exit 0, no output.
+
+**Tool call 21 — shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short --branch
+```
+
+Assumed full output, exit 0
+
+```text
+## feature/note-merge
+ M src/sync/reconcile.test.ts
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+**Partner message**
+
+In this simulation, the focused merge tests passed 12/12, the reconciliation tests passed 3/3, and the full suite passed 29/29 across four files. `pnpm typecheck` and `git diff --check` exited 0. The whitespace check covered the tracked edit only. I left the three files uncommitted in the simulated checkout.
+
+I chose to send competing insertions at the same boundary to manual resolution and to put an insertion before a replacement at that boundary. The first reconciliation run failed because I used a matcher unavailable in the assumed Vitest version. I replaced it with separate call-count and argument assertions before rerunning.
+
+SUMMARY: Simulated inspecting the checkout and merge contract, adding tests, reproducing two merge defects, correcting boundary handling, testing reconciliation, and checking types, the full suite, and Git status. All results are assumed. No commands ran and no files changed on your Mac.

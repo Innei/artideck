@@ -1,0 +1,1 @@
+PASS — Three rows were added to the existing table. Both hyphenated cases failed before the fix, and all seven passed in the full suite.

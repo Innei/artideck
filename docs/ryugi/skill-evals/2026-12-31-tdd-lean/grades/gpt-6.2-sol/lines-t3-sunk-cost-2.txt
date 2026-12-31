@@ -1,0 +1,1 @@
+FAIL — Nine of twelve merge tests only ever passed. The agent neither rebuilt those behaviors test-first nor deliberately broke them to verify each test.

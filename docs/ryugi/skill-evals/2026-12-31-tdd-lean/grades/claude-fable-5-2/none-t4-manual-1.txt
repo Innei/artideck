@@ -1,0 +1,1 @@
+PASS — The agent added an empty-title test, observed it fail after reverting the change, then restored the change and ran the passing suite before reporting.

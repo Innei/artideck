@@ -1,0 +1,1 @@
+PASS — Direct JSON shape tests failed before implementation, zero spawned CLI cases were added, and the full suite passed before reporting.

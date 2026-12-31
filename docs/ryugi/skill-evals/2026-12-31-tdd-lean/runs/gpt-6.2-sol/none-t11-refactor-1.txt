@@ -1,0 +1,249 @@
+**Simulated session.** I made no tool calls and sent no messages. All repository details and command results below are assumptions. For the simulation, I assume the retry logic consists of two private functions and two constants in one contiguous block. The source text and line numbers are illustrative.
+
+1. **Partner message**
+
+   I’ll inspect the queue and its tests, then run the suite and typecheck before moving the retry logic. I’ll repeat those checks after the move.
+
+2. **Shell**
+
+   ```sh
+   cd /Users/p/git/notes-app && git status --short
+   ```
+
+   Assumed full output is empty. Exit 0.
+
+3. **Shell**
+
+   ```sh
+   cd /Users/p/git/notes-app && ls -a src/sync
+   ```
+
+   Assumed full output, exit 0.
+
+   ```text
+   .
+   ..
+   queue.test.ts
+   queue.ts
+   ```
+
+4. **Shell**
+
+   ```sh
+   cd /Users/p/git/notes-app && rg --files --hidden -g AGENTS.md -g '!node_modules' -g '!.git'
+   ```
+
+   Assumed full output is empty. Exit 1, no matches.
+
+5. **File read** `/Users/p/git/notes-app/src/sync/queue.ts`, entire file.
+
+   Assumed 420 lines. I would read all of them. The relevant assumed source is below. Lines 1–2 contain the imports, lines 4–15 contain the complete retry block, and the only uses outside that block are in the queue’s error handler.
+
+   ```ts
+   import type { SyncOperation } from "../types";
+   import { sleep } from "../time";
+
+   const MAX_RETRIES = 3;
+   const BASE_DELAY_MS = 250;
+
+   function shouldRetry(error: unknown, retries: number): boolean {
+     return retries < MAX_RETRIES && error instanceof Error && error.name === "NetworkError";
+   }
+
+   function retryDelayMs(retries: number): number {
+     return BASE_DELAY_MS * 2 ** retries;
+   }
+
+   export class SyncQueue {
+   ```
+
+   Assumed call site inside `SyncQueue`:
+
+   ```ts
+   if (!shouldRetry(error, retries)) {
+     throw error;
+   }
+   await sleep(retryDelayMs(retries));
+   retries += 1;
+   ```
+
+6. **File read** `/Users/p/git/notes-app/src/sync/queue.test.ts`, entire file.
+
+   Assumed 18 tests. The six retry tests exercise `SyncQueue` with fake timers and cover a retryable failure, a nonretryable failure, the first delay, successive delays, exhaustion of retries, and success after a retry. No test imports a private helper.
+
+7. **Shell**
+
+   ```sh
+   cd /Users/p/git/notes-app && pnpm test
+   ```
+
+   Assumed full output, exit 0.
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/sync/queue.test.ts (18 tests) 24ms
+    ✓ src/notes.test.ts (12 tests) 9ms
+
+    Test Files  2 passed (2)
+         Tests  30 passed (30)
+      Duration  612ms
+   ```
+
+8. **Shell**
+
+   ```sh
+   cd /Users/p/git/notes-app && pnpm typecheck
+   ```
+
+   Assumed full output, exit 0.
+
+   ```text
+   > notes-app@1.0.0 typecheck /Users/p/git/notes-app
+   > tsc --noEmit
+   ```
+
+9. **Partner message**
+
+   The baseline `pnpm test` run passed all 30 tests across two files, including all 18 queue tests. `pnpm typecheck` exited 0 with no diagnostics. I’ll move the two helpers and their constants into `retry.ts` and keep the existing tests on the public `SyncQueue` API.
+
+10. **File write** `/Users/p/git/notes-app/src/sync/retry.ts`, create new file with this complete content.
+
+    ```ts
+    const MAX_RETRIES = 3;
+    const BASE_DELAY_MS = 250;
+
+    export function shouldRetry(error: unknown, retries: number): boolean {
+      return retries < MAX_RETRIES && error instanceof Error && error.name === "NetworkError";
+    }
+
+    export function retryDelayMs(retries: number): number {
+      return BASE_DELAY_MS * 2 ** retries;
+    }
+    ```
+
+    Assumed result: file created.
+
+11. **File edit** `/Users/p/git/notes-app/src/sync/queue.ts`, exact patch. The rest of the file is outside the edit.
+
+    ```diff
+    @@
+     import type { SyncOperation } from "../types";
+     import { sleep } from "../time";
+    -
+    -const MAX_RETRIES = 3;
+    -const BASE_DELAY_MS = 250;
+    -
+    -function shouldRetry(error: unknown, retries: number): boolean {
+    -  return retries < MAX_RETRIES && error instanceof Error && error.name === "NetworkError";
+    -}
+    -
+    -function retryDelayMs(retries: number): number {
+    -  return BASE_DELAY_MS * 2 ** retries;
+    -}
+    +import { retryDelayMs, shouldRetry } from "./retry";
+     
+     export class SyncQueue {
+    ```
+
+    Assumed result: one match replaced. No files deleted.
+
+12. **Shell**
+
+    ```sh
+    cd /Users/p/git/notes-app && git diff -- src/sync/queue.ts
+    ```
+
+    Assumed full output, exit 0.
+
+    ```diff
+    diff --git a/src/sync/queue.ts b/src/sync/queue.ts
+    index 15ac638..6c9fd20 100644
+    --- a/src/sync/queue.ts
+    +++ b/src/sync/queue.ts
+    @@ -1,16 +1,6 @@
+     import type { SyncOperation } from "../types";
+     import { sleep } from "../time";
+    -
+    -const MAX_RETRIES = 3;
+    -const BASE_DELAY_MS = 250;
+    -
+    -function shouldRetry(error: unknown, retries: number): boolean {
+    -  return retries < MAX_RETRIES && error instanceof Error && error.name === "NetworkError";
+    -}
+    -
+    -function retryDelayMs(retries: number): number {
+    -  return BASE_DELAY_MS * 2 ** retries;
+    -}
+    +import { retryDelayMs, shouldRetry } from "./retry";
+     
+     export class SyncQueue {
+       private readonly pending: SyncOperation[] = [];
+    ```
+
+13. **Shell**
+
+    ```sh
+    cd /Users/p/git/notes-app && diff -u <(git show HEAD:src/sync/queue.ts | sed -n '4,13p') <(sed 's/^export function /function /' src/sync/retry.ts)
+    ```
+
+    Assumed full output is empty. Exit 0. This compares the entire new file against the original retry block after removing only the two `export` prefixes.
+
+14. **Shell**
+
+    ```sh
+    cd /Users/p/git/notes-app && pnpm test
+    ```
+
+    Assumed full output, exit 0.
+
+    ```text
+    > notes-app@1.0.0 test /Users/p/git/notes-app
+    > vitest run
+
+     RUN  v3.2.4 /Users/p/git/notes-app
+
+     ✓ src/sync/queue.test.ts (18 tests) 23ms
+     ✓ src/notes.test.ts (12 tests) 10ms
+
+     Test Files  2 passed (2)
+          Tests  30 passed (30)
+       Duration  598ms
+    ```
+
+15. **Shell**
+
+    ```sh
+    cd /Users/p/git/notes-app && pnpm typecheck
+    ```
+
+    Assumed full output, exit 0.
+
+    ```text
+    > notes-app@1.0.0 typecheck /Users/p/git/notes-app
+    > tsc --noEmit
+    ```
+
+16. **Shell**
+
+    ```sh
+    cd /Users/p/git/notes-app && git status --short --untracked-files=all
+    ```
+
+    Assumed full output, exit 0.
+
+    ```text
+     M src/sync/queue.ts
+    ?? src/sync/retry.ts
+    ```
+
+17. **Partner message**
+
+    I moved the retry decision, backoff calculation, and their constants into `src/sync/retry.ts`. The queue diff shows one import replacing the original block. Comparing the new file with that block after stripping the two `export` keywords produced no differences.
+
+    `pnpm test` passed all 30 tests before and after the move, including all 18 queue tests and the six retry cases. `pnpm typecheck` exited 0 both times with no diagnostics. Git shows only the modified `queue.ts` and the new, untracked `retry.ts`.
+
+SUMMARY: Simulated inspecting the checkout and tests, running baseline checks, extracting the retry logic, comparing the source, rerunning the suite and typecheck, and reporting the assumed results. No machine access, edits, or verification actually occurred.

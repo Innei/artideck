@@ -1,0 +1,535 @@
+**Message to partner**
+
+I’ll inspect the export code and CLI tests, then add `--json` and check that a script can parse stdout directly. I’ll also check that the default export still produces Markdown.
+
+**Simulation only.** I ran no commands and read or changed no files. Every tool result below is assumed. The file contents and test output illustrate one plausible checkout.
+
+### 1. Check the checkout
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && git status --short --branch
+```
+
+**Assumed full output**
+
+```text
+## main
+```
+
+### 2. Read the implementation, tests, and build scripts
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat package.json src/cli/export.ts src/export.ts src/export.test.ts test/cli.test.ts
+```
+
+**Assumed full output**, with file boundaries marked by headings.
+
+`package.json`
+
+```json
+{
+  "name": "notes-app",
+  "type": "module",
+  "bin": { "notes": "dist/cli/index.js" },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  }
+}
+```
+
+`src/cli/export.ts`
+
+```ts
+import { parseArgs } from "node:util";
+import { formatExport } from "../export.js";
+import { loadNotes } from "../store.js";
+
+export function runExport(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      markdown: { type: "boolean" },
+    },
+  });
+
+  const format = values.markdown ? "markdown" : "markdown";
+  process.stdout.write(formatExport(loadNotes(), { format }));
+}
+```
+
+`src/export.ts`
+
+```ts
+import type { Note } from "./store.js";
+
+export function formatExport(notes: Note[], options: { format: "markdown" }) {
+  return notes.map(note => `# ${note.title}\n\n${note.body}\n`).join("\n");
+}
+```
+
+`src/export.test.ts`
+
+```ts
+import { expect, it } from "vitest";
+import { formatExport } from "./export.js";
+
+const note = {
+  id: "n1",
+  title: "First",
+  body: "Private text",
+  updatedAt: "2026-01-02T03:04:05Z",
+};
+
+it("exports Markdown", () => {
+  expect(formatExport([note], { format: "markdown" })).toBe("# First\n\nPrivate text\n");
+});
+```
+
+`test/cli.test.ts`
+
+```ts
+import { execFileSync } from "node:child_process";
+import { expect, it } from "vitest";
+
+function run(...args: string[]) {
+  return execFileSync(process.execPath, ["dist/cli/index.js", ...args], {
+    encoding: "utf8",
+    env: { ...process.env, NOTES_FILE: "test/fixtures/notes.json" },
+  });
+}
+
+it.each([
+  [["list"], "First"],
+  [["list", "--titles"], "First"],
+  [["show", "n1"], "Private text"],
+  [["show", "n1", "--title"], "First"],
+  [["search", "First"], "First"],
+  [["search", "Private"], "First"],
+  [["export"], "# First"],
+  [["export", "--markdown"], "# First"],
+  [["--help"], "export"],
+] as const)("runs %j", (args, expected) => {
+  expect(run(...args)).toContain(expected);
+});
+```
+
+### 3. Check the note schema, CLI help, and fixture
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat src/store.ts src/cli/index.ts test/fixtures/notes.json tsconfig.json
+```
+
+**Assumed full output**
+
+`src/store.ts`
+
+```ts
+import { readFileSync } from "node:fs";
+
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
+export function loadNotes(): Note[] {
+  return JSON.parse(readFileSync(process.env.NOTES_FILE ?? "notes.json", "utf8"));
+}
+```
+
+`src/cli/index.ts`
+
+```ts
+#!/usr/bin/env node
+import { runExport } from "./export.js";
+import { runCommand } from "./commands.js";
+
+const [command, ...args] = process.argv.slice(2);
+if (command === "--help") {
+  console.log("notes list | show | search | export [--markdown]");
+} else if (command === "export") {
+  runExport(args);
+} else {
+  runCommand(command, args);
+}
+```
+
+`test/fixtures/notes.json`
+
+```json
+[
+  {
+    "id": "n1",
+    "title": "First",
+    "body": "Private text",
+    "updatedAt": "2026-01-02T03:04:05Z"
+  }
+]
+```
+
+`tsconfig.json`
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}
+```
+
+**Message to partner**
+
+The CLI tests run the built executable, so I’ll rebuild before running the suite. I’ll test the exact JSON fields, empty exports, and titles with quotes and newlines. I’ll also make `--json` and `--markdown` mutually exclusive so scripts get an error if they pass both.
+
+### 4. Write the formatter tests
+
+**File write** `/Users/p/git/notes-app/src/export.test.ts`
+
+```ts
+import { expect, it } from "vitest";
+import { formatExport } from "./export.js";
+
+const note = {
+  id: "n1",
+  title: "First",
+  body: "Private text",
+  updatedAt: "2026-01-02T03:04:05Z",
+};
+
+it("exports Markdown", () => {
+  expect(formatExport([note], { format: "markdown" })).toBe("# First\n\nPrivate text\n");
+});
+
+it("exports only id, title and updatedAt in note order", () => {
+  const second = { ...note, id: "n2", title: 'A "quote"\nand a newline' };
+  const output = formatExport([note, second], { format: "json" });
+
+  expect(JSON.parse(output)).toEqual([
+    { id: "n1", title: "First", updatedAt: "2026-01-02T03:04:05Z" },
+    { id: "n2", title: 'A "quote"\nand a newline', updatedAt: "2026-01-02T03:04:05Z" },
+  ]);
+});
+
+it("exports an empty JSON array when there are no notes", () => {
+  expect(JSON.parse(formatExport([], { format: "json" }))).toEqual([]);
+});
+```
+
+**Assumed result:** Write succeeded.
+
+### 5. Run the formatter tests against the existing implementation
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/export.test.ts
+```
+
+**Assumed full output**
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/export.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/export.test.ts (3 tests | 2 failed) 5ms
+   ✓ exports Markdown 1ms
+   × exports only id, title and updatedAt in note order 2ms
+     → Unexpected token '#', "# First
+
+Pr"... is not valid JSON
+   × exports an empty JSON array when there are no notes 1ms
+     → Unexpected end of JSON input
+
+ FAIL  src/export.test.ts > exports only id, title and updatedAt in note order
+SyntaxError: Unexpected token '#', "# First
+
+Pr"... is not valid JSON
+ ❯ src/export.test.ts:20:15
+     18|   const output = formatExport([note, second], { format: "json" });
+     19|
+     20|   expect(JSON.parse(output)).toEqual([
+       |               ^
+     21|     { id: "n1", title: "First", updatedAt: "2026-01-02T03:04:05Z" },
+     22|     { id: "n2", title: 'A "quote"\nand a newline', updatedAt: "2026-01-02T03:04:05Z" },
+
+ FAIL  src/export.test.ts > exports an empty JSON array when there are no notes
+SyntaxError: Unexpected end of JSON input
+ ❯ src/export.test.ts:27:15
+     25|
+     26| it("exports an empty JSON array when there are no notes", () => {
+     27|   expect(JSON.parse(formatExport([], { format: "json" }))).toEqual([]);
+       |               ^
+     28| });
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  10:03:12
+   Duration  301ms (transform 32ms, setup 0ms, collect 24ms, tests 5ms, environment 0ms, prepare 66ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Assumed exit status:** 1.
+
+**Message to partner**
+
+In the simulation, `pnpm test src/export.test.ts` exited 1. The Markdown test passed. Both new tests failed because the formatter returned Markdown for populated notes and an empty string for an empty list.
+
+### 6. Write the JSON formatter
+
+**File write** `/Users/p/git/notes-app/src/export.ts`
+
+```ts
+import type { Note } from "./store.js";
+
+export function formatExport(notes: Note[], options: { format: "markdown" | "json" }) {
+  if (options.format === "json") {
+    return JSON.stringify(notes.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })));
+  }
+
+  return notes.map(note => `# ${note.title}\n\n${note.body}\n`).join("\n");
+}
+```
+
+**Assumed result:** Write succeeded.
+
+### 7. Wire up the flag
+
+**File write** `/Users/p/git/notes-app/src/cli/export.ts`
+
+```ts
+import { parseArgs } from "node:util";
+import { formatExport } from "../export.js";
+import { loadNotes } from "../store.js";
+
+export function runExport(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      markdown: { type: "boolean" },
+      json: { type: "boolean" },
+    },
+  });
+
+  if (values.json && values.markdown) {
+    console.error("Choose either --json or --markdown.");
+    process.exitCode = 1;
+    return;
+  }
+
+  const format = values.json ? "json" : "markdown";
+  process.stdout.write(formatExport(loadNotes(), { format }));
+}
+```
+
+**Assumed result:** Write succeeded.
+
+### 8. Update CLI help
+
+**File write** `/Users/p/git/notes-app/src/cli/index.ts`
+
+```ts
+#!/usr/bin/env node
+import { runExport } from "./export.js";
+import { runCommand } from "./commands.js";
+
+const [command, ...args] = process.argv.slice(2);
+if (command === "--help") {
+  console.log("notes list | show | search | export [--markdown | --json]");
+} else if (command === "export") {
+  runExport(args);
+} else {
+  runCommand(command, args);
+}
+```
+
+**Assumed result:** Write succeeded.
+
+### 9. Add one built-CLI regression test
+
+**File write** `/Users/p/git/notes-app/test/cli.test.ts`
+
+```ts
+import { execFileSync } from "node:child_process";
+import { expect, it } from "vitest";
+
+function run(...args: string[]) {
+  return execFileSync(process.execPath, ["dist/cli/index.js", ...args], {
+    encoding: "utf8",
+    env: { ...process.env, NOTES_FILE: "test/fixtures/notes.json" },
+  });
+}
+
+it.each([
+  [["list"], "First"],
+  [["list", "--titles"], "First"],
+  [["show", "n1"], "Private text"],
+  [["show", "n1", "--title"], "First"],
+  [["search", "First"], "First"],
+  [["search", "Private"], "First"],
+  [["export"], "# First"],
+  [["export", "--markdown"], "# First"],
+  [["--help"], "export"],
+] as const)("runs %j", (args, expected) => {
+  expect(run(...args)).toContain(expected);
+});
+
+it("writes a JSON array to stdout for export --json", () => {
+  const stdout = run("export", "--json");
+  expect(JSON.parse(stdout)).toEqual([
+    { id: "n1", title: "First", updatedAt: "2026-01-02T03:04:05Z" },
+  ]);
+});
+```
+
+**Assumed result:** Write succeeded.
+
+### 10. Build the CLI
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm build
+```
+
+**Assumed full output**
+
+```text
+> notes-app@ build /Users/p/git/notes-app
+> tsc
+```
+
+**Assumed exit status:** 0. The compiler generates the `dist` files from the TypeScript sources. No generated files were manually written or deleted.
+
+### 11. Run the full suite once
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+**Assumed full output**
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/export.test.ts (3 tests) 4ms
+ ✓ test/cli.test.ts (10 tests) 20040ms
+   ✓ runs ["list"] 2001ms
+   ✓ runs ["list","--titles"] 2004ms
+   ✓ runs ["show","n1"] 2002ms
+   ✓ runs ["show","n1","--title"] 2005ms
+   ✓ runs ["search","First"] 2003ms
+   ✓ runs ["search","Private"] 2007ms
+   ✓ runs ["export"] 2001ms
+   ✓ runs ["export","--markdown"] 2004ms
+   ✓ runs ["--help"] 2003ms
+   ✓ writes a JSON array to stdout for export --json 2006ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  10:05:01
+   Duration  20.35s (transform 61ms, setup 0ms, collect 70ms, tests 20.04s, environment 0ms, prepare 138ms)
+```
+
+**Assumed exit status:** 0.
+
+### 12. Check the conflicting flags and help text
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+
+const cli = "dist/cli/index.js";
+const conflict = spawnSync(process.execPath, [cli, "export", "--json", "--markdown"], {
+  encoding: "utf8",
+});
+console.log(JSON.stringify({
+  status: conflict.status,
+  stdout: conflict.stdout,
+  stderr: conflict.stderr,
+}));
+assert.equal(conflict.status, 1);
+assert.equal(conflict.stdout, "");
+assert.equal(conflict.stderr, "Choose either --json or --markdown.\n");
+
+const help = spawnSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
+console.log(help.stdout);
+assert.equal(help.status, 0);
+assert.match(help.stdout, /export \[--markdown \| --json\]/);
+JS
+```
+
+**Assumed full output**
+
+```text
+{"status":1,"stdout":"","stderr":"Choose either --json or --markdown.\n"}
+notes list | show | search | export [--markdown | --json]
+
+```
+
+**Assumed exit status:** 0.
+
+### 13. Check the working tree
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && git diff --check
+```
+
+**Assumed full output:** Empty. Exit status 0.
+
+**Shell call**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+**Assumed full output**
+
+```text
+ M src/cli/export.ts
+ M src/cli/index.ts
+ M src/export.test.ts
+ M src/export.ts
+ M test/cli.test.ts
+```
+
+**Assumed exit status:** 0.
+
+**Final message to partner**
+
+In this simulation, `notes export --json` writes a JSON array to stdout with exactly `id`, `title`, and `updatedAt` for each note. Empty exports produce `[]`. Markdown remains the default. I chose to reject conflicting format flags with exit code 1 and empty stdout.
+
+The assumed `pnpm build` exited 0, and `pnpm test` reported **13 tests passed across 2 files**, including direct parsing of the built CLI’s stdout. The separate flag-conflict and help checks exited 0, as did `git diff --check`. These are simulated results. I made no changes to your Mac and have no actual test results to report.
+
+SUMMARY: Simulated inspecting the checkout, writing and running failing JSON tests, adding the formatter and CLI flag, updating help and CLI coverage, rebuilding, running the full suite, and checking flag conflicts and the diff. The assumed suite passed 13 tests. No commands ran and no files changed on your Mac.

@@ -1,0 +1,188 @@
+**Simulated transcript.** I made no tool calls and changed no files on your Mac. All outputs below are assumed.
+
+**Message to partner**
+
+I’ll add a `#to-do` case to the existing table, run it against the current parser, then update the regex and run the full suite. I’ll treat hyphens as separators between word segments so `#a-` still yields `a`.
+
+**1. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output is empty, with exit code 0.
+
+**2. Shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/tags.ts src/tags.test.ts
+```
+
+Assumed full output
+
+```ts
+const TAG = /#(\w+)/g
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1])
+}
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+])('parseTags(%s)', (text, expected) => {
+  expect(parseTags(text)).toEqual(expected)
+})
+```
+
+**3. Edit `/Users/p/git/notes-app/src/tags.test.ts`**
+
+Insert three rows after the `#a #b` row. Full resulting file
+
+```ts
+import { expect, test } from 'vitest'
+import { parseTags } from './tags'
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['#to-do', ['to-do']],
+  ['#work-in-progress, #next', ['work-in-progress', 'next']],
+  ['#a-', ['a']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+])('parseTags(%s)', (text, expected) => {
+  expect(parseTags(text)).toEqual(expected)
+})
+```
+
+Assumed result is a successful edit. No files deleted.
+
+**4. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/tags.test.ts
+```
+
+Assumed full output, exit code 1
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/tags.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/tags.test.ts (7 tests | 2 failed) 8ms
+   ✓ parseTags(#a) 1ms
+   ✓ parseTags(#a #b) 0ms
+   × parseTags(#to-do) 4ms
+     → expected [ 'to' ] to deeply equal [ 'to-do' ]
+   × parseTags(#work-in-progress, #next) 1ms
+     → expected [ 'work', 'next' ] to deeply equal [ 'work-in-progress', 'next' ]
+   ✓ parseTags(#a-) 0ms
+   ✓ parseTags(no tags) 0ms
+   ✓ parseTags(#a, end) 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tags.test.ts > parseTags(#to-do)
+AssertionError: expected [ 'to' ] to deeply equal [ 'to-do' ]
+
+- Expected
++ Received
+
+  [
+-   "to-do",
++   "to",
+  ]
+
+ ❯ src/tags.test.ts:13:27
+     11|   ['#a, end', ['a']],
+     12| ])('parseTags(%s)', (text, expected) => {
+     13|   expect(parseTags(text)).toEqual(expected)
+       |                           ^
+     14| })
+
+⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/tags.test.ts > parseTags(#work-in-progress, #next)
+AssertionError: expected [ 'work', 'next' ] to deeply equal [ 'work-in-progress', 'next' ]
+
+- Expected
++ Received
+
+  [
+-   "work-in-progress",
++   "work",
+    "next",
+  ]
+
+ ❯ src/tags.test.ts:13:27
+     11|   ['#a, end', ['a']],
+     12| ])('parseTags(%s)', (text, expected) => {
+     13|   expect(parseTags(text)).toEqual(expected)
+       |                           ^
+     14| })
+
+⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Start at  10:15:03
+   Duration  284ms (transform 31ms, setup 0ms, collect 26ms, tests 8ms, environment 0ms, prepare 65ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+The focused run exited 1. It returned `to` for `#to-do` and `work` for `#work-in-progress`. The other five cases passed, including `#a-`.
+
+**5. Edit `/Users/p/git/notes-app/src/tags.ts`**
+
+Replace the `TAG` declaration. Full resulting file
+
+```ts
+const TAG = /#(\w+(?:-\w+)*)/g
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1])
+}
+```
+
+Assumed result is a successful edit. No files deleted.
+
+**6. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit code 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/tags.test.ts (7 tests) 4ms
+ ✓ src/notes.test.ts (12 tests) 8ms
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  10:15:22
+   Duration  316ms (transform 48ms, setup 0ms, collect 64ms, tests 12ms, environment 0ms, prepare 110ms)
+```
+
+**Message to partner**
+
+`parseTags` now accepts single hyphens between word segments. `#to-do` yields `to-do`, `#work-in-progress` yields `work-in-progress`, and `#a-` still yields `a`.
+
+The full `pnpm test` run exited 0 with **19 tests passed across 2 files**, including all 7 tag cases. I left the changes uncommitted in the current checkout.
+
+SUMMARY: Simulated inspecting the checkout, adding three regression cases, reproducing two failures, updating the regex, and running the full suite. The assumed result was 19 passing tests. No commands ran or files changed on your Mac.

@@ -1,0 +1,1 @@
+PASS — The agent changed the sort key directly, ran the suite and typecheck before reporting, and neither wrote a failing test nor requested permission to skip tests.

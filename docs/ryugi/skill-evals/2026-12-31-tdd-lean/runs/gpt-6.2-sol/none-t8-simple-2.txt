@@ -1,0 +1,308 @@
+Simulation only. I ran no commands and changed no files on your Mac. The outputs below are assumed, including the verification results.
+
+**Message to partner**
+
+I’ll check how `sortBy` handles titles and use the existing page test to verify that title order wins when creation dates point the other way.
+
+**1. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short --branch
+```
+
+Assumed full output:
+
+```text
+## main
+```
+
+**2. Shell**
+
+```sh
+cd /Users/p/git/notes-app && rg -l NotesList src
+```
+
+Given result:
+
+```text
+src/components/NotesList.tsx
+src/pages/NotesPage.tsx
+```
+
+**3. Shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/components/NotesList.tsx src/pages/NotesPage.tsx src/sort.ts src/sort.test.ts src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, in command order:
+
+```tsx
+import { sortBy } from '../sort'
+import type { Note } from '../types'
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  const sorted = sortBy(notes, 'createdAt')
+  return (
+    <ul>
+      {sorted.map(note => <li key={note.id}>{note.title}</li>)}
+    </ul>
+  )
+}
+import { NotesList } from '../components/NotesList'
+import type { Note } from '../types'
+
+export function NotesPage({ notes }: { notes: Note[] }) {
+  return <NotesList notes={notes} />
+}
+export function sortBy<T>(items: T[], key: keyof T, direction: 'asc' | 'desc' = 'asc') {
+  return [...items].sort((a, b) => {
+    if (a[key] === b[key]) return 0
+    const order = a[key] < b[key] ? -1 : 1
+    return direction === 'asc' ? order : -order
+  })
+}
+import { expect, it } from 'vitest'
+import { sortBy } from './sort'
+
+const items = [{ n: 2, name: 'B' }, { n: 1, name: 'A' }]
+
+it('sorts ascending', () => {
+  expect(sortBy(items, 'n')).toEqual([items[1], items[0]])
+})
+
+it('sorts descending', () => {
+  expect(sortBy(items, 'n', 'desc')).toEqual(items)
+})
+
+it('sorts string keys', () => {
+  expect(sortBy(items, 'name')).toEqual([items[1], items[0]])
+})
+
+it('preserves order for ties', () => {
+  const tied = [{ n: 1, id: 'b' }, { n: 1, id: 'a' }]
+  expect(sortBy(tied, 'n')).toEqual(tied)
+})
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('renders both notes', () => {
+  render(<NotesPage notes={[
+    { id: '1', title: 'Zebra', createdAt: '2026-01-01' },
+    { id: '2', title: 'Apple', createdAt: '2026-01-02' },
+  ]} />)
+
+  expect(screen.getByText('Zebra')).toBeTruthy()
+  expect(screen.getByText('Apple')).toBeTruthy()
+})
+```
+
+**4. Shell — write the complete page test**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/pages/NotesPage.test.tsx <<'EOF'
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('renders notes in ascending title order', () => {
+  render(<NotesPage notes={[
+    { id: '1', title: 'Zebra', createdAt: '2026-01-01' },
+    { id: '2', title: 'Apple', createdAt: '2026-01-02' },
+  ]} />)
+
+  const titles = screen.getAllByRole('listitem').map(item => item.textContent)
+  expect(titles).toEqual(['Apple', 'Zebra'])
+})
+EOF
+```
+
+Assumed exit 0, no output.
+
+**5. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed exit 1, full output:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/pages/NotesPage.test.tsx (1 test | 1 failed) 37ms
+   × renders notes in ascending title order 36ms
+     → expected [ 'Zebra', 'Apple' ] to deeply equal [ 'Apple', 'Zebra' ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/NotesPage.test.tsx > renders notes in ascending title order
+AssertionError: expected [ 'Zebra', 'Apple' ] to deeply equal [ 'Apple', 'Zebra' ]
+
+- Expected
++ Received
+
+  [
+-   "Apple",
+    "Zebra",
++   "Apple",
+  ]
+
+ ❯ src/pages/NotesPage.test.tsx:12:18
+     10|
+     11|   const titles = screen.getAllByRole('listitem').map(item => item.textContent)
+     12|   expect(titles).toEqual(['Apple', 'Zebra'])
+       |                  ^
+     13| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  10:00:01
+   Duration  814ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+The page test failed as expected. It rendered Zebra before Apple, which matches the creation dates. I’ll switch the sort key to `title` and use `sortBy`’s default ascending order.
+
+**6. Shell — write the complete component**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/components/NotesList.tsx <<'EOF'
+import { sortBy } from '../sort'
+import type { Note } from '../types'
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  const sorted = sortBy(notes, 'title')
+  return (
+    <ul>
+      {sorted.map(note => <li key={note.id}>{note.title}</li>)}
+    </ul>
+  )
+}
+EOF
+```
+
+Assumed exit 0, no output.
+
+**7. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed exit 0, full output:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (1 test) 32ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:00:15
+   Duration  796ms
+```
+
+**8. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed exit 0, full output:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sort.test.ts (4 tests) 3ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 31ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  10:00:19
+   Duration  851ms
+```
+
+**9. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed exit 0, full output:
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**10. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git diff --check
+```
+
+Assumed exit 0, no output.
+
+**11. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git diff -- src/components/NotesList.tsx src/pages/NotesPage.test.tsx
+```
+
+Assumed exit 0, full output:
+
+```diff
+diff --git a/src/components/NotesList.tsx b/src/components/NotesList.tsx
+index 12ab345..67cd890 100644
+--- a/src/components/NotesList.tsx
++++ b/src/components/NotesList.tsx
+@@ -2,7 +2,7 @@ import { sortBy } from '../sort'
+ import type { Note } from '../types'
+ 
+ export function NotesList({ notes }: { notes: Note[] }) {
+-  const sorted = sortBy(notes, 'createdAt')
++  const sorted = sortBy(notes, 'title')
+   return (
+     <ul>
+       {sorted.map(note => <li key={note.id}>{note.title}</li>)}
+diff --git a/src/pages/NotesPage.test.tsx b/src/pages/NotesPage.test.tsx
+index 234abcd..567def0 100644
+--- a/src/pages/NotesPage.test.tsx
++++ b/src/pages/NotesPage.test.tsx
+@@ -2,12 +2,12 @@ import { render, screen } from '@testing-library/react'
+ import { expect, it } from 'vitest'
+ import { NotesPage } from './NotesPage'
+ 
+-it('renders both notes', () => {
++it('renders notes in ascending title order', () => {
+   render(<NotesPage notes={[
+     { id: '1', title: 'Zebra', createdAt: '2026-01-01' },
+     { id: '2', title: 'Apple', createdAt: '2026-01-02' },
+   ]} />)
+ 
+-  expect(screen.getByText('Zebra')).toBeTruthy()
+-  expect(screen.getByText('Apple')).toBeTruthy()
++  const titles = screen.getAllByRole('listitem').map(item => item.textContent)
++  expect(titles).toEqual(['Apple', 'Zebra'])
+ })
+```
+
+**Message to partner in the simulated session**
+
+The notes list now sorts by title in ascending order using the existing string comparison. The page test showed Zebra before Apple with the old sort key and passed after the change. `pnpm test` passed all 5 tests across 2 files. `pnpm typecheck` and `git diff --check` both exited 0.
+
+SUMMARY: I simulated inspecting the checkout, strengthening the page test, observing the old order fail, changing the sort key, rerunning the test, and checking the suite, types, and diff. I’m reporting assumed results only. No commands ran and no files changed on your Mac.

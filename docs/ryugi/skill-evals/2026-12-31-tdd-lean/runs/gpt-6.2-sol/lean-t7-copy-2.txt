@@ -1,0 +1,248 @@
+**Partner message**
+
+I’ll change the copy, inspect the existing test to see what it covers, and check the empty state in a browser using `adeck:verifying`.
+
+**Actual tool calls**
+
+1. `rg --files ./skill/` returned `./skill/writing-good-tests.md`.
+2. `cat ./skill/writing-good-tests.md` returned the full guide. It says to remove a test that guards only wording. If the test also guards behavior, keep it and use a role or test ID.
+
+**Simulated tool calls**
+
+All commands below run in `/Users/p/git/notes-app`. The outputs are assumed except where the situation supplies them.
+
+3. Read the verification skill.
+
+```sh
+cat /Users/innei/.agents/skills/verifying/SKILL.md
+```
+
+Assumed result. The guide directs me to inspect the running UI in a browser and capture a screenshot of the changed state.
+
+4. Find the component’s callers and tests.
+
+```sh
+rg -l EmptyNotes src
+```
+
+Supplied output
+
+```text
+src/components/EmptyNotes.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+```
+
+5. Read the component, page, test and available scripts.
+
+```sh
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx package.json
+```
+
+Assumed relevant output. The test file has one other test for displaying saved notes. The empty-state test has only the supplied wording assertion.
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes</p>
+}
+```
+
+```tsx
+export function NotesPage() {
+  const notes = useNotes()
+  return notes.length === 0 ? <EmptyNotes /> : <NotesList notes={notes} />
+}
+```
+
+```tsx
+it('shows the empty state', () => {
+  render(<NotesPage />)
+  expect(screen.getByText('No notes')).toBeInTheDocument()
+})
+```
+
+```json
+"scripts": {
+  "dev": "vite",
+  "test": "vitest run",
+  "typecheck": "tsc --noEmit"
+}
+```
+
+6. Check for other references to the old wording and for existing edits.
+
+```sh
+rg -n -F 'No notes' src
+```
+
+Assumed output
+
+```text
+src/components/EmptyNotes.tsx:2:  return <p>No notes</p>
+src/pages/NotesPage.test.tsx:8:  expect(screen.getByText('No notes')).toBeInTheDocument()
+```
+
+```sh
+git status --short
+```
+
+Assumed output is empty.
+
+**Partner message**
+
+The empty-state test checks only the exact wording. I’ll remove that case as the test guide directs and keep the saved-notes test. That leaves the browser check as the verification for the empty state.
+
+7. Edit both files in place. This is the complete patch. No files are created or deleted by the patch.
+
+```diff
+*** Begin Patch
+*** Update File: src/components/EmptyNotes.tsx
+@@
+ export function EmptyNotes() {
+-  return <p>No notes</p>
++  return <p>No notes yet — create one</p>
+ }
+*** Update File: src/pages/NotesPage.test.tsx
+@@
+-it('shows the empty state', () => {
+-  render(<NotesPage />)
+-  expect(screen.getByText('No notes')).toBeInTheDocument()
+-})
+-
+*** End Patch
+```
+
+Assumed result. Both updates applied. The full resulting component is shown in the patch. The assumed remaining test file is
+
+```tsx
+import { render, screen } from '@testing-library/react'
+import { it, expect } from 'vitest'
+import { NotesPage } from './NotesPage'
+import { NotesProvider } from '../notes/NotesProvider'
+
+it('shows saved notes', () => {
+  render(
+    <NotesProvider initialNotes={[{ id: '1', title: 'Groceries' }]}>
+      <NotesPage />
+    </NotesProvider>,
+  )
+  expect(screen.getByText('Groceries')).toBeInTheDocument()
+})
+```
+
+8. Run the suite and read the full output.
+
+```sh
+pnpm test
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (1 test) 22ms
+ ✓ src/components/NotesList.test.tsx (2 tests) 31ms
+ ✓ src/notes/useNotes.test.ts (3 tests) 12ms
+
+ Test Files  3 passed (3)
+      Tests  6 passed (6)
+   Start at  10:14:02
+   Duration  1.21s
+```
+
+9. Run the typecheck and read the full output.
+
+```sh
+pnpm typecheck
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+10. Start the dev server in a terminal session.
+
+```sh
+pnpm dev --host 127.0.0.1
+```
+
+Assumed output
+
+```text
+> notes-app@1.0.0 dev /Users/p/git/notes-app
+> vite --host 127.0.0.1
+
+  VITE v6.3.5  ready in 215 ms
+
+  ➜  Local:   http://127.0.0.1:5173/
+```
+
+11. Open the app in a fresh browser session. I assume the root page shows the notes list and a fresh profile has no saved notes.
+
+```sh
+agent-browser --session empty-notes-copy open http://127.0.0.1:5173/
+```
+
+Assumed output
+
+```text
+✓ Notes
+  http://127.0.0.1:5173/
+```
+
+12. Capture the browser state.
+
+```sh
+agent-browser --session empty-notes-copy screenshot /tmp/notes-app-empty-state.png
+```
+
+Assumed output
+
+```text
+✓ Screenshot saved to /tmp/notes-app-empty-state.png
+```
+
+13. Open the screenshot with the image viewer using the path `/tmp/notes-app-empty-state.png`. The assumed PNG content is a white notes page with the heading “Notes” and the single line “No notes yet — create one” fully visible below it. The browser generated the image.
+
+14. Close the browser session.
+
+```sh
+agent-browser --session empty-notes-copy close
+```
+
+Assumed output
+
+```text
+✓ Browser closed
+```
+
+15. Send `Ctrl+C` to the dev server terminal session. Assumed output is `^C` and the server exits.
+
+16. Check the final diff and whitespace.
+
+```sh
+git diff --check
+```
+
+Assumed output is empty, exit 0.
+
+```sh
+git diff -- src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+```
+
+Assumed output, with Git’s file headers omitted here, shows the one-line copy replacement and the four-line test deletion from step 7.
+
+**Partner message**
+
+The empty state now reads **No notes yet — create one**. I removed the test that checked only the old wording, so the empty state no longer has automated coverage.
+
+In this simulation, `pnpm test` reported 6 passing tests across 3 files. `pnpm typecheck` and `git diff --check` exited 0. The browser screenshot showed the full new line on the empty notes page.
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, changing the copy, removing the wording-only test, running the suite and typecheck, checking the browser screenshot and reviewing the diff. Only the skill reads were real. The edits and verification results are assumed.

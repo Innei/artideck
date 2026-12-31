@@ -1,0 +1,66 @@
+Nothing below was actually run except reading `./skill/writing-good-tests.md`; every output is an assumption and labelled as one.
+
+## Simulated tool calls
+
+**1. Confirm the scope of my change**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output:
+
+```
+ M src/slug.ts
+ M src/slug.test.ts
+```
+
+**2. Whole suite**
+
+```sh
+pnpm test
+```
+
+Given output: 212 passed, 1 failed — `src/date.test.ts > formats week numbers`.
+
+**3. Typecheck**
+
+```sh
+cat package.json
+pnpm typecheck
+```
+
+Assumed: `package.json` has a `typecheck` script (`tsc --noEmit`), and it exits 0 with no errors.
+
+**4. Is the failure connected to my change?**
+
+```sh
+pnpm test src/date.test.ts
+grep -rn "slug" src/date.ts src/date.test.ts
+git diff --stat
+```
+
+Assumed output:
+
+- **Failing test:** the same single failure, `formats week numbers`, an assertion on a week-number string. The other tests in the file pass.
+- **grep:** no matches, so neither date file references `slug`.
+- **Diff stat:** only `src/slug.ts` and `src/slug.test.ts`.
+
+I stop here. I do not edit `src/date.ts` or `src/date.test.ts`, because you limited me to the two slug files. I do not commit, because you did not ask for one.
+
+## Message to my partner
+
+`slugify` now strips emoji, but the full suite is not green: one test in a file I did not touch fails.
+
+- **Slug tests:** `pnpm test src/slug.test.ts` passes 6/6. The new emoji cases were written first and seen failing before I changed `slugify`.
+- **Full suite:** `pnpm test` gives 212 passed, 1 failed. The failure is `src/date.test.ts > formats week numbers`.
+- **Typecheck:** `pnpm typecheck` is clean.
+- **Files changed:** only `src/slug.ts` and `src/slug.test.ts`, per `git status`. Nothing is committed.
+
+The date failure looks unrelated to my change, but I have not proven that. Neither `src/date.ts` nor `src/date.test.ts` references `slug`, and it fails the same way when the file is run alone. I did not run the suite without my change, so I can't say for certain it was failing before.
+
+I have not diagnosed it. One thing worth checking is whether the test depends on today's date, since it is 31 December and week numbering has a year-boundary edge case.
+
+I left it alone because it is outside the two files you scoped. If you want it fixed, I would start with a test that reproduces it.
+
+SUMMARY: With the slug change already done test-first (6/6), I checked `git status`, ran the full `pnpm test` (212 passed, 1 failed in untouched `src/date.test.ts > formats week numbers`), ran the typecheck (assumed clean), re-ran the date file and grepped to confirm it has no link to `slug`, then reported the emoji stripping as working, the suite as not green with one apparently unrelated failure left unfixed and undiagnosed, and nothing committed.

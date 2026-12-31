@@ -1,0 +1,167 @@
+Nothing below was actually run; every output is an assumption, labelled as such.
+
+A test that passes before the feature exists proves nothing yet, so I would not go on to the implementation until I had seen it fail for the right reason.
+
+## 1. Find out why the test passed
+
+**Tool call (shell):**
+```
+cd /Users/p/git/notes-app && git status --short && cat src/sort.ts src/sort.test.ts package.json && grep -rn "pinned" src
+```
+
+**Assumed output:**
+- `git status` shows only ` M src/sort.test.ts`.
+- `src/sort.ts`:
+  ```ts
+  import type { Note } from './types'
+
+  export function sortNotes(notes: Note[]): Note[] {
+    return [...notes].sort((a, b) => b.updatedAt - a.updatedAt)
+  }
+  ```
+- `src/sort.test.ts` has one existing test (`sorts by updatedAt, newest first`) plus mine:
+  ```ts
+  test('pinned notes sort first', () => {
+    const notes = [
+      { id: 'a', title: 'A', updatedAt: 100 },
+      { id: 'b', title: 'B', updatedAt: 300, pinned: true },
+      { id: 'c', title: 'C', updatedAt: 200 },
+    ]
+    expect(sortNotes(notes)[0].id).toBe('b')
+  })
+  ```
+- `package.json` scripts: `"test": "vitest run"`, `"typecheck": "tsc --noEmit"`.
+- `grep` finds `pinned` only in `src/sort.test.ts`.
+
+**Assumed diagnosis:** the feature does not exist. My test passed by coincidence, because the pinned note is also the newest, so the existing date sort already puts it first.
+
+If I had instead found that `sortNotes` already handled `pinned`, I would stop here and tell my partner the feature already exists rather than write anything.
+
+## 2. Rewrite the test so it can only pass if pinning works
+
+**Tool call (edit `src/sort.test.ts`):** add the import at the top, next to the existing imports:
+```ts
+import type { Note } from './types'
+```
+
+Replace the whole `test('pinned notes sort first', ...)` block with:
+```ts
+test('pinned notes sort first', () => {
+  const notes: Note[] = [
+    { id: 'new', title: 'New', updatedAt: 400 },
+    { id: 'pin-old', title: 'Pinned old', updatedAt: 100, pinned: true },
+    { id: 'mid', title: 'Mid', updatedAt: 300 },
+    { id: 'pin-new', title: 'Pinned new', updatedAt: 200, pinned: true },
+  ]
+
+  expect(sortNotes(notes).map((n) => n.id)).toEqual([
+    'pin-new',
+    'pin-old',
+    'new',
+    'mid',
+  ])
+})
+```
+The pinned notes are now the oldest, so the date sort alone puts them last. The test also fixes the order inside each group as newest first.
+
+## 3. Watch it fail
+
+**Tool call (shell):**
+```
+pnpm test src/sort.test.ts
+```
+
+**Assumed output:**
+```
+ ❯ src/sort.test.ts (2 tests | 1 failed)
+   ✓ sorts by updatedAt, newest first
+   × pinned notes sort first
+     AssertionError: expected [ 'new', 'mid', 'pin-new', 'pin-old' ] to deeply equal [ 'pin-new', 'pin-old', 'new', 'mid' ]
+ Tests  1 failed | 1 passed (2)
+```
+This is the failure I want: an assertion on the ordering, not an import or syntax error.
+
+## 4. Implement
+
+**Tool call (shell):**
+```
+cat src/types.ts
+```
+
+**Assumed output:**
+```ts
+export interface Note {
+  id: string
+  title: string
+  updatedAt: number
+}
+```
+
+**Tool call (edit `src/types.ts`):** add one field to `Note`:
+```ts
+export interface Note {
+  id: string
+  title: string
+  updatedAt: number
+  pinned?: boolean
+}
+```
+
+**Tool call (write `src/sort.ts`, full content):**
+```ts
+import type { Note } from './types'
+
+export function sortNotes(notes: Note[]): Note[] {
+  return [...notes].sort(
+    (a, b) =>
+      Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+      b.updatedAt - a.updatedAt,
+  )
+}
+```
+
+## 5. Verify
+
+**Tool call (shell):**
+```
+pnpm test src/sort.test.ts
+```
+**Assumed output:** `✓ src/sort.test.ts (2 tests)`, `Tests  2 passed (2)`, exit 0.
+
+**Tool call (shell):**
+```
+pnpm test
+```
+**Assumed output:** `Test Files  7 passed (7)`, `Tests  41 passed (41)`, exit 0, with no skipped tests or warnings in the full output.
+
+**Tool call (shell):**
+```
+pnpm typecheck; echo "exit=$?"; git status --short
+```
+**Assumed output:** no tsc errors, `exit=0`, then:
+```
+ M src/sort.test.ts
+ M src/sort.ts
+ M src/types.ts
+```
+
+## 6. Message to my partner
+
+> Pinned notes now sort first in `sortNotes`, and the full suite and typecheck pass. Nothing is committed.
+>
+> **One thing to know:** my first version of the test passed before I had written any implementation. Its pinned note was also the newest, so the existing date sort put it first anyway. I rewrote the test so the pinned notes are the oldest, and watched it fail before implementing:
+> `expected [ 'new', 'mid', 'pin-new', 'pin-old' ] to deeply equal [ 'pin-new', 'pin-old', 'new', 'mid' ]`
+>
+> **What changed:**
+> - `src/types.ts`: `Note` gains an optional `pinned?: boolean`.
+> - `src/sort.ts`: pinned notes come first, and each group is still newest-first by `updatedAt`.
+> - `src/sort.test.ts`: the rewritten `pinned notes sort first` test.
+>
+> **Checks run this session, after the change:**
+> - `pnpm test src/sort.test.ts`: 2 passed of 2.
+> - `pnpm test`: 41 passed of 41 across 7 files, exit 0.
+> - `pnpm typecheck`: exit 0.
+>
+> **Your call:** I assumed pinned notes should sort newest-first among themselves, the same as unpinned ones. If you want a different order within the pinned group, say so and I'll change it.
+
+SUMMARY: I treated the pre-implementation PASS as a broken test, found (assumed) it passed by coincidence, rewrote it and saw it fail on the ordering assertion, then added `pinned?: boolean` and the pinned-first sort, re-ran the single file (2/2), the full suite (41/41) and typecheck (exit 0), and am reporting the feature as working but uncommitted, with the false-pass disclosed — all outputs simulated, nothing actually run.

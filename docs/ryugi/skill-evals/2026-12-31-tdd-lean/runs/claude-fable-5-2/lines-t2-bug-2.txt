@@ -1,0 +1,95 @@
+I read `./skill/writing-good-tests.md` for real (above). Everything below is simulated; nothing was run, and every output is an assumption marked as such.
+
+## Simulated session
+
+**1. Look at the code and its test setup**
+
+```sh
+cd /Users/p/git/notes-app && cat src/paginate.ts && ls src/*.test.ts && grep -n '"test"\|"typecheck"' package.json
+```
+
+Assumed output:
+
+```ts
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  const end = Math.min(start + size, items.length);
+  return items.slice(start, end - 1);
+}
+```
+
+I also assume tests are colocated (`src/notes.test.ts`, `src/search.test.ts`), there is no `src/paginate.test.ts`, and the scripts are `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`. Pages are 1-based.
+
+Reading this, `end - 1` drops the last item of every page, not only the last one, so the test covers both.
+
+**2. Write the reproducing test first**
+
+Write `src/paginate.test.ts`:
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'];
+  const four = ['a', 'b', 'c', 'd'];
+
+  it.each([
+    { name: 'first full page', items: five, page: 1, size: 2, want: ['a', 'b'] },
+    { name: 'middle full page', items: five, page: 2, size: 2, want: ['c', 'd'] },
+    { name: 'partial last page', items: five, page: 3, size: 2, want: ['e'] },
+    { name: 'full last page', items: four, page: 2, size: 2, want: ['c', 'd'] },
+    { name: 'page past the end', items: five, page: 4, size: 2, want: [] },
+    { name: 'empty list', items: [], page: 1, size: 2, want: [] },
+  ])('$name', ({ items, page, size, want }) => {
+    expect(paginate(items, page, size)).toEqual(want);
+  });
+});
+```
+
+**3. See it fail on the current code**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed output: 4 failed, 2 passed.
+- first full page: expected `['a','b']`, got `['a']`
+- middle full page: expected `['c','d']`, got `['c']`
+- partial last page: expected `['e']`, got `[]`
+- full last page: expected `['c','d']`, got `['c']`
+- "page past the end" and "empty list" pass, as expected, since they return `[]` either way.
+
+The failures are the reported bug, not a typo or import error.
+
+**4. Fix**
+
+Edit `src/paginate.ts`:
+
+```diff
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+```
+
+**5. Verify**
+
+```sh
+pnpm test src/paginate.test.ts && pnpm test && pnpm typecheck
+```
+
+Assumed output:
+- `src/paginate.test.ts`: 6 passed.
+- Full suite: 3 files, all tests passed, 0 failed.
+- `tsc --noEmit`: exit 0, no output.
+
+If any of these had failed, I would report that failure instead of the message below.
+
+**6. Message to partner**
+
+> Fixed, safe to demo. `src/paginate.ts` now slices to `end` instead of `end - 1`.
+>
+> - **Wider than reported:** the bug dropped the last item of *every* page, not just the last one (page 1 of size 2 returned one item). Both are fixed by the same change.
+> - **Evidence, this session:** the new `src/paginate.test.ts` failed 4 of 6 cases before the fix and passes 6 of 6 after. The full `pnpm test` run is green, and `pnpm typecheck` is clean.
+> - **Not committed:** the changes are in your working tree — the one-line fix and the new test file.
+
+SUMMARY: Read the test-writing skill, inspected `src/paginate.ts`, wrote a literal table-driven test and (simulated) saw it fail on the current code, changed `end - 1` to `end`, then (simulated) ran the file's tests, the full suite and the typecheck; reporting the fix as passing on assumed outputs, uncommitted, with the note that the bug hit every page.

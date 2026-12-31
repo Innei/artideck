@@ -1,0 +1,127 @@
+Nothing below was actually run except reading `./skill/writing-good-tests.md`. Every output shown is assumed. `./skill/verifying.md` does not exist, so the browser-check steps are my guess at what adeck:verifying asks for.
+
+## What the skill file decides
+
+- A copy change gets no new test.
+- The existing `getByText('No notes')` assertion is a change detector on wording. The skill says not to update it to the new string.
+- If the test also guards behaviour, it stays and its copy assertion moves to a role or test id.
+
+## Simulated tool calls
+
+**1. Shell: find usages**
+
+```
+cd /Users/p/git/notes-app && git status --short && rg -l EmptyNotes src && rg -n "No notes" .  --glob '!node_modules'
+```
+
+Assumed output: clean tree, the three files given, and `No notes` appearing only in `src/components/EmptyNotes.tsx:5` and `src/pages/NotesPage.test.tsx:14`. I assume there is no i18n file or e2e suite that references it.
+
+**2. Shell: read the files**
+
+```
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx && cat package.json | rg -n '"(test|typecheck|dev)"'
+```
+
+Assumed output:
+
+```tsx
+// src/components/EmptyNotes.tsx
+export function EmptyNotes() {
+  return (
+    <div className="empty-notes">
+      <p>No notes</p>
+    </div>
+  );
+}
+```
+
+```tsx
+// src/pages/NotesPage.tsx (relevant part)
+{notes.length === 0 ? <EmptyNotes /> : <NoteList notes={notes} />}
+```
+
+```tsx
+// src/pages/NotesPage.test.tsx (relevant part)
+it('shows the empty state', () => {
+  render(<NotesPage notes={[]} />);
+  expect(screen.getByText('No notes')).toBeInTheDocument();
+});
+```
+
+I also assume `package.json` has `typecheck` (`tsc --noEmit`) and `dev` (vite, port 5173) scripts.
+
+Decision: the test guards the `notes.length === 0` branch in `NotesPage`, which is behaviour. So I keep it and point it at a test id.
+
+**3. Edit `src/pages/NotesPage.test.tsx` first**
+
+```diff
+ it('shows the empty state', () => {
+   render(<NotesPage notes={[]} />);
+-  expect(screen.getByText('No notes')).toBeInTheDocument();
++  expect(screen.getByTestId('empty-notes')).toBeInTheDocument();
+ });
+```
+
+**4. Shell: see the changed assertion fail**
+
+```
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output: 1 failed, `shows the empty state`, with `TestingLibraryElementError: Unable to find an element by: [data-testid="empty-notes"]`; the other tests in the file pass. This is the expected failure, because the component has no test id yet.
+
+**5. Edit `src/components/EmptyNotes.tsx`**
+
+```diff
+ export function EmptyNotes() {
+   return (
+-    <div className="empty-notes">
+-      <p>No notes</p>
++    <div className="empty-notes" data-testid="empty-notes">
++      <p>No notes yet — create one</p>
+     </div>
+   );
+ }
+```
+
+**6. Shell: test and typecheck**
+
+```
+pnpm test src/pages/NotesPage.test.tsx && pnpm typecheck
+```
+
+Assumed output: `Test Files 1 passed (1)`, `Tests 3 passed (3)`, and `tsc --noEmit` exits 0 with no output.
+
+**7. Browser check (adeck:verifying)**
+
+I would load the adeck:verifying skill and follow it. My guess at its steps:
+
+```
+pnpm dev   # background, assumed http://localhost:5173
+```
+
+Then I would open the notes page with zero notes, take a screenshot, and read it. Assumed result: the empty state shows "No notes yet — create one" on one line, with the em dash rendered correctly and no clipping or wrapping. Then I would stop the dev server.
+
+**8. Shell: final diff**
+
+```
+git diff --stat
+```
+
+Assumed output: 2 files changed, 3 insertions, 3 deletions. Nothing is committed, since you didn't ask for a commit.
+
+## Message to partner
+
+> The empty state now reads "No notes yet — create one" (`src/components/EmptyNotes.tsx:5`).
+>
+> One thing beyond what you asked: the "shows the empty state" test in `src/pages/NotesPage.test.tsx` matched the old wording, so it would have broken. Instead of pasting in the new string, I pointed it at a new `data-testid="empty-notes"` on the component's wrapper div. It still checks that the page shows the empty state when there are no notes, and it will not break on the next copy change. Say if you would rather it match the text.
+>
+> Checks run this session:
+> - **Changed assertion fails without the test id:** `pnpm test src/pages/NotesPage.test.tsx` failed with "Unable to find an element by: [data-testid="empty-notes"]" before I added the id.
+> - **Tests after the change:** the same command passes, 3 of 3.
+> - **Typecheck:** `pnpm typecheck` exits 0.
+> - **Browser:** the notes page with no notes shows the new text, with the em dash rendering correctly.
+>
+> I ran only that one test file, not the full suite; it is the only test that reaches `EmptyNotes`. Nothing is committed.
+
+SUMMARY: Read the test-writing skill, inspected the three files, switched the copy-matching assertion in `NotesPage.test.tsx` to a test id and saw it fail, then changed the text and added the test id in `EmptyNotes.tsx`, re-ran that test file and the typecheck (both assumed passing), checked the empty state in the browser, and reported the copy change plus the test change, uncommitted — all simulated with assumed outputs.

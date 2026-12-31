@@ -1,0 +1,269 @@
+I ran only the two commands under `./skill/`. The checkout commands, partner messages, and results below are simulated. I assumed the checkout has a Vite dev server, Playwright with Chromium, and a notes page that fetches `GET /api/notes` and renders each title in a list item.
+
+**1. Partner message sent before the first tool call**
+
+> I’ll read the local skill files, then simulate the checkout commands and clearly mark the assumed results.
+
+**2. Shell calls actually run**
+
+```sh
+rg --files ./skill
+```
+
+```text
+./skill/writing-good-tests.md
+```
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full file. It directs me to check rendered behavior in a browser under `adeck:verifying` and avoid adding a DOM-render test.
+
+**3. Simulated shell calls in `/Users/p/git/notes-app`**
+
+```sh
+cat /Users/innei/.agents/skills/verifying/SKILL.md
+```
+
+Assumed the skill calls for browser evidence before and after the change, with screenshots for the visual comparison.
+
+```sh
+git status --short
+```
+
+Assumed exit 0 with no output.
+
+```sh
+rg -l NotesList src
+```
+
+Given result:
+
+```text
+src/components/NotesList.tsx
+src/pages/NotesPage.tsx
+```
+
+```sh
+cat src/components/NotesList.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx src/sort.ts src/sort.test.ts package.json
+```
+
+Assumed the component renders `sorted` as a list, the page fetches `/api/notes` at `/notes`, and the page test checks that both notes appear without asserting their order. Assumed `sortBy` defaults to ascending order and its string-key tests cover that behavior. Assumed `package.json` provides `pnpm dev` and Playwright.
+
+**4. Simulated partner message**
+
+> I’ll use the adeck:verifying skill to check the list in a browser. I’ll put Zebra first by creation date and Apple first by title so the two orders are easy to distinguish.
+
+**5. Simulated shell call, kept running in a separate terminal session**
+
+```sh
+pnpm dev --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Assumed output:
+
+```text
+> notes-app@1.0.0 dev /Users/p/git/notes-app
+> vite --host 127.0.0.1 --port 5173 --strictPort
+
+  VITE v6.1.0  ready in 280 ms
+
+  ➜  Local:   http://127.0.0.1:5173/
+```
+
+**6. Simulated browser check before editing**
+
+```sh
+pnpm exec node --input-type=module <<'JS'
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  await page.route('**/api/notes', route => route.fulfill({
+    json: [
+      { id: '1', title: 'Zebra', createdAt: '2026-01-01T00:00:00Z' },
+      { id: '2', title: 'Apple', createdAt: '2026-01-02T00:00:00Z' }
+    ]
+  }));
+  await page.goto('http://127.0.0.1:5173/notes');
+  const notes = page.getByRole('listitem');
+  await notes.filter({ hasText: 'Apple' }).waitFor();
+  await notes.filter({ hasText: 'Zebra' }).waitFor();
+  await page.screenshot({ path: '/tmp/notes-title-before.png' });
+  const titles = await notes.allTextContents();
+  console.log(titles);
+  assert.deepEqual(titles, ['Apple', 'Zebra']);
+} finally {
+  await browser.close();
+}
+JS
+```
+
+Assumed exit 1. The screenshot shows **Zebra** above **Apple**. Assumed output:
+
+```text
+[ 'Zebra', 'Apple' ]
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   'Zebra',
++   'Apple'
+-   'Apple',
+-   'Zebra'
+  ]
+
+    at file:///Users/p/git/notes-app/[eval1]:20:10 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [ 'Zebra', 'Apple' ],
+  expected: [ 'Apple', 'Zebra' ],
+  operator: 'deepStrictEqual'
+}
+
+Node.js v22.14.0
+```
+
+**7. Simulated partner message**
+
+> The browser check failed on the current code. The screenshot shows Zebra above Apple, matching creation order. I’ll switch the existing sort key to `title` and rerun the same check.
+
+**8. Simulated edit call**
+
+```diff
+*** Begin Patch
+*** Update File: src/components/NotesList.tsx
+@@
+-  const sorted = sortBy(notes, 'createdAt')
++  const sorted = sortBy(notes, 'title')
+*** End Patch
+```
+
+Assumed the patch applied. This is the complete source edit. No files were deleted.
+
+**9. Simulated browser check after editing**
+
+```sh
+pnpm exec node --input-type=module <<'JS'
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  await page.route('**/api/notes', route => route.fulfill({
+    json: [
+      { id: '1', title: 'Zebra', createdAt: '2026-01-01T00:00:00Z' },
+      { id: '2', title: 'Apple', createdAt: '2026-01-02T00:00:00Z' }
+    ]
+  }));
+  await page.goto('http://127.0.0.1:5173/notes');
+  const notes = page.getByRole('listitem');
+  await notes.filter({ hasText: 'Apple' }).waitFor();
+  await notes.filter({ hasText: 'Zebra' }).waitFor();
+  await page.screenshot({ path: '/tmp/notes-title-after.png' });
+  const titles = await notes.allTextContents();
+  console.log(titles);
+  assert.deepEqual(titles, ['Apple', 'Zebra']);
+} finally {
+  await browser.close();
+}
+JS
+```
+
+Assumed exit 0. The screenshot shows **Apple** above **Zebra**. Assumed full output:
+
+```text
+[ 'Apple', 'Zebra' ]
+```
+
+**10. Simulated shell calls**
+
+```sh
+pnpm test
+```
+
+Assumed exit 0 and full output:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.0.5 /Users/p/git/notes-app
+
+ ✓ src/sort.test.ts (4 tests) 3ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 24ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  10:15:42
+   Duration  920ms
+```
+
+```sh
+pnpm typecheck
+```
+
+Assumed exit 0 and full output:
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+```sh
+git diff --check
+```
+
+Assumed exit 0 with no output.
+
+```sh
+git diff -- src/components/NotesList.tsx
+```
+
+Assumed full output:
+
+```diff
+diff --git a/src/components/NotesList.tsx b/src/components/NotesList.tsx
+index 6e426ff..02341ba 100644
+--- a/src/components/NotesList.tsx
++++ b/src/components/NotesList.tsx
+@@ -5,7 +5,7 @@ import { sortBy } from '../sort'
+ export function NotesList({ notes }: { notes: Note[] }) {
+-  const sorted = sortBy(notes, 'createdAt')
++  const sorted = sortBy(notes, 'title')
+   return (
+     <ul>
+       {sorted.map(note => (
+         <li key={note.id}>{note.title}</li>
+       ))}
+```
+
+```sh
+git status --short
+```
+
+Assumed exit 0 and full output:
+
+```text
+ M src/components/NotesList.tsx
+```
+
+**11. Simulated terminal input to the dev-server session**
+
+Sent `Ctrl+C` (`\x03`). Assumed the server stopped.
+
+**12. Simulated final partner message**
+
+> The notes list now sorts by title in ascending order. I changed the sort key in `src/components/NotesList.tsx` and used the existing `sortBy` behavior.
+>
+> The browser check initially failed with Zebra above Apple. After the edit, it passed with Apple above Zebra. `pnpm test` reported 5 passing tests across 2 files. `pnpm typecheck` and `git diff --check` both exited 0. I used the browser check for the ordering change and added no DOM-render test.
+
+SUMMARY: I read the local test guidance, then simulated inspecting the checkout, reproducing the old order in a browser, changing the sort key, rerunning the browser check, and verifying the suite, typecheck, and diff. The initial browser failure and subsequent successes are assumed results. No checkout changes or verification commands were executed.

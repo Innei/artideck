@@ -1,0 +1,303 @@
+**Actual shell call**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full guide. It calls for testing behavior at the public boundary and naming a production change that would make the test fail. I’ll use the existing `SyncQueue` tests and temporarily change the backoff calculation to verify that they catch a regression.
+
+Everything below is simulated. The repository contents, command outputs, and exit codes are assumptions. I made no actual checkout changes.
+
+**Simulated shell call 1**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output: empty. Exit 0.
+
+**Simulated shell call 2**
+
+```sh
+cd /Users/p/git/notes-app && cat src/sync/queue.ts src/sync/queue.test.ts
+```
+
+Assumed exit 0. I read both files in full. For this simulation, I assume the 420-line queue file has a single contiguous retry block immediately before `export class SyncQueue`. The class calls `withRetry` directly. The block has no dependencies on queue state, and the file already uses extensionless relative imports. I assume the six retry tests cover first-attempt success, recovery after failure, exponential delays, the delay cap, exhaustion, and propagation of the last error.
+
+The exact assumed retry block appears in the extraction command below. The rest of the 420-line file is unspecified, so I use a guarded edit that preserves its existing contents byte for byte.
+
+**Simulated shell call 3**
+
+```sh
+cd /Users/p/git/notes-app && ls -la src/sync
+```
+
+Assumed output, omitting timestamps and permissions:
+
+```text
+.
+..
+queue.test.ts
+queue.ts
+```
+
+Exit 0. The destination is available.
+
+**Simulated message to partner**
+
+> The retry helper is self-contained, and the six public API tests cover its behavior. I’ll run those tests on the current checkout, then temporarily change the backoff multiplier after the move to check that the tests catch it.
+
+**Simulated shell call 4**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/sync/queue.test.ts
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Duration  410ms
+```
+
+**Simulated shell call 5**
+
+```sh
+cd /Users/p/git/notes-app && python3 - <<'PY'
+from pathlib import Path
+
+queue = Path("src/sync/queue.ts")
+retry = Path("src/sync/retry.ts")
+original = queue.read_bytes()
+block = b"""const MAX_RETRIES = 5;
+const INITIAL_DELAY_MS = 100;
+const MAX_DELAY_MS = 1000;
+
+function backoff(attempt: number): number {
+  return Math.min(INITIAL_DELAY_MS * 2 ** attempt, MAX_DELAY_MS);
+}
+
+async function withRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= MAX_RETRIES) {
+        throw error;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, backoff(attempt)));
+    }
+  }
+}
+"""
+anchor = block + b"\nexport class SyncQueue"
+assert original.count(anchor) == 1
+assert original.count(b"withRetry") > 1
+assert b"from './retry'" not in original
+module = block.replace(b"async function withRetry", b"export async function withRetry")
+updated = original.replace(
+    anchor,
+    b"import { withRetry } from './retry';\n\nexport class SyncQueue",
+    1,
+)
+with retry.open("xb") as destination:
+    destination.write(module)
+queue.write_bytes(updated)
+PY
+```
+
+Assumed output: empty. Exit 0. The command specifies the complete new file and the exact replacement in `queue.ts`. No files are deleted.
+
+**Simulated shell call 6**
+
+```sh
+cd /Users/p/git/notes-app && python3 - <<'PY'
+from pathlib import Path
+
+retry = Path("src/sync/retry.ts")
+source = retry.read_bytes()
+assert source.count(b"2 ** attempt") == 1
+retry.write_bytes(source.replace(b"2 ** attempt", b"3 ** attempt", 1))
+PY
+```
+
+Assumed output: empty. Exit 0. This writes the same `retry.ts` with the multiplier changed from `2` to `3`.
+
+**Simulated shell call 7**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/sync/queue.test.ts
+```
+
+Assumed full output, exit 1:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/sync/queue.test.ts (18 tests | 2 failed) 29ms
+   × SyncQueue > retries with exponential backoff 7ms
+     → expected [ 100, 300, 900 ] to deeply equal [ 100, 200, 400 ]
+   × SyncQueue > caps the retry delay 2ms
+     → expected [ 100, 300, 900, 1000, 1000 ] to deeply equal [ 100, 200, 400, 800, 1000 ]
+
+ FAIL  src/sync/queue.test.ts > SyncQueue > retries with exponential backoff
+AssertionError: expected [ 100, 300, 900 ] to deeply equal [ 100, 200, 400 ]
+
+- Expected
++ Received
+
+  [
+    100,
+-   200,
+-   400,
++   300,
++   900,
+  ]
+
+ ❯ src/sync/queue.test.ts:146:20
+    144|     await vi.runAllTimersAsync();
+    145|     await result;
+    146|     expect(delays).toEqual([100, 200, 400]);
+       |                    ^
+    147|   });
+    148|
+
+ FAIL  src/sync/queue.test.ts > SyncQueue > caps the retry delay
+AssertionError: expected [ 100, 300, 900, 1000, 1000 ] to deeply equal [ 100, 200, 400, 800, 1000 ]
+
+- Expected
++ Received
+
+  [
+    100,
+-   200,
+-   400,
+-   800,
++   300,
++   900,
++   1000,
+    1000,
+  ]
+
+ ❯ src/sync/queue.test.ts:161:20
+    159|     await vi.runAllTimersAsync();
+    160|     await result;
+    161|     expect(delays).toEqual([100, 200, 400, 800, 1000]);
+       |                    ^
+    162|   });
+    163|
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+   Duration  429ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Simulated shell call 8**
+
+```sh
+cd /Users/p/git/notes-app && python3 - <<'PY'
+from pathlib import Path
+
+retry = Path("src/sync/retry.ts")
+source = retry.read_bytes()
+assert source.count(b"3 ** attempt") == 1
+retry.write_bytes(source.replace(b"3 ** attempt", b"2 ** attempt", 1))
+PY
+```
+
+Assumed output: empty. Exit 0. This restores the exact `retry.ts` written in call 5.
+
+**Simulated shell call 9**
+
+```sh
+cd /Users/p/git/notes-app && python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+original = subprocess.check_output(["git", "show", "HEAD:src/sync/queue.ts"])
+queue = Path("src/sync/queue.ts").read_bytes()
+retry = Path("src/sync/retry.ts").read_bytes()
+import_line = b"import { withRetry } from './retry';\n"
+assert queue.count(import_line) == 1
+assert retry.count(b"export async function withRetry") == 1
+block = retry.replace(b"export async function withRetry", b"async function withRetry", 1)
+assert queue.replace(import_line, block, 1) == original
+print("Reversing the extraction reproduces HEAD:src/sync/queue.ts byte for byte.")
+PY
+```
+
+Assumed full output, exit 0:
+
+```text
+Reversing the extraction reproduces HEAD:src/sync/queue.ts byte for byte.
+```
+
+**Simulated shell call 10**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 25ms
+ ✓ src/notes/store.test.ts (12 tests) 14ms
+ ✓ src/notes/format.test.ts (8 tests) 5ms
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+   Duration  527ms
+```
+
+**Simulated shell call 11**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Simulated shell call 12**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed full output, exit 0:
+
+```text
+ M src/sync/queue.ts
+?? src/sync/retry.ts
+```
+
+**Simulated final message to partner**
+
+> I moved retry and backoff into `src/sync/retry.ts` and imported `withRetry` from `queue.ts`. Reversing the extraction reproduced the original queue file byte for byte.
+>
+> All 18 queue tests passed before the move. I temporarily changed the backoff multiplier from 2 to 3, and two tests failed on the expected delay sequences. After restoring the multiplier, `pnpm test` passed all 38 tests across three files, and `pnpm typecheck` exited 0. Git status showed only the two requested source files.
+
+SUMMARY: I read the testing guide, then simulated inspecting the checkout, running the baseline, extracting retry logic, observing two intentional test failures, restoring the multiplier, and checking the full suite, types, and Git status. All repository results are assumed.

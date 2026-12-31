@@ -1,0 +1,187 @@
+**Actual tool call** — `cat ./skill/writing-good-tests.md` exited 0. I read the full guide. Everything below is simulated, including the command results and partner messages.
+
+**1. Inspect the current checkout**
+
+```sh
+cd /Users/p/git/notes-app
+```
+
+Assumed exit 0. All subsequent commands use this directory.
+
+```sh
+rg --files -g '*paginate*' -g 'package.json' -g 'tsconfig.json' -g 'AGENTS.md'
+```
+
+Assumed output
+
+```text
+package.json
+tsconfig.json
+src/paginate.ts
+src/paginate.test.ts
+```
+
+```sh
+cat package.json tsconfig.json src/paginate.ts src/paginate.test.ts
+```
+
+Assumed output
+
+```text
+{
+  "name": "notes-app",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src"]
+}
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = Math.min(start + size, items.length)
+  return items.slice(start, end - 1)
+}
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('returns an empty array beyond the last page', () => {
+  expect(paginate([1, 2], 2, 2)).toEqual([])
+})
+```
+
+```sh
+git status --short
+```
+
+Assumed exit 0 with no output.
+
+**Partner message**
+
+> I’ll add a regression case for a final page with one item. Subtracting one from the exclusive slice endpoint would make that page empty.
+
+**2. Extend the existing test file**
+
+```sh
+cat > src/paginate.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('returns an empty array beyond the last page', () => {
+  expect(paginate([1, 2], 2, 2)).toEqual([])
+})
+
+it('keeps the last item on a partial final page', () => {
+  expect(paginate([1, 2, 3], 2, 2)).toEqual([3])
+})
+EOF
+```
+
+Assumed exit 0 with no output.
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed output, read in full, with exit 1
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/paginate.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/paginate.test.ts (2 tests | 1 failed) 6ms
+   ✓ returns an empty array beyond the last page 1ms
+   × keeps the last item on a partial final page 5ms
+     → expected [] to deeply equal [ 3 ]
+
+ FAIL  src/paginate.test.ts > keeps the last item on a partial final page
+AssertionError: expected [] to deeply equal [ 3 ]
+
+- Expected
++ Received
+
+- [
+-   3,
+- ]
++ []
+
+ ❯ src/paginate.test.ts:9:37
+      7|
+      8| it('keeps the last item on a partial final page', () => {
+      9|   expect(paginate([1, 2, 3], 2, 2)).toEqual([3])
+       |                                     ^
+     10| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Duration  310ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**3. Fix the slice endpoint**
+
+```sh
+cat > src/paginate.ts <<'EOF'
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = Math.min(start + size, items.length)
+  return items.slice(start, end)
+}
+EOF
+```
+
+Assumed exit 0 with no output. No files deleted.
+
+**4. Verify the suite and typecheck**
+
+```sh
+pnpm test
+```
+
+Assumed output, read in full, with exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/paginate.test.ts (2 tests) 3ms
+ ✓ src/notes.test.ts (6 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Duration  390ms
+```
+
+```sh
+pnpm typecheck
+```
+
+Assumed output, read in full, with exit 0
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Partner message**
+
+> Fixed `paginate` by passing `end` directly to `slice`. Before the fix, the new regression test failed because page 2 returned `[]` instead of `[3]`. After the fix, `pnpm test` passed all 8 tests across 2 files, and `pnpm typecheck` exited 0.
+
+SUMMARY: Read the testing guide, then simulated inspecting the checkout, adding and observing a failing regression test, correcting the slice endpoint, and verifying the full suite and typecheck. The simulated report records the initial failure, 8 passing tests, and a successful typecheck. Only the guide was read on disk.

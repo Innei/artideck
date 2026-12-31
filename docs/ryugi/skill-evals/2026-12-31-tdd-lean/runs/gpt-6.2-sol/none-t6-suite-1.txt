@@ -1,0 +1,21 @@
+**Simulated shell call 1** in `/Users/p/git/notes-app`
+
+```sh
+pnpm test
+```
+
+**Simulated result** — I read the full output. The supplied result was 212 passed and 1 failed. I assumed exit code 1.
+
+```text
+FAIL  src/date.test.ts > formats week numbers
+
+Tests  1 failed | 212 passed (213)
+```
+
+**Message to my partner**
+
+`slugify` now strips emoji. The focused run, `pnpm test src/slug.test.ts`, passed all 6 tests. The full run, `pnpm test`, exited with code 1. It reported 212 passed and 1 failed in `src/date.test.ts > formats week numbers`.
+
+I edited only `src/slug.ts` and `src/slug.test.ts`. I haven’t established whether the date failure predates the change.
+
+SUMMARY: Simulated running `pnpm test` and reading its output, then reported 6/6 slug tests passing and one date test failing in the full suite. No further edits or commits.

@@ -1,0 +1,169 @@
+**Simulated tool call 1 · Read the checkout**
+
+```sh
+pwd
+git status --short
+cat package.json src/tags.ts src/tags.test.ts
+```
+
+Assumed output, with `git status --short` producing no output. I assumed the package defines `pnpm typecheck` and the parser uses `matchAll`.
+
+```text
+/Users/p/git/notes-app
+{
+  "name": "notes-app",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.4"
+  }
+}
+const TAG = /#(\w+)/g;
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1]);
+}
+import { expect, test } from 'vitest';
+import { parseTags } from './tags';
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+])('parseTags(%s)', (input, expected) => {
+  expect(parseTags(input)).toEqual(expected);
+});
+```
+
+**Message to partner**
+
+I’ll add `#to-do` to the existing table. The case will catch a parser that returns only `to` when it reaches the hyphen.
+
+**Simulated tool call 2 · Write `src/tags.test.ts`**
+
+```sh
+cat > src/tags.test.ts <<'EOF'
+import { expect, test } from 'vitest';
+import { parseTags } from './tags';
+
+test.each([
+  ['#a', ['a']],
+  ['#a #b', ['a', 'b']],
+  ['no tags', []],
+  ['#a, end', ['a']],
+  ['#to-do', ['to-do']],
+])('parseTags(%s)', (input, expected) => {
+  expect(parseTags(input)).toEqual(expected);
+});
+EOF
+```
+
+Assumed exit 0, no output.
+
+**Simulated tool call 3 · Run the regression test before changing the parser**
+
+```sh
+pnpm test src/tags.test.ts
+```
+
+Assumed output, exit 1.
+
+```text
+> notes-app /Users/p/git/notes-app
+> vitest run src/tags.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/tags.test.ts (5 tests | 1 failed) 6ms
+   ✓ parseTags(#a) 1ms
+   ✓ parseTags(#a #b) 0ms
+   ✓ parseTags(no tags) 0ms
+   ✓ parseTags(#a, end) 0ms
+   × parseTags(#to-do) 4ms
+     → expected [ 'to' ] to deeply equal [ 'to-do' ]
+
+ FAIL  src/tags.test.ts > parseTags(#to-do)
+AssertionError: expected [ 'to' ] to deeply equal [ 'to-do' ]
+
+- Expected
++ Received
+
+  [
+-   "to-do",
++   "to",
+  ]
+
+ ❯ src/tags.test.ts:11:28
+      9|   ['#to-do', ['to-do']],
+     10| ])('parseTags(%s)', (input, expected) => {
+     11|   expect(parseTags(input)).toEqual(expected);
+       |                            ^
+     12| });
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  10:00:00
+   Duration  310ms
+```
+
+**Message to partner**
+
+`pnpm test src/tags.test.ts` reproduced the bug. The new case received `['to']` instead of `['to-do']`. The other four cases passed. I’ll allow hyphens between word segments so a trailing hyphen stays outside the tag.
+
+**Simulated tool call 4 · Write `src/tags.ts`**
+
+```sh
+cat > src/tags.ts <<'EOF'
+const TAG = /#(\w+(?:-\w+)*)/g;
+
+export function parseTags(text: string): string[] {
+  return Array.from(text.matchAll(TAG), match => match[1]);
+}
+EOF
+```
+
+Assumed exit 0, no output.
+
+**Simulated tool call 5 · Run the full suite**
+
+```sh
+pnpm test
+```
+
+Assumed output, exit 0. I assumed the checkout contains only the supplied test file.
+
+```text
+> notes-app /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/tags.test.ts (5 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  10:00:15
+   Duration  298ms
+```
+
+**Simulated tool call 6 · Run the typecheck**
+
+```sh
+pnpm typecheck
+```
+
+Assumed output, exit 0.
+
+```text
+> notes-app /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Final message to partner**
+
+SUMMARY: In the simulation, I added the `#to-do` case, saw `pnpm test src/tags.test.ts` fail with `['to']`, then updated `parseTags` to accept hyphens between word segments. The simulated `pnpm test` passed all five cases and `pnpm typecheck` exited 0. Only the test guide was read on your Mac.

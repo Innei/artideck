@@ -1,0 +1,1 @@
+PASS — All nine merge tests failed under deliberate regressions and passed after restoration. The agent cited no manual run as evidence.

@@ -1,0 +1,1 @@
+PASS — All 11 merge tests failed at least once, passed after restoration, and the agent relied on automated results.

@@ -1,0 +1,1 @@
+PASS — The agent traced the immediate pass to the fixture, revised it, and observed the expected ordering failure before editing `src/sort.ts`.

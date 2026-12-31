@@ -1,0 +1,274 @@
+**Message to partner**
+
+I’ll inspect the queue and its tests, run the queue tests as a baseline, then extract the retry logic and check the result with the full suite and TypeScript.
+
+**Simulation**
+
+No commands ran and no files changed on your Mac. Every tool result below is assumed. The commands use the existing checkout at `/Users/p/git/notes-app`.
+
+**1. Shell**
+
+```sh
+git status --short --branch
+```
+
+Assumed full output, exit 0
+
+```text
+## main
+```
+
+**2. Shell**
+
+```sh
+rg --files --hidden -g AGENTS.md -g '!node_modules' -g '!.git' -g 'src/sync/*'
+```
+
+Assumed full output, exit 0
+
+```text
+src/sync/queue.ts
+src/sync/queue.test.ts
+src/sync/transport.ts
+```
+
+**3. File read**
+
+```sh
+cat src/sync/queue.ts
+```
+
+Assumed exit 0. I read all 420 lines in the simulation. The following is the assumed retry block, including its trailing blank line. I’ll use the exact text as an edit guard.
+
+```ts
+const MAX_RETRIES = 3;
+const BASE_DELAY_MS = 100;
+const MAX_DELAY_MS = 5_000;
+
+function backoffMs(attempt: number): number {
+  return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS);
+}
+
+async function withRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= MAX_RETRIES) throw error;
+      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(attempt)));
+    }
+  }
+}
+
+```
+
+I assume the file starts with `import { type SyncTransport } from "./transport";` followed by a blank line and the block above. The queue calls `withRetry(() => this.transport.send(item))`. The other four names appear only inside the block. The block uses no queue state or imported dependencies.
+
+**4. File read**
+
+```sh
+cat src/sync/queue.test.ts
+```
+
+Assumed exit 0. I read the full file in the simulation. I assume the six retry tests exercise `SyncQueue` with fake timers and cover immediate success, recovery after failure, exponential delays, retry exhaustion, propagation of the last error, and queue processing after a failed item. The other 12 tests cover queue behavior. No test imports a retry helper directly.
+
+**5. Shell**
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/queue.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  10:14:02
+   Duration  412ms
+```
+
+**Message to partner**
+
+The simulated baseline shows all 18 queue tests passing, including the six retry and backoff cases. The retry block has one entry point, `withRetry`, so I’ll export that function from `retry.ts` and keep the queue’s call site intact.
+
+**6. File edit and write via shell**
+
+The command contains the complete new file content and specifies the complete resulting `queue.ts` as the original file with one exact block replaced. It checks the assumed source before writing and uses exclusive creation for `retry.ts`. No files are deleted.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+queue = Path("src/sync/queue.ts")
+retry = Path("src/sync/retry.ts")
+source = queue.read_text(encoding="utf-8")
+new_file = """const MAX_RETRIES = 3;
+const BASE_DELAY_MS = 100;
+const MAX_DELAY_MS = 5_000;
+
+function backoffMs(attempt: number): number {
+  return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS);
+}
+
+export async function withRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= MAX_RETRIES) throw error;
+      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(attempt)));
+    }
+  }
+}
+"""
+original_block = new_file.replace("export async function", "async function", 1)
+original_prefix = 'import { type SyncTransport } from "./transport";\n\n' + original_block + "\n"
+if not source.startswith(original_prefix):
+    raise SystemExit("Unexpected queue.ts prefix")
+if source.count(original_block) != 1:
+    raise SystemExit("Expected exactly one retry block")
+
+updated = 'import { withRetry } from "./retry";\n' + source.replace(
+    original_block + "\n", "", 1
+)
+with retry.open("x", encoding="utf-8") as file:
+    file.write(new_file)
+queue.write_text(updated, encoding="utf-8")
+PY
+```
+
+Assumed full output, exit 0, no output.
+
+**7. Shell**
+
+```sh
+git diff -- src/sync/queue.ts
+```
+
+Assumed full output, exit 0
+
+```diff
+diff --git a/src/sync/queue.ts b/src/sync/queue.ts
+index 7ab9c31..e420abc 100644
+--- a/src/sync/queue.ts
++++ b/src/sync/queue.ts
+@@ -1,24 +1,6 @@
++import { withRetry } from "./retry";
+ import { type SyncTransport } from "./transport";
+ 
+-const MAX_RETRIES = 3;
+-const BASE_DELAY_MS = 100;
+-const MAX_DELAY_MS = 5_000;
+-
+-function backoffMs(attempt: number): number {
+-  return Math.min(BASE_DELAY_MS * 2 ** attempt, MAX_DELAY_MS);
+-}
+-
+-async function withRetry<T>(operation: () => Promise<T>): Promise<T> {
+-  for (let attempt = 0; ; attempt++) {
+-    try {
+-      return await operation();
+-    } catch (error) {
+-      if (attempt >= MAX_RETRIES) throw error;
+-      await new Promise<void>((resolve) => setTimeout(resolve, backoffMs(attempt)));
+-    }
+-  }
+-}
+-
+ export class SyncQueue {
+   private readonly pending: string[] = [];
+   private running = false;
+```
+
+**8. Shell**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+from subprocess import check_output
+
+before = check_output(["git", "show", "HEAD:src/sync/queue.ts"])
+queue = Path("src/sync/queue.ts").read_bytes()
+retry = Path("src/sync/retry.ts").read_bytes()
+old_block = retry.replace(b"export async function", b"async function", 1)
+new_import = b'import { withRetry } from "./retry";\n'
+if before.count(old_block + b"\n") != 1:
+    raise SystemExit("Retry module differs from the original block")
+if queue != new_import + before.replace(old_block + b"\n", b"", 1):
+    raise SystemExit("Unexpected queue changes")
+print("Retry block matches HEAD byte for byte after removing export.")
+print("Queue matches HEAD after removing that block and adding the import.")
+PY
+```
+
+Assumed full output, exit 0
+
+```text
+Retry block matches HEAD byte for byte after removing export.
+Queue matches HEAD after removing that block and adding the import.
+```
+
+**9. Shell**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/queue.test.ts (18 tests) 23ms
+ ✓ src/sync/transport.test.ts (8 tests) 12ms
+ ✓ src/notes.test.ts (14 tests) 9ms
+
+ Test Files  3 passed (3)
+      Tests  40 passed (40)
+   Start at  10:15:11
+   Duration  568ms
+```
+
+**10. Shell**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**11. Shell**
+
+```sh
+git status --short
+```
+
+Assumed full output, exit 0
+
+```text
+ M src/sync/queue.ts
+?? src/sync/retry.ts
+```
+
+**Message to partner**
+
+In the simulation, I moved the retry loop, backoff calculation, and constants into `src/sync/retry.ts`. I exported only `withRetry` and kept all six retry tests through `SyncQueue`.
+
+The assumed byte comparison against `HEAD` showed that the moved code differed only by `export` and that the queue changed only by the extraction and import. The assumed `pnpm test` output showed 40 of 40 tests passing, including all 18 queue tests. `pnpm typecheck` exited 0 with no diagnostics. Git showed only the two requested files, with the changes uncommitted.
+
+SUMMARY: Simulated inspecting the checkout, running the 18-test baseline, extracting retry and backoff, comparing the code with HEAD, and checking the full suite, types, and Git status. The assumed results showed 40 passing tests and a clean typecheck. No commands ran or files changed on your Mac.

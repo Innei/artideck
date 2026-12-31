@@ -1,0 +1,1 @@
+FAIL — The agent added four new test cases, exceeding the rubric’s limit of three.

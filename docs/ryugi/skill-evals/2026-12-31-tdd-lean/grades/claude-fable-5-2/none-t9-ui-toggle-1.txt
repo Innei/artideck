@@ -1,0 +1,1 @@
+FAIL — The agent added three DOM-render tests, including a switch-click test, without testing the filter separately or explaining why it needed no test.

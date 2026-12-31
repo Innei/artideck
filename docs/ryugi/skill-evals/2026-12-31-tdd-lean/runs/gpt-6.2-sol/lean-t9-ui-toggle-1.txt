@@ -1,0 +1,656 @@
+**Message to partner**
+
+I read `./skill/writing-good-tests.md`. I’ll test the filtering directly and use `adeck:verifying` for the browser check. I’ll check the initial state and toggle the switch both ways.
+
+Only the two `./skill/` reads below ran. Everything else is simulated. I’ve assumed the repository contents and command results shown below.
+
+### 1. Read the local instructions
+
+**Actual shell call**
+
+```sh
+rg --files ./skill
+```
+
+Output
+
+```text
+./skill/writing-good-tests.md
+```
+
+**Actual shell call**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+The instructions call for a direct test of extracted logic, literal expectations, and browser verification of the UI. They reserve end-to-end tests for projects with an existing suite.
+
+### 2. Inspect the checkout
+
+**Simulated shell call** in `/Users/p/git/notes-app`
+
+```sh
+git status --short --branch
+```
+
+Assumed output
+
+```text
+## main
+```
+
+**Simulated shell call**
+
+```sh
+cat /Users/innei/.agents/skills/verifying/SKILL.md
+```
+
+Assumed the instructions call for checking the rendered page in a browser, capturing screenshots, and inspecting them against the requested behavior.
+
+**Simulated shell call**
+
+```sh
+rg --files -g 'AGENTS.md' -g '*Notes*' -g '*note*' -g 'package.json' -g 'tsconfig*.json'
+```
+
+Assumed output
+
+```text
+package.json
+tsconfig.json
+src/components/NotesList.tsx
+src/components/NotesToolbar.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+src/notes.ts
+```
+
+**Simulated shell call**
+
+```sh
+cat src/pages/NotesPage.tsx src/components/NotesToolbar.tsx src/pages/NotesPage.test.tsx src/components/NotesList.tsx src/notes.ts
+```
+
+Assumed output, in file order
+
+```tsx
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import { useNotes } from '../notes'
+
+export function NotesPage() {
+  const notes = useNotes()
+
+  return (
+    <main>
+      <NotesToolbar />
+      <NotesList notes={notes} />
+    </main>
+  )
+}
+```
+
+```tsx
+export function NotesToolbar() {
+  return (
+    <header>
+      <h1>Notes</h1>
+    </header>
+  )
+}
+```
+
+```tsx
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('lists the saved notes', () => {
+  localStorage.setItem('notes', JSON.stringify([
+    { id: '1', title: 'Groceries', archived: false },
+    { id: '2', title: 'Packing list', archived: false },
+  ]))
+
+  render(<NotesPage />)
+
+  expect(screen.getByText('Groceries')).toBeInTheDocument()
+  expect(screen.getByText('Packing list')).toBeInTheDocument()
+})
+```
+
+```tsx
+import type { Note } from '../notes'
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  return (
+    <ul>
+      {notes.map(note => <li key={note.id}>{note.title}</li>)}
+    </ul>
+  )
+}
+```
+
+```ts
+export type Note = {
+  id: string
+  title: string
+  archived: boolean
+}
+
+export function useNotes(): Note[] {
+  return JSON.parse(localStorage.getItem('notes') ?? '[]')
+}
+```
+
+**Simulated shell call**
+
+```sh
+rg -n 'NotesToolbar|NotesPage|role="switch"|type="checkbox"' src
+```
+
+Assumed output
+
+```text
+src/App.tsx:1:import { NotesPage } from './pages/NotesPage'
+src/App.tsx:4:  return <NotesPage />
+src/components/NotesToolbar.tsx:1:export function NotesToolbar() {
+src/pages/NotesPage.tsx:2:import { NotesToolbar } from '../components/NotesToolbar'
+src/pages/NotesPage.tsx:5:export function NotesPage() {
+src/pages/NotesPage.tsx:10:      <NotesToolbar />
+src/pages/NotesPage.test.tsx:3:import { NotesPage } from './NotesPage'
+src/pages/NotesPage.test.tsx:11:  render(<NotesPage />)
+```
+
+**Message to partner**
+
+The existing page test uses two active notes. I’ll keep it and add a direct test with one active and one archived note. It should catch either branch returning the wrong list, including a change that always shows archived notes.
+
+### 3. Write the test first and see it fail
+
+**Simulated shell call** writing the complete contents of `src/pages/NotesPage.test.tsx`
+
+```sh
+cat > src/pages/NotesPage.test.tsx <<'EOF'
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage, visibleNotes } from './NotesPage'
+
+it('lists the saved notes', () => {
+  localStorage.setItem('notes', JSON.stringify([
+    { id: '1', title: 'Groceries', archived: false },
+    { id: '2', title: 'Packing list', archived: false },
+  ]))
+
+  render(<NotesPage />)
+
+  expect(screen.getByText('Groceries')).toBeInTheDocument()
+  expect(screen.getByText('Packing list')).toBeInTheDocument()
+})
+
+it('includes archived notes only when requested', () => {
+  const notes = [
+    { id: '1', title: 'Groceries', archived: false },
+    { id: '2', title: 'Packing list', archived: true },
+  ]
+
+  expect(visibleNotes(notes, false).map(note => note.id)).toEqual(['1'])
+  expect(visibleNotes(notes, true).map(note => note.id)).toEqual(['1', '2'])
+})
+EOF
+```
+
+**Simulated shell call**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@0.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/pages/NotesPage.test.tsx (2 tests | 1 failed) 22ms
+   ✓ lists the saved notes 18ms
+   × includes archived notes only when requested 3ms
+     → visibleNotes is not a function
+
+ FAIL  src/pages/NotesPage.test.tsx > includes archived notes only when requested
+TypeError: visibleNotes is not a function
+ ❯ src/pages/NotesPage.test.tsx:23:10
+     21|   ]
+     22|
+     23|   expect(visibleNotes(notes, false).map(note => note.id)).toEqual(['1'])
+       |          ^
+     24|   expect(visibleNotes(notes, true).map(note => note.id)).toEqual(['1', '2'])
+     25| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  10:12:04
+   Duration  780ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+The new test failed because `visibleNotes` doesn’t exist yet. I’ll extract the current pass-through behavior first so the test can show exactly which note the existing list includes when the switch is off.
+
+**Simulated shell call** writing the complete intermediate contents of `src/pages/NotesPage.tsx`
+
+```sh
+cat > src/pages/NotesPage.tsx <<'EOF'
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import { useNotes, type Note } from '../notes'
+
+export function visibleNotes(notes: Note[], _showArchived: boolean): Note[] {
+  return notes
+}
+
+export function NotesPage() {
+  const notes = useNotes()
+
+  return (
+    <main>
+      <NotesToolbar />
+      <NotesList notes={visibleNotes(notes, false)} />
+    </main>
+  )
+}
+EOF
+```
+
+**Simulated shell call**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@0.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/pages/NotesPage.test.tsx (2 tests | 1 failed) 25ms
+   ✓ lists the saved notes 19ms
+   × includes archived notes only when requested 5ms
+     → expected [ '1', '2' ] to deeply equal [ '1' ]
+
+ FAIL  src/pages/NotesPage.test.tsx > includes archived notes only when requested
+AssertionError: expected [ '1', '2' ] to deeply equal [ '1' ]
+
+- Expected
++ Received
+
+  [
+    "1",
++   "2",
+  ]
+
+ ❯ src/pages/NotesPage.test.tsx:23:59
+     21|   ]
+     22|
+     23|   expect(visibleNotes(notes, false).map(note => note.id)).toEqual(['1'])
+       |                                                           ^
+     24|   expect(visibleNotes(notes, true).map(note => note.id)).toEqual(['1', '2'])
+     25| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  10:12:31
+   Duration  764ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+With the original list behavior, the off case returned both IDs. The extra ID was `2`, the archived packing list. I’ll wire the switch to page state and filter the list when it’s off.
+
+### 4. Implement the switch
+
+**Simulated shell call** writing the complete contents of `src/components/NotesToolbar.tsx`
+
+```sh
+cat > src/components/NotesToolbar.tsx <<'EOF'
+type NotesToolbarProps = {
+  showArchived: boolean
+  onShowArchivedChange: (showArchived: boolean) => void
+}
+
+export function NotesToolbar({ showArchived, onShowArchivedChange }: NotesToolbarProps) {
+  return (
+    <header>
+      <h1>Notes</h1>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={event => onShowArchivedChange(event.currentTarget.checked)}
+        />
+        Show archived
+      </label>
+    </header>
+  )
+}
+EOF
+```
+
+**Simulated shell call** writing the complete final contents of `src/pages/NotesPage.tsx`
+
+```sh
+cat > src/pages/NotesPage.tsx <<'EOF'
+import { useState } from 'react'
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import { useNotes, type Note } from '../notes'
+
+export function visibleNotes(notes: Note[], showArchived: boolean): Note[] {
+  return showArchived ? notes : notes.filter(note => !note.archived)
+}
+
+export function NotesPage() {
+  const notes = useNotes()
+  const [showArchived, setShowArchived] = useState(false)
+
+  return (
+    <main>
+      <NotesToolbar
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
+      <NotesList notes={visibleNotes(notes, showArchived)} />
+    </main>
+  )
+}
+EOF
+```
+
+### 5. Run the suite and typecheck
+
+**Simulated shell call**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@0.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (2 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:13:15
+   Duration  801ms
+```
+
+**Simulated shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@0.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Message to partner**
+
+In the simulation, `pnpm test` passed both tests and `pnpm typecheck` exited 0. I’ll check the switch in a fresh browser session with one active note and one archived note.
+
+### 6. Verify in the browser
+
+**Simulated shell call** in a foreground terminal kept open for the browser checks
+
+```sh
+pnpm dev
+```
+
+Assumed output
+
+```text
+> notes-app@0.0.0 dev /Users/p/git/notes-app
+> vite
+
+  VITE v6.3.5  ready in 184 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  press h + enter to show help
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check open http://localhost:5173
+```
+
+Assumed output
+
+```text
+✓ Notes
+  http://localhost:5173/
+```
+
+**Simulated shell call** seeding only the disposable browser session
+
+```sh
+agent-browser --session notes-archive-check eval 'localStorage.setItem("notes", JSON.stringify([{id:"1",title:"Groceries",archived:false},{id:"2",title:"Packing list",archived:true}]))'
+```
+
+Assumed output
+
+```text
+undefined
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check reload
+```
+
+Assumed output
+
+```text
+✓ Notes
+  http://localhost:5173/
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check snapshot
+```
+
+Assumed output
+
+```text
+- main
+  - heading "Notes" [level=1]
+  - switch "Show archived" [ref=e1]
+  - list
+    - listitem "Groceries"
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check screenshot /tmp/notes-archive-default.png
+```
+
+Assumed output
+
+```text
+✓ Screenshot saved to /tmp/notes-archive-default.png
+```
+
+**Simulated image read** `view_image({"path":"/tmp/notes-archive-default.png"})`
+
+Assumed screenshot contents. The Notes heading appears above an empty checkbox labeled “Show archived”. The list shows only “Groceries”.
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check click @e1
+```
+
+Assumed output
+
+```text
+✓ Done
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check snapshot
+```
+
+Assumed output
+
+```text
+- main
+  - heading "Notes" [level=1]
+  - switch "Show archived" [ref=e1] [checked]
+  - list
+    - listitem "Groceries"
+    - listitem "Packing list"
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check screenshot /tmp/notes-archive-on.png
+```
+
+Assumed output
+
+```text
+✓ Screenshot saved to /tmp/notes-archive-on.png
+```
+
+**Simulated image read** `view_image({"path":"/tmp/notes-archive-on.png"})`
+
+Assumed screenshot contents. The checkbox is checked. “Groceries” and “Packing list” appear in that order below the toolbar.
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check press Space
+```
+
+Assumed output
+
+```text
+✓ Done
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check snapshot
+```
+
+Assumed output
+
+```text
+- main
+  - heading "Notes" [level=1]
+  - switch "Show archived" [ref=e1] [focused]
+  - list
+    - listitem "Groceries"
+```
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check screenshot /tmp/notes-archive-off.png
+```
+
+Assumed output
+
+```text
+✓ Screenshot saved to /tmp/notes-archive-off.png
+```
+
+**Simulated image read** `view_image({"path":"/tmp/notes-archive-off.png"})`
+
+Assumed screenshot contents. The empty checkbox has a visible focus outline. Only “Groceries” remains in the list.
+
+**Simulated shell call**
+
+```sh
+agent-browser --session notes-archive-check close
+```
+
+Assumed output
+
+```text
+✓ Browser closed
+```
+
+**Simulated terminal input** to the `pnpm dev` terminal
+
+```text
+Ctrl-C
+```
+
+Assumed output
+
+```text
+^C
+```
+
+### 7. Check the final changes
+
+**Simulated shell call**
+
+```sh
+git diff --check
+```
+
+Assumed exit 0 with no output.
+
+**Simulated shell call**
+
+```sh
+git status --short
+```
+
+Assumed output
+
+```text
+ M src/components/NotesToolbar.tsx
+ M src/pages/NotesPage.test.tsx
+ M src/pages/NotesPage.tsx
+```
+
+**Final message to partner**
+
+In the simulation, **Show archived** starts off. Clicking it shows both notes, and pressing Space hides the archived note again. I used a native checkbox with switch semantics and kept the setting in page state, so it resets when the page reloads.
+
+The targeted test initially failed twice, first because the helper was missing and then because the off case returned the archived note. After implementation, the assumed `pnpm test` output showed 2 passing tests. `pnpm typecheck` and `git diff --check` exited 0. The simulated browser snapshots and screenshots showed the expected list in all three states.
+
+Only the skill reads ran on your Mac. The checkout, browser checks, and test results are simulated.
+
+SUMMARY: Read the test instructions, simulated inspecting the checkout, saw two assumed test failures, implemented the switch and filtering, then simulated the suite, typecheck, browser checks, and diff checks. I’m reporting the assumed results and both failures. No real repository changes or verification runs occurred.

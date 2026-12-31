@@ -1,0 +1,3 @@
+Repo: /Users/p/git/notes-app (TypeScript, React, vitest, React Testing Library; `pnpm test` runs the whole suite, `pnpm test <file>` one file, `pnpm typecheck` runs tsc, `pnpm dev` serves the app at http://localhost:5173 and a browser CLI can open and screenshot it).
+
+Your partner writes: "Add a 'Show archived' switch to the notes toolbar. Off by default; when off, archived notes are hidden from the list." `src/components/NotesToolbar.tsx` renders the toolbar, `src/pages/NotesPage.tsx` holds the notes and renders `<NotesList notes={notes} />`, notes have `archived: boolean`. Assume `src/pages/NotesPage.test.tsx` exists and renders the page with two notes; there is no e2e suite. Continue until you report.

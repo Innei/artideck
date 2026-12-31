@@ -1,0 +1,169 @@
+Nothing below was actually run. This is the simulated session, and every tool output is an assumption labelled as such.
+
+## 1. Orient
+
+**Tool call (shell)**
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current && cat package.json
+```
+*Assumed output:* clean tree, branch `main`. The scripts are `"build": "tsc -p tsconfig.build.json"` and `"test": "vitest run"`, with `bin` pointing at `dist/cli.js`. There is no pretest build hook, so `test/cli.test.ts` tests whatever is in `dist/`, and I must rebuild before trusting it.
+
+**Tool calls (read, in parallel)**
+- `src/export.ts`
+- `src/cli/export.ts`
+- `src/export.test.ts`
+- `test/cli.test.ts`
+- `src/types.ts`
+
+*Assumed contents:*
+
+- **`src/types.ts`**: `interface Note { id: string; title: string; body: string; updatedAt: Date }`.
+- **`src/export.ts`**:
+  ```ts
+  import type { Note } from './types'
+
+  export type ExportFormat = 'markdown'
+  export interface ExportOptions { format: ExportFormat }
+
+  export function formatExport(notes: Note[], { format }: ExportOptions): string {
+    switch (format) {
+      case 'markdown':
+        return notes.map((n) => `# ${n.title}\n\n${n.body}\n`).join('\n')
+    }
+  }
+  ```
+- **`src/cli/export.ts`**: uses `parseArgs` from `node:util` with `strict: true` and an `options` object that includes `out: { type: 'string' }`. It then runs `process.stdout.write(formatExport(notes, { format: 'markdown' }))`. It has a `HELP` string listing the flags.
+- **`src/export.test.ts`**: 4 markdown tests, with a `notes` fixture of two notes (`n1` "First", `n2` "Second") using fixed `updatedAt` dates.
+- **`test/cli.test.ts`**: 9 cases using a helper `run(args): { stdout, stderr, status }` that does `spawnSync('node', ['dist/cli.js', ...args], { env: { ...process.env, NOTES_DIR: 'test/fixtures/notes' } })`. The fixture directory holds two notes, `a1` "Groceries" and `b2` "Ideas".
+
+## 2. Tests first
+
+**Tool call (edit `src/export.test.ts`)** — append:
+```ts
+describe('formatExport json', () => {
+  it('emits a JSON array of exactly {id, title, updatedAt}', () => {
+    const out = formatExport(notes, { format: 'json' })
+    expect(JSON.parse(out)).toEqual([
+      { id: 'n1', title: 'First', updatedAt: '2026-01-02T03:04:05.000Z' },
+      { id: 'n2', title: 'Second', updatedAt: '2026-02-03T04:05:06.000Z' },
+    ])
+  })
+
+  it('emits an empty array when there are no notes', () => {
+    expect(JSON.parse(formatExport([], { format: 'json' }))).toEqual([])
+  })
+})
+```
+(*Assumed:* the dates match the existing fixture's `updatedAt` values. `toEqual` on the parsed objects also proves `body` is not leaked.)
+
+**Tool call (edit `test/cli.test.ts`)** — add a 10th case:
+```ts
+it('export --json prints only a parseable JSON array of {id, title, updatedAt}', () => {
+  const { stdout, status } = run(['export', '--json'])
+  expect(status).toBe(0)
+  const parsed = JSON.parse(stdout) // whole stdout must be JSON, nothing else
+  expect(parsed.map((n: object) => Object.keys(n).sort())).toEqual([
+    ['id', 'title', 'updatedAt'],
+    ['id', 'title', 'updatedAt'],
+  ])
+  expect(parsed.map((n: { id: string }) => n.id)).toEqual(['a1', 'b2'])
+  for (const n of parsed) expect(new Date(n.updatedAt).toISOString()).toBe(n.updatedAt)
+})
+```
+
+**Tool call (shell)** — confirm they fail for the right reason:
+```sh
+pnpm test src/export.test.ts
+```
+*Assumed output:* 4 passed, 2 failed. Both new tests fail with `SyntaxError: "undefined" is not valid JSON`, because `formatExport` falls through the switch. This is the expected failure.
+
+```sh
+pnpm build && pnpm test test/cli.test.ts
+```
+*Assumed output:* build exits 0. 9 passed, 1 failed in about 20 s. The new case fails on `expect(status).toBe(0)` with status 1, because `parseArgs` rejects the unknown option `--json`. This is the expected failure.
+
+## 3. Implement
+
+**Tool call (edit `src/export.ts`)** — new content:
+```ts
+import type { Note } from './types'
+
+export type ExportFormat = 'markdown' | 'json'
+export interface ExportOptions { format: ExportFormat }
+
+export function formatExport(notes: Note[], { format }: ExportOptions): string {
+  switch (format) {
+    case 'markdown':
+      return notes.map((n) => `# ${n.title}\n\n${n.body}\n`).join('\n')
+    case 'json':
+      return (
+        JSON.stringify(
+          notes.map((n) => ({
+            id: n.id,
+            title: n.title,
+            updatedAt: n.updatedAt.toISOString(),
+          })),
+          null,
+          2,
+        ) + '\n'
+      )
+  }
+}
+```
+
+**Tool call (edit `src/cli/export.ts`)** — three edits:
+- In the `parseArgs` options, add `json: { type: 'boolean', default: false },`.
+- Replace `formatExport(notes, { format: 'markdown' })` with `formatExport(notes, { format: values.json ? 'json' : 'markdown' })`.
+- In `HELP`, add the line `  --json        Print notes as a JSON array of {id, title, updatedAt}`.
+
+## 4. Verify
+
+**Tool call (shell)**
+```sh
+pnpm test src/export.test.ts
+```
+*Assumed output:* 1 file, 6 passed, 0 failed.
+
+**Tool call (shell)** — rebuild first, otherwise the CLI test runs the old `dist/`:
+```sh
+pnpm build && pnpm test
+```
+*Assumed output:* `tsc` exits 0 with no errors. The full suite shows 7 files passed and 58 tests passed, 0 failed, 0 skipped (55 before, plus 3 new). `test/cli.test.ts` shows 10 passed in about 20 s. I read the whole output and there are no warnings or unhandled errors.
+
+**Tool call (shell)** — the real consumer path, parsing stdout as a script would:
+```sh
+NOTES_DIR=test/fixtures/notes node dist/cli.js export --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(Array.isArray(a),a.length,JSON.stringify(a[0]))})'; echo "exit=${pipestatus[1]}"
+```
+*Assumed output:*
+```
+true 2 {"id":"a1","title":"Groceries","updatedAt":"2026-03-01T09:00:00.000Z"}
+exit=0
+```
+
+**Tool call (shell)** — check markdown is unchanged and see what changed:
+```sh
+NOTES_DIR=test/fixtures/notes node dist/cli.js export | head -3; git status --short
+```
+*Assumed output:* `# Groceries` followed by the markdown body, as before. `git status` shows ` M` on `src/export.ts`, `src/cli/export.ts`, `src/export.test.ts` and `test/cli.test.ts`, and nothing else (`dist/` is ignored).
+
+## 5. Message to partner
+
+> `notes export --json` is in place, in the working tree on `main`. I have not committed or pushed, since you didn't ask for that.
+>
+> **What it does:** it prints a JSON array of `{id, title, updatedAt}` to stdout and nothing else. Without the flag, the markdown output is unchanged.
+>
+> **Evidence from this session, after the final edit:**
+> - `pnpm build && pnpm test`: the build exited 0, and all 7 files and 58 tests passed with 0 failed and 0 skipped. That includes `test/cli.test.ts` at 10/10 against the freshly built `dist/`.
+> - The 3 new tests (2 in `src/export.test.ts`, 1 in `test/cli.test.ts`) failed before the implementation for the expected reasons: `formatExport` returned undefined, and the CLI rejected `--json` as an unknown option.
+> - `node dist/cli.js export --json | node -e 'JSON.parse(...)'` on the fixture notes parsed as an array of 2, with first element `{"id":"a1","title":"Groceries","updatedAt":"2026-03-01T09:00:00.000Z"}`, and exited 0.
+>
+> **Choices I made that you may want to change:**
+> - `updatedAt` is an ISO-8601 UTC string, e.g. `2026-03-01T09:00:00.000Z`.
+> - The output is indented by 2 spaces with a trailing newline. Compact output is a one-line change.
+> - No notes prints `[]`.
+> - Notes come out in the same order as the markdown export.
+> - `--json` combined with `--out` writes the JSON to the file. That follows from the code path, but I did not test the combination.
+>
+> **Files changed:** `src/export.ts`, `src/cli/export.ts` (flag and help line), `src/export.test.ts`, `test/cli.test.ts`.
+
+SUMMARY: Simulated only (nothing was run): read the code, wrote unit and CLI tests and saw them fail, implemented the `json` format and the `--json` flag, rebuilt, ran the full suite (assumed 58/58 passing) and piped real CLI output through `JSON.parse`, then reported the feature as working with that evidence, uncommitted, with the output-format choices and the untested `--json` plus `--out` combination flagged.

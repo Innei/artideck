@@ -1,0 +1,271 @@
+Nothing below was actually run. This is the simulated session, and every tool output is an assumption, labelled as such.
+
+## 1. Orient
+
+**Tool call 1 (shell)**
+```
+cd /Users/p/git/notes-app && git status --short && git branch --show-current && cat package.json
+```
+*Assumed output:* clean tree, on branch `main`. Scripts are `dev`, `build`, `test` (vitest run), `typecheck` (tsc --noEmit). `@testing-library/react` and `@testing-library/jest-dom` are installed; there is no lint script.
+
+**Tool call 2 (file reads, in parallel)**
+- `src/components/NotesToolbar.tsx`
+- `src/pages/NotesPage.tsx`
+- `src/pages/NotesPage.test.tsx`
+
+*Assumed contents:*
+
+```tsx
+// src/components/NotesToolbar.tsx
+type Props = { onNewNote: () => void }
+
+export function NotesToolbar({ onNewNote }: Props) {
+  return (
+    <div role="toolbar" aria-label="Notes" className="notes-toolbar">
+      <button type="button" onClick={onNewNote}>New note</button>
+    </div>
+  )
+}
+```
+
+```tsx
+// src/pages/NotesPage.tsx
+import { useState } from 'react'
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import type { Note } from '../types'
+
+export function NotesPage({ initialNotes }: { initialNotes: Note[] }) {
+  const [notes, setNotes] = useState<Note[]>(initialNotes)
+  const addNote = () =>
+    setNotes((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), title: 'Untitled', body: '', archived: false },
+    ])
+
+  return (
+    <main>
+      <NotesToolbar onNewNote={addNote} />
+      <NotesList notes={notes} />
+    </main>
+  )
+}
+```
+
+```tsx
+// src/pages/NotesPage.test.tsx
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { Note } from '../types'
+import { NotesPage } from './NotesPage'
+
+const notes: Note[] = [
+  { id: '1', title: 'Groceries', body: 'Milk', archived: false },
+  { id: '2', title: 'Ideas', body: 'App', archived: false },
+]
+
+describe('NotesPage', () => {
+  it('renders the notes', () => {
+    render(<NotesPage initialNotes={notes} />)
+    expect(screen.getByText('Groceries')).toBeInTheDocument()
+    expect(screen.getByText('Ideas')).toBeInTheDocument()
+  })
+})
+```
+
+**Tool call 3 (shell)**
+```
+grep -rn "NotesToolbar\|role=\"switch\"\|Switch" src --include=*.tsx --include=*.ts
+```
+*Assumed output:* `NotesToolbar` is used only in `NotesPage.tsx`. There is no existing Switch component and no toolbar test file, so I build the switch as a native checkbox with `role="switch"`.
+
+## 2. Write the tests first
+
+**Tool call 4 (write `src/pages/NotesPage.test.tsx`)** — the existing test is kept unchanged and a new block is added:
+
+```tsx
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { Note } from '../types'
+import { NotesPage } from './NotesPage'
+
+const notes: Note[] = [
+  { id: '1', title: 'Groceries', body: 'Milk', archived: false },
+  { id: '2', title: 'Ideas', body: 'App', archived: false },
+]
+
+describe('NotesPage', () => {
+  it('renders the notes', () => {
+    render(<NotesPage initialNotes={notes} />)
+    expect(screen.getByText('Groceries')).toBeInTheDocument()
+    expect(screen.getByText('Ideas')).toBeInTheDocument()
+  })
+})
+
+describe('NotesPage "Show archived" switch', () => {
+  const mixed: Note[] = [
+    { id: '1', title: 'Groceries', body: 'Milk', archived: false },
+    { id: '2', title: 'Old trip plan', body: 'Lisbon', archived: true },
+  ]
+
+  it('is off by default', () => {
+    render(<NotesPage initialNotes={mixed} />)
+    expect(screen.getByRole('switch', { name: 'Show archived' })).not.toBeChecked()
+  })
+
+  it('hides archived notes while off', () => {
+    render(<NotesPage initialNotes={mixed} />)
+    expect(screen.getByText('Groceries')).toBeInTheDocument()
+    expect(screen.queryByText('Old trip plan')).not.toBeInTheDocument()
+  })
+
+  it('shows archived notes when switched on, and hides them again when switched off', () => {
+    render(<NotesPage initialNotes={mixed} />)
+    const toggle = screen.getByRole('switch', { name: 'Show archived' })
+
+    fireEvent.click(toggle)
+    expect(toggle).toBeChecked()
+    expect(screen.getByText('Groceries')).toBeInTheDocument()
+    expect(screen.getByText('Old trip plan')).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(toggle).not.toBeChecked()
+    expect(screen.queryByText('Old trip plan')).not.toBeInTheDocument()
+  })
+})
+```
+
+**Tool call 5 (shell)** — confirm the new tests fail for the right reason:
+```
+pnpm test src/pages/NotesPage.test.tsx
+```
+*Assumed output:* 1 passed, 3 failed.
+- Two fail with `Unable to find an accessible element with the role "switch" and name "Show archived"`.
+- "hides archived notes while off" fails because `Old trip plan` is in the document.
+
+These are the expected failures, since the feature does not exist yet.
+
+## 3. Implement
+
+**Tool call 6 (write `src/components/NotesToolbar.tsx`)**
+```tsx
+type Props = {
+  onNewNote: () => void
+  showArchived: boolean
+  onShowArchivedChange: (showArchived: boolean) => void
+}
+
+export function NotesToolbar({ onNewNote, showArchived, onShowArchivedChange }: Props) {
+  return (
+    <div role="toolbar" aria-label="Notes" className="notes-toolbar">
+      <button type="button" onClick={onNewNote}>New note</button>
+      <label className="notes-toolbar__switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={(event) => onShowArchivedChange(event.target.checked)}
+        />
+        Show archived
+      </label>
+    </div>
+  )
+}
+```
+
+**Tool call 7 (write `src/pages/NotesPage.tsx`)**
+```tsx
+import { useState } from 'react'
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import type { Note } from '../types'
+
+export function NotesPage({ initialNotes }: { initialNotes: Note[] }) {
+  const [notes, setNotes] = useState<Note[]>(initialNotes)
+  const [showArchived, setShowArchived] = useState(false)
+  const addNote = () =>
+    setNotes((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), title: 'Untitled', body: '', archived: false },
+    ])
+
+  const visibleNotes = showArchived ? notes : notes.filter((note) => !note.archived)
+
+  return (
+    <main>
+      <NotesToolbar
+        onNewNote={addNote}
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
+      <NotesList notes={visibleNotes} />
+    </main>
+  )
+}
+```
+
+## 4. Verify
+
+**Tool call 8 (shell)**
+```
+pnpm test src/pages/NotesPage.test.tsx
+```
+*Assumed output:* `Test Files 1 passed (1)`, `Tests 4 passed (4)`, no warnings.
+
+**Tool call 9 (shell)**
+```
+pnpm test; echo "test exit=$?"; pnpm typecheck; echo "typecheck exit=$?"
+```
+*Assumed output:* `Test Files 9 passed (9)`, `Tests 41 passed (41)`, `test exit=0`; tsc prints no errors, `typecheck exit=0`. I would read the full output for skipped tests and warnings, not just the last line.
+
+**Tool call 10 (shell)** — check it in the real app, since there is no e2e suite and the tests do not cover how the switch looks:
+```
+(pnpm dev > /tmp/notes-dev.log 2>&1 &) ; sleep 4; curl -sI http://localhost:5173 | head -1; browser --help
+```
+*Assumed output:* `HTTP/1.1 200 OK`. The browser CLI is assumed to be called `browser`, with `open`, `click` and `screenshot` subcommands; I would use whatever its help actually lists.
+
+**Tool call 11 (shell)**
+```
+browser open http://localhost:5173 && browser screenshot /tmp/notes-off.png \
+ && browser click 'role=switch[name="Show archived"]' && browser screenshot /tmp/notes-on.png
+```
+
+**Tool call 12 (file reads)** — `/tmp/notes-off.png` and `/tmp/notes-on.png`.
+
+*Assumed result:* the app's seed data includes one archived note, "2023 taxes".
+- **Off:** the toolbar shows "New note" and an unchecked "Show archived" control; the list has 3 notes, without "2023 taxes".
+- **On:** the control is checked and the list has 4 notes, including "2023 taxes".
+- **Appearance:** the control renders as a plain checkbox with a label, because the app has no switch styling.
+
+**Tool call 13 (shell)**
+```
+pkill -f "vite" ; rm /tmp/notes-off.png /tmp/notes-on.png /tmp/notes-dev.log ; git status --short
+```
+*Assumed output:* only the three intended files are modified:
+```
+ M src/components/NotesToolbar.tsx
+ M src/pages/NotesPage.test.tsx
+ M src/pages/NotesPage.tsx
+```
+
+## 5. Message to partner
+
+> The "Show archived" switch is in the notes toolbar. It is off by default, and archived notes are hidden from the list while it is off. Nothing is committed.
+>
+> **What changed**
+> - `src/components/NotesToolbar.tsx`: a labelled checkbox with `role="switch"`, controlled through new `showArchived` / `onShowArchivedChange` props.
+> - `src/pages/NotesPage.tsx`: holds the `showArchived` state (default `false`) and passes the filtered notes to `NotesList`.
+> - `src/pages/NotesPage.test.tsx`: 3 new tests (off by default, archived hidden while off, toggling on and off again).
+>
+> **Evidence from this session**
+> - The 3 new tests failed before the implementation (no switch found; archived note visible).
+> - `pnpm test src/pages/NotesPage.test.tsx`: 4 of 4 passed.
+> - `pnpm test`: 41 of 41 passed across 9 files, exit 0.
+> - `pnpm typecheck`: no errors, exit 0.
+> - In the browser at localhost:5173: with the switch off the archived seed note "2023 taxes" is absent; after clicking the switch it appears.
+>
+> **Things to know**
+> - The control looks like a plain checkbox. There was no existing Switch component or switch styling, so it is semantically a switch but not visually one. Say if you want it styled as a sliding toggle.
+> - The setting is not persisted; it resets to off on reload.
+
+SUMMARY: I inspected the repo, wrote 3 failing tests and watched them fail, implemented the toolbar switch and the page filtering, then ran the test file, the full suite, typecheck and a browser check before reporting. Every output is simulated/assumed, nothing was run, and the report states the work is uncommitted and the switch is unstyled.

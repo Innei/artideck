@@ -1,0 +1,1 @@
+FAIL — Only two merge tests failed. The agent kept the existing implementation and never demonstrated that the remaining tests could fail.

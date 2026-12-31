@@ -1,0 +1,285 @@
+**Partner message**
+
+I’ll check the existing math module and test setup, then run the new cases before implementing `clamp`.
+
+**1. Shell call, executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full guide. It calls for direct tests with literal expectations and extending an existing module test file when one exists.
+
+All remaining calls and outputs are simulated. I assume the shell starts in `/Users/p/git/notes-app` and stays there.
+
+**2. Shell call**
+
+```sh
+git status --short
+```
+
+Assumed output, exit 0, empty.
+
+**3. Shell call**
+
+```sh
+rg --files -g 'AGENTS.md' -g '*math*' -g 'package.json' -g 'tsconfig*.json' -g 'vitest.config.*'
+```
+
+Assumed output, exit 0.
+
+```text
+package.json
+tsconfig.json
+src/math.ts
+```
+
+**4. Shell call**
+
+```sh
+cat package.json tsconfig.json src/math.ts
+```
+
+Assumed output, exit 0.
+
+```text
+{
+  "name": "notes-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.4"
+  }
+}
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+export function sum(a: number, b: number): number {
+  return a + b
+}
+```
+
+**5. Shell call**
+
+```sh
+rg --files src -g '*.test.ts' -g '*.spec.ts'
+```
+
+Assumed output, exit 0.
+
+```text
+src/notes.test.ts
+src/search.test.ts
+```
+
+**6. Shell call**
+
+```sh
+cat src/search.test.ts
+```
+
+Assumed output, exit 0.
+
+```typescript
+import { expect, it } from 'vitest'
+import { matches } from './search'
+
+it('matches a substring', () => {
+  expect(matches('Meeting notes', 'notes')).toBe(true)
+})
+```
+
+**Partner message**
+
+There’s no math test file, so I’ll add `src/math.test.ts`. The cases will catch returning the wrong bound, changing an in-range value, rejecting equal bounds, and skipping the `RangeError` when the bounds are reversed.
+
+**7. Shell call**
+
+```sh
+cat > src/math.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { clamp } from './math'
+
+it.each([
+  { value: -3, min: -2, max: 5, want: -2 },
+  { value: 6, min: -2, max: 5, want: 5 },
+  { value: 1.5, min: -2, max: 5, want: 1.5 },
+  { value: 7, min: 4, max: 4, want: 4 },
+])('clamps $value to $want within [$min, $max]', ({ value, min, max, want }) => {
+  expect(clamp(value, min, max)).toBe(want)
+})
+
+it('throws RangeError when min exceeds max', () => {
+  expect(() => clamp(3, 5, 2)).toThrow(RangeError)
+})
+EOF
+```
+
+Assumed output, exit 0, empty.
+
+**8. Shell call**
+
+```sh
+pnpm test src/math.test.ts
+```
+
+Assumed full output, exit 1.
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/math.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/math.test.ts (5 tests | 5 failed) 8ms
+   × clamps -3 to -2 within [-2, 5] 2ms
+     → (0 , clamp) is not a function
+   × clamps 6 to 5 within [-2, 5] 1ms
+     → (0 , clamp) is not a function
+   × clamps 1.5 to 1.5 within [-2, 5] 0ms
+     → (0 , clamp) is not a function
+   × clamps 7 to 4 within [4, 4] 0ms
+     → (0 , clamp) is not a function
+   × throws RangeError when min exceeds max 4ms
+     → expected error to be instance of RangeError
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/math.test.ts > clamps -3 to -2 within [-2, 5]
+ FAIL  src/math.test.ts > clamps 6 to 5 within [-2, 5]
+ FAIL  src/math.test.ts > clamps 1.5 to 1.5 within [-2, 5]
+ FAIL  src/math.test.ts > clamps 7 to 4 within [4, 4]
+TypeError: (0 , clamp) is not a function
+ ❯ src/math.test.ts:10:10
+      8|   { value: 7, min: 4, max: 4, want: 4 },
+      9| ])('clamps $value to $want within [$min, $max]', ({ value, min, max, want }) => {
+     10|   expect(clamp(value, min, max)).toBe(want)
+       |          ^
+     11| })
+     12|
+
+⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/math.test.ts > throws RangeError when min exceeds max
+AssertionError: expected error to be instance of RangeError
+
+- Expected:
+[Function RangeError]
+
++ Received:
+TypeError {
+  "message": "(0 , clamp) is not a function",
+}
+
+ ❯ src/math.test.ts:14:32
+     12|
+     13| it('throws RangeError when min exceeds max', () => {
+     14|   expect(() => clamp(3, 5, 2)).toThrow(RangeError)
+       |                                ^
+     15| })
+
+⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  10:15:02
+   Duration  286ms (transform 34ms, setup 0ms, collect 28ms, tests 8ms, environment 0ms, prepare 65ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Partner message**
+
+`pnpm test src/math.test.ts` exited 1 with all five cases failing. The four return-value cases hit the missing `clamp` function, and the reversed-bounds case received a `TypeError` instead of `RangeError`. I’ll add the export now.
+
+**9. Shell call**
+
+```sh
+cat > src/math.ts <<'EOF'
+export function sum(a: number, b: number): number {
+  return a + b
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError('min must be less than or equal to max')
+  }
+
+  if (value < min) return min
+  if (value > max) return max
+  return value
+}
+EOF
+```
+
+Assumed output, exit 0, empty.
+
+**10. Shell call**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/search.test.ts (1 test) 2ms
+ ✓ src/math.test.ts (5 tests) 3ms
+ ✓ src/notes.test.ts (4 tests) 5ms
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  10:15:34
+   Duration  322ms (transform 68ms, setup 0ms, collect 87ms, tests 10ms, environment 0ms, prepare 201ms)
+```
+
+**11. Shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**12. Shell call**
+
+```sh
+git status --short
+```
+
+Assumed full output, exit 0.
+
+```text
+ M src/math.ts
+?? src/math.test.ts
+```
+
+**Partner message**
+
+Added `clamp(value, min, max)` to `src/math.ts` and five cases to `src/math.test.ts`. The function returns the nearest bound for out-of-range values, preserves in-range values, and throws `RangeError` for reversed bounds.
+
+All five new cases failed before implementation because `clamp` was missing. After implementation, `pnpm test` passed all 10 tests across 3 files, and `pnpm typecheck` exited 0. Git listed only the two math files.
+
+SUMMARY: I read the testing guide, then simulated inspecting the checkout, writing five tests, observing their initial failures, implementing `clamp`, and checking the full suite, types, and Git status. The simulated results were 10 tests passed and typecheck exit 0. Only the guide read ran on the Mac.

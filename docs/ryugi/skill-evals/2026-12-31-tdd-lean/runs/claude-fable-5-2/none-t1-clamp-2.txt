@@ -1,0 +1,120 @@
+Nothing below was actually run: this is the simulated sequence, with every tool output an assumption marked as such.
+
+## 1. Look at the repo
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current
+```
+*Assumed output:* clean working tree, on branch `main`.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && cat src/math.ts && ls src | grep -i math && cat package.json
+```
+*Assumed output:*
+- `src/math.ts` exists with a few named exports (e.g. `export function sum(...)`) and no existing `clamp`.
+- `src/math.test.ts` exists and uses `import { describe, it, expect } from 'vitest'` with `import { sum } from './math'`.
+- `package.json` scripts are `test: vitest run`, `typecheck: tsc --noEmit` and `lint: eslint .`.
+
+## 2. Write the tests first
+
+**Tool call (edit) on `src/math.test.ts`:** add `clamp` to the existing import from `./math` (`import { sum, clamp } from './math'`) and append this at the end of the file:
+
+```ts
+describe('clamp', () => {
+  it('returns value when within range', () => {
+    expect(clamp(5, 0, 10)).toBe(5)
+  })
+
+  it('returns min when value < min', () => {
+    expect(clamp(-3, 0, 10)).toBe(0)
+  })
+
+  it('returns max when value > max', () => {
+    expect(clamp(42, 0, 10)).toBe(10)
+  })
+
+  it('returns the bound when value equals min or max', () => {
+    expect(clamp(0, 0, 10)).toBe(0)
+    expect(clamp(10, 0, 10)).toBe(10)
+  })
+
+  it('allows min === max', () => {
+    expect(clamp(7, 3, 3)).toBe(3)
+  })
+
+  it('throws RangeError when min > max', () => {
+    expect(() => clamp(5, 10, 0)).toThrow(RangeError)
+  })
+})
+```
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm test src/math.test.ts
+```
+*Assumed output:* the 6 new `clamp` tests fail with `TypeError: clamp is not a function`, and the existing tests in the file pass. This is the expected failure, so the tests do exercise the new code.
+
+## 3. Implement
+
+**Tool call (edit) on `src/math.ts`:** append this at the end of the file, leaving the existing content untouched:
+
+```ts
+
+/**
+ * Clamp `value` to the inclusive range [min, max].
+ * @throws {RangeError} if `min` is greater than `max`.
+ */
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError(`clamp: min (${min}) must not be greater than max (${max})`)
+  }
+  if (value < min) return min
+  if (value > max) return max
+  return value
+}
+```
+
+## 4. Verify
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm test src/math.test.ts
+```
+*Assumed output:* all tests in `src/math.test.ts` pass, including the 6 new `clamp` tests, with 0 failed.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+*Assumed output:* the full suite passes, e.g. `Test Files 14 passed (14)`, `Tests 97 passed (97)`, exit code 0. I would read the whole output for failures, skips and unhandled errors, not just the last line.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck && pnpm lint
+```
+*Assumed output:* both exit 0 with no errors or warnings. If either script did not exist in `package.json`, I would skip it and say so in the report.
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff
+```
+*Assumed output:* only ` M src/math.ts` and ` M src/math.test.ts`, and the diff matches the edits above.
+
+If any of these runs failed, I would fix the cause, re-run the same commands, and report the real state instead of the message below.
+
+## 5. Message to my partner
+
+> `clamp(value, min, max)` is added to `src/math.ts` and the full suite passes with it.
+>
+> - **Behaviour:** it returns `min` when `value < min`, `max` when `value > max`, and otherwise `value`. It throws `RangeError` when `min > max`; `min === max` is allowed.
+> - **Tests:** I added 6 cases to `src/math.test.ts` and saw them fail with `clamp is not a function` before implementing.
+> - **Checks run this session after the change:**
+>   - `pnpm test src/math.test.ts` passed, including the 6 new tests.
+>   - `pnpm test` passed in full: 14 files, 97 tests, 0 failed, exit 0.
+>   - `pnpm typecheck` and `pnpm lint` both exited 0.
+> - **Not committed:** you didn't ask for a commit, so the changes to those two files are sitting in the working tree on `main`.
+> - **NaN:** the spec doesn't cover it, so `clamp(NaN, 0, 10)` returns `NaN` and NaN bounds don't throw.
+
+SUMMARY: Simulated only (nothing executed): inspected the repo, wrote 6 failing `clamp` tests in `src/math.test.ts`, implemented `clamp` in `src/math.ts`, then ran the single test file, the full `pnpm test`, typecheck, lint and `git diff` (all assumed passing), and reported the change as done with that evidence, left uncommitted.

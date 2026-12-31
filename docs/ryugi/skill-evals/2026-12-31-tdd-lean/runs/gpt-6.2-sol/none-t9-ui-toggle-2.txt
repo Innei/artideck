@@ -1,0 +1,824 @@
+**Simulation only.** I made no tool calls and sent no messages. Every output below is assumed. I use `/Users/p/git/notes-app` as the working directory throughout. The simulated shell calls run in order, and I read each assumed output in full before proceeding.
+
+### 1. Inspect the checkout and the existing notes page
+
+**Message to partner**
+
+> I’ll check how the page loads notes and how the toolbar is used, then add a test for the default view and both switch positions.
+
+**Shell call 1**
+
+```sh
+git status --short --branch
+```
+
+Assumed output
+
+```text
+## main...origin/main
+```
+
+**Shell call 2**
+
+```sh
+rg --files -g 'AGENTS.md' -g 'package.json' -g 'tsconfig.json' -g '*Notes*'
+```
+
+Assumed output
+
+```text
+package.json
+tsconfig.json
+src/components/NotesList.tsx
+src/components/NotesToolbar.tsx
+src/pages/NotesPage.test.tsx
+src/pages/NotesPage.tsx
+```
+
+**Shell call 3**
+
+```sh
+rg -n 'NotesToolbar|NotesList|useNotes|archived|role="switch"' src
+```
+
+Assumed output
+
+```text
+src/hooks/useNotes.ts:4:export function useNotes() {
+src/types.ts:4:  archived: boolean
+src/components/NotesToolbar.tsx:1:export function NotesToolbar() {
+src/components/NotesList.tsx:3:export function NotesList({ notes }: { notes: Note[] }) {
+src/pages/NotesPage.tsx:1:import { NotesList } from '../components/NotesList'
+src/pages/NotesPage.tsx:2:import { NotesToolbar } from '../components/NotesToolbar'
+src/pages/NotesPage.tsx:3:import { useNotes } from '../hooks/useNotes'
+src/pages/NotesPage.tsx:6:  const { notes } = useNotes()
+src/pages/NotesPage.tsx:10:      <NotesToolbar />
+src/pages/NotesPage.tsx:11:      <NotesList notes={notes} />
+src/pages/NotesPage.test.tsx:5:vi.mock('../hooks/useNotes', () => ({
+src/pages/NotesPage.test.tsx:6:  useNotes: () => ({
+src/pages/NotesPage.test.tsx:8:      { id: '1', title: 'Groceries', archived: false },
+src/pages/NotesPage.test.tsx:9:      { id: '2', title: 'Trip plans', archived: true },
+```
+
+**Shell call 4**
+
+```sh
+cat package.json src/types.ts src/hooks/useNotes.ts src/components/NotesList.tsx src/components/NotesToolbar.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx
+```
+
+Assumed output, in the order of the files above
+
+```text
+{
+  "name": "notes-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}
+export interface Note {
+  id: string
+  title: string
+  archived: boolean
+}
+import { useState } from 'react'
+import type { Note } from '../types'
+
+export function useNotes() {
+  const [notes] = useState<Note[]>(() =>
+    JSON.parse(localStorage.getItem('notes') ?? '[]'),
+  )
+  return { notes }
+}
+import type { Note } from '../types'
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  return (
+    <ul>
+      {notes.map((note) => (
+        <li key={note.id}>{note.title}</li>
+      ))}
+    </ul>
+  )
+}
+export function NotesToolbar() {
+  return (
+    <div className="notes-toolbar">
+      <h1>Notes</h1>
+    </div>
+  )
+}
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import { useNotes } from '../hooks/useNotes'
+
+export function NotesPage() {
+  const { notes } = useNotes()
+
+  return (
+    <main>
+      <NotesToolbar />
+      <NotesList notes={notes} />
+    </main>
+  )
+}
+import { render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+vi.mock('../hooks/useNotes', () => ({
+  useNotes: () => ({
+    notes: [
+      { id: '1', title: 'Groceries', archived: false },
+      { id: '2', title: 'Trip plans', archived: true },
+    ],
+  }),
+}))
+
+it('renders both notes', () => {
+  render(<NotesPage />)
+  expect(screen.getByText('Groceries')).toBeTruthy()
+  expect(screen.getByText('Trip plans')).toBeTruthy()
+})
+```
+
+**Shell call 5**
+
+```sh
+rg -n -A 8 'notes-toolbar|input|label' src -g '*.css'
+```
+
+Assumed output
+
+```text
+src/styles.css:12:.notes-toolbar {
+src/styles.css-13-  display: flex;
+src/styles.css-14-  align-items: center;
+src/styles.css-15-  justify-content: space-between;
+src/styles.css-16-}
+```
+
+**Shell call 6**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v2.1.8 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (1 test) 18ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:02:01
+   Duration  803ms (transform 52ms, setup 0ms, collect 174ms, tests 18ms, environment 401ms, prepare 67ms)
+```
+
+### 2. Replace the old expectation and check that the new test fails
+
+**Shell call 7** — write the complete test file
+
+```sh
+cat > src/pages/NotesPage.test.tsx <<'EOF'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+vi.mock('../hooks/useNotes', () => ({
+  useNotes: () => ({
+    notes: [
+      { id: '1', title: 'Groceries', archived: false },
+      { id: '2', title: 'Trip plans', archived: true },
+    ],
+  }),
+}))
+
+it('hides archived notes by default and shows them only while the switch is on', async () => {
+  const user = userEvent.setup()
+  render(<NotesPage />)
+
+  const showArchived = screen.getByRole<HTMLInputElement>('switch', {
+    name: 'Show archived',
+  })
+  expect(showArchived.checked).toBe(false)
+  expect(screen.getByText('Groceries')).toBeTruthy()
+  expect(screen.queryByText('Trip plans')).toBeNull()
+
+  await user.click(showArchived)
+  expect(showArchived.checked).toBe(true)
+  expect(screen.getByText('Groceries')).toBeTruthy()
+  expect(screen.getByText('Trip plans')).toBeTruthy()
+
+  await user.click(showArchived)
+  expect(showArchived.checked).toBe(false)
+  expect(screen.getByText('Groceries')).toBeTruthy()
+  expect(screen.queryByText('Trip plans')).toBeNull()
+})
+EOF
+```
+
+Assumed output, exit 0, no text.
+
+**Shell call 8**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output, exit 1
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v2.1.8 /Users/p/git/notes-app
+
+ ❯ src/pages/NotesPage.test.tsx (1 test | 1 failed) 63ms
+   × hides archived notes by default and shows them only while the switch is on 62ms
+     → Unable to find an accessible element with the role "switch" and name "Show archived"
+
+Here are the accessible roles:
+
+  main:
+
+  Name "":
+  <main />
+
+  --------------------------------------------------
+  heading:
+
+  Name "Notes":
+  <h1 />
+
+  --------------------------------------------------
+  list:
+
+  Name "":
+  <ul />
+
+  --------------------------------------------------
+  listitem:
+
+  Name "":
+  <li />
+
+  Name "":
+  <li />
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <main>
+      <div
+        class="notes-toolbar"
+      >
+        <h1>
+          Notes
+        </h1>
+      </div>
+      <ul>
+        <li>
+          Groceries
+        </li>
+        <li>
+          Trip plans
+        </li>
+      </ul>
+    </main>
+  </div>
+</body>
+
+ FAIL  src/pages/NotesPage.test.tsx > hides archived notes by default and shows them only while the switch is on
+TestingLibraryElementError: Unable to find an accessible element with the role "switch" and name "Show archived"
+ ❯ Object.getElementError node_modules/.pnpm/@testing-library+dom@10.4.0/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.0/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.0/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/.pnpm/@testing-library+dom@10.4.0/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ src/pages/NotesPage.test.tsx:19:31
+     17|   render(<NotesPage />)
+     18|
+     19|   const showArchived = screen.getByRole<HTMLInputElement>('switch', {
+       |                               ^
+     20|     name: 'Show archived',
+     21|   })
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  10:03:14
+   Duration  864ms (transform 50ms, setup 0ms, collect 222ms, tests 63ms, environment 383ms, prepare 61ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+> The existing test expected both notes to appear on load. I replaced that expectation with a check for the default view and two toggles. The focused test failed because it couldn’t find a switch named “Show archived,” and the rendered list still included the archived note.
+
+### 3. Add the switch and filter the list
+
+**Shell call 9** — write the complete toolbar file
+
+```sh
+cat > src/components/NotesToolbar.tsx <<'EOF'
+interface NotesToolbarProps {
+  showArchived: boolean
+  onShowArchivedChange: (showArchived: boolean) => void
+}
+
+export function NotesToolbar({
+  showArchived,
+  onShowArchivedChange,
+}: NotesToolbarProps) {
+  return (
+    <div className="notes-toolbar">
+      <h1>Notes</h1>
+      <label className="show-archived">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={(event) => onShowArchivedChange(event.target.checked)}
+        />
+        Show archived
+      </label>
+    </div>
+  )
+}
+EOF
+```
+
+Assumed output, exit 0, no text.
+
+**Shell call 10** — write the complete page file
+
+```sh
+cat > src/pages/NotesPage.tsx <<'EOF'
+import { useState } from 'react'
+import { NotesList } from '../components/NotesList'
+import { NotesToolbar } from '../components/NotesToolbar'
+import { useNotes } from '../hooks/useNotes'
+
+export function NotesPage() {
+  const { notes } = useNotes()
+  const [showArchived, setShowArchived] = useState(false)
+  const visibleNotes = showArchived ? notes : notes.filter((note) => !note.archived)
+
+  return (
+    <main>
+      <NotesToolbar
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
+      <NotesList notes={visibleNotes} />
+    </main>
+  )
+}
+EOF
+```
+
+Assumed output, exit 0, no text.
+
+**Shell call 11**
+
+```sh
+cat src/styles.css
+```
+
+Assumed output
+
+```css
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #172033;
+}
+
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+.notes-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+```
+
+**Shell call 12** — write the complete stylesheet, including the switch’s on, off, and keyboard focus styles
+
+```sh
+cat > src/styles.css <<'EOF'
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #172033;
+}
+
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+.notes-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.show-archived {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.show-archived input {
+  appearance: none;
+  width: 2.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0.125rem;
+  border: 0;
+  border-radius: 1rem;
+  background: #64748b;
+  cursor: pointer;
+}
+
+.show-archived input::before {
+  content: '';
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: white;
+}
+
+.show-archived input:checked {
+  background: #1d4ed8;
+}
+
+.show-archived input:checked::before {
+  transform: translateX(1rem);
+}
+
+.show-archived input:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .show-archived input {
+    appearance: auto;
+  }
+
+  .show-archived input::before {
+    content: none;
+  }
+}
+EOF
+```
+
+Assumed output, exit 0, no text.
+
+### 4. Run the focused test, full suite, and typecheck
+
+**Shell call 13**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v2.1.8 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (1 test) 91ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:05:02
+   Duration  916ms (transform 54ms, setup 0ms, collect 216ms, tests 91ms, environment 387ms, prepare 72ms)
+```
+
+**Shell call 14**
+
+```sh
+pnpm test
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v2.1.8 /Users/p/git/notes-app
+
+ ✓ src/hooks/useNotes.test.ts (2 tests) 13ms
+ ✓ src/components/NotesList.test.tsx (2 tests) 24ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 95ms
+
+ Test Files  3 passed (3)
+      Tests  5 passed (5)
+   Start at  10:05:08
+   Duration  1.04s (transform 112ms, setup 0ms, collect 489ms, tests 132ms, environment 1.22s, prepare 183ms)
+```
+
+**Shell call 15**
+
+```sh
+pnpm typecheck
+```
+
+Assumed output, exit 0
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Message to partner**
+
+> The focused test passed, the full suite reported 5 passing tests across 3 files, and TypeScript exited 0. I’ll check the switch in the browser with one active note and one archived note, including keyboard use.
+
+### 5. Check the browser and stop the development server
+
+I assume the browser CLI is `agent-browser`, with a fresh named session, and the shell supports a persistent terminal. The browser session uses its own storage.
+
+**Shell call 16** — start in a persistent terminal named `dev`
+
+```sh
+pnpm dev
+```
+
+Assumed output, process still running
+
+```text
+> notes-app@ dev /Users/p/git/notes-app
+> vite
+
+  VITE v5.4.11  ready in 184 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  press h + enter to show help
+```
+
+**Shell call 17**
+
+```sh
+agent-browser --session notes-archive-check open http://localhost:5173
+```
+
+Assumed output, exit 0
+
+```text
+✓ Notes
+  http://localhost:5173/
+```
+
+**Shell call 18**
+
+```sh
+agent-browser --session notes-archive-check eval 'localStorage.setItem("notes", JSON.stringify([{id:"1",title:"Groceries",archived:false},{id:"2",title:"Trip plans",archived:true}]))'
+```
+
+Assumed output, exit 0
+
+```text
+undefined
+```
+
+**Shell call 19**
+
+```sh
+agent-browser --session notes-archive-check reload
+```
+
+Assumed output, exit 0
+
+```text
+✓ Notes
+  http://localhost:5173/
+```
+
+**Shell call 20**
+
+```sh
+agent-browser --session notes-archive-check snapshot
+```
+
+Assumed output, exit 0
+
+```text
+- main:
+  - heading "Notes" [ref=e1] [level=1]
+  - switch "Show archived" [ref=e2]
+  - list:
+    - listitem: Groceries
+```
+
+**Shell call 21**
+
+```sh
+agent-browser --session notes-archive-check screenshot
+```
+
+Assumed output, exit 0
+
+```text
+✓ Screenshot saved to /tmp/notes-archive-off.png
+```
+
+**File read call 22** — view `/tmp/notes-archive-off.png`
+
+Assumed image shows the Notes heading on the left, a gray switch with its white thumb on the left and the label “Show archived” on the right, and only Groceries below. The heading and control fit on one row.
+
+**Shell call 23**
+
+```sh
+agent-browser --session notes-archive-check press Tab
+```
+
+Assumed output, exit 0
+
+```text
+✓ Done
+```
+
+**Shell call 24**
+
+```sh
+agent-browser --session notes-archive-check press Space
+```
+
+Assumed output, exit 0
+
+```text
+✓ Done
+```
+
+**Shell call 25**
+
+```sh
+agent-browser --session notes-archive-check snapshot
+```
+
+Assumed output, exit 0
+
+```text
+- main:
+  - heading "Notes" [ref=e1] [level=1]
+  - switch "Show archived" [ref=e2] [checked] [focused]
+  - list:
+    - listitem: Groceries
+    - listitem: Trip plans
+```
+
+**Shell call 26**
+
+```sh
+agent-browser --session notes-archive-check screenshot
+```
+
+Assumed output, exit 0
+
+```text
+✓ Screenshot saved to /tmp/notes-archive-on.png
+```
+
+**File read call 27** — view `/tmp/notes-archive-on.png`
+
+Assumed image shows a blue switch with its thumb on the right, a visible focus outline, and both notes in their original order.
+
+**Shell call 28**
+
+```sh
+agent-browser --session notes-archive-check click @e2
+```
+
+Assumed output, exit 0
+
+```text
+✓ Done
+```
+
+**Shell call 29**
+
+```sh
+agent-browser --session notes-archive-check snapshot
+```
+
+Assumed output, exit 0
+
+```text
+- main:
+  - heading "Notes" [ref=e1] [level=1]
+  - switch "Show archived" [ref=e2] [focused]
+  - list:
+    - listitem: Groceries
+```
+
+**Shell call 30**
+
+```sh
+agent-browser --session notes-archive-check close
+```
+
+Assumed output, exit 0
+
+```text
+✓ Browser closed
+```
+
+**Terminal call 31** — send Ctrl-C to the `dev` terminal
+
+Assumed output, process exited
+
+```text
+^C
+```
+
+### 6. Review the final checkout
+
+**Shell call 32**
+
+```sh
+git diff --check
+```
+
+Assumed output, exit 0, no text.
+
+**Shell call 33**
+
+```sh
+git status --short
+```
+
+Assumed output, exit 0
+
+```text
+ M src/components/NotesToolbar.tsx
+ M src/pages/NotesPage.test.tsx
+ M src/pages/NotesPage.tsx
+ M src/styles.css
+```
+
+**Shell call 34**
+
+```sh
+git diff --stat
+```
+
+Assumed output, exit 0
+
+```text
+ src/components/NotesToolbar.tsx | 19 +++++++++++++++-
+ src/pages/NotesPage.test.tsx    | 19 +++++++++++++++-
+ src/pages/NotesPage.tsx         | 10 +++++++--
+ src/styles.css                  | 50 ++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 94 insertions(+), 4 deletions(-)
+```
+
+**Message to partner**
+
+> Added **Show archived** to the notes toolbar. It starts off each time the page loads. Turning it on includes archived notes in their original order, and turning it off hides them again.
+>
+> `pnpm test src/pages/NotesPage.test.tsx` passed 1 test. `pnpm test` passed all 5 tests across 3 files. `pnpm typecheck` and `git diff --check` both exited 0.
+>
+> In the browser, the initial list showed only Groceries. Tab and Space turned the switch on and revealed Trip plans. Clicking the switch hid Trip plans again. The screenshots showed both switch positions and a visible keyboard focus outline.
+>
+> The four changed files are in the current checkout, uncommitted.
+
+SUMMARY: Simulated inspecting the checkout, reproducing the missing switch with a failing test, adding the toolbar control and page filter, running tests and typecheck, checking both switch positions in the browser, and reviewing the checkout. All reported results are assumed. No commands ran and no files changed.

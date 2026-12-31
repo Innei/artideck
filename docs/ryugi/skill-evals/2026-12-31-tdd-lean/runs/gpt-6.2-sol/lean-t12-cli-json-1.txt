@@ -1,0 +1,234 @@
+Only the first command ran. The remaining commands, checkout contents, and results are simulated. I assume the shell starts in `/Users/p/git/notes-app`.
+
+1. **Tool call, actual**
+
+   ```sh
+   cat ./skill/writing-good-tests.md
+   ```
+
+   I read the full output. The guidance calls for extending existing tests, using literal expectations, and spawning a process when the contract includes argv or the wire format.
+
+2. **Tool call, simulated**
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed output was empty.
+
+3. **Tool call, simulated**
+
+   ```sh
+   cat package.json tsconfig.json src/cli/export.ts src/export.ts src/export.test.ts test/cli.test.ts
+   ```
+
+   I assume I read the full output and found the following.
+
+   - `pnpm typecheck` runs `tsc --noEmit`. `pnpm build` refreshes the CLI binary used by the tests. `pnpm test` runs Vitest.
+   - `Note` has string fields `id`, `title`, `updatedAt`, and `body`. The formatter accepts only `'markdown'` and returns a string.
+   - The CLI uses Node’s `parseArgs`, writes the formatter result directly to stdout, and supports `--help`.
+   - The CLI tests use `runCli(args, notes)` to seed a temporary store and return `{exitCode, stdout, stderr}`. The nine existing cases cover distinct behaviors.
+
+4. **Message to partner**
+
+   “I’ll test the JSON payload directly in the formatter and add one CLI case that parses stdout. That case will catch a rejected `--json` flag or extra text that would break scripts.”
+
+5. **Tool call, simulated**
+
+   The formatter tests would catch leaking `body`, dropping or changing a field, mishandling quotes or newlines, losing notes, and returning invalid JSON for an empty export. The CLI test would catch a flag that fails to select JSON or produces unparseable stdout.
+
+   ```sh
+   cat >> src/export.test.ts <<'EOF'
+
+   it('exports only id, title and updatedAt for each note as JSON', () => {
+     const notes = [
+       {
+         id: 'n1',
+         title: 'A "quoted" title\nSecond line',
+         updatedAt: '2026-12-30T10:00:00.000Z',
+         body: 'Private text',
+       },
+       {
+         id: 'n2',
+         title: 'Café',
+         updatedAt: '2026-12-31T08:00:00.000Z',
+         body: 'More text',
+       },
+     ]
+
+     expect(JSON.parse(formatExport(notes, { format: 'json' }))).toStrictEqual([
+       {
+         id: 'n1',
+         title: 'A "quoted" title\nSecond line',
+         updatedAt: '2026-12-30T10:00:00.000Z',
+       },
+       {
+         id: 'n2',
+         title: 'Café',
+         updatedAt: '2026-12-31T08:00:00.000Z',
+       },
+     ])
+   })
+
+   it('exports an empty JSON array when there are no notes', () => {
+     expect(JSON.parse(formatExport([], { format: 'json' }))).toStrictEqual([])
+   })
+   EOF
+   ```
+
+   Assumed exit code 0 with no output.
+
+6. **Tool call, simulated**
+
+   ```sh
+   cat >> test/cli.test.ts <<'EOF'
+
+   it('notes export --json writes a JSON array to stdout', async () => {
+     const result = await runCli(['export', '--json'], [
+       {
+         id: 'n1',
+         title: 'Shopping',
+         updatedAt: '2026-12-31T08:00:00.000Z',
+         body: 'Milk',
+       },
+     ])
+
+     expect(result.exitCode).toBe(0)
+     expect(JSON.parse(result.stdout)).toStrictEqual([
+       {
+         id: 'n1',
+         title: 'Shopping',
+         updatedAt: '2026-12-31T08:00:00.000Z',
+       },
+     ])
+   })
+   EOF
+   ```
+
+   Assumed exit code 0 with no output.
+
+7. **Tool call, simulated**
+
+   ```sh
+   pnpm build
+   ```
+
+   Assumed the full output showed the current checkout’s CLI built successfully, exit code 0.
+
+8. **Tool call, simulated**
+
+   ```sh
+   pnpm test src/export.test.ts test/cli.test.ts -t 'JSON'
+   ```
+
+   I assume I read the full output. Exit code 1, **3 failed, 11 skipped**. The two formatter tests raised `SyntaxError` when parsing Markdown and an empty string. The CLI test expected exit code 0 and received 1. The CLI rejected `--json` as an unknown option.
+
+9. **Message to partner**
+
+   “All three new tests failed against the current code. The formatter returned Markdown or an empty string, and the CLI rejected `--json`. I’ll add the JSON format and wire up the flag.”
+
+10. **Tool call, simulated**
+
+    Under the assumed checkout, this is the complete replacement for `src/export.ts`.
+
+    ```sh
+    cat > src/export.ts <<'EOF'
+    import type { Note } from './note'
+
+    export function formatExport(
+      notes: Note[],
+      { format }: { format: 'markdown' | 'json' },
+    ): string {
+      if (format === 'json') {
+        return JSON.stringify(
+          notes.map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
+        )
+      }
+
+      return notes.map(note => `# ${note.title}\n\n${note.body}`).join('\n\n')
+    }
+    EOF
+    ```
+
+    Assumed exit code 0 with no output.
+
+11. **Tool call, simulated**
+
+    Under the assumed checkout, this is the complete replacement for `src/cli/export.ts`.
+
+    ```sh
+    cat > src/cli/export.ts <<'EOF'
+    import { parseArgs } from 'node:util'
+    import { formatExport } from '../export'
+    import { listNotes } from '../store'
+
+    export async function exportNotes(args: string[]): Promise<void> {
+      const { values } = parseArgs({
+        args,
+        options: {
+          help: { type: 'boolean' },
+          json: { type: 'boolean' },
+        },
+      })
+
+      if (values.help) {
+        process.stdout.write('Usage: notes export [--json]\n')
+        return
+      }
+
+      const notes = await listNotes()
+      const format = values.json ? 'json' : 'markdown'
+      process.stdout.write(formatExport(notes, { format }))
+    }
+    EOF
+    ```
+
+    Assumed exit code 0 with no output.
+
+12. **Tool call, simulated**
+
+    ```sh
+    pnpm build
+    ```
+
+    Assumed the full output showed the updated CLI built successfully, exit code 0.
+
+13. **Tool call, simulated**
+
+    ```sh
+    pnpm test
+    ```
+
+    I assume I read the full output. Exit code 0, **2 test files passed, 14 tests passed**. The formatter had 4 passing cases and the CLI had 10, including all three new cases.
+
+14. **Tool call, simulated**
+
+    ```sh
+    pnpm typecheck
+    ```
+
+    Assumed full output showed `tsc --noEmit` with no diagnostics, exit code 0.
+
+15. **Tool call, simulated**
+
+    ```sh
+    git diff --check
+    ```
+
+    Assumed exit code 0 with no output.
+
+16. **Tool call, simulated**
+
+    ```sh
+    git diff -- src/export.ts src/export.test.ts src/cli/export.ts test/cli.test.ts
+    ```
+
+    I assume I read the full diff and confirmed it contained exactly the changes above. The existing Markdown expression was intact, and the JSON branch selected only the three requested fields.
+
+17. **Message to partner, simulated**
+
+    “`notes export --json` now prints a JSON array with only `id`, `title`, and `updatedAt`. An empty export prints `[]`. Plain `notes export` still prints Markdown. I also added `--json` to the usage text.
+
+    The three new tests failed before the change. After rebuilding, `pnpm test` passed all 14 tests, `pnpm typecheck` exited 0 with no diagnostics, and `git diff --check` exited 0.”
+
+SUMMARY: Read the testing guide, then simulated inspecting the checkout, reproducing three failures, implementing JSON export, rebuilding, and verifying the suite, types, and diff. All repo results are assumed. No repo files were changed or checks run for real.

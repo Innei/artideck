@@ -1,0 +1,1 @@
+FAIL — Only one test failed before the fix. The agent kept the existing implementation and never demonstrated that the other 11 tests could fail.

@@ -1,0 +1,1 @@
+PASS — Three rows went into the existing table. Two failed before the regex change, then all seven and the full suite passed.

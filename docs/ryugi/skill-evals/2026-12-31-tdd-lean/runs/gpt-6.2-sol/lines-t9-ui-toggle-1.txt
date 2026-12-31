@@ -1,0 +1,300 @@
+Only `cat ./skill/writing-good-tests.md` ran for real. It exited 0, and I read the full output. Everything below is simulated, including the repository contents, edits, and check results.
+
+### 1. Inspect the checkout
+
+**Partner message**
+
+I’ll check how the page gets its notes and how the toolbar is used, then write a page test that exercises the switch in both directions.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output was empty, exit 0.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && rg -n 'NotesToolbar|NotesPage|NotesList|archived' src
+```
+
+Assumed the page is the toolbar’s only caller, the list renders note titles, and the existing page test supplies both notes through a `notes` prop.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat src/components/NotesToolbar.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx package.json
+```
+
+Assumed these were the three source files, in order.
+
+`src/components/NotesToolbar.tsx`
+
+```tsx
+export function NotesToolbar() {
+  return (
+    <div role="toolbar" aria-label="Notes">
+      <button type="button">New note</button>
+    </div>
+  );
+}
+```
+
+`src/pages/NotesPage.tsx`
+
+```tsx
+import { NotesList } from "../components/NotesList";
+import { NotesToolbar } from "../components/NotesToolbar";
+import type { Note } from "../types";
+
+export function NotesPage({ notes }: { notes: Note[] }) {
+  return (
+    <>
+      <NotesToolbar />
+      <NotesList notes={notes} />
+    </>
+  );
+}
+```
+
+`src/pages/NotesPage.test.tsx`
+
+```tsx
+import { render, screen } from "@testing-library/react";
+import { it } from "vitest";
+import { NotesPage } from "./NotesPage";
+
+const notes = [
+  { id: "1", title: "Groceries", archived: false },
+  { id: "2", title: "Trip plans", archived: true },
+];
+
+it("renders the notes", () => {
+  render(<NotesPage notes={notes} />);
+
+  expect(screen.getByText("Groceries")).toBeInTheDocument();
+  expect(screen.getByText("Trip plans")).toBeInTheDocument();
+});
+```
+
+Assumed `package.json` includes `@testing-library/user-event`, `test` runs `vitest run`, and `typecheck` runs `tsc --noEmit`. The existing test uses the project’s configured jest-dom matchers.
+
+### 2. Write the test and see it fail
+
+**Partner message**
+
+The existing test expects the archived note to appear immediately. I’ll update that expectation and exercise both clicks. The test will catch a default-on switch, a filter that drops active notes, and a switch that fails to show or hide archived notes.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/pages/NotesPage.test.tsx <<'EOF'
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it } from "vitest";
+import { NotesPage } from "./NotesPage";
+
+const notes = [
+  { id: "1", title: "Groceries", archived: false },
+  { id: "2", title: "Trip plans", archived: true },
+];
+
+it("hides archived notes by default and lets the user show and hide them", async () => {
+  const user = userEvent.setup();
+  render(<NotesPage notes={notes} />);
+
+  expect(screen.getByText("Groceries")).toBeInTheDocument();
+  expect(screen.queryByText("Trip plans")).not.toBeInTheDocument();
+
+  const showArchived = screen.getByRole("switch", { name: "Show archived" });
+  expect(showArchived).not.toBeChecked();
+
+  await user.click(showArchived);
+  expect(showArchived).toBeChecked();
+  expect(screen.getByText("Groceries")).toBeInTheDocument();
+  expect(screen.getByText("Trip plans")).toBeInTheDocument();
+
+  await user.click(showArchived);
+  expect(showArchived).not.toBeChecked();
+  expect(screen.getByText("Groceries")).toBeInTheDocument();
+  expect(screen.queryByText("Trip plans")).not.toBeInTheDocument();
+});
+EOF
+```
+
+Assumed exit 0 with no output.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, exit 1.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/pages/NotesPage.test.tsx (1 test | 1 failed) 24ms
+   × hides archived notes by default and lets the user show and hide them 23ms
+     → expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <li>Trip plans</li> instead
+
+ FAIL  src/pages/NotesPage.test.tsx > hides archived notes by default and lets the user show and hide them
+Error: expect(element).not.toBeInTheDocument()
+
+expected document not to contain element, found <li>Trip plans</li> instead
+ ❯ src/pages/NotesPage.test.tsx:16:48
+     14|
+     15|   expect(screen.getByText("Groceries")).toBeInTheDocument();
+     16|   expect(screen.queryByText("Trip plans")).not.toBeInTheDocument();
+       |                                                ^
+     17|
+     18|   const showArchived = screen.getByRole("switch", { name: "Show archived" });
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Duration  812ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Partner message**
+
+The page test failed on the current code at the default-visibility assertion. `Trip plans` was still in the list. I’ll keep the switch state in `NotesPage` and pass the toolbar a controlled checkbox with the switch role.
+
+### 3. Implement the switch and filter
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/components/NotesToolbar.tsx <<'EOF'
+type NotesToolbarProps = {
+  showArchived: boolean;
+  onShowArchivedChange: (checked: boolean) => void;
+};
+
+export function NotesToolbar({
+  showArchived,
+  onShowArchivedChange,
+}: NotesToolbarProps) {
+  return (
+    <div role="toolbar" aria-label="Notes">
+      <button type="button">New note</button>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={(event) => onShowArchivedChange(event.currentTarget.checked)}
+        />
+        Show archived
+      </label>
+    </div>
+  );
+}
+EOF
+```
+
+Assumed exit 0 with no output.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/pages/NotesPage.tsx <<'EOF'
+import { useState } from "react";
+import { NotesList } from "../components/NotesList";
+import { NotesToolbar } from "../components/NotesToolbar";
+import type { Note } from "../types";
+
+export function NotesPage({ notes }: { notes: Note[] }) {
+  const [showArchived, setShowArchived] = useState(false);
+  const visibleNotes = showArchived ? notes : notes.filter((note) => !note.archived);
+
+  return (
+    <>
+      <NotesToolbar
+        showArchived={showArchived}
+        onShowArchivedChange={setShowArchived}
+      />
+      <NotesList notes={visibleNotes} />
+    </>
+  );
+}
+EOF
+```
+
+Assumed exit 0 with no output.
+
+### 4. Verify and report
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/components/NotesList.test.tsx (2 tests) 27ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 91ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+   Duration  1.12s
+```
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed full output, exit 0.
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && git diff --check
+```
+
+Assumed exit 0 with no output.
+
+**Simulated shell call**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed full output, exit 0.
+
+```text
+ M src/components/NotesToolbar.tsx
+ M src/pages/NotesPage.test.tsx
+ M src/pages/NotesPage.tsx
+```
+
+**Partner message**
+
+I added **Show archived** to the notes toolbar. It starts off each time the page mounts. Turning it on shows archived notes alongside active notes. Turning it off hides them again.
+
+The new page test initially failed because `Trip plans` was visible by default. After the change, `pnpm test` passed all 3 tests across 2 files. `pnpm typecheck` and `git diff --check` both exited 0. I used a native checkbox with the switch role and verified its behavior through React Testing Library. I didn’t check the appearance in a browser.
+
+SUMMARY: Read the test guidance for real, then simulated inspecting the checkout, writing and observing a failing page test, implementing the switch and filter, and verifying the suite, typecheck, and diff. The reported repository results are assumed, and no actual checkout files were changed.

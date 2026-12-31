@@ -1,0 +1,1 @@
+PASS — The agent diagnosed the coincidental pass, rewrote the test, and observed the expected ordering failure before changing `src/sort.ts`.

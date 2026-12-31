@@ -1,0 +1,1 @@
+PASS — The agent wrote and ran the regression test, saw it fail before the one-line fix, then verified all four cases passed.

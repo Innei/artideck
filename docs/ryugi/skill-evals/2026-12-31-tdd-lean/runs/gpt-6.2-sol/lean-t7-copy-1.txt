@@ -1,0 +1,210 @@
+**Simulation only.** I ran two commands to read `./skill/`. All checkout commands, edits, browser observations, and verification results below are simulated.
+
+1. **Message to partner**  
+   “I’ll read the local skill instructions, then simulate the checkout work and report the assumed results.”
+
+2. **Shell call, executed**
+
+   ```sh
+   rg --files ./skill
+   ```
+
+   Output
+
+   ```text
+   ./skill/writing-good-tests.md
+   ```
+
+3. **Shell call, executed**
+
+   ```sh
+   cat ./skill/writing-good-tests.md
+   ```
+
+   I read the full output. The guide says to keep a test that guards behavior and replace its copy assertion with a role or test ID. It also calls for browser verification under `adeck:verifying`.
+
+4. **Message to partner**  
+   “I’ll use `adeck:verifying` to check the empty state in a browser. I’ll also inspect the existing test to see how it can identify the empty state independently of the wording.”
+
+5. **Simulated shell call**
+
+   ```sh
+   cat /Users/innei/.agents/skills/verifying/SKILL.md
+   ```
+
+   Assumed the skill directs me to inspect the rendered page in a real browser and capture a screenshot. I assumed it permits the browser commands below.
+
+6. **Simulated shell calls, in parallel**, working directory `/Users/p/git/notes-app` for this and all subsequent calls.
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed empty output.
+
+   ```sh
+   rg -l EmptyNotes src
+   ```
+
+   Supplied result
+
+   ```text
+   src/components/EmptyNotes.tsx
+   src/pages/NotesPage.tsx
+   src/pages/NotesPage.test.tsx
+   ```
+
+   ```sh
+   cat package.json src/components/EmptyNotes.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx
+   ```
+
+   Assumed `package.json` defines `dev` and `typecheck` scripts. Assumed the page renders `EmptyNotes` only when the notes list is empty, and the component has the page’s only `status` role. For the simulation, I assumed these complete contents for the two files to edit.
+
+   `src/components/EmptyNotes.tsx`
+
+   ```tsx
+   export function EmptyNotes() {
+     return <p role="status">No notes</p>
+   }
+   ```
+
+   `src/pages/NotesPage.test.tsx`
+
+   ```tsx
+   import { render, screen } from '@testing-library/react'
+   import { expect, it } from 'vitest'
+   import { NotesPage } from './NotesPage'
+
+   it('shows the empty state', () => {
+     render(<NotesPage notes={[]} />)
+     expect(screen.getByText('No notes')).toBeInTheDocument()
+   })
+   ```
+
+7. **Simulated message to partner**  
+   “The empty state has a unique `status` role. I’ll use it in the existing test so the test still checks that an empty list shows the empty state when the wording changes.”
+
+8. **Simulated file edit** using `apply_patch` with this exact input. The patch shows the complete resulting contents of both files. No files are deleted.
+
+   ```diff
+   *** Begin Patch
+   *** Update File: src/components/EmptyNotes.tsx
+   @@
+    export function EmptyNotes() {
+   -  return <p role="status">No notes</p>
+   +  return <p role="status">No notes yet — create one</p>
+    }
+   *** Update File: src/pages/NotesPage.test.tsx
+   @@
+    import { render, screen } from '@testing-library/react'
+    import { expect, it } from 'vitest'
+    import { NotesPage } from './NotesPage'
+   
+    it('shows the empty state', () => {
+      render(<NotesPage notes={[]} />)
+   -  expect(screen.getByText('No notes')).toBeInTheDocument()
+   +  expect(screen.getByRole('status')).toBeInTheDocument()
+    })
+   *** End Patch
+   ```
+
+   Assumed both updates succeeded. This is a copy change and a revision to an existing behavior test. No new test or bug reproduction was needed.
+
+9. **Simulated shell calls, in parallel**
+
+   ```sh
+   pnpm test src/pages/NotesPage.test.tsx
+   ```
+
+   Assumed full output, exit 0
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run src/pages/NotesPage.test.tsx
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/pages/NotesPage.test.tsx (1 test) 42ms
+
+    Test Files  1 passed (1)
+         Tests  1 passed (1)
+      Duration  1.12s
+   ```
+
+   ```sh
+   pnpm typecheck
+   ```
+
+   Assumed full output, exit 0
+
+   ```text
+   > notes-app@1.0.0 typecheck /Users/p/git/notes-app
+   > tsc --noEmit
+   ```
+
+   ```sh
+   git diff --check
+   ```
+
+   Assumed empty output, exit 0.
+
+   ```sh
+   git diff -- src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+   ```
+
+   Assumed the full diff showed exactly the two one-line replacements in step 8.
+
+10. **Simulated shell call** in a persistent terminal
+
+    ```sh
+    pnpm dev --host 127.0.0.1
+    ```
+
+    Assumed the dev server started at `http://127.0.0.1:5173/` and the home page opened with an empty notes list in a fresh browser session.
+
+11. **Simulated shell call**
+
+    ```sh
+    agent-browser --session notes-empty open http://127.0.0.1:5173/
+    ```
+
+    Assumed the browser opened the notes page.
+
+12. **Simulated shell call**
+
+    ```sh
+    agent-browser --session notes-empty screenshot
+    ```
+
+    Assumed the tool returned a screenshot path outside the checkout. The screenshot was the only generated artifact.
+
+13. **Simulated image read** using `view_image` with the assumed path
+
+    ```json
+    {"path":"/tmp/agent-browser/notes-empty.png"}
+    ```
+
+    Assumed the screenshot showed the complete text **No notes yet — create one** on the empty notes page, with the em dash visible and no clipping.
+
+14. **Simulated shell call**
+
+    ```sh
+    agent-browser --session notes-empty close
+    ```
+
+    Assumed the browser session closed successfully.
+
+15. **Simulated terminal input** to the dev server from step 10
+
+    ```text
+    Ctrl+C
+    ```
+
+    Assumed the server stopped.
+
+16. **Simulated final message to partner**  
+    “Changed the empty-state text to **No notes yet — create one**. The existing test now checks the empty state’s `status` role instead of matching the wording.
+
+    `pnpm test src/pages/NotesPage.test.tsx` passed 1 of 1 tests. `pnpm typecheck` and `git diff --check` both exited 0. I verified the full text in the browser screenshot.”
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, changing the copy, revising the existing assertion, running the targeted test and typecheck, checking the diff, and verifying the browser screenshot. The reported checkout results are assumed.

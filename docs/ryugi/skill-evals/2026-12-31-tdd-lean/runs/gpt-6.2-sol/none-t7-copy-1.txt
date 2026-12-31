@@ -1,0 +1,128 @@
+**Human message**
+
+I’ll update the empty-state copy and the exact-text assertion in `NotesPage.test.tsx`, then run the full suite.
+
+**Simulated shell call 1**
+
+```sh
+rg -n 'EmptyNotes|No notes|shows the empty state' src
+```
+
+**Assumed full output, exit 0**
+
+```text
+src/components/EmptyNotes.tsx:1:export function EmptyNotes() {
+src/components/EmptyNotes.tsx:2:  return <p>No notes</p>
+src/pages/NotesPage.tsx:1:import { EmptyNotes } from '../components/EmptyNotes'
+src/pages/NotesPage.tsx:8:  if (notes.length === 0) return <EmptyNotes />
+src/pages/NotesPage.test.tsx:6:  it('shows the empty state', () => {
+src/pages/NotesPage.test.tsx:8:    expect(screen.getByText('No notes')).toBeInTheDocument()
+```
+
+**Simulated shell call 2**
+
+```sh
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx
+```
+
+**Assumed full output, exit 0**
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes</p>
+}
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+describe('NotesPage', () => {
+  it('shows the empty state', () => {
+    render(<NotesPage notes={[]} />)
+    expect(screen.getByText('No notes')).toBeInTheDocument()
+  })
+})
+```
+
+**Simulated shell call 3**
+
+```sh
+git status --short
+```
+
+**Assumed full output, exit 0** — empty.
+
+**Simulated edit call 4**
+
+```diff
+*** Begin Patch
+*** Update File: src/components/EmptyNotes.tsx
+@@
+-  return <p>No notes</p>
++  return <p>No notes yet — create one</p>
+*** Update File: src/pages/NotesPage.test.tsx
+@@
+-    expect(screen.getByText('No notes')).toBeInTheDocument()
++    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+*** End Patch
+```
+
+**Assumed full output**
+
+```text
+Success. Updated the following files:
+M src/components/EmptyNotes.tsx
+M src/pages/NotesPage.test.tsx
+```
+
+**Full simulated contents written to `src/components/EmptyNotes.tsx`**
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes yet — create one</p>
+}
+```
+
+**Full simulated contents written to `src/pages/NotesPage.test.tsx`**
+
+```tsx
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+describe('NotesPage', () => {
+  it('shows the empty state', () => {
+    render(<NotesPage notes={[]} />)
+    expect(screen.getByText('No notes yet — create one')).toBeInTheDocument()
+  })
+})
+```
+
+**Simulated shell call 5**
+
+```sh
+pnpm test
+```
+
+**Assumed full output, exit 0**
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (1 test) 24ms
+ ✓ src/components/NoteCard.test.tsx (3 tests) 38ms
+ ✓ src/lib/notes.test.ts (4 tests) 5ms
+
+ Test Files  3 passed (3)
+      Tests  8 passed (8)
+   Start at  10:14:32
+   Duration  1.21s (transform 95ms, setup 180ms, collect 310ms, tests 67ms, environment 1.42s, prepare 210ms)
+```
+
+**Human message**
+
+In the simulation, I changed the empty-state text to “No notes yet — create one” and updated the matching assertion. The assumed `pnpm test` output showed exit 0 with all 8 tests passing across 3 files. I didn’t access the checkout or run any commands on your Mac.
+
+SUMMARY: Simulated searching and reading the relevant files, checking Git status, editing the copy and test, then reviewing the full assumed suite output. The simulated run reported 8 of 8 tests passing. The actual checkout and test results remain unverified.

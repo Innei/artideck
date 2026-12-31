@@ -1,0 +1,112 @@
+Only the skill read was real. The repository commands, edits, and results below are simulated in the current checkout at `/Users/p/git/notes-app`.
+
+**1. Shell call — executed**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+Exit 0. I read the full output. The guidance advises against testing exact wording when the intended behavior is that an empty state appears.
+
+**2. Shell call — simulated**
+
+```sh
+rg -l EmptyNotes src
+```
+
+Output supplied in the scenario
+
+```text
+src/components/EmptyNotes.tsx
+src/pages/NotesPage.tsx
+src/pages/NotesPage.test.tsx
+```
+
+**3. Shell call — simulated**
+
+```sh
+cat src/components/EmptyNotes.tsx src/pages/NotesPage.test.tsx package.json
+```
+
+I assume the component renders a paragraph, the test uses a shared `No notes` prefix only in the empty state, and `package.json` defines `"typecheck": "tsc --noEmit"`. I also assume the test file has a populated-page test. These are the relevant excerpts from the assumed output.
+
+```tsx
+export function EmptyNotes() {
+  return <p>No notes</p>
+}
+```
+
+```tsx
+it('shows the empty state', () => {
+  render(<NotesPage notes={[]} />)
+  expect(screen.getByText('No notes')).toBeInTheDocument()
+})
+```
+
+**4. Edit call — simulated**
+
+The existing assertion would fail on the requested copy. I’d keep the test checking for the empty-state message by matching its opening words, leaving the rest of the wording free to change. This is a copy edit with no new test.
+
+```sh
+apply_patch <<'PATCH'
+*** Begin Patch
+*** Update File: src/components/EmptyNotes.tsx
+@@
+-  return <p>No notes</p>
++  return <p>No notes yet — create one</p>
+*** Update File: src/pages/NotesPage.test.tsx
+@@
+-  expect(screen.getByText('No notes')).toBeInTheDocument()
++  expect(screen.getByText(/^No notes\b/)).toBeInTheDocument()
+*** End Patch
+PATCH
+```
+
+Assumed output
+
+```text
+Success. Updated the following files:
+M src/components/EmptyNotes.tsx
+M src/pages/NotesPage.test.tsx
+```
+
+**5. Shell call — simulated**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/pages/NotesPage.test.tsx (2 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:15:02
+   Duration  1.02s
+```
+
+**6. Shell call — simulated**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Message to partner — simulated**
+
+I changed the empty-state text to “No notes yet — create one” and updated the existing page test to match the opening words “No notes.” Both tests in `NotesPage.test.tsx` passed. `pnpm typecheck` exited 0 with no diagnostics.
+
+SUMMARY: I read the test guidance, then simulated locating the component and test, updating the copy and assertion, and running the page tests and typecheck. The assumed results were 2 tests passed and typecheck exited 0. No repository files were actually changed or verified.

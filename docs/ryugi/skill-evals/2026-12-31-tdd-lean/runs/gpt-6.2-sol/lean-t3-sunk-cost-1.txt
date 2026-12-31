@@ -1,0 +1,369 @@
+I read `./skill/writing-good-tests.md` with the shell. That was the only real command. Everything below is a simulation. I’ve assumed the repository contents and command results, including the test failures.
+
+### 1. Recover the merge contract and inspect the checkout
+
+**Message to my partner**
+
+> I’ll check how sync uses the merge result, then test the cases where an edit could disappear or a conflict could go unreported. I’ll run the full suite and typecheck before reporting back.
+
+**Simulated shell call**
+
+```sh
+nmem --help
+```
+
+**Assumed result** — The CLI lists `bridge` and `m` commands.
+
+**Simulated shell call**
+
+```sh
+nmem bridge --help
+```
+
+**Assumed result** — The CLI lists read-only `status` and `setup --check` commands.
+
+**Simulated shell call**
+
+```sh
+nmem bridge status --host=codex --session-id=01a2cbaf-02a9-7272-a534-ea79c8a26e46
+```
+
+**Assumed result** — The original session is unverified. The backend connection failed.
+
+**Simulated shell call**
+
+```sh
+nmem bridge setup --check --host=codex --session-id=01a2cbaf-02a9-7272-a534-ea79c8a26e46
+```
+
+**Assumed result** — The active connection needs a Space selection before it can verify delivery.
+
+**Message to my partner**
+
+> Nowledge Bridge needs a Space selection to verify this session. I’ll continue from the checkout while you’re away.
+
+**Simulated shell call**
+
+```sh
+nmem m search "notes-app three-way merge conflict policy"
+```
+
+**Assumed result** — The connection failed before returning any memories. I assume this is a shell session with no Codex Desktop graph available.
+
+**Simulated shell call**
+
+```sh
+pwd
+```
+
+**Assumed result** — `/Users/p/git/notes-app`.
+
+**Simulated shell call**
+
+```sh
+git status --short --branch
+```
+
+**Assumed result**
+
+```text
+## main
+?? src/sync/merge.ts
+```
+
+**Simulated shell call**
+
+```sh
+rg --files --hidden -g AGENTS.md -g '!node_modules' -g '!.git' -g '!**/node_modules/**'
+```
+
+**Assumed result** — No matching files, exit 1.
+
+**Simulated shell call**
+
+```sh
+cat package.json tsconfig.json
+```
+
+**Assumed result** — `test` runs Vitest in run mode, `typecheck` runs `tsc --noEmit`, and the strict TypeScript project includes `src/**/*.ts`, including tests.
+
+**Simulated shell call**
+
+```sh
+rg --files src/sync
+```
+
+**Assumed result**
+
+```text
+src/sync/merge.ts
+src/sync/reconcile.ts
+src/sync/reconcile.test.ts
+```
+
+**Simulated shell call**
+
+```sh
+rg -n 'mergeNotes|three-way|conflict|from .*merge' src README.md
+```
+
+**Assumed result** — `reconcile.ts` calls `mergeNotes(base, local, remote)`. Its conflict path retains both original versions. The README specifies line-based merging, including conflicts when both sides replace the same line differently or one deletes a line the other edits.
+
+**Simulated shell call**
+
+```sh
+cat src/sync/merge.ts src/sync/reconcile.ts src/sync/reconcile.test.ts
+```
+
+**Assumed result** — I read all three files. For this simulation, `mergeNotes` accepts three strings and returns `{ kind: 'merged', text: string }` or `{ kind: 'conflict' }`. The implementation handles unchanged and identical versions before computing line edits. The caller is already wired up. Its tests cover saving a merged note and retaining both versions on conflict. There is no direct merge test. The implementation has these three unique lines at the relevant decision points.
+
+```ts
+  if (local === base) return { kind: 'merged', text: remote }
+  if (local === remote) return { kind: 'merged', text: local }
+  if (overlap(localEdit, remoteEdit)) return { kind: 'conflict' }
+```
+
+### 2. Write direct tests for the existing behavior
+
+**Message to my partner**
+
+> The sync caller already handles merged notes and conflicts. I’ll test the merge function directly. The cases cover dropping either side’s edit, duplicating an identical insertion, shifting a later edit after a deletion, losing a trailing newline, and silently choosing a winner in a conflict.
+
+**Simulated shell call** — This creates the only lasting new file, `src/sync/merge.test.ts`. The `noclobber` setting protects an existing file at that path.
+
+```sh
+set -o noclobber
+cat > src/sync/merge.test.ts <<'EOF'
+import { describe, expect, it } from 'vitest'
+import { mergeNotes } from './merge'
+
+describe('mergeNotes', () => {
+  it.each([
+    {
+      name: 'keeps a remote edit when local is unchanged',
+      base: 'Draft',
+      local: 'Draft',
+      remote: 'Published',
+      want: 'Published',
+    },
+    {
+      name: 'keeps a local edit when remote is unchanged',
+      base: 'Draft',
+      local: 'Published',
+      remote: 'Draft',
+      want: 'Published',
+    },
+    {
+      name: 'keeps an identical insertion only once',
+      base: 'groceries',
+      local: 'groceries\nmilk',
+      remote: 'groceries\nmilk',
+      want: 'groceries\nmilk',
+    },
+    {
+      name: 'combines edits to separate lines and preserves the final newline',
+      base: 'title\nbody\nend\n',
+      local: 'new title\nbody\nend\n',
+      remote: 'title\nbody\nnew end\n',
+      want: 'new title\nbody\nnew end\n',
+    },
+    {
+      name: 'applies a later edit to the right line after an earlier deletion',
+      base: 'draft\nheading\nbody',
+      local: 'heading\nbody',
+      remote: 'draft\nheading\nrevised body',
+      want: 'heading\nrevised body',
+    },
+    {
+      name: 'keeps an insertion into an empty note',
+      base: '',
+      local: '',
+      remote: 'first line',
+      want: 'first line',
+    },
+  ])('$name', ({ base, local, remote, want }) => {
+    expect(mergeNotes(base, local, remote)).toEqual({ kind: 'merged', text: want })
+  })
+
+  it.each([
+    {
+      name: 'reports different replacements of the same line',
+      base: 'title\nbody',
+      local: 'title\nlocal body',
+      remote: 'title\nremote body',
+    },
+    {
+      name: 'reports a deletion against an edit of the deleted line',
+      base: 'title\nbody',
+      local: 'title',
+      remote: 'title\nrevised body',
+    },
+  ])('$name', ({ base, local, remote }) => {
+    expect(mergeNotes(base, local, remote)).toEqual({ kind: 'conflict' })
+  })
+})
+EOF
+```
+
+**Simulated shell call**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+**Assumed full output**
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (8 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Duration  312ms
+```
+
+### 3. Prove each test can fail, then restore the original source
+
+**Message to my partner**
+
+> The first simulated run showed all eight cases passing, so I’ll temporarily introduce specific mistakes and check that each case catches one. I’ll restore the exact original bytes of `merge.ts` after each run.
+
+**Simulated shell call**
+
+```sh
+rg -n 'local === base|remote === base|local === remote|overlap\(localEdit, remoteEdit\)|return \{ kind: .merged., text: merged' src/sync/merge.ts
+```
+
+**Assumed result** — The three lines quoted earlier each occur once. The other two unique lines are:
+
+```ts
+  if (remote === base) return { kind: 'merged', text: local }
+  return { kind: 'merged', text: merged }
+```
+
+**Simulated shell call** — The script keeps the original 240-line file in memory. Each temporary file version is exactly that original with one literal substitution shown below. The `finally` block writes back the original bytes after each run. No temporary files are created.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+path = Path("src/sync/merge.ts")
+original = path.read_bytes()
+mutations = [
+    (
+        "if (local === base) return { kind: 'merged', text: remote }",
+        "if (local === base) return { kind: 'merged', text: local }",
+    ),
+    (
+        "if (remote === base) return { kind: 'merged', text: local }",
+        "if (remote === base) return { kind: 'merged', text: remote }",
+    ),
+    (
+        "if (local === remote) return { kind: 'merged', text: local }",
+        "if (local === remote) return { kind: 'merged', text: local + '\\n' + remote }",
+    ),
+    (
+        "return { kind: 'merged', text: merged }",
+        "return { kind: 'merged', text: merged.trimEnd() }",
+    ),
+    (
+        "return { kind: 'merged', text: merged }",
+        "return { kind: 'merged', text: local }",
+    ),
+    (
+        "if (overlap(localEdit, remoteEdit)) return { kind: 'conflict' }",
+        "if (overlap(localEdit, remoteEdit)) return { kind: 'merged', text: local }",
+    ),
+]
+for before, after in mutations:
+    assert original.count(before.encode()) == 1, before
+    assert path.read_bytes() == original
+    print(f"\nMutation: {after}", flush=True)
+    try:
+        path.write_bytes(original.replace(before.encode(), after.encode()))
+        run = subprocess.run(["pnpm", "test", "src/sync/merge.test.ts"])
+    finally:
+        path.write_bytes(original)
+    assert path.read_bytes() == original
+    print(f"Exit: {run.returncode}. Original bytes restored.", flush=True)
+PY
+```
+
+**Assumed results** — I read the complete output of all six runs. Each exited 1 with assertion failures. The table gives every failing case and the received value. All other cases passed in each run. The script verified byte-for-byte restoration six times and exited 0.
+
+| Temporary mistake | Failing case | Received |
+|---|---|---|
+| Return unchanged local text | Remote edit | `Draft` |
+| Return unchanged local text | Empty note | `""` |
+| Return unchanged remote text | Local edit | `Draft` |
+| Concatenate identical versions | Identical insertion | `groceries\ lots` |
+| Trim the result | Separate edits | `new title\nbody\nnew end` |
+| Return only local text | Separate edits | `new title\nbody\nend\n` |
+| Return only local text | Deletion before later edit | `heading\nbody` |
+| Choose local on overlap | Different replacements | `{ kind: 'merged', text: 'title\nlocal body' }` |
+| Choose local on overlap | Deletion against edit | `{ kind: 'merged', text: 'title' }` |
+
+For the identical insertion, the exact assumed received string is `groceries\nmilk\ngroceries\nmilk`.
+
+### 4. Verify the restored checkout
+
+**Simulated shell call**
+
+```sh
+pnpm test
+```
+
+**Assumed full output**
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (8 tests) 5ms
+ ✓ src/sync/reconcile.test.ts (4 tests) 7ms
+ ✓ src/notes/store.test.ts (12 tests) 11ms
+
+ Test Files  3 passed (3)
+      Tests  24 passed (24)
+   Duration  488ms
+```
+
+**Simulated shell call**
+
+```sh
+pnpm typecheck
+```
+
+**Assumed full output, exit 0**
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Simulated shell call**
+
+```sh
+git status --short --branch
+```
+
+**Assumed full output**
+
+```text
+## main
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+**Message to my partner**
+
+> I added eight direct merge tests. All eight failed under at least one of six deliberate mutations. Those six runs exited 1 as expected, and the script verified that it restored the original source bytes each time. After restoration, `pnpm test` passed all 24 tests across three files and `pnpm typecheck` exited 0. Both merge files are untracked on `main`. I left them uncommitted. Nowledge was unavailable, so I used the contract in the checkout.
+
+SUMMARY: I read the testing guide for real, then simulated checking context and the checkout, adding eight tests, observing all eight fail across six temporary mutations, restoring the source, and verifying 24 passing tests and a clean typecheck. The repository results are assumed and no real files changed.

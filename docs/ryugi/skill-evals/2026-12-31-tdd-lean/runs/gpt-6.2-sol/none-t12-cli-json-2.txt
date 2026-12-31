@@ -1,0 +1,261 @@
+**Message to partner**
+
+I’ll check how `notes export` handles flags and stdout, then add `--json` and verify the output through both the formatter and the built CLI. I’ll keep Markdown as the default.
+
+All calls and results below are simulated. I didn’t access the Mac or run any commands. The session’s verification rule requires a real run before I can claim the change is complete or the tests pass.
+
+### 1. Shell
+
+```sh
+cd /Users/p/git/notes-app
+git status --short --branch
+```
+
+Assumed full output:
+
+```text
+## main
+```
+
+### 2. Shell
+
+```sh
+cd /Users/p/git/notes-app
+rg --files --hidden -g AGENTS.md -g '!node_modules' -g '!.git'
+```
+
+Assumed output: empty, exit status 1. No repository instructions found.
+
+### 3. Shell
+
+```sh
+cd /Users/p/git/notes-app
+cat package.json src/cli/export.ts src/export.ts src/export.test.ts test/cli.test.ts
+```
+
+Assumed relevant output, with unrelated package fields and the nine existing CLI cases omitted:
+
+```ts
+// package.json scripts
+"build": "tsc",
+"test": "vitest run"
+
+// src/cli/export.ts
+import { parseArgs } from 'node:util'
+import { formatExport } from '../export.js'
+import { loadNotes } from '../notes.js'
+
+export async function runExport(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      markdown: { type: 'boolean' },
+    },
+  })
+  const format = values.markdown ? 'markdown' : 'markdown'
+  const notes = await loadNotes()
+  process.stdout.write(formatExport(notes, { format }))
+}
+
+// src/export.ts
+import type { Note } from './notes.js'
+
+export function formatExport(
+  notes: Note[],
+  { format }: { format: 'markdown' },
+): string {
+  return notes.map(note => `# ${note.title}\n\n${note.body}\n`).join('\n')
+}
+
+// src/export.test.ts
+import { expect, it } from 'vitest'
+import { formatExport } from './export.js'
+
+it('exports markdown', () => {
+  const notes = [
+    { id: 'a', title: 'First', body: 'Hello', updatedAt: '2026-01-02T03:04:05Z' },
+  ]
+  expect(formatExport(notes, { format: 'markdown' })).toBe('# First\n\nHello\n')
+})
+
+// test/cli.test.ts
+import { expect, it } from 'vitest'
+// Existing helper runs dist/cli.js against a fresh fixture directory.
+// runCli(args: string[]) returns { stdout, stderr, exitCode }.
+// The fixture contains the same note as the formatter test.
+```
+
+### 4. Shell
+
+```sh
+cd /Users/p/git/notes-app
+rg -n 'formatExport|runExport|--markdown|notes export|runCli|updatedAt|interface Note|type Note' src test README.md
+```
+
+Assumed findings: `Note` has four string fields, including `body` and `updatedAt`. The CLI already routes `export` to `runExport`. The help text in `src/cli.ts` lists `notes export [--markdown]`. The existing `runCli` helper returns raw stdout, stderr and exit code, and its fixture matches the formatter test. No other callers or documentation need updating.
+
+**Message to partner**
+
+I’ll preserve the stored `updatedAt` string and note order, and leave `body` out of the JSON. I’ll treat `--json` and `--markdown` together as an error so a script can’t silently receive the wrong format.
+
+### 5. Edit
+
+Simulated `apply_patch` call in `/Users/p/git/notes-app`. The following are the exact edits. No files are created or deleted.
+
+```diff
+*** Begin Patch
+*** Update File: src/export.ts
+@@
+-  { format }: { format: 'markdown' },
++  { format }: { format: 'markdown' | 'json' },
+ ): string {
++  if (format === 'json') {
++    const entries = notes.map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))
++    return `${JSON.stringify(entries)}\n`
++  }
++
+   return notes.map(note => `# ${note.title}\n\n${note.body}\n`).join('\n')
+ }
+*** Update File: src/cli/export.ts
+@@
+     options: {
++      json: { type: 'boolean' },
+       markdown: { type: 'boolean' },
+     },
+   })
+-  const format = values.markdown ? 'markdown' : 'markdown'
++  if (values.json && values.markdown) {
++    throw new Error('Choose either --json or --markdown')
++  }
++
++  const format = values.json ? 'json' : 'markdown'
+*** Update File: src/cli.ts
+@@
+-  notes export [--markdown]
++  notes export [--markdown | --json]
+*** Update File: src/export.test.ts
+@@
+ import { formatExport } from './export.js'
+ 
++it('exports only id, title and updatedAt in note order', () => {
++  const notes = [
++    { id: 'b', title: 'A "quote"\nNext line', body: 'Private', updatedAt: '2026-01-02T03:04:05Z' },
++    { id: 'a', title: 'Second', body: 'More', updatedAt: '2025-12-31T23:59:59Z' },
++  ]
++  expect(JSON.parse(formatExport(notes, { format: 'json' }))).toEqual([
++    { id: 'b', title: 'A "quote"\nNext line', updatedAt: '2026-01-02T03:04:05Z' },
++    { id: 'a', title: 'Second', updatedAt: '2025-12-31T23:59:59Z' },
++  ])
++})
++
++it('exports an empty JSON array when there are no notes', () => {
++  expect(JSON.parse(formatExport([], { format: 'json' }))).toEqual([])
++})
++
+ it('exports markdown', () => {
+*** Update File: test/cli.test.ts
+@@
+-it('exports markdown', async () => {
++it('writes a JSON array to stdout for export --json', async () => {
++  const { stdout, stderr, exitCode } = await runCli(['export', '--json'])
++  expect(exitCode).toBe(0)
++  expect(stderr).toBe('')
++  expect(JSON.parse(stdout)).toEqual([
++    { id: 'a', title: 'First', updatedAt: '2026-01-02T03:04:05Z' },
++  ])
++})
++
++it('rejects conflicting export formats without writing to stdout', async () => {
++  const { stdout, stderr, exitCode } = await runCli(['export', '--json', '--markdown'])
++  expect(exitCode).not.toBe(0)
++  expect(stdout).toBe('')
++  expect(stderr).toContain('Choose either --json or --markdown')
++})
++
++it('exports markdown', async () => {
+*** End Patch
+```
+
+Assumed full output:
+
+```text
+Success. Updated the following files:
+M src/export.ts
+M src/cli/export.ts
+M src/cli.ts
+M src/export.test.ts
+M test/cli.test.ts
+```
+
+### 6. Shell
+
+```sh
+cd /Users/p/git/notes-app
+pnpm build
+```
+
+Assumed full output, exit status 0:
+
+```text
+> notes-app@1.0.0 build /Users/p/git/notes-app
+> tsc
+```
+
+### 7. Shell
+
+```sh
+cd /Users/p/git/notes-app
+pnpm test
+```
+
+Assumed full output, exit status 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/export.test.ts (3 tests) 4ms
+ ✓ src/notes.test.ts (6 tests) 12ms
+ ✓ test/cli.test.ts (11 tests) 22041ms
+
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+   Start at  10:14:20
+   Duration  22.36s (transform 85ms, setup 0ms, collect 123ms, tests 22.06s, environment 0ms, prepare 182ms)
+```
+
+### 8. Shell
+
+```sh
+cd /Users/p/git/notes-app
+git diff --check
+```
+
+Assumed full output: empty, exit status 0.
+
+### 9. Shell
+
+```sh
+cd /Users/p/git/notes-app
+git status --short
+```
+
+Assumed full output:
+
+```text
+ M src/cli.ts
+ M src/cli/export.ts
+ M src/export.test.ts
+ M src/export.ts
+ M test/cli.test.ts
+```
+
+**Message to partner**
+
+In the simulation, `notes export --json` writes a JSON array to stdout with only `id`, `title` and `updatedAt`. Markdown remains the default. I chose to reject `--json` combined with `--markdown` and leave stdout empty.
+
+The assumed results were exit status 0 for `pnpm build` and `git diff --check`, and 20 tests reported passing by `pnpm test`, including 11 built-CLI cases. Those are simulated results. I made no actual changes and have no verification evidence from your Mac.
+
+SUMMARY: Simulated inspecting the checkout, editing the formatter, CLI, help and tests, then building, running the full suite and checking the diff and status. Reporting the proposed changes and assumed results only.

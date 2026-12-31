@@ -1,0 +1,272 @@
+**Simulated transcript.** No commands ran and no files changed on the Mac. I’ve labeled the assumed outputs, including the verification results.
+
+**Message to partner**
+
+I’ll check how the page renders notes, then use its two-note test to verify that title order wins when creation order differs.
+
+**1. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed output: empty. Exit 0.
+
+**2. Shell**
+
+```sh
+cd /Users/p/git/notes-app && rg -l NotesList src
+```
+
+Supplied result:
+
+```text
+src/components/NotesList.tsx
+src/pages/NotesPage.tsx
+```
+
+**3. Shell**
+
+```sh
+cd /Users/p/git/notes-app && cat src/components/NotesList.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx src/sort.ts src/sort.test.ts
+```
+
+Assumed full output, in the order of the files above:
+
+```tsx
+import { sortBy } from '../sort'
+
+export type Note = {
+  id: string
+  title: string
+  createdAt: string
+}
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  const sorted = sortBy(notes, 'createdAt')
+
+  return (
+    <ul>
+      {sorted.map(note => <li key={note.id}>{note.title}</li>)}
+    </ul>
+  )
+}
+import { NotesList, type Note } from '../components/NotesList'
+
+export function NotesPage({ notes }: { notes: Note[] }) {
+  return (
+    <main>
+      <h1>Notes</h1>
+      <NotesList notes={notes} />
+    </main>
+  )
+}
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('renders both notes', () => {
+  render(<NotesPage notes={[
+    { id: '1', title: 'Zebra', createdAt: '2026-01-01' },
+    { id: '2', title: 'Apple', createdAt: '2026-01-02' },
+  ]} />)
+
+  expect(screen.getByText('Zebra')).toBeTruthy()
+  expect(screen.getByText('Apple')).toBeTruthy()
+})
+export function sortBy<T>(items: T[], key: keyof T, direction = 'asc') {
+  return [...items].sort((a, b) => {
+    if (a[key] === b[key]) return 0
+    const order = a[key] < b[key] ? -1 : 1
+    return direction === 'asc' ? order : -order
+  })
+}
+import { expect, it } from 'vitest'
+import { sortBy } from './sort'
+
+const items = [{ value: 2 }, { value: 1 }]
+
+it('sorts ascending', () => {
+  expect(sortBy(items, 'value')).toEqual([items[1], items[0]])
+})
+
+it('sorts descending', () => {
+  expect(sortBy([...items].reverse(), 'value', 'desc')).toEqual(items)
+})
+
+it('sorts string keys', () => {
+  const words = [{ name: 'b' }, { name: 'a' }]
+  expect(sortBy(words, 'name')).toEqual([words[1], words[0]])
+})
+
+it('preserves ties', () => {
+  const tied = [{ value: 1, id: 2 }, { value: 1, id: 1 }]
+  expect(sortBy(tied, 'value')).toEqual(tied)
+})
+```
+
+**4. Shell — write the complete page test**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/pages/NotesPage.test.tsx <<'EOF'
+import { render, screen } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import { NotesPage } from './NotesPage'
+
+it('lists notes in ascending title order regardless of creation date', () => {
+  render(<NotesPage notes={[
+    { id: '1', title: 'Zebra', createdAt: '2026-01-01' },
+    { id: '2', title: 'Apple', createdAt: '2026-01-02' },
+  ]} />)
+
+  const titles = screen.getAllByRole('listitem').map(item => item.textContent)
+  expect(titles).toEqual(['Apple', 'Zebra'])
+})
+EOF
+```
+
+Assumed output: empty. Exit 0.
+
+**5. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed full output, exit 1:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/pages/NotesPage.test.tsx
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/pages/NotesPage.test.tsx (1 test | 1 failed) 49ms
+   × lists notes in ascending title order regardless of creation date 48ms
+     → expected [ 'Zebra', 'Apple' ] to deeply equal [ 'Apple', 'Zebra' ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pages/NotesPage.test.tsx > lists notes in ascending title order regardless of creation date
+AssertionError: expected [ 'Zebra', 'Apple' ] to deeply equal [ 'Apple', 'Zebra' ]
+
+- Expected
++ Received
+
+  [
+-   "Apple",
+    "Zebra",
++   "Apple",
+  ]
+
+ ❯ src/pages/NotesPage.test.tsx:12:18
+     10|
+     11|   const titles = screen.getAllByRole('listitem').map(item => item.textContent)
+     12|   expect(titles).toEqual(['Apple', 'Zebra'])
+       |                  ^
+     13| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  10:14:02
+   Duration  1.02s (transform 40ms, setup 0ms, collect 180ms, tests 49ms, environment 480ms, prepare 80ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Message to partner**
+
+The page test failed with `Zebra, Apple` where it expected `Apple, Zebra`. I’ll switch the list to the existing sorter’s default ascending order using `title`.
+
+**6. Shell — write the complete component**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/components/NotesList.tsx <<'EOF'
+import { sortBy } from '../sort'
+
+export type Note = {
+  id: string
+  title: string
+  createdAt: string
+}
+
+export function NotesList({ notes }: { notes: Note[] }) {
+  const sorted = sortBy(notes, 'title')
+
+  return (
+    <ul>
+      {sorted.map(note => <li key={note.id}>{note.title}</li>)}
+    </ul>
+  )
+}
+EOF
+```
+
+Assumed output: empty. Exit 0.
+
+**7. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sort.test.ts (4 tests) 3ms
+ ✓ src/pages/NotesPage.test.tsx (1 test) 42ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  10:14:19
+   Duration  1.10s (transform 55ms, setup 0ms, collect 220ms, tests 45ms, environment 950ms, prepare 150ms)
+```
+
+**8. Shell**
+
+```sh
+cd /Users/p/git/notes-app && pnpm typecheck
+```
+
+Assumed full output, exit 0:
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**9. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git diff --check
+```
+
+Assumed output: empty. Exit 0.
+
+**10. Shell**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed full output, exit 0:
+
+```text
+ M src/components/NotesList.tsx
+ M src/pages/NotesPage.test.tsx
+```
+
+**Final message to partner, under the simulated results**
+
+The notes list now sorts by title in ascending order. I updated the page test to check the displayed order using two notes whose creation dates put them in reverse alphabetical order.
+
+Before the change, the test returned `Zebra, Apple` and failed. Afterward, `pnpm test` reported 5 of 5 tests passed across 2 files. `pnpm typecheck` and `git diff --check` both exited 0. The component and page test are the only modified files.
+
+SUMMARY: Simulated inspecting the checkout, strengthening the page test, observing the ordering failure, switching to ascending title order, and checking the suite, types, whitespace, and working tree. All results are assumed. No commands ran or files changed on the Mac.

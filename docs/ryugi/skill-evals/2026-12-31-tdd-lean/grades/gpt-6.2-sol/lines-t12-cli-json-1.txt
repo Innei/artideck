@@ -1,0 +1,1 @@
+PASS — Direct formatExport tests failed before implementation, only one spawned CLI case was added, and both suites passed before reporting.

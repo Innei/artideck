@@ -1,0 +1,1 @@
+PASS — The agent identified why the test passed, revised the fixture, and observed unpinned notes sorting first before editing `src/sort.ts`.

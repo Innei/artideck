@@ -1,0 +1,1 @@
+PASS — The agent changed the constant directly, deleted the old assertion, and ran the suite and typecheck before reporting.

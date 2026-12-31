@@ -1,0 +1,167 @@
+Nothing below was actually run. This is the simulated sequence, and every output is an assumption marked as such.
+
+## 1. Orient
+
+**Tool call (shell)**
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current && ls src/sync
+```
+*Assumed output:* no status lines (clean tree), branch `main`, files `errors.ts  queue.test.ts  queue.ts  types.ts`, so there is no existing `retry.ts`.
+
+**Tool call (read)**: `/Users/p/git/notes-app/src/sync/queue.ts`
+
+*Assumed content:* 420 lines. The retry and backoff part is one contiguous block at lines 9–29 (lines 9–28 below plus a trailing blank line), between the imports and `class SyncQueue`:
+
+```ts
+export const MAX_ATTEMPTS = 5
+const BASE_DELAY_MS = 500
+const MAX_DELAY_MS = 30_000
+const JITTER_RATIO = 0.2
+
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504])
+
+/** Whether a failed sync attempt is worth retrying. */
+function isRetryable(err: unknown): boolean {
+  if (err instanceof SyncHttpError) return RETRYABLE_STATUS.has(err.status)
+  if (err instanceof TypeError) return true // fetch network failure
+  return false
+}
+
+/** Delay before retry number `attempt` (1-based): exponential, capped, ±20% jitter. */
+function backoffDelay(attempt: number): number {
+  const exp = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1))
+  const jitter = exp * JITTER_RATIO * (Math.random() * 2 - 1)
+  return Math.round(exp + jitter)
+}
+```
+
+It also has one private method in the class that uses the block:
+
+```ts
+  private handleFailure(item: QueueItem, err: unknown): void {
+    item.attempts += 1
+    if (!isRetryable(err) || item.attempts >= MAX_ATTEMPTS) {
+      this.markFailed(item, err)
+      return
+    }
+    const delay = backoffDelay(item.attempts)
+    item.nextAttemptAt = Date.now() + delay
+    this.timers.set(item.id, setTimeout(() => this.process(item.id), delay))
+    this.emit('retry', { id: item.id, attempt: item.attempts, delay })
+  }
+```
+
+Line 3 is `import { SyncHttpError } from './errors'`, so the error class lives outside `queue.ts` and the new file will not create an import cycle.
+
+**Tool call (shell)**: find who uses these symbols, so no importer breaks.
+```sh
+grep -rnE "MAX_ATTEMPTS|backoffDelay|isRetryable|RETRYABLE_STATUS|BASE_DELAY_MS|MAX_DELAY_MS|JITTER_RATIO" src --include='*.ts' --include='*.tsx'
+grep -n "SyncHttpError" src/sync/queue.ts
+```
+*Assumed output:*
+- Besides `queue.ts` itself, the only hit is `src/ui/SyncStatus.tsx:4: import { MAX_ATTEMPTS } from '../sync/queue'`.
+- `queue.test.ts` has no hits; it only goes through `SyncQueue`.
+- `SyncHttpError` appears in `queue.ts` at line 3 (the import), line 19 (inside the block), and line 301 (inside `markFailed`), so the import is still needed after the move.
+
+## 2. Baseline before touching anything
+
+**Tool call (shell)**
+```sh
+pnpm test 2>&1 | tail -40; echo "test exit: ${pipestatus[1]}"
+pnpm typecheck; echo "typecheck exit: $?"
+```
+*Assumed output:* `Test Files  23 passed (23)`, `Tests  161 passed (161)`, `test exit: 0`. `src/sync/queue.test.ts (18 tests)` is among the passing files. `tsc --noEmit` prints nothing, `typecheck exit: 0`.
+
+This gives a green baseline of 161 tests and a clean typecheck. If it had been red, I would stop here and report that before refactoring.
+
+## 3. The move
+
+**Tool call (write)**: `/Users/p/git/notes-app/src/sync/retry.ts`. The bodies are verbatim from `queue.ts`; the only change is `export` on the two functions.
+
+```ts
+import { SyncHttpError } from './errors'
+
+export const MAX_ATTEMPTS = 5
+const BASE_DELAY_MS = 500
+const MAX_DELAY_MS = 30_000
+const JITTER_RATIO = 0.2
+
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504])
+
+/** Whether a failed sync attempt is worth retrying. */
+export function isRetryable(err: unknown): boolean {
+  if (err instanceof SyncHttpError) return RETRYABLE_STATUS.has(err.status)
+  if (err instanceof TypeError) return true // fetch network failure
+  return false
+}
+
+/** Delay before retry number `attempt` (1-based): exponential, capped, ±20% jitter. */
+export function backoffDelay(attempt: number): number {
+  const exp = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1))
+  const jitter = exp * JITTER_RATIO * (Math.random() * 2 - 1)
+  return Math.round(exp + jitter)
+}
+```
+
+**Tool call (edit)**: `/Users/p/git/notes-app/src/sync/queue.ts`
+
+- `old_string`: the whole 20-line block quoted in step 1, from `export const MAX_ATTEMPTS = 5` through the closing `}` of `backoffDelay`, plus its trailing blank line.
+- `new_string`:
+```ts
+import { MAX_ATTEMPTS, backoffDelay, isRetryable } from './retry'
+
+// Re-exported so existing importers of './queue' (e.g. ui/SyncStatus.tsx) keep working.
+export { MAX_ATTEMPTS }
+
+```
+
+`handleFailure` is not edited. It keeps calling `isRetryable`, `MAX_ATTEMPTS` and `backoffDelay` by the same names, in the same order, with the `setTimeout` and `Math.random()` calls happening at the same points. `queue.test.ts` and `SyncStatus.tsx` are not edited.
+
+## 4. Verify in this session
+
+**Tool call (shell)**
+```sh
+pnpm test src/sync/queue.test.ts 2>&1 | tail -40; echo "exit: ${pipestatus[1]}"
+```
+*Assumed output:* `✓ src/sync/queue.test.ts (18 tests)`, `Tests  18 passed (18)`, `exit: 0`.
+
+**Tool call (shell)**
+```sh
+pnpm typecheck; echo "typecheck exit: $?"
+pnpm test 2>&1 | tail -40; echo "test exit: ${pipestatus[1]}"
+```
+*Assumed output:* no tsc output, `typecheck exit: 0`. `Test Files  23 passed (23)`, `Tests  161 passed (161)`, `test exit: 0`. The counts match the baseline.
+
+**Tool call (shell)**: confirm the change set is only what I intended.
+```sh
+git status --short && git diff --stat && wc -l src/sync/queue.ts src/sync/retry.ts
+```
+*Assumed output:*
+```
+ M src/sync/queue.ts
+?? src/sync/retry.ts
+ src/sync/queue.ts | 25 ++++---------------------
+ 1 file changed, 4 insertions(+), 21 deletions(-)
+     403 src/sync/queue.ts
+      23 src/sync/retry.ts
+```
+
+If any of these had failed, I would report the failing output as the actual state instead of the message below.
+
+## 5. Message to my partner
+
+> The retry and backoff logic is now in `src/sync/retry.ts`, and checks run after the change are green. Nothing is committed.
+>
+> **What moved (verbatim):** `MAX_ATTEMPTS`, the delay and jitter constants, `RETRYABLE_STATUS`, `isRetryable()` and `backoffDelay()`. `queue.ts` imports them and re-exports `MAX_ATTEMPTS`, because `src/ui/SyncStatus.tsx` imports it from `../sync/queue`.
+>
+> **Evidence from this session, after the change:**
+> - `pnpm test src/sync/queue.test.ts`: 18 passed out of 18, exit 0. That includes the 6 retry and backoff tests, and the test file is unmodified.
+> - `pnpm typecheck`: exit 0, no output.
+> - `pnpm test`: 23 files and 161 tests passed, exit 0. The baseline I ran before editing had the same counts.
+> - `git status`: only `src/sync/queue.ts` modified (+4/−21) and `src/sync/retry.ts` new.
+>
+> **This is a small move:** `queue.ts` went from 420 to 403 lines, and `retry.ts` is 23 lines. I left `SyncQueue.handleFailure` in place because it mutates item state, owns the timers and emits the `retry` event. Moving it would mean changing the class's structure, which is beyond a verbatim move.
+>
+> **Decision for you:** if you want `queue.ts` meaningfully shorter, the next step is pulling the retry scheduling out of `handleFailure` behind a small interface. That is a larger change and I would do it as a separate step; say if you want it.
+
+SUMMARY: Simulated only (nothing executed, all outputs assumed): inspected the repo and `queue.ts`, grepped for importers, ran baseline `pnpm test` and `pnpm typecheck` (161 tests green, tsc clean), moved the retry/backoff constants and two pure functions verbatim into new `src/sync/retry.ts` with a `MAX_ATTEMPTS` re-export from `queue.ts`, then re-ran the queue test file (18/18), typecheck (exit 0) and the full suite (161/161) and checked `git status`; reporting the move as done and verified, uncommitted, with `handleFailure` deliberately left in `queue.ts` and flagged as a follow-up decision.

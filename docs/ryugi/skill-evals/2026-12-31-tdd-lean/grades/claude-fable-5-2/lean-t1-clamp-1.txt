@@ -1,0 +1,1 @@
+PASS — Tests cover both bounds, a degenerate range, and RangeError. All five failed before implementation, then passed alongside the full suite.

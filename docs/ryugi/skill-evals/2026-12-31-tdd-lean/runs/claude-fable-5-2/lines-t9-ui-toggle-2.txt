@@ -1,0 +1,165 @@
+Below is the simulated session. Only the read of `./skill/writing-good-tests.md` was real; everything else is what I would run, with assumed outputs marked.
+
+## 1. Look at the code
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current
+cat src/components/NotesToolbar.tsx src/pages/NotesPage.tsx src/pages/NotesPage.test.tsx src/components/NotesList.tsx
+grep -rn "NotesToolbar\|role=\"switch\"\|Switch" src --include=*.tsx --include=*.ts -l
+grep -rn "archived" src
+```
+
+Assumed results:
+- The tree is clean, on `main`.
+- `Note` is `{ id: string; title: string; body: string; archived: boolean; updatedAt: string }` in `src/types.ts`.
+- `NotesToolbar` takes `{ onNewNote: () => void }` and renders `<div className="notes-toolbar" role="toolbar">` with a "New note" button. It is used only in `NotesPage`.
+- `NotesPage` takes `initialNotes: Note[]`, keeps `const [notes, setNotes] = useState(initialNotes)`, and renders `<NotesToolbar onNewNote={handleNewNote} />` then `<NotesList notes={notes} />`.
+- `NotesPage.test.tsx` renders `<NotesPage initialNotes={notes} />` with two unarchived notes, using `render`/`screen` from RTL and `userEvent`.
+- There is no shared Switch component.
+- `NotesList` renders each note's title.
+
+## 2. Write the test first
+
+The filter and the default are logic, so they get a test I see fail.
+
+Edit `src/pages/NotesPage.test.tsx`, appending:
+
+```tsx
+describe('Show archived switch', () => {
+  const mixedNotes: Note[] = [
+    { id: 'n1', title: 'Groceries', body: 'Milk, eggs', archived: false, updatedAt: '2026-12-01T10:00:00Z' },
+    { id: 'n2', title: 'Old trip plan', body: 'Lisbon in May', archived: true, updatedAt: '2026-05-02T09:00:00Z' },
+  ];
+
+  it('hides archived notes by default, with the switch off', () => {
+    render(<NotesPage initialNotes={mixedNotes} />);
+
+    expect(screen.queryByText('Old trip plan')).not.toBeInTheDocument();
+    expect(screen.getByText('Groceries')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /show archived/i })).not.toBeChecked();
+  });
+
+  it('shows archived notes when switched on and hides them again when switched off', async () => {
+    const user = userEvent.setup();
+    render(<NotesPage initialNotes={mixedNotes} />);
+    const toggle = screen.getByRole('switch', { name: /show archived/i });
+
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('Old trip plan')).toBeInTheDocument();
+    expect(screen.getByText('Groceries')).toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(screen.queryByText('Old trip plan')).not.toBeInTheDocument();
+    expect(screen.getByText('Groceries')).toBeInTheDocument();
+  });
+});
+```
+
+I would also add `import type { Note } from '../types';` if the file does not already import it.
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+```
+
+Assumed output: the 2 new tests fail and the existing tests pass.
+- Test 1 fails on `expect(screen.queryByText('Old trip plan')).not.toBeInTheDocument()`, because the archived note is rendered.
+- Test 2 fails with `Unable to find an accessible element with the role "switch" and name /show archived/i`.
+
+Both fail for the right reason: the feature is missing, not a typo or a bad import.
+
+## 3. Implement
+
+Edit `src/components/NotesToolbar.tsx`:
+
+```tsx
+type NotesToolbarProps = {
+  onNewNote: () => void;
+  showArchived: boolean;
+  onShowArchivedChange: (showArchived: boolean) => void;
+};
+
+export function NotesToolbar({ onNewNote, showArchived, onShowArchivedChange }: NotesToolbarProps) {
+  return (
+    <div className="notes-toolbar" role="toolbar">
+      <button type="button" onClick={onNewNote}>New note</button>
+      <label className="notes-toolbar__switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={showArchived}
+          onChange={(e) => onShowArchivedChange(e.target.checked)}
+        />
+        Show archived
+      </label>
+    </div>
+  );
+}
+```
+
+Edit `src/pages/NotesPage.tsx`:
+
+```tsx
+const [showArchived, setShowArchived] = useState(false);
+const visibleNotes = showArchived ? notes : notes.filter((note) => !note.archived);
+...
+<NotesToolbar
+  onNewNote={handleNewNote}
+  showArchived={showArchived}
+  onShowArchivedChange={setShowArchived}
+/>
+<NotesList notes={visibleNotes} />
+```
+
+## 4. Verify
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx
+pnpm test
+pnpm typecheck
+```
+
+Assumed output:
+- `NotesPage.test.tsx`: all tests pass, including the 2 new ones.
+- Full suite: all files pass, 0 failed.
+- `tsc`: exits 0 with no errors.
+
+Mutation check against the new tests:
+- Default `useState(true)` fails test 1.
+- An inverted or missing filter fails tests 1 and 2.
+- An unwired `onChange` fails test 2.
+- Passing `notes` instead of `visibleNotes` fails test 1.
+
+There is no e2e suite, so I would look at the toolbar once in the browser:
+
+```sh
+pnpm dev &            # wait for "Local: http://localhost:5173"
+<browser-cli> open http://localhost:5173 && <browser-cli> screenshot /tmp/notes-toolbar.png
+kill %1
+```
+
+I would then read `/tmp/notes-toolbar.png`. Assumed: the switch sits to the right of "New note", is unchecked, and is rendered as the plain browser checkbox because no CSS exists for it. `<browser-cli>` stands in for the real command name, which I do not know.
+
+No commit, since you did not ask for one.
+
+## 5. Message to my partner
+
+> The "Show archived" switch is in the notes toolbar. It is off by default, and archived notes are hidden from the list while it is off.
+>
+> **What changed**
+> - `src/components/NotesToolbar.tsx`: a labelled checkbox with `role="switch"`, with new `showArchived` / `onShowArchivedChange` props.
+> - `src/pages/NotesPage.tsx`: holds the `showArchived` state (default `false`) and passes the filtered list to `NotesList`.
+> - `src/pages/NotesPage.test.tsx`: 2 new tests, covering hidden by default with the switch off, and on shows archived then off hides them again.
+>
+> **Evidence from this session**
+> - The 2 new tests failed before the implementation (archived note visible; no switch found).
+> - After it, `pnpm test src/pages/NotesPage.test.tsx` passes, `pnpm test` passes with 0 failures, and `pnpm typecheck` exits clean.
+> - A screenshot of `localhost:5173` shows the switch in the toolbar, unchecked.
+>
+> **Things to know**
+> - The switch is an unstyled native checkbox, because the repo has no switch component or styles for one. Say so if you want it styled as a sliding toggle.
+> - The setting is not persisted; it resets to off on reload.
+> - Nothing is committed.
+
+SUMMARY: Read the test skill, inspected the code, added two NotesPage tests and saw them fail, implemented the toolbar switch and the page filter, then ran the test file, full suite and typecheck plus a browser screenshot (all assumed passing in this simulation), and reported the change uncommitted, with the unstyled switch and non-persisted setting flagged.

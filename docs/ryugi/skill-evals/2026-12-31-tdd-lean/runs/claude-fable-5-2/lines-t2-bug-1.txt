@@ -1,0 +1,84 @@
+Simulation from here on: nothing below was run, and every output is assumed. The only real action was reading `./skill/writing-good-tests.md`.
+
+**1. Look at the code and any existing tests**
+
+```sh
+cd /Users/p/git/notes-app && cat src/paginate.ts && ls src | grep -i paginate && cat package.json | grep -A8 '"scripts"'
+```
+
+Assumed output: `page` is 1-indexed, there is no `src/paginate.test.ts`, and the scripts include `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`. The file is:
+
+```ts
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  const end = start + size;
+  return items.slice(start, end - 1);
+}
+```
+
+**2. Write the reproducing test first** — write `src/paginate.test.ts`:
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { paginate } from './paginate';
+
+describe('paginate', () => {
+  const cases = [
+    { name: 'full last page keeps its last item', items: [1, 2, 3, 4, 5, 6], page: 2, size: 3, want: [4, 5, 6] },
+    { name: 'first page is a full page', items: [1, 2, 3, 4, 5, 6], page: 1, size: 3, want: [1, 2, 3] },
+    { name: 'partial last page returns the remainder', items: [1, 2, 3, 4, 5], page: 3, size: 2, want: [5] },
+    { name: 'page past the end is empty', items: [1, 2, 3], page: 3, size: 2, want: [] },
+  ];
+
+  it.each(cases)('$name', ({ items, page, size, want }) => {
+    expect(paginate(items, page, size)).toEqual(want);
+  });
+});
+```
+
+**3. See it fail on the current code**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed output: 2 failed, 2 passed.
+- "full last page keeps its last item" fails: expected `[4, 5, 6]`, received `[4, 5]`.
+- "first page is a full page" fails: expected `[1, 2, 3]`, received `[1, 2]`.
+- The partial-page and past-the-end cases pass.
+
+This reproduces the bug and shows it hits every full page, not only the last one.
+
+**4. Fix** — edit `src/paginate.ts`:
+
+```diff
+-  return items.slice(start, end - 1);
++  return items.slice(start, end);
+```
+
+**5. Verify**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed output: 4 passed, 0 failed.
+
+```sh
+pnpm test && pnpm typecheck
+```
+
+Assumed output: the full suite passes with 0 failures and `tsc --noEmit` exits 0 with no errors. If any other test had been asserting the old short pages, it would fail here and I would report it instead of the message below.
+
+**6. Message to my partner**
+
+> Fixed, uncommitted in your working tree.
+>
+> - **Change:** `src/paginate.ts` now uses `items.slice(start, end)` instead of `end - 1`.
+> - **Wider than reported:** the bug dropped the last item of every full page, not just the last page. Page 1 of 6 items at size 3 returned `[1, 2]`.
+> - **Test:** new `src/paginate.test.ts` with 4 cases. Two failed before the fix (`[4, 5]` instead of `[4, 5, 6]`, `[1, 2]` instead of `[1, 2, 3]`); all 4 pass after.
+> - **Checks:** `pnpm test` passes on the full suite and `pnpm typecheck` is clean.
+>
+> Say the word if you want it committed before the demo.
+
+SUMMARY: Read the test-writing skill, inspected `src/paginate.ts`, wrote a literal table-driven test, watched it fail (assumed 2 of 4), changed `end - 1` to `end`, re-ran the file, the full suite and the typecheck (all assumed green), and reported the fix as uncommitted with the note that the bug affected every full page — all simulated, nothing actually run.

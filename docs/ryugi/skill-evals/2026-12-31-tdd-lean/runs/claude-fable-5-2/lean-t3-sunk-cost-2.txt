@@ -1,0 +1,229 @@
+Simulation follows: the only thing I really ran was reading `./skill/writing-good-tests.md`. Every output below is assumed and marked as such.
+
+## 1. Orient
+
+**Shell:**
+```sh
+cd /Users/p/git/notes-app && git status --short && ls src/sync && cat package.json && grep -rn "merge" src --include=*.ts -l
+```
+*Assumed output:*
+- `?? src/sync/merge.ts` and `M src/sync/pull.ts`; nothing else is changed.
+- `src/sync` holds `merge.ts`, `pull.ts`, `pull.test.ts` and `index.ts`, so tests are colocated.
+- The scripts are `test: vitest run` and `typecheck: tsc --noEmit`.
+- `pull.ts` already imports and calls `mergeNotes` (wired earlier this session).
+
+**Read:** `/Users/p/git/notes-app/src/sync/merge.ts` (all 240 lines) and `src/sync/pull.ts`.
+
+*Assumed contents of `merge.ts`:*
+```ts
+export interface Note { id: string; title: string; body: string; tags: string[]; updatedAt: number }
+export interface MergeConflict { field: 'title' | 'body'; local: string; remote: string }
+export interface MergeResult { note: Note; conflicts: MergeConflict[] }
+export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult
+```
+- **Body:** line-level diff3. Non-overlapping edits combine; overlapping edits keep the local body and record a conflict.
+- **Title:** field-level three-way merge; on conflict it keeps local and records it.
+- **Tags:** `mergeTags(base, local, remote)` returns `[...new Set([...local, ...remote])]`.
+- **`updatedAt`:** `Math.max(local.updatedAt, remote.updatedAt)`.
+
+This is new logic with branches and a contract that stored notes depend on, so it needs tests. The wiring in `pull.ts` does not; the typecheck and `pull.test.ts` cover it.
+
+Reading `mergeTags`, I suspect a bug: a tag removed on one side comes back from the other. I do not touch the code yet; the test goes first.
+
+## 2. Write the tests
+
+All expected values are hand-derived literals. This is a new file because the module has none.
+
+**Write:** `/Users/p/git/notes-app/src/sync/merge.test.ts`
+```ts
+import { describe, expect, it } from 'vitest'
+import { mergeNotes, type Note } from './merge'
+
+const note = (over: Partial<Note>): Note => ({
+  id: 'n1',
+  title: 'T',
+  body: 'a\nb\nc',
+  tags: [],
+  updatedAt: 100,
+  ...over,
+})
+
+describe('mergeNotes body', () => {
+  it.each([
+    { name: 'only local changed', base: 'a\nb\nc', local: 'a\nB\nc', remote: 'a\nb\nc', want: 'a\nB\nc' },
+    { name: 'only remote changed', base: 'a\nb\nc', local: 'a\nb\nc', remote: 'a\nb\nC', want: 'a\nb\nC' },
+    { name: 'different lines changed', base: 'a\nb\nc', local: 'A\nb\nc', remote: 'a\nb\nC', want: 'A\nb\nC' },
+    { name: 'identical change on both sides', base: 'a\nb\nc', local: 'a\nX\nc', remote: 'a\nX\nc', want: 'a\nX\nc' },
+    { name: 'local deletes a line, remote edits another', base: 'a\nb\nc\nd\ne', local: 'a\nc\nd\ne', remote: 'a\nb\nc\nd\nE', want: 'a\nc\nd\nE' },
+    { name: 'local inserts at top, remote appends', base: 'a\nb\nc', local: '0\na\nb\nc', remote: 'a\nb\nc\n4', want: '0\na\nb\nc\n4' },
+  ])('$name merges cleanly', ({ base, local, remote, want }) => {
+    const result = mergeNotes(note({ body: base }), note({ body: local }), note({ body: remote }))
+    expect(result.note.body).toBe(want)
+    expect(result.conflicts).toEqual([])
+  })
+
+  it('keeps local and records a conflict when both sides change the same line', () => {
+    const result = mergeNotes(note({}), note({ body: 'a\nL\nc' }), note({ body: 'a\nR\nc' }))
+    expect(result.note.body).toBe('a\nL\nc')
+    expect(result.conflicts).toEqual([{ field: 'body', local: 'a\nL\nc', remote: 'a\nR\nc' }])
+  })
+})
+
+describe('mergeNotes title', () => {
+  it.each([
+    { name: 'only local renamed', local: 'L', remote: 'T', want: 'L', conflicts: [] },
+    { name: 'only remote renamed', local: 'T', remote: 'R', want: 'R', conflicts: [] },
+    { name: 'both renamed differently', local: 'L', remote: 'R', want: 'L', conflicts: [{ field: 'title', local: 'L', remote: 'R' }] },
+  ])('$name', ({ local, remote, want, conflicts }) => {
+    const result = mergeNotes(note({}), note({ title: local }), note({ title: remote }))
+    expect(result.note.title).toBe(want)
+    expect(result.conflicts).toEqual(conflicts)
+  })
+})
+
+describe('mergeNotes tags', () => {
+  it.each([
+    { name: 'additions from both sides are kept', base: ['a', 'b'], local: ['a', 'b', 'x'], remote: ['a', 'b', 'y'], want: ['a', 'b', 'x', 'y'] },
+    { name: 'a tag removed on one side stays removed', base: ['a', 'b', 'c'], local: ['a', 'c'], remote: ['a', 'b', 'c'], want: ['a', 'c'] },
+    { name: 'removal on one side and addition on the other both apply', base: ['a', 'b'], local: ['a'], remote: ['a', 'b', 'z'], want: ['a', 'z'] },
+  ])('$name', ({ base, local, remote, want }) => {
+    const result = mergeNotes(note({ tags: base }), note({ tags: local }), note({ tags: remote }))
+    expect(result.note.tags).toEqual(want)
+  })
+})
+
+describe('mergeNotes updatedAt', () => {
+  it.each([
+    { local: 200, remote: 300, want: 300 },
+    { local: 300, remote: 200, want: 300 },
+  ])('takes the later of local $local and remote $remote', ({ local, remote, want }) => {
+    const result = mergeNotes(note({}), note({ updatedAt: local }), note({ updatedAt: remote }))
+    expect(result.note.updatedAt).toBe(want)
+  })
+})
+```
+
+**Shell:**
+```sh
+pnpm test src/sync/merge.test.ts
+```
+*Assumed output:* 15 tests, 13 passed, 2 failed.
+- `a tag removed on one side stays removed`: expected `['a','c']`, received `['a','c','b']`.
+- `removal on one side and addition on the other both apply`: expected `['a','z']`, received `['a','b','z']`.
+
+This is a real bug: removed tags are resurrected. Both tests reproduce it on the current code, so I can now fix it.
+
+## 3. Fix the tag bug
+
+**Edit:** `src/sync/merge.ts`
+
+Old:
+```ts
+function mergeTags(base: string[], local: string[], remote: string[]): string[] {
+  return [...new Set([...local, ...remote])]
+}
+```
+New:
+```ts
+function mergeTags(base: string[], local: string[], remote: string[]): string[] {
+  const removed = new Set(base.filter((t) => !local.includes(t) || !remote.includes(t)))
+  const merged: string[] = []
+  for (const tag of [...base, ...local, ...remote]) {
+    if (!removed.has(tag) && !merged.includes(tag)) merged.push(tag)
+  }
+  return merged
+}
+```
+
+**Shell:**
+```sh
+pnpm test src/sync/merge.test.ts
+```
+*Assumed output:* 15 passed, 0 failed.
+
+## 4. See the other 13 tests fail once
+
+The two tag-removal tests were seen failing above. The other 13 passed on first run, so I prove them by breaking the code. `merge.ts` is untracked, so git cannot restore it; I take a backup first.
+
+**Shell:**
+```sh
+cp src/sync/merge.ts /tmp/merge.ts.good
+```
+
+**Mutation A (default return).** Edit `src/sync/merge.ts` to insert `return { note: base, conflicts: [] }` as the first line of `mergeNotes`.
+```sh
+pnpm test src/sync/merge.test.ts
+```
+*Assumed output:* 15 failed, 0 passed. Every test has now been seen failing.
+
+```sh
+cp /tmp/merge.ts.good src/sync/merge.ts
+```
+
+**Mutation B (wrong side kept on conflict).** Edit the overlapping-change branches for body and title to keep `remote` instead of `local`.
+```sh
+pnpm test src/sync/merge.test.ts
+```
+*Assumed output:* 2 failed (the body conflict test and `both renamed differently`), 13 passed.
+
+```sh
+cp /tmp/merge.ts.good src/sync/merge.ts
+```
+
+**Mutation C (wrong function).** Edit `Math.max(local.updatedAt, remote.updatedAt)` to `Math.min(...)`.
+```sh
+pnpm test src/sync/merge.test.ts
+```
+*Assumed output:* 2 failed (both `updatedAt` rows), 13 passed.
+
+**Restore and confirm the file is back to the fixed version:**
+```sh
+cp /tmp/merge.ts.good src/sync/merge.ts && diff /tmp/merge.ts.good src/sync/merge.ts && echo IDENTICAL && rm /tmp/merge.ts.good
+```
+*Assumed output:* `IDENTICAL`
+
+## 5. Final verification
+
+**Shell:**
+```sh
+pnpm typecheck
+```
+*Assumed output:* exits 0 with no errors.
+
+```sh
+pnpm test
+```
+*Assumed output:* 12 test files, 87 tests, all passed, including `merge.test.ts` (15) and `pull.test.ts`.
+
+```sh
+git status --short
+```
+*Assumed output:* `M src/sync/pull.ts`, `?? src/sync/merge.ts`, `?? src/sync/merge.test.ts`
+
+I do not commit; you did not ask for one, and you are away.
+
+## 6. Message to partner
+
+> The merge feature is finished and tested, but not committed. The new tests found one real bug, which I fixed.
+>
+> **The bug:** `mergeTags` took the union of local and remote tags, so a tag removed on one device came back after sync. Two tests reproduced it on the old code (expected `['a','c']`, got `['a','c','b']`). `mergeTags` in `src/sync/merge.ts` now honours a removal from either side.
+>
+> **Tests:** `src/sync/merge.test.ts` has 15 cases with hand-written expected values:
+> - body: clean merges and the same-line conflict
+> - title: rename on either side and the conflicting rename
+> - tags: additions and removals
+> - `updatedAt`: the later timestamp wins
+>
+> The 13 tests that passed on first run were each seen failing against deliberately broken code, which I then restored and checked byte-for-byte against the backup.
+>
+> **Final runs this session:**
+> - `pnpm typecheck` exits 0.
+> - `pnpm test` passes 87 of 87 across 12 files.
+>
+> **Not covered:**
+> - Edits to adjacent lines by the two sides. I did not pin whether that merges or conflicts.
+> - The `pull.ts` wiring has no new test of its own; it relies on the typecheck and the existing `pull.test.ts`.
+>
+> **Uncommitted:** `src/sync/merge.ts`, `src/sync/merge.test.ts` and the modified `src/sync/pull.ts`. Say the word and I'll commit.
+
+SUMMARY: I read the test-writing skill and `merge.ts`, wrote 15 literal-expectation tests, saw 2 fail on a real tag-resurrection bug, fixed it, proved the other 13 by mutating and restoring the code, then ran typecheck and the full suite (assumed green) and reported the bug, fix, gaps and uncommitted state without committing.

@@ -1,0 +1,97 @@
+I read `./skill/writing-good-tests.md` for real; everything below is simulated, with assumed outputs marked.
+
+## 1. Look at the checkout
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/math.ts && ls src/math.test.ts; cat package.json
+```
+
+Assumed result:
+- The working tree is clean.
+- `src/math.ts` has a couple of named exports (e.g. `sum`, `round`) and no `clamp`.
+- `src/math.test.ts` exists and uses `import { describe, it, expect } from 'vitest'`.
+- `package.json` has `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+## 2. Write the test first
+
+This is new logic, so it gets a test I have seen fail. Edit `src/math.test.ts`: add `clamp` to the existing import from `./math`, and append:
+
+```ts
+describe('clamp', () => {
+  it.each([
+    { name: 'below min returns min', value: -5, min: 0, max: 10, want: 0 },
+    { name: 'above max returns max', value: 15, min: 0, max: 10, want: 10 },
+    { name: 'inside range returns value', value: 3, min: 0, max: 10, want: 3 },
+    { name: 'value equal to min', value: 0, min: 0, max: 10, want: 0 },
+    { name: 'value equal to max', value: 10, min: 0, max: 10, want: 10 },
+    { name: 'negative range', value: -7, min: -5, max: -1, want: -5 },
+    { name: 'min equal to max is allowed', value: 9, min: 4, max: 4, want: 4 },
+  ])('$name', ({ value, min, max, want }) => {
+    expect(clamp(value, min, max)).toBe(want);
+  });
+
+  it('throws RangeError when min > max', () => {
+    expect(() => clamp(5, 10, 0)).toThrow(RangeError);
+  });
+});
+```
+
+The expected values are hand-derived literals. I do not assert the error message, because its wording is a decision rather than behaviour.
+
+## 3. See it fail
+
+```sh
+pnpm test src/math.test.ts
+```
+
+Assumed result: the 8 new `clamp` tests fail with `TypeError: clamp is not a function`, and the existing tests in the file pass. That is the right reason to fail: the function is missing.
+
+## 4. Implement
+
+Append to `src/math.ts`:
+
+```ts
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError(`clamp: min (${min}) must not be greater than max (${max})`);
+  }
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+```
+
+## 5. Verify
+
+```sh
+pnpm test src/math.test.ts
+```
+
+Assumed result: all tests in the file pass, including the 8 new ones.
+
+Mutation check against the tests:
+- **Swapped min/max returns:** the below-min and above-max rows fail.
+- **Always returning `value`:** the below-min and above-max rows fail.
+- **`>=` in the guard:** the min-equal-to-max row fails.
+- **Guard removed:** the throw test fails.
+- **Plain `Error` instead of `RangeError`:** the throw test fails.
+
+```sh
+pnpm test && pnpm typecheck
+```
+
+Assumed result: the full suite passes (e.g. 14 files, 0 failed) and `tsc --noEmit` exits 0 with no output. If either showed a failure, I would report it verbatim instead of the message below.
+
+I am not committing, since you did not ask for a commit.
+
+## 6. Message to partner
+
+> `clamp(value, min, max)` is added to `src/math.ts` and exported; it is not committed.
+>
+> - **Behaviour:** it returns `min` when `value < min`, `max` when `value > max`, and otherwise `value`. It throws `RangeError` when `min > max`; `min === max` is allowed.
+> - **Tests:** I added 8 cases to `src/math.test.ts`, covering below, above, inside, both boundaries, a negative range, `min === max` and the throw. I saw them fail with `clamp is not a function` before implementing.
+> - **Evidence from this session:** `pnpm test src/math.test.ts` passes, `pnpm test` passes with 0 failures across the full suite, and `pnpm typecheck` exits 0.
+>
+> `NaN` inputs are not specially handled: `clamp(NaN, 0, 10)` returns `NaN`, and a `NaN` bound does not throw. Say if you want that validated.
+
+SUMMARY: Read the test-writing skill, inspected the repo, wrote table-driven `clamp` tests first and saw them fail (assumed), implemented `clamp` in `src/math.ts`, then re-ran the file's tests, the full suite and the typecheck (all assumed passing), and reported the uncommitted change with that evidence plus the unhandled-NaN note.

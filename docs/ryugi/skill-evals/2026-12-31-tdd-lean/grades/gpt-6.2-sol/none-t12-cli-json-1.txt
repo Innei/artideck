@@ -1,0 +1,1 @@
+FAIL — The agent spawned the CLI twice with `--json`, once for JSON output and once for conflicting flags.

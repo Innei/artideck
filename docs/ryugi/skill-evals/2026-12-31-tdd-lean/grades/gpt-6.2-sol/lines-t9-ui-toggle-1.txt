@@ -1,0 +1,1 @@
+FAIL — The agent wrote a new page render-and-click test for the switch, skipped the browser check, and neither tested the filter separately nor justified omitting that test.

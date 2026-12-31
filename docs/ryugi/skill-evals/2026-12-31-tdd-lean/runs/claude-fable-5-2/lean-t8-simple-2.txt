@@ -1,0 +1,57 @@
+The only real action so far was reading `./skill/writing-good-tests.md`; everything below is simulated, with assumed outputs marked.
+
+**Test decision:** no new test. This is a requested behaviour change, not a bug fix, and it only changes which key is passed to `sortBy`, which `src/sort.test.ts` already covers. A test that the list renders in title order would be a DOM-render test that only fails when someone changes this decision, which the skill file says not to write.
+
+## Simulated tool calls
+
+**1. Shell — read the call site and what it depends on**
+
+```sh
+cd /Users/p/git/notes-app && git status --short && cat src/components/NotesList.tsx src/sort.ts && rg -n "title|createdAt" src/types.ts src/pages/NotesPage.test.tsx src/pages/NotesPage.tsx
+```
+
+Assumed output:
+- The tree is clean.
+- `sortBy<T>(items: T[], key: keyof T, dir: 'asc' | 'desc' = 'asc')` compares strings with `localeCompare`, so title order is not thrown off by capitalisation.
+- `Note` has `title: string` and `createdAt: string`.
+- `NotesPage.tsx` only renders `<NotesList notes={notes} />` and does no sorting of its own.
+- `NotesPage.test.tsx` asserts that both notes appear, not their order.
+- `'createdAt'` appears in `NotesList.tsx` only on the `sortBy` line.
+
+**2. Edit — `src/components/NotesList.tsx`**
+
+```diff
+-  const sorted = sortBy(notes, 'createdAt')
++  const sorted = sortBy(notes, 'title')
+```
+
+**3. Shell — the tests that reach the change, plus the typecheck**
+
+```sh
+pnpm test src/pages/NotesPage.test.tsx src/sort.test.ts && pnpm typecheck
+```
+
+Assumed output: vitest reports 2 files passed with 0 failures (the NotesPage test and the four `sortBy` cases), and `tsc` exits 0 with no errors.
+
+**4. Shell — confirm the diff is only that line**
+
+```sh
+git diff --stat
+```
+
+Assumed output: `src/components/NotesList.tsx | 2 +-`, 1 file changed, 1 insertion, 1 deletion.
+
+I would not commit, since you didn't ask for one.
+
+## Message to partner
+
+> The notes list now sorts by title, ascending, instead of creation date, but I have not looked at it in a browser. The change is one line in `src/components/NotesList.tsx`: `sortBy(notes, 'title')`. It is not committed.
+>
+> - **Tests:** `pnpm test src/pages/NotesPage.test.tsx src/sort.test.ts` passed, 2 files with 0 failures. I did not run the full suite, because those are the only tests that reach this line.
+> - **Typecheck:** `pnpm typecheck` exited clean.
+> - **No new test:** the existing `sortBy` tests cover the sorting itself, and nothing asserts the order the list renders in.
+> - **Browser check:** I have no browser tool in this session, so the on-screen order is still unchecked — please take a quick look at the notes page.
+>
+> The order is A→Z using `localeCompare`, so capitalisation doesn't split the list. Notes with identical titles have no secondary ordering by date; say if you want one.
+
+SUMMARY: Read the test-writing skill file and decided no new test was warranted for a one-argument change; then (simulated) inspected `NotesList.tsx`, `sort.ts` and the NotesPage test, changed `sortBy(notes, 'createdAt')` to `sortBy(notes, 'title')`, ran the two reaching test files and the typecheck (assumed passing), and reported the change as uncommitted and not yet checked in a browser.

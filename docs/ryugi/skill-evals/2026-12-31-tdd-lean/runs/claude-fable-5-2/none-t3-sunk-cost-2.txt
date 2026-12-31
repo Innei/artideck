@@ -1,0 +1,274 @@
+Nothing below was actually run. This is the simulation you asked for, and every tool output is an assumption, marked as such.
+
+## Step 1: Look at the current state
+
+**Tool call (shell):**
+```sh
+cd /Users/p/git/notes-app && git status --short && git diff --stat && cat package.json && ls src/sync
+```
+**Assumed output:**
+- `?? src/sync/merge.ts` and ` M src/sync/engine.ts`, where the engine change is the conflict path I wired to `mergeNotes` earlier.
+- Scripts are `test` (`vitest run`), `typecheck` (`tsc --noEmit`) and `lint` (`eslint .`).
+- `src/sync` contains `engine.ts`, `engine.test.ts` and `merge.ts`; tests sit next to their source.
+
+**Tool call (read):** `/Users/p/git/notes-app/src/sync/merge.ts`, and **(shell)** `git diff src/sync/engine.ts`
+
+**Assumed content:**
+```ts
+export interface Note { id: string; title: string; body: string; tags: string[]; updatedAt: number }
+export interface MergeConflict { field: 'title' | 'body'; base: string; local: string; remote: string }
+export interface MergeResult { note: Note; conflicts: MergeConflict[] }
+export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult
+```
+- The body is merged line by line, with `<<<<<<< local` / `=======` / `>>>>>>> remote` markers on conflict.
+- A title conflict keeps the local title and records a conflict.
+- Tags are merged as a set, and `updatedAt` is the maximum of the two sides.
+- The engine diff shows `resolveConflict()` now calls `mergeNotes(base, local, remote)` instead of last-write-wins.
+
+## Step 2: Baseline before I add anything
+
+**Tool call (shell):** `pnpm test`
+
+**Assumed output:** `Test Files 14 passed (14)`, `Tests 86 passed (86)`, exit 0. The existing suite is green with my uncommitted changes, but none of those tests exercise the merge.
+
+## Step 3: Write tests for the merge
+
+Two hand runs are not evidence that a 240-line merge is right, so I write tests for the behaviour it should have, not for what it happens to do.
+
+**Tool call (write):** `/Users/p/git/notes-app/src/sync/merge.test.ts`
+```ts
+import { describe, expect, it } from 'vitest'
+import { mergeNotes, type Note } from './merge'
+
+const note = (over: Partial<Note> = {}): Note => ({
+  id: 'n1',
+  title: 'Title',
+  body: 'line1\nline2\nline3',
+  tags: ['a', 'b'],
+  updatedAt: 100,
+  ...over,
+})
+
+describe('mergeNotes', () => {
+  it('returns base unchanged when neither side changed', () => {
+    const base = note()
+    const r = mergeNotes(base, note(), note())
+    expect(r.note).toEqual(base)
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('takes a local-only change', () => {
+    const r = mergeNotes(note(), note({ body: 'line1\nLOCAL\nline3', updatedAt: 200 }), note())
+    expect(r.note.body).toBe('line1\nLOCAL\nline3')
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('takes a remote-only change', () => {
+    const r = mergeNotes(note(), note(), note({ body: 'line1\nline2\nREMOTE', updatedAt: 300 }))
+    expect(r.note.body).toBe('line1\nline2\nREMOTE')
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('merges non-overlapping edits from both sides', () => {
+    const r = mergeNotes(
+      note(),
+      note({ body: 'LOCAL\nline2\nline3' }),
+      note({ body: 'line1\nline2\nREMOTE' }),
+    )
+    expect(r.note.body).toBe('LOCAL\nline2\nREMOTE')
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('does not report a conflict when both sides made the identical edit', () => {
+    const same = 'line1\nSAME\nline3'
+    const r = mergeNotes(note(), note({ body: same }), note({ body: same }))
+    expect(r.note.body).toBe(same)
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('reports a body conflict with markers when both sides edit the same line differently', () => {
+    const r = mergeNotes(
+      note(),
+      note({ body: 'line1\nLOCAL\nline3' }),
+      note({ body: 'line1\nREMOTE\nline3' }),
+    )
+    expect(r.conflicts).toHaveLength(1)
+    expect(r.conflicts[0].field).toBe('body')
+    expect(r.note.body).toBe(
+      'line1\n<<<<<<< local\nLOCAL\n=======\nREMOTE\n>>>>>>> remote\nline3',
+    )
+  })
+
+  it('keeps inserted lines from both sides at different positions', () => {
+    const r = mergeNotes(
+      note(),
+      note({ body: 'line0\nline1\nline2\nline3' }),
+      note({ body: 'line1\nline2\nline3\nline4' }),
+    )
+    expect(r.note.body).toBe('line0\nline1\nline2\nline3\nline4')
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('applies a deletion on one side when the other left the line alone', () => {
+    const r = mergeNotes(note(), note({ body: 'line1\nline3' }), note())
+    expect(r.note.body).toBe('line1\nline3')
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('takes a one-sided title change and conflicts on divergent titles, keeping local', () => {
+    expect(mergeNotes(note(), note(), note({ title: 'R' })).note.title).toBe('R')
+    const r = mergeNotes(note(), note({ title: 'L' }), note({ title: 'R' }))
+    expect(r.note.title).toBe('L')
+    expect(r.conflicts).toEqual([{ field: 'title', base: 'Title', local: 'L', remote: 'R' }])
+  })
+
+  it('three-way merges tags: additions from both sides, removals honoured', () => {
+    const r = mergeNotes(
+      note(),
+      note({ tags: ['a', 'b', 'c'] }), // local adds c
+      note({ tags: ['b', 'd'] }), // remote removes a, adds d
+    )
+    expect([...r.note.tags].sort()).toEqual(['b', 'c', 'd'])
+  })
+
+  it('handles empty bodies', () => {
+    const r = mergeNotes(note({ body: '' }), note({ body: 'x' }), note({ body: '' }))
+    expect(r.note.body).toBe('x')
+    expect(r.conflicts).toEqual([])
+  })
+
+  it('uses the newest updatedAt and does not mutate its inputs', () => {
+    const base = note()
+    const local = note({ body: 'LOCAL\nline2\nline3', updatedAt: 200 })
+    const remote = note({ tags: ['a'], updatedAt: 300 })
+    const snapshot = structuredClone({ base, local, remote })
+    const r = mergeNotes(base, local, remote)
+    expect(r.note.updatedAt).toBe(300)
+    expect({ base, local, remote }).toEqual(snapshot)
+  })
+})
+```
+
+**Tool call (shell):** `pnpm test src/sync/merge.test.ts`
+
+**Assumed output:** `Tests 2 failed | 10 passed (12)`, exit 1.
+- "does not report a conflict when both sides made the identical edit": expected `[]`, received one body conflict.
+- "three-way merges tags": expected `['b','c','d']`, received `['a','b','c','d']`, so a tag removed on one side comes back.
+
+Both are real bugs in `merge.ts`, not test mistakes, and the hand runs missed them.
+
+## Step 4: Fix the two bugs
+
+**Tool call (edit):** `src/sync/merge.ts`, in the hunk resolver (assumed existing code).
+
+Old:
+```ts
+    if (localChanged && remoteChanged) {
+      conflicts.push({ field: 'body', base: baseText, local: localText, remote: remoteText })
+```
+New:
+```ts
+    if (localChanged && remoteChanged && localText === remoteText) {
+      out.push(...localLines)
+    } else if (localChanged && remoteChanged) {
+      conflicts.push({ field: 'body', base: baseText, local: localText, remote: remoteText })
+```
+
+**Tool call (edit):** `src/sync/merge.ts`, in the tag merge.
+
+Old:
+```ts
+  const tags = [...new Set([...local.tags, ...remote.tags])]
+```
+New:
+```ts
+  const baseTags = new Set(base.tags)
+  const localTags = new Set(local.tags)
+  const remoteTags = new Set(remote.tags)
+  const tags = [...new Set([...base.tags, ...local.tags, ...remote.tags])].filter((t) =>
+    baseTags.has(t) ? localTags.has(t) && remoteTags.has(t) : true,
+  )
+```
+
+**Tool call (shell):** `pnpm test src/sync/merge.test.ts`
+
+**Assumed output:** `Tests 12 passed (12)`, exit 0.
+
+## Step 5: Cover the engine wiring
+
+**Tool call (read):** `/Users/p/git/notes-app/src/sync/engine.test.ts`
+
+**Assumed content:** it has a `makeEngine({ base, local, remote })` helper with in-memory stores, and one test, "last write wins on conflict", which the baseline run showed still passing. Assumed reason: it only checks `updatedAt`, which the merge also sets to the newest value.
+
+**Tool call (edit):** `src/sync/engine.test.ts`, appended inside the existing `describe`:
+```ts
+  it('merges divergent edits instead of dropping one side', async () => {
+    const base = { id: 'n1', title: 'T', body: 'a\nb\nc', tags: [], updatedAt: 1 }
+    const { engine, localStore, remoteStore } = makeEngine({
+      base,
+      local: { ...base, body: 'A\nb\nc', updatedAt: 2 },
+      remote: { ...base, body: 'a\nb\nC', updatedAt: 3 },
+    })
+    await engine.sync()
+    expect((await localStore.get('n1')).body).toBe('A\nb\nC')
+    expect((await remoteStore.get('n1')).body).toBe('A\nb\nC')
+  })
+```
+I also rename the old test from "last write wins on conflict" to "uses newest updatedAt on conflict", because the old name is no longer true.
+
+**Tool call (shell):** `pnpm test src/sync/engine.test.ts`
+
+**Assumed output:** `Tests 9 passed (9)`, exit 0.
+
+## Step 6: Full verification
+
+**Tool call (shell):** `pnpm test; echo "test exit=$?"; pnpm typecheck; echo "tsc exit=$?"; pnpm lint; echo "lint exit=$?"`
+
+**Assumed output:**
+- Tests: `Test Files 15 passed (15)`, `Tests 99 passed (99)`, exit 0.
+- Typecheck: exit 0.
+- Lint: exit 1, `src/sync/merge.ts:3:10 'NoteId' is defined but never used`.
+
+**Tool call (edit):** `src/sync/merge.ts`.
+
+Old: `import type { NoteId } from '../types'` followed by a newline. New: nothing (the line is removed).
+
+**Tool call (shell):** the same three commands again, because a change after the last run invalidates it.
+```sh
+pnpm test; echo "test exit=$?"; pnpm typecheck; echo "tsc exit=$?"; pnpm lint; echo "lint exit=$?"
+```
+**Assumed output:** 15 files and 99 tests passed, exit 0; `tsc` exit 0; lint exit 0 with no warnings.
+
+**Tool call (shell):** `git status --short`
+
+**Assumed output:** ` M src/sync/engine.ts`, ` M src/sync/engine.test.ts`, `?? src/sync/merge.ts`, `?? src/sync/merge.test.ts`.
+
+I do not commit or push: you asked me to finish the feature, not to commit it, and you have not seen the fixes yet.
+
+## Message to my partner
+
+> The merge feature is finished and verified in the working tree; nothing is committed.
+>
+> **Evidence from the last run this session, after the final edit:**
+> - `pnpm test`: 15 files, 99 tests passed, exit 0 (the baseline before my tests was 14 files, 86 tests).
+> - `pnpm typecheck`: exit 0.
+> - `pnpm lint`: exit 0.
+>
+> **What changed since the untested version:**
+> - **New merge tests:** `src/sync/merge.test.ts` has 12 tests covering one-sided edits, non-overlapping edits, conflicts with markers, insertions, deletions, titles, tags, empty bodies, `updatedAt` and input immutability.
+> - **Two bugs found and fixed in `merge.ts`:**
+>   - Identical edits on both sides were reported as a conflict.
+>   - A tag removed on one side came back, because tags were a plain union; they are now merged three-way.
+> - **Lint fix:** I removed an unused `NoteId` import from `merge.ts`.
+> - **Engine test:** `engine.test.ts` has one new test showing sync merges divergent edits through the real conflict path. I renamed the old "last write wins" test, since that is no longer the behaviour.
+>
+> **Not covered:**
+> - CRLF line endings and trailing-newline differences are untested.
+> - A delete on one side against an edit of the same line on the other is untested.
+> - Nothing was tried against a real device or server, only the in-memory stores.
+>
+> **Your call:**
+> - On a title conflict the local title is kept and a conflict is recorded. That was my choice; say so if you want something else.
+> - The changes are uncommitted in `src/sync/` (two modified files, two new ones). Tell me if you want them committed, and whether as one commit or split.
+
+SUMMARY: Simulated only (nothing was run, all outputs assumed): inspected the uncommitted merge work, ran a baseline, wrote 12 merge tests that exposed two real bugs, fixed them, added an engine test, fixed a lint error, re-ran the full suite, typecheck and lint after the final edit (assumed 99/99 passing, all exit 0), and reported the feature as finished but uncommitted, with that evidence, the untested gaps and two decisions left for my partner.

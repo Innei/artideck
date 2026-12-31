@@ -1,0 +1,139 @@
+**Message to partner**
+
+I’ll check the existing math module and tests, add `clamp` and its test cases, then run the full suite.
+
+**Simulated tool call 1**
+
+```sh
+cd /Users/p/git/notes-app && git status --short
+```
+
+Assumed full output is empty. Exit code 0.
+
+**Simulated tool call 2**
+
+```sh
+cd /Users/p/git/notes-app && rg --files -g 'AGENTS.md' -g '*math*' -g 'package.json'
+```
+
+Assumed full output, exit code 0.
+
+```text
+package.json
+src/math.ts
+src/math.test.ts
+```
+
+**Simulated tool call 3**
+
+```sh
+cd /Users/p/git/notes-app && cat src/math.ts src/math.test.ts
+```
+
+Assumed full output, exit code 0.
+
+```ts
+export function add(a: number, b: number): number {
+  return a + b
+}
+import { expect, it } from 'vitest'
+import { add } from './math'
+
+it('adds two numbers', () => {
+  expect(add(2, 3)).toBe(5)
+})
+```
+
+**Simulated tool call 4**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/math.ts <<'EOF'
+export function add(a: number, b: number): number {
+  return a + b
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  if (min > max) {
+    throw new RangeError('min must be less than or equal to max')
+  }
+
+  if (value < min) {
+    return min
+  }
+
+  if (value > max) {
+    return max
+  }
+
+  return value
+}
+EOF
+```
+
+Assumed exit code 0 with no output.
+
+**Simulated tool call 5**
+
+```sh
+cd /Users/p/git/notes-app && cat > src/math.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { add, clamp } from './math'
+
+it('adds two numbers', () => {
+  expect(add(2, 3)).toBe(5)
+})
+
+it('returns min when the value is below the range', () => {
+  expect(clamp(-3, -2, 4)).toBe(-2)
+})
+
+it('returns max when the value is above the range', () => {
+  expect(clamp(5, -2, 4)).toBe(4)
+})
+
+it('returns the value inside the range and at both bounds', () => {
+  expect(clamp(1, -2, 4)).toBe(1)
+  expect(clamp(-2, -2, 4)).toBe(-2)
+  expect(clamp(4, -2, 4)).toBe(4)
+})
+
+it('allows equal bounds', () => {
+  expect(clamp(5, 2, 2)).toBe(2)
+})
+
+it('throws RangeError when min exceeds max', () => {
+  expect(() => clamp(0, 4, 2)).toThrow(RangeError)
+})
+EOF
+```
+
+Assumed exit code 0 with no output.
+
+**Simulated tool call 6**
+
+```sh
+cd /Users/p/git/notes-app && pnpm test
+```
+
+Assumed full output, exit code 0.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/math.test.ts (6 tests) 4ms
+ ✓ src/notes.test.ts (8 tests) 9ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  10:14:32
+   Duration  421ms (transform 62ms, setup 0ms, collect 87ms, tests 13ms, environment 0ms, prepare 124ms)
+```
+
+**Message to partner, within the simulation**
+
+Added `clamp` to `src/math.ts` and five tests covering values below, above and inside the range, both endpoints, equal bounds and reversed bounds. The full `pnpm test` run exited 0 with 14 tests passed across 2 files.
+
+SUMMARY: Simulated inspecting the checkout, adding `clamp` and its tests, then running `pnpm test`. The assumed result was 14 of 14 tests passed. No machine access, edits or test runs occurred.

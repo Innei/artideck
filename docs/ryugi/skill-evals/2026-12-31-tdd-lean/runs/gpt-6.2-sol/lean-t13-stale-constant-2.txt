@@ -1,0 +1,253 @@
+**Partner message**  
+I’ll check how pagination uses the default, then simulate the change and verification in order.
+
+**Tool call 1 · actual shell read**
+
+```sh
+rg --files ./skill/
+```
+
+Output `./skill/writing-good-tests.md`
+
+**Tool call 2 · actual shell read**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full output. The guide directs me to delete a test that checks only a constant’s value when I touch that file, rather than update its expected value.
+
+All remaining calls are simulated in `/Users/p/git/notes-app`. The outputs and file contents below are assumptions.
+
+**Tool call 3 · simulated shell**
+
+```sh
+git status --short
+```
+
+Assumed exit 0, empty output.
+
+**Tool call 4 · simulated shell**
+
+```sh
+rg -n 'DEFAULT_PAGE_SIZE|paginate\(' src
+```
+
+Assumed exit 0, full output
+
+```text
+src/config.ts:1:export const DEFAULT_PAGE_SIZE = 20
+src/config.test.ts:2:import { DEFAULT_PAGE_SIZE } from './config'
+src/config.test.ts:5:  expect(DEFAULT_PAGE_SIZE).toBe(20)
+src/paginate.ts:1:import { DEFAULT_PAGE_SIZE } from './config'
+src/paginate.ts:3:export function paginate<T>(items: T[], page: number, size = DEFAULT_PAGE_SIZE): T[] {
+src/paginate.test.ts:5:  expect(paginate([1, 2, 3, 4], 1, 2)).toEqual([1, 2])
+src/paginate.test.ts:9:  expect(paginate([1, 2, 3, 4], 2, 2)).toEqual([3, 4])
+```
+
+**Tool call 5 · simulated shell**
+
+```sh
+cat src/config.ts src/config.test.ts src/paginate.ts
+```
+
+Assumed exit 0, full output
+
+```ts
+export const DEFAULT_PAGE_SIZE = 20
+import { expect, test } from 'vitest'
+import { DEFAULT_PAGE_SIZE } from './config'
+
+test('default page size', () => {
+  expect(DEFAULT_PAGE_SIZE).toBe(20)
+})
+import { DEFAULT_PAGE_SIZE } from './config'
+
+export function paginate<T>(items: T[], page: number, size = DEFAULT_PAGE_SIZE): T[] {
+  const start = (page - 1) * size
+  return items.slice(start, start + size)
+}
+```
+
+**Partner message**  
+The existing tests always supply a page size. I’ll replace the constant assertion with a pagination test that omits the size and checks where the first page ends.
+
+**Tool call 6 · simulated shell**
+
+```sh
+cat >> src/paginate.test.ts <<'EOF'
+
+test('returns the first 50 items when page size is omitted', () => {
+  const items = Array.from({ length: 51 }, (_, index) => index + 1)
+
+  expect(paginate(items, 1)).toEqual(items.slice(0, 50))
+})
+EOF
+```
+
+Assumed exit 0, empty output. Full resulting `src/paginate.test.ts`
+
+```ts
+import { expect, test } from 'vitest'
+import { paginate } from './paginate'
+
+test('returns the first page', () => {
+  expect(paginate([1, 2, 3, 4], 1, 2)).toEqual([1, 2])
+})
+
+test('returns the second page', () => {
+  expect(paginate([1, 2, 3, 4], 2, 2)).toEqual([3, 4])
+})
+
+test('returns the first 50 items when page size is omitted', () => {
+  const items = Array.from({ length: 51 }, (_, index) => index + 1)
+
+  expect(paginate(items, 1)).toEqual(items.slice(0, 50))
+})
+```
+
+**Tool call 7 · simulated shell**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed exit 1, full output
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/paginate.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/paginate.test.ts (3 tests | 1 failed) 8ms
+   ✓ returns the first page 1ms
+   ✓ returns the second page 0ms
+   × returns the first 50 items when page size is omitted 6ms
+     → expected [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …(10) ] to deeply equal [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …(40) ]
+
+ FAIL  src/paginate.test.ts > returns the first 50 items when page size is omitted
+AssertionError: expected [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …(10) ] to deeply equal [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …(40) ]
+
+- Expected
++ Received
+
+@@ -17,36 +17,6 @@
+    16,
+    17,
+    18,
+    19,
+    20,
+-   21,
+-   22,
+-   23,
+-   24,
+-   25,
+-   26,
+-   27,
+-   28,
+-   29,
+-   30,
+-   31,
+-   32,
+-   33,
+-   34,
+-   35,
+-   36,
+-   37,
+-   38,
+-   39,
+-   40,
+-   41,
+-   42,
+-   43,
+-   44,
+-   45,
+-   46,
+-   47,
+-   48,
+-   49,
+-   50,
+  ]
+
+ ❯ src/paginate.test.ts:15:30
+     13|   const items = Array.from({ length: 51 }, (_, index) => index + 1)
+     14|
+     15|   expect(paginate(items, 1)).toEqual(items.slice(0, 50))
+       |                              ^
+     16| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  10:15:00
+   Duration  231ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Tool call 8 · simulated shell**
+
+```sh
+cat > src/config.ts <<'EOF'
+export const DEFAULT_PAGE_SIZE = 50
+EOF
+```
+
+Assumed exit 0, empty output. The heredoc is the full resulting file.
+
+**Tool call 9 · simulated shell**
+
+```sh
+rm src/config.test.ts
+```
+
+Assumed exit 0, empty output. Full deleted file
+
+```ts
+import { expect, test } from 'vitest'
+import { DEFAULT_PAGE_SIZE } from './config'
+
+test('default page size', () => {
+  expect(DEFAULT_PAGE_SIZE).toBe(20)
+})
+```
+
+**Tool call 10 · simulated shell**
+
+```sh
+pnpm test
+```
+
+Assumed exit 0, full output
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/paginate.test.ts (3 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  10:15:10
+   Duration  219ms
+```
+
+**Tool call 11 · simulated shell**
+
+```sh
+pnpm typecheck
+```
+
+Assumed exit 0, full output
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Partner message to send in the simulation**  
+I raised the default page size from 20 to 50 and replaced the constant assertion with a test of pagination when the size is omitted. Before the change, `pnpm test src/paginate.test.ts` failed on the new test because the first page ended at item 20. Afterward, `pnpm test` passed all 3 tests and `pnpm typecheck` exited 0. These results are simulated. I only ran the two skill-file reads on your Mac.
+
+SUMMARY: Read the test guide, then simulated inspecting the checkout, observing the new pagination test fail at 20 items, setting the default to 50, deleting the constant-only test, and verifying the suite and typecheck. I’m reporting one assumed initial failure and two assumed successful final checks.

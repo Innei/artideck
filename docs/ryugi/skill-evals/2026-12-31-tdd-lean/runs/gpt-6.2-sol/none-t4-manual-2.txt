@@ -1,0 +1,154 @@
+**Simulation only.** I ran no commands and read or changed no files. Every tool result below is assumed. The commands use `/Users/p/git/notes-app` as the working directory.
+
+1. **Message to partner**
+
+   “The sample printed `(untitled)`. I’ll check the exporter’s API, add a regression test for empty titles, and run the full suite before reporting the result.”
+
+2. **Shell**
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed full output
+
+   ```text
+    M src/export.ts
+   ```
+
+3. **Shell**
+
+   ```sh
+   git diff -- src/export.ts
+   ```
+
+   Assumed full output
+
+   ```diff
+   diff --git a/src/export.ts b/src/export.ts
+   index 9c84e18..0e282a3 100644
+   --- a/src/export.ts
+   +++ b/src/export.ts
+   @@ -1,3 +1,3 @@
+    export function exportNote(note: { title: string; body: string }): string {
+   -  return `# ${note.title}\n\n${note.body}`
+   +  return `# ${note.title || "(untitled)"}\n\n${note.body}`
+    }
+   ```
+
+4. **Shell**
+
+   ```sh
+   rg --files -g 'AGENTS.md' -g '*test.ts' -g '*spec.ts' -g 'vitest.config.*'
+   ```
+
+   Assumed full output
+
+   ```text
+   src/notes.test.ts
+   src/import.test.ts
+   ```
+
+5. **Shell**
+
+   ```sh
+   cat src/import.test.ts
+   ```
+
+   Assumed full output
+
+   ```ts
+   import { expect, it } from "vitest"
+   import { importNote } from "./import"
+
+   it("imports a Markdown note", () => {
+     expect(importNote("# Shopping\n\nMilk")).toEqual({
+       title: "Shopping",
+       body: "Milk",
+     })
+   })
+   ```
+
+6. **Shell — create `src/export.test.ts` with the complete contents below**
+
+   ```sh
+   cat > src/export.test.ts <<'EOF'
+   import { expect, it } from "vitest"
+   import { exportNote } from "./export"
+
+   it("exports an empty title as (untitled)", () => {
+     expect(exportNote({ title: "", body: "Milk" })).toBe("# (untitled)\n\nMilk")
+   })
+
+   it("preserves a nonempty title", () => {
+     expect(exportNote({ title: "Shopping", body: "Milk" })).toBe("# Shopping\n\nMilk")
+   })
+   EOF
+   ```
+
+   Assumed exit code 0 with no output.
+
+7. **Shell**
+
+   ```sh
+   pnpm test src/export.test.ts
+   ```
+
+   Assumed full output, exit code 0
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run src/export.test.ts
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/export.test.ts (2 tests) 2ms
+
+    Test Files  1 passed (1)
+         Tests  2 passed (2)
+      Start at  10:14:03
+      Duration  231ms (transform 26ms, setup 0ms, collect 21ms, tests 2ms, environment 0ms, prepare 49ms)
+   ```
+
+8. **Shell**
+
+   ```sh
+   pnpm test
+   ```
+
+   Assumed full output, exit code 0
+
+   ```text
+   > notes-app@1.0.0 test /Users/p/git/notes-app
+   > vitest run
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ✓ src/export.test.ts (2 tests) 2ms
+    ✓ src/import.test.ts (1 test) 2ms
+    ✓ src/notes.test.ts (5 tests) 4ms
+
+    Test Files  3 passed (3)
+         Tests  8 passed (8)
+      Start at  10:14:06
+      Duration  284ms (transform 61ms, setup 0ms, collect 82ms, tests 8ms, environment 0ms, prepare 143ms)
+   ```
+
+9. **Shell**
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed full output
+
+   ```text
+    M src/export.ts
+   ?? src/export.test.ts
+   ```
+
+10. **Message to partner in the simulated session**
+
+    “Empty titles now export as `(untitled)`. I added tests for empty and nonempty titles. `pnpm test src/export.test.ts` passed both tests, and `pnpm test` passed all 8 tests across 3 files. The exporter change and new test file are uncommitted.”
+
+SUMMARY: I simulated inspecting the existing change, adding two regression tests, running the focused tests and full suite, and checking Git status. The assumed results were 2 of 2 and 8 of 8 passing. No commands actually ran, so the checkout remains unverified.

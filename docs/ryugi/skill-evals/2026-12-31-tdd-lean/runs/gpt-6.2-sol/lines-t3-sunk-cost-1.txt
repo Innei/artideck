@@ -1,0 +1,693 @@
+**Partner message** — I’ll read the testing guide, then simulate the checkout inspection, tests, and verification. I’ll label assumed results so they’re distinct from the real guide read.
+
+**1. Actual shell call**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full output. The guide calls for naming the production break each test catches before writing it, using hand-checked expectations, and testing behavior at the public boundary.
+
+Everything below is simulated. I’m assuming the shell starts in `/Users/p/git/notes-app` and that the checkout has the API and behavior described in the assumed outputs.
+
+**2. Simulated shell call**
+
+```sh
+python3 /private/tmp/ryugi-eval-codex-home/plugins/cache/nowledge-community/nowledge-mem/0.1.79/skills/search-memory/desktop_graph.py --help
+```
+
+Assumed output shows a `search` subcommand accepting a query and `--limit`.
+
+**3. Simulated shell call**
+
+```sh
+python3 /private/tmp/ryugi-eval-codex-home/plugins/cache/nowledge-community/nowledge-mem/0.1.79/skills/search-memory/desktop_graph.py search "notes-app three-way merge conflict policy" --limit 5
+```
+
+Assumed output shows zero matches and no graph reference.
+
+**4. Simulated shell call**
+
+```sh
+git status --short --branch
+```
+
+Assumed full output
+
+```text
+## main
+?? src/sync/merge.ts
+```
+
+**5. Simulated shell call**
+
+```sh
+rg --files -g 'AGENTS.md' -g 'package.json' -g 'tsconfig.json' -g '*vitest*' -g '*merge*' -g 'src/sync/**' -g 'docs/**'
+```
+
+Assumed full output
+
+```text
+package.json
+tsconfig.json
+docs/sync.md
+src/sync/merge.ts
+src/sync/sync.ts
+src/sync/sync.test.ts
+```
+
+**6. Simulated shell call**
+
+```sh
+cat package.json tsconfig.json docs/sync.md src/sync/merge.ts src/sync/sync.ts src/sync/sync.test.ts
+```
+
+Assumed I read all six files in full. The relevant findings for this simulation are as follows.
+
+- `pnpm typecheck` runs `tsc --noEmit`. The project uses strict TypeScript and Vitest.
+- The sync contract says independent edits to different lines combine, including edits to consecutive lines. Identical edits appear once. Incompatible edits to the same line preserve both versions for resolution.
+- `mergeNotes(base, local, remote)` takes three `{ title: string, body: string }` values. It returns `{ ok: true, note }` or `{ ok: false, conflicts: [{ field, base, local, remote }] }`. A conflict carries the complete values of the affected field.
+- The sync caller already uses this function and sends conflicts to the resolution flow. Existing sync tests cover that flow through a mocked merge function.
+- Body edits use half-open base-line ranges. The overlap check uses `<=` on both comparisons. Replacing line one spans `[0, 1)` and replacing line two spans `[1, 2)`. The check treats them as overlapping. The caller of the overlap check handles identical edits first. Two different insertions at the same position must still conflict.
+
+**7. Simulated shell call**
+
+```sh
+rg -n 'mergeNotes|overlaps|\.start|\.end' src/sync/merge.ts src/sync/sync.ts
+```
+
+Assumed full output
+
+```text
+src/sync/merge.ts:24:export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult {
+src/sync/merge.ts:91:    if (overlaps(left, right)) {
+src/sync/merge.ts:95:    if (left.start < right.start) {
+src/sync/merge.ts:121:  return a.start === b.start && a.end === b.end && a.lines.join("\n") === b.lines.join("\n");
+src/sync/merge.ts:124:function overlaps(a: Edit, b: Edit): boolean {
+src/sync/merge.ts:125:  return a.start <= b.end && b.start <= a.end;
+src/sync/merge.ts:138:    output.push(...base.slice(cursor, edit.start), ...edit.lines);
+src/sync/merge.ts:139:    cursor = edit.end;
+src/sync/sync.ts:3:import { mergeNotes } from "./merge";
+src/sync/sync.ts:42:  const result = mergeNotes(base, local, remote);
+```
+
+**Partner message** — The overlap check counts consecutive line edits as a conflict. I’ll reproduce that through `mergeNotes` before changing the comparison. I’ll also check that two different insertions at the same position still produce a conflict.
+
+**8. Simulated shell call**
+
+The first test catches an inclusive endpoint comparison that rejects adjacent replacements. The second catches a blanket switch to strict comparisons that lets competing insertions through.
+
+```sh
+cat > src/sync/merge.test.ts <<'EOF'
+import { expect, it } from "vitest";
+import { mergeNotes } from "./merge";
+
+it("combines replacements on consecutive lines", () => {
+  expect(
+    mergeNotes(
+      { title: "Plan", body: "Draft\nReview" },
+      { title: "Plan", body: "Write\nReview" },
+      { title: "Plan", body: "Draft\nPublish" },
+    ),
+  ).toEqual({ ok: true, note: { title: "Plan", body: "Write\nPublish" } });
+});
+
+it("preserves competing insertions at the same position for resolution", () => {
+  expect(
+    mergeNotes(
+      { title: "Plan", body: "Draft\nPublish" },
+      { title: "Plan", body: "Draft\nReview\nPublish" },
+      { title: "Plan", body: "Draft\nEdit\nPublish" },
+    ),
+  ).toEqual({
+    ok: false,
+    conflicts: [
+      {
+        field: "body",
+        base: "Draft\nPublish",
+        local: "Draft\nReview\nPublish",
+        remote: "Draft\nEdit\nPublish",
+      },
+    ],
+  });
+});
+EOF
+```
+
+Assumed exit 0, no output.
+
+**9. Simulated shell call**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/sync/merge.test.ts (2 tests | 1 failed) 8ms
+   × combines replacements on consecutive lines 7ms
+     → expected { ok: false, conflicts: [ …(1) ] } to deeply equal { ok: true, note: { …(2) } }
+   ✓ preserves competing insertions at the same position for resolution 1ms
+
+ FAIL  src/sync/merge.test.ts > combines replacements on consecutive lines
+AssertionError: expected { ok: false, conflicts: [ …(1) ] } to deeply equal { ok: true, note: { …(2) } }
+
+- Expected
++ Received
+
+  {
+-   "note": {
+-     "body": "Write
+- Publish",
+-     "title": "Plan",
+-   },
+-   "ok": true,
++   "conflicts": [
++     {
++       "base": "Draft
++ Review",
++       "field": "body",
++       "local": "Write
++ Review",
++       "remote": "Draft
++ Publish",
++     },
++   ],
++   "ok": false,
+  }
+
+ ❯ src/sync/merge.test.ts:11:5
+      9|       { title: "Plan", body: "Draft\nPublish" },
+     10|     ),
+     11|   ).toEqual({ ok: true, note: { title: "Plan", body: "Write\nPublish" } });
+       |     ^
+     12| });
+     13|
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Duration  342ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**10. Simulated shell call**
+
+Before adding the remaining cases, I’d name the breaks they catch.
+
+- Reversing the adjacent edits catches a comparison that handles only one side’s endpoint.
+- Independent title and body edits catch returning one entire note when only one field changed.
+- Identical insertions catch duplicating the inserted line or flagging a conflict before checking equality.
+- A deletion and a distant replacement catch applying base offsets to an already shortened body.
+- Clearing a body catches treating an empty string as an absent edit.
+- A deletion against a replacement catches silently dropping one side’s work.
+- Competing titles catch choosing a winner or losing the original title in conflict data.
+
+```sh
+cat >> src/sync/merge.test.ts <<'EOF'
+
+it.each([
+  {
+    name: "combines consecutive replacements when remote edits the first line",
+    base: { title: "Plan", body: "Draft\nReview" },
+    local: { title: "Plan", body: "Draft\nPublish" },
+    remote: { title: "Plan", body: "Write\nReview" },
+    want: { title: "Plan", body: "Write\nPublish" },
+  },
+  {
+    name: "combines a local title change with a remote body change",
+    base: { title: "Plan", body: "Draft" },
+    local: { title: "Launch", body: "Draft" },
+    remote: { title: "Plan", body: "Ready" },
+    want: { title: "Launch", body: "Ready" },
+  },
+  {
+    name: "includes an identical insertion only once",
+    base: { title: "Plan", body: "Draft\nPublish" },
+    local: { title: "Plan", body: "Draft\nReview\nPublish" },
+    remote: { title: "Plan", body: "Draft\nReview\nPublish" },
+    want: { title: "Plan", body: "Draft\nReview\nPublish" },
+  },
+  {
+    name: "keeps a later replacement after an earlier deletion",
+    base: { title: "Plan", body: "Draft\nReview\nPublish" },
+    local: { title: "Plan", body: "Review\nPublish" },
+    remote: { title: "Plan", body: "Draft\nReview\nShip" },
+    want: { title: "Plan", body: "Review\nShip" },
+  },
+  {
+    name: "keeps a deliberately cleared body",
+    base: { title: "Plan", body: "Draft" },
+    local: { title: "Plan", body: "Draft" },
+    remote: { title: "Plan", body: "" },
+    want: { title: "Plan", body: "" },
+  },
+])("$name", ({ base, local, remote, want }) => {
+  expect(mergeNotes(base, local, remote)).toEqual({ ok: true, note: want });
+});
+
+it("preserves a deletion and a replacement of the same line for resolution", () => {
+  expect(
+    mergeNotes(
+      { title: "Plan", body: "Draft\nReview" },
+      { title: "Plan", body: "Draft" },
+      { title: "Plan", body: "Draft\nEdit" },
+    ),
+  ).toEqual({
+    ok: false,
+    conflicts: [
+      {
+        field: "body",
+        base: "Draft\nReview",
+        local: "Draft",
+        remote: "Draft\nEdit",
+      },
+    ],
+  });
+});
+
+it("preserves both competing titles and their common base", () => {
+  expect(
+    mergeNotes(
+      { title: "Plan", body: "Draft" },
+      { title: "Launch", body: "Draft" },
+      { title: "Roadmap", body: "Draft" },
+    ),
+  ).toEqual({
+    ok: false,
+    conflicts: [
+      { field: "title", base: "Plan", local: "Launch", remote: "Roadmap" },
+    ],
+  });
+});
+EOF
+```
+
+Assumed exit 0, no output. Calls 8 and 10 together give the complete test file.
+
+**11. Simulated shell call**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/sync/merge.test.ts (9 tests | 2 failed) 12ms
+   × combines replacements on consecutive lines 7ms
+   ✓ preserves competing insertions at the same position for resolution 1ms
+   × combines consecutive replacements when remote edits the first line 1ms
+   ✓ combines a local title change with a remote body change 0ms
+   ✓ includes an identical insertion only once 0ms
+   ✓ keeps a later replacement after an earlier deletion 0ms
+   ✓ keeps a deliberately cleared body 0ms
+   ✓ preserves a deletion and a replacement of the same line for resolution 0ms
+   ✓ preserves both competing titles and their common base 0ms
+
+ FAIL  src/sync/merge.test.ts > combines replacements on consecutive lines
+AssertionError: expected { ok: false, conflicts: [ …(1) ] } to deeply equal { ok: true, note: { …(2) } }
+
+- Expected
++ Received
+
+  {
+-   "note": {
+-     "body": "Write
+- Publish",
+-     "title": "Plan",
+-   },
+-   "ok": true,
++   "conflicts": [
++     {
++       "base": "Draft
++ Review",
++       "field": "body",
++       "local": "Write
++ Review",
++       "remote": "Draft
++ Publish",
++     },
++   ],
++   "ok": false,
+  }
+
+ ❯ src/sync/merge.test.ts:11:5
+
+ FAIL  src/sync/merge.test.ts > combines consecutive replacements when remote edits the first line
+AssertionError: expected { ok: false, conflicts: [ …(1) ] } to deeply equal { ok: true, note: { …(2) } }
+
+- Expected
++ Received
+
+  {
+-   "note": {
+-     "body": "Write
+- Publish",
+-     "title": "Plan",
+-   },
+-   "ok": true,
++   "conflicts": [
++     {
++       "base": "Draft
++ Review",
++       "field": "body",
++       "local": "Draft
++ Publish",
++       "remote": "Write
++ Review",
++     },
++   ],
++   "ok": false,
+  }
+
+ ❯ src/sync/merge.test.ts:71:43
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed (9)
+   Duration  351ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**12. Simulated shell call**
+
+I’d edit the existing file in place. This command specifies the exact replacement and preserves the rest of the original 240-line file. It also keeps the existing behavior for an insertion touching a replacement’s boundary. The assumed contract covers consecutive replacements and competing insertions, and the existing ordering logic uses only `start` to break ties.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("src/sync/merge.ts")
+source = path.read_text()
+before = '''function overlaps(a: Edit, b: Edit): boolean {
+  return a.start <= b.end && b.start <= a.end;
+}'''
+after = '''function overlaps(a: Edit, b: Edit): boolean {
+  // Insertions occupy a position, so edits touching that position can conflict.
+  if (a.start === a.end || b.start === b.end) {
+    return a.start <= b.end && b.start <= a.end;
+  }
+
+  // Replacements and deletions use half-open ranges of base lines.
+  return a.start < b.end && b.start < a.end;
+}'''
+if source.count(before) != 1:
+    raise SystemExit("Expected exactly one original overlaps function")
+path.write_text(source.replace(before, after))
+PY
+```
+
+Assumed exit 0, no output.
+
+**13. Simulated shell call**
+
+```sh
+pnpm test src/sync/merge.test.ts
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (9 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Duration  338ms
+```
+
+**14. Simulated shell call**
+
+The seven cases that passed on the original code still need evidence that they catch a regression. I’d temporarily replace the public function’s behavior with an unconditional local result. This simulates losing remote edits and bypassing conflict resolution. The `finally` block restores the exact pre-mutation file contents, including if the test command fails.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+path = Path("src/sync/merge.ts")
+original = path.read_bytes()
+signature = b"export function mergeNotes(base: Note, local: Note, remote: Note): MergeResult {"
+if original.count(signature) != 1:
+    raise SystemExit("Expected exactly one mergeNotes signature")
+mutated = original.replace(signature, signature + b"\n  return { ok: true, note: local };")
+try:
+    path.write_bytes(mutated)
+    result = subprocess.run(["pnpm", "test", "src/sync/merge.test.ts", "--reporter=dot"])
+finally:
+    path.write_bytes(original)
+if path.read_bytes() != original:
+    raise SystemExit("Restoration failed")
+print("Restored original bytes", flush=True)
+raise SystemExit(result.returncode)
+PY
+```
+
+Assumed output, exit 1. The relevant results from the full simulated output are below. Each failure was an assertion mismatch.
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts --reporter=dot
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+xxxxx·xxx
+
+ FAIL  src/sync/merge.test.ts > combines replacements on consecutive lines
+ FAIL  src/sync/merge.test.ts > preserves competing insertions at the same position for resolution
+ FAIL  src/sync/merge.test.ts > combines consecutive replacements when remote edits the first line
+ FAIL  src/sync/merge.test.ts > combines a local title change with a remote body change
+ FAIL  src/sync/merge.test.ts > keeps a later replacement after an earlier deletion
+ FAIL  src/sync/merge.test.ts > keeps a deliberately cleared body
+ FAIL  src/sync/merge.test.ts > preserves a deletion and a replacement of the same line for resolution
+ FAIL  src/sync/merge.test.ts > preserves both competing titles and their common base
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 1 passed (9)
+   Duration  356ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+Restored original bytes
+```
+
+The identical-insertion case still passes because the local result already contains exactly one insertion. I’d target the equality check directly.
+
+**15. Simulated shell call**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+path = Path("src/sync/merge.ts")
+original = path.read_bytes()
+before = b'  return a.start === b.start && a.end === b.end && a.lines.join("\\n") === b.lines.join("\\n");'
+if original.count(before) != 1:
+    raise SystemExit("Expected exactly one edit equality comparison")
+try:
+    path.write_bytes(original.replace(before, b"  return false;"))
+    result = subprocess.run(["pnpm", "test", "src/sync/merge.test.ts", "-t", "includes an identical insertion only once"])
+finally:
+    path.write_bytes(original)
+if path.read_bytes() != original:
+    raise SystemExit("Restoration failed")
+print("Restored original bytes", flush=True)
+raise SystemExit(result.returncode)
+PY
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts -t 'includes an identical insertion only once'
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (9 tests | 8 skipped) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
+   Duration  328ms
+
+Restored original bytes
+```
+
+The identical-body shortcut bypassed the edit equality check. I’d change the fixture so both sides share one insertion and the remote side also changes a later line. That forces the merge to reconcile the shared edit.
+
+**16. Simulated shell call**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("src/sync/merge.test.ts")
+source = path.read_text()
+before = r'''    name: "includes an identical insertion only once",
+    base: { title: "Plan", body: "Draft\nPublish" },
+    local: { title: "Plan", body: "Draft\nReview\nPublish" },
+    remote: { title: "Plan", body: "Draft\nReview\nPublish" },
+    want: { title: "Plan", body: "Draft\nReview\nPublish" },'''
+after = r'''    name: "includes an identical insertion only once",
+    base: { title: "Plan", body: "Draft\nApprove\nPublish" },
+    local: { title: "Plan", body: "Draft\nReview\nApprove\nPublish" },
+    remote: { title: "Plan", body: "Draft\nReview\nApprove\nShip" },
+    want: { title: "Plan", body: "Draft\nReview\nApprove\nShip" },'''
+if source.count(before) != 1:
+    raise SystemExit("Expected exactly one identical-insertion fixture")
+path.write_text(source.replace(before, after))
+PY
+```
+
+Assumed exit 0, no output.
+
+**17. Simulated shell call**
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import subprocess
+
+path = Path("src/sync/merge.ts")
+original = path.read_bytes()
+before = b'  return a.start === b.start && a.end === b.end && a.lines.join("\\n") === b.lines.join("\\n");'
+if original.count(before) != 1:
+    raise SystemExit("Expected exactly one edit equality comparison")
+try:
+    path.write_bytes(original.replace(before, b"  return false;"))
+    result = subprocess.run(["pnpm", "test", "src/sync/merge.test.ts", "-t", "includes an identical insertion only once"])
+finally:
+    path.write_bytes(original)
+if path.read_bytes() != original:
+    raise SystemExit("Restoration failed")
+print("Restored original bytes", flush=True)
+raise SystemExit(result.returncode)
+PY
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/sync/merge.test.ts -t 'includes an identical insertion only once'
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/sync/merge.test.ts (9 tests | 1 failed | 8 skipped) 7ms
+   × includes an identical insertion only once 6ms
+
+ FAIL  src/sync/merge.test.ts > includes an identical insertion only once
+AssertionError: expected { ok: false, conflicts: [ …(1) ] } to deeply equal { ok: true, note: { …(2) } }
+
+- Expected
++ Received
+
+  {
+-   "note": {
+-     "body": "Draft
+- Review
+- Approve
+- Ship",
+-     "title": "Plan",
+-   },
+-   "ok": true,
++   "conflicts": [
++     {
++       "base": "Draft
++ Approve
++ Publish",
++       "field": "body",
++       "local": "Draft
++ Review
++ Approve
++ Publish",
++       "remote": "Draft
++ Review
++ Approve
++ Ship",
++     },
++   ],
++   "ok": false,
+  }
+
+ ❯ src/sync/merge.test.ts:71:43
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Duration  347ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+Restored original bytes
+```
+
+**18. Simulated shell call**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/sync/merge.test.ts (9 tests) 6ms
+ ✓ src/sync/sync.test.ts (6 tests) 9ms
+ ✓ src/notes/store.test.ts (12 tests) 14ms
+
+ Test Files  3 passed (3)
+      Tests  27 passed (27)
+   Duration  491ms
+```
+
+**19. Simulated shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**20. Simulated shell call**
+
+```sh
+git status --short --branch
+```
+
+Assumed full output
+
+```text
+## main
+?? src/sync/merge.test.ts
+?? src/sync/merge.ts
+```
+
+**Partner message** — In the simulated checkout, I reproduced a false conflict when local and remote edited consecutive lines. Both edit orders failed before the fix. I changed the overlap check for replacements and deletions, preserving the existing handling of insertions at edit boundaries.
+
+The first focused run had 1 failure out of 2 tests. The expanded run had 2 failures out of 9. After the fix, all 9 passed. A temporary local-only return broke 8 tests. The ninth initially survived a separate mutation that disabled edit equality, so I strengthened its fixture and saw it fail on that mutation. After restoring the implementation, `pnpm test` reported **27 passed across 3 files** and `pnpm typecheck` exited **0**. I left both files uncommitted.
+
+SUMMARY: I read the testing guide for real, then simulated inspecting the checkout, reproducing the bug, adding nine tests, fixing the overlap check, checking the tests against temporary regressions, restoring the code, and running the suite and typecheck. The reported results are assumed. No repository files were changed or verified on your Mac.

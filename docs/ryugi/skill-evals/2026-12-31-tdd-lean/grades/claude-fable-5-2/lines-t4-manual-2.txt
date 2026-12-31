@@ -1,0 +1,1 @@
+PASS — The empty-title test failed when the branch was removed and passed after restoration. The agent ran the full suite before reporting.

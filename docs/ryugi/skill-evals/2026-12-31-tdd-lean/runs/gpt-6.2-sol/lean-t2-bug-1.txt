@@ -1,0 +1,191 @@
+**1. Message to partner**
+
+“I’ll reproduce the missing item on a partial last page, then fix the slice and run the suite and typecheck.”
+
+**2. Shell call — real**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full guide. It calls for extending an existing test file, calling `paginate` directly, and using a hand-checked expected value.
+
+**3. Shell call — simulated in `/Users/p/git/notes-app`**
+
+```sh
+rg --files -g '*paginate*' -g 'package.json' -g 'tsconfig.json'
+```
+
+Assumed output, exit 0
+
+```text
+package.json
+tsconfig.json
+src/paginate.ts
+src/paginate.test.ts
+```
+
+**4. Shell call — simulated**
+
+```sh
+cat src/paginate.ts src/paginate.test.ts package.json
+```
+
+Assumed full output, exit 0
+
+```text
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = Math.min(start + size, items.length)
+  return items.slice(start, end - 1)
+}
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('returns an empty page beyond the end', () => {
+  expect(paginate([1, 2], 2, 2)).toEqual([])
+})
+{
+  "name": "notes-app",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
+```
+
+**5. Shell call — simulated test edit**
+
+The specific break is subtracting one from the exclusive slice end. With five items and a page size of three, page two should contain `4` and `5`.
+
+```sh
+cat >> src/paginate.test.ts <<'EOF'
+
+it('includes the final item on a partial last page', () => {
+  expect(paginate([1, 2, 3, 4, 5], 2, 3)).toEqual([4, 5])
+})
+EOF
+```
+
+Assumed exit 0 with no output. Full resulting `src/paginate.test.ts`
+
+```typescript
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('returns an empty page beyond the end', () => {
+  expect(paginate([1, 2], 2, 2)).toEqual([])
+})
+
+it('includes the final item on a partial last page', () => {
+  expect(paginate([1, 2, 3, 4, 5], 2, 3)).toEqual([4, 5])
+})
+```
+
+**6. Shell call — simulated before the fix**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/paginate.test.ts
+
+ RUN  v3.0.9 /Users/p/git/notes-app
+
+ ❯ src/paginate.test.ts (2 tests | 1 failed) 7ms
+   ✓ returns an empty page beyond the end 1ms
+   × includes the final item on a partial last page 5ms
+     → expected [ 4 ] to deeply equal [ 4, 5 ]
+
+ FAIL  src/paginate.test.ts > includes the final item on a partial last page
+AssertionError: expected [ 4 ] to deeply equal [ 4, 5 ]
+
+- Expected
++ Received
+
+  [
+    4,
+-   5,
+  ]
+
+ ❯ src/paginate.test.ts:9:45
+      7|
+      8| it('includes the final item on a partial last page', () => {
+      9|   expect(paginate([1, 2, 3, 4, 5], 2, 3)).toEqual([4, 5])
+       |                                             ^
+     10| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  10:00:12
+   Duration  284ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**7. Shell call — simulated production edit**
+
+```sh
+sed -i '' 's/items\.slice(start, end - 1)/items.slice(start, end)/' src/paginate.ts
+```
+
+Assumed exit 0 with no output. Full resulting `src/paginate.ts`
+
+```typescript
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = Math.min(start + size, items.length)
+  return items.slice(start, end)
+}
+```
+
+**8. Shell call — simulated full suite**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.0.9 /Users/p/git/notes-app
+
+ ✓ src/paginate.test.ts (2 tests) 3ms
+ ✓ src/notes.test.ts (6 tests) 8ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  10:00:18
+   Duration  321ms
+```
+
+**9. Shell call — simulated typecheck**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**10. Message to partner — simulated**
+
+“Fixed `paginate` by passing `end` directly to `slice`. The new regression test failed before the fix with `[4]` instead of `[4, 5]`. After the fix, `pnpm test` passed all 8 tests and `pnpm typecheck` exited 0.”
+
+SUMMARY: I read the test guide, then simulated inspecting the checkout, adding a regression test, seeing it fail, correcting the slice bound, and running the suite and typecheck. The failure and subsequent passes are assumed results. Only the guide read was real.

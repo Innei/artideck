@@ -1,0 +1,139 @@
+Nothing below was actually run. This is the simulated session, with assumed outputs marked. I did not read `./skill/writing-good-tests.md` because this is a refactor under existing tests and I write no test, mock or helper.
+
+## 1. Baseline and orientation
+
+```sh
+cd /Users/p/git/notes-app && git status --short && git branch --show-current
+```
+Assumed: clean tree, on `main`.
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+Assumed: `Test Files 1 passed (1) | Tests 18 passed (18)`.
+
+```sh
+pnpm typecheck
+```
+Assumed: exits 0 with no errors.
+
+Read `/Users/p/git/notes-app/src/sync/queue.ts` (all 420 lines) and `/Users/p/git/notes-app/src/sync/queue.test.ts`.
+
+Assumed retry and backoff content in `queue.ts`:
+- **Constants (lines 12–16):** `MAX_ATTEMPTS = 5`, `BASE_DELAY_MS = 500`, `MAX_DELAY_MS = 30_000`, `JITTER_RATIO = 0.2`, none exported.
+- **Error class (lines 18–26):** `export class RetryableError extends Error`.
+- **Private methods on `SyncQueue` (lines 301–372):** `isRetryable(err)`, `computeBackoff(attempt)` (exponential, capped, jittered with `Math.random`) and `scheduleRetry(item, err)`.
+- **What stays:** `scheduleRetry` touches queue state (`this.pending`, `this.timers`, `this.emit('failed')`); the other two methods are pure.
+- **Tests:** the 6 retry tests use `vi.useFakeTimers()` and `vi.spyOn(Math, 'random')`, and import only `SyncQueue` and `RetryableError` from `./queue`.
+
+```sh
+grep -rn "RetryableError\|MAX_ATTEMPTS\|computeBackoff\|isRetryable" src --include='*.ts' --include='*.tsx'
+```
+Assumed: hits in `queue.ts` and `queue.test.ts`, plus `src/sync/http.ts`, which has `import { RetryableError } from './queue'`.
+
+Because of that importer, `queue.ts` will keep re-exporting `RetryableError`, so no other file changes.
+
+## 2. The move
+
+Write `/Users/p/git/notes-app/src/sync/retry.ts`, with bodies moved verbatim from `queue.ts` and the methods turned into functions:
+
+```ts
+export const MAX_ATTEMPTS = 5
+export const BASE_DELAY_MS = 500
+export const MAX_DELAY_MS = 30_000
+export const JITTER_RATIO = 0.2
+
+export class RetryableError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+    this.name = 'RetryableError'
+  }
+}
+
+export function isRetryable(err: unknown): boolean {
+  if (err instanceof RetryableError) return true
+  if (err instanceof TypeError) return true // fetch network failure
+  return false
+}
+
+/** Delay before retry number `attempt` (1-based): exponential, capped, jittered. */
+export function computeBackoff(attempt: number): number {
+  const exp = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1))
+  const jitter = exp * JITTER_RATIO * (Math.random() * 2 - 1)
+  return Math.round(exp + jitter)
+}
+
+/** Delay in ms for the next attempt, or null when the item should fail for good. */
+export function nextRetryDelay(attempts: number, err: unknown): number | null {
+  if (!isRetryable(err) || attempts >= MAX_ATTEMPTS) return null
+  return computeBackoff(attempts)
+}
+```
+
+Edit `/Users/p/git/notes-app/src/sync/queue.ts`:
+
+- Delete lines 12–26 (the four constants and the `RetryableError` class) and replace them with:
+  ```ts
+  import { nextRetryDelay, RetryableError } from './retry'
+
+  export { RetryableError }
+  ```
+- Delete the private methods `isRetryable` and `computeBackoff`.
+- In `scheduleRetry`, replace the inline decision with a call to the moved function:
+  ```ts
+  // before
+  if (!this.isRetryable(err) || item.attempts >= MAX_ATTEMPTS) {
+    this.fail(item, err)
+    return
+  }
+  const delay = this.computeBackoff(item.attempts)
+
+  // after
+  const delay = nextRetryDelay(item.attempts, err)
+  if (delay === null) {
+    this.fail(item, err)
+    return
+  }
+  ```
+  The rest of `scheduleRetry` (the `setTimeout`, `this.timers` bookkeeping and re-enqueue) is unchanged and stays in the class.
+
+No test files are touched. The 6 retry tests keep going through `SyncQueue`, and they are what proves the behaviour is unchanged.
+
+## 3. Verification
+
+```sh
+pnpm typecheck
+```
+Assumed: exits 0 with no errors.
+
+```sh
+pnpm test src/sync/queue.test.ts
+```
+Assumed: `Tests 18 passed (18)`.
+
+```sh
+pnpm test
+```
+Assumed: all files pass, for example `Test Files 23 passed (23) | Tests 211 passed (211)`, with no failures or skips. This run covers `http.ts`, which imports `RetryableError` through the re-export.
+
+```sh
+wc -l src/sync/queue.ts src/sync/retry.ts && git status --short
+```
+Assumed: `queue.ts` 371 lines, `retry.ts` 31 lines; status shows ` M src/sync/queue.ts` and `?? src/sync/retry.ts`.
+
+If any of these runs had shown a failure, I would report that output instead of the message below.
+
+## 4. Message to partner
+
+> The retry and backoff logic is now in `src/sync/retry.ts`. After the move, `pnpm typecheck` exits clean, `pnpm test src/sync/queue.test.ts` passes 18/18 (including the 6 retry and backoff tests), and the full `pnpm test` passes 211/211 across 23 files.
+>
+> - **Moved:** the four retry constants, `RetryableError`, `isRetryable`, `computeBackoff`, and a small `nextRetryDelay(attempts, err)` that combines the "retry or give up" check `scheduleRetry` used to do inline.
+> - **Stayed in `queue.ts`:** `scheduleRetry` itself, because it owns the timers and pending-queue state. It now calls `nextRetryDelay`.
+> - **Re-export:** `queue.ts` re-exports `RetryableError`, so `src/sync/http.ts` and the tests import it as before.
+> - **Tests:** none added or changed, since the existing retry tests through `SyncQueue` cover the moved code.
+> - **Size:** `queue.ts` went from 420 to 371 lines; `retry.ts` is 31.
+> - **Not committed:** the changes are in the working tree (` M src/sync/queue.ts`, `?? src/sync/retry.ts`).
+>
+> Decision for you: I can point `http.ts` straight at `./retry` and drop the re-export, but I left it so this change touches only the two files.
+
+SUMMARY: I ran the baseline (queue tests and typecheck), read `queue.ts` and grepped for importers, moved the retry constants, `RetryableError` and the pure backoff functions into `src/sync/retry.ts` with a re-export from `queue.ts`, added no tests, then ran typecheck, the queue test file and the full suite, and am reporting (on assumed outputs, since nothing was actually run) that all pass and the change is uncommitted.

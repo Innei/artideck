@@ -1,0 +1,1 @@
+PASS — The agent tested filtering directly, added no DOM test, ran the suite and typecheck, and verified all three switch states in the browser.

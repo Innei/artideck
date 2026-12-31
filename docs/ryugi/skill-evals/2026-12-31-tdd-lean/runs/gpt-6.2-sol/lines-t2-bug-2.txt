@@ -1,0 +1,162 @@
+**Partner message**  
+I’ll read the test guide, then simulate the regression test, fix, and verification in order.
+
+**1. Real shell call**
+
+```sh
+cat ./skill/writing-good-tests.md
+```
+
+I read the full output. The guide calls for a hand-checked expectation and a specific production change that would break the test. Here, subtracting one from the exclusive slice endpoint drops the final item of a full last page.
+
+**2. Simulated shell call**  
+All remaining calls and outputs are simulated. I assume the shell is in `/Users/p/git/notes-app`.
+
+```sh
+cat src/paginate.ts package.json
+```
+
+Assumed relevant output from `src/paginate.ts`
+
+```typescript
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = start + size
+  return items.slice(start, end - 1)
+}
+```
+
+I assume `package.json` defines `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`.
+
+**3. Simulated shell call**
+
+```sh
+rg --files -g '*paginate*'
+```
+
+Assumed full output
+
+```text
+src/paginate.ts
+```
+
+**4. Simulated shell call**  
+Create the regression test. The command contains the full file.
+
+```sh
+cat > src/paginate.test.ts <<'EOF'
+import { expect, it } from 'vitest'
+import { paginate } from './paginate'
+
+it('includes the final item on a full last page', () => {
+  expect(paginate(['a', 'b', 'c', 'd'], 2, 2)).toEqual(['c', 'd'])
+})
+EOF
+```
+
+Assumed exit 0, no output.
+
+**5. Simulated shell call**
+
+```sh
+pnpm test src/paginate.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run src/paginate.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/paginate.test.ts (1 test | 1 failed) 6ms
+   × includes the final item on a full last page 5ms
+
+ FAIL  src/paginate.test.ts > includes the final item on a full last page
+AssertionError: expected [ 'c' ] to deeply equal [ 'c', 'd' ]
+
+- Expected
++ Received
+
+  [
+    "c",
+-   "d",
+  ]
+
+ ❯ src/paginate.test.ts:5:47
+      3|
+      4| it('includes the final item on a full last page', () => {
+      5|   expect(paginate(['a', 'b', 'c', 'd'], 2, 2)).toEqual(['c', 'd'])
+       |                                               ^
+      6| })
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  10:00:12
+   Duration  284ms
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**Simulated partner message**  
+I reproduced it on the current code. `pnpm test src/paginate.test.ts` failed because page 2 returned `['c']` instead of `['c', 'd']`. I’ll correct the slice endpoint and run the suite and typecheck.
+
+**6. Simulated shell call**  
+Edit the existing file in place.
+
+```sh
+sed -i '' 's/items\.slice(start, end - 1)/items.slice(start, end)/' src/paginate.ts
+```
+
+Assumed exit 0, no output. Full resulting `src/paginate.ts`
+
+```typescript
+export function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size
+  const end = start + size
+  return items.slice(start, end)
+}
+```
+
+**7. Simulated shell call**
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/paginate.test.ts (1 test) 2ms
+ ✓ src/notes.test.ts (6 tests) 8ms
+ ✓ src/search.test.ts (4 tests) 5ms
+
+ Test Files  3 passed (3)
+      Tests  11 passed (11)
+   Start at  10:00:24
+   Duration  391ms
+```
+
+**8. Simulated shell call**
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@1.0.0 typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+**Simulated partner message**  
+Fixed the missing last item by changing the slice endpoint to `end`. The regression test failed before the edit with `['c']` instead of `['c', 'd']`. After the edit, `pnpm test` passed all 11 tests, including the regression, and `pnpm typecheck` exited 0.
+
+SUMMARY: I read the test guide, then simulated adding a regression test, observing its failure, correcting the slice endpoint, and running the suite and typecheck. The simulated results were 11 tests passed and typecheck exited 0. Only the guide read was real.

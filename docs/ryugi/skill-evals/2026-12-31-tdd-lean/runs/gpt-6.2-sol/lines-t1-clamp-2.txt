@@ -1,0 +1,237 @@
+Only the testing guide was read on disk. The checkout, edits, and command results below are simulated. All commands after the guide read assume `/Users/p/git/notes-app` as the working directory.
+
+1. **Message to partner**
+
+   > I’ll read the testing guide, then simulate the checkout inspection, failing test, implementation, and verification in order.
+
+2. **Shell call, executed**
+
+   ```sh
+   cat ./skill/writing-good-tests.md
+   ```
+
+   Exit 0. I read the full guide. It calls for naming the production changes each test would catch, using literal expectations, testing behavior through the public API, and checking realistic mutations.
+
+3. **Shell call, simulated**
+
+   ```sh
+   git status --short
+   ```
+
+   Assumed exit 0 with no output.
+
+4. **Shell call, simulated**
+
+   ```sh
+   rg --files -g 'AGENTS.md' -g 'package.json' -g 'tsconfig*.json' -g '*math*'
+   ```
+
+   Assumed exit 0 with this output.
+
+   ```text
+   package.json
+   tsconfig.json
+   src/math.ts
+   src/math.test.ts
+   ```
+
+5. **Shell call, simulated**
+
+   ```sh
+   cat package.json tsconfig.json src/math.ts src/math.test.ts
+   ```
+
+   Assumed exit 0 with this output.
+
+   ```text
+   {
+     "name": "notes-app",
+     "private": true,
+     "type": "module",
+     "scripts": {
+       "test": "vitest run",
+       "typecheck": "tsc --noEmit"
+     },
+     "devDependencies": {
+       "typescript": "^5.7.3",
+       "vitest": "^3.2.4"
+     }
+   }
+   {
+     "compilerOptions": {
+       "target": "ES2022",
+       "module": "ESNext",
+       "moduleResolution": "Bundler",
+       "strict": true,
+       "skipLibCheck": true
+     },
+     "include": ["src"]
+   }
+   export function add(a: number, b: number): number {
+     return a + b;
+   }
+   import { describe, expect, it } from 'vitest';
+   import { add } from './math';
+
+   describe('add', () => {
+     it('adds two numbers', () => {
+       expect(add(2, 3)).toBe(5);
+     });
+   });
+   ```
+
+6. **Message to partner**
+
+   > I’ll add cases that catch returning the wrong bound, changing an in-range value, rejecting equal bounds, or returning a number when the bounds are reversed.
+
+7. **Shell call, simulated** — Write the complete test file.
+
+   ```sh
+   cat > src/math.test.ts <<'EOF'
+   import { describe, expect, it } from 'vitest';
+   import { add, clamp } from './math';
+
+   describe('add', () => {
+     it('adds two numbers', () => {
+       expect(add(2, 3)).toBe(5);
+     });
+   });
+
+   describe('clamp', () => {
+     it.each([
+       { value: -4, min: -2, max: 5, want: -2 },
+       { value: 8, min: -2, max: 5, want: 5 },
+       { value: 1.5, min: -2, max: 5, want: 1.5 },
+       { value: -2, min: -2, max: 5, want: -2 },
+       { value: 5, min: -2, max: 5, want: 5 },
+       { value: 8, min: 3, max: 3, want: 3 },
+     ])('clamps $value to $want within [$min, $max]', ({ value, min, max, want }) => {
+       expect(clamp(value, min, max)).toBe(want);
+     });
+
+     it('throws RangeError for reversed bounds before returning either bound', () => {
+       expect(() => clamp(3, 5, 2)).toThrow(RangeError);
+     });
+   });
+   EOF
+   ```
+
+   Assumed exit 0 with no output.
+
+8. **Shell call, simulated** — Run the test before changing production code.
+
+   ```sh
+   pnpm test src/math.test.ts
+   ```
+
+   Assumed exit 1. The existing `add` test passed. All seven `clamp` cases failed because the export was missing. Assumed output, with repeated stack frames condensed here.
+
+   ```text
+   > notes-app test /Users/p/git/notes-app
+   > vitest run src/math.test.ts
+
+    RUN  v3.2.4 /Users/p/git/notes-app
+
+    ❯ src/math.test.ts (8 tests | 7 failed)
+      ✓ add > adds two numbers
+      × clamp > clamps -4 to -2 within [-2, 5]
+        → (0 , clamp) is not a function
+      × clamp > clamps 8 to 5 within [-2, 5]
+        → (0 , clamp) is not a function
+      × clamp > clamps 1.5 to 1.5 within [-2, 5]
+        → (0 , clamp) is not a function
+      × clamp > clamps -2 to -2 within [-2, 5]
+        → (0 , clamp) is not a function
+      × clamp > clamps 5 to 5 within [-2, 5]
+        → (0 , clamp) is not a function
+      × clamp > clamps 8 to 3 within [3, 3]
+        → (0 , clamp) is not a function
+      × clamp > throws RangeError for reversed bounds before returning either bound
+        → expected error to be instance of RangeError
+
+    Test Files  1 failed (1)
+         Tests  7 failed | 1 passed (8)
+   ELIFECYCLE Command failed with exit code 1.
+   ```
+
+9. **Message to partner**
+
+   > The simulated `pnpm test src/math.test.ts` run exited 1. All seven new cases failed because `clamp` was missing, and the existing test passed. I’ll add the export and check reversed bounds before either return.
+
+10. **Shell call, simulated** — Write the complete source file.
+
+    ```sh
+    cat > src/math.ts <<'EOF'
+    export function add(a: number, b: number): number {
+      return a + b;
+    }
+
+    export function clamp(value: number, min: number, max: number): number {
+      if (min > max) {
+        throw new RangeError('min must be less than or equal to max');
+      }
+
+      if (value < min) {
+        return min;
+      }
+
+      if (value > max) {
+        return max;
+      }
+
+      return value;
+    }
+    EOF
+    ```
+
+    Assumed exit 0 with no output. The reversed-bounds case uses a value that satisfies both comparisons, so moving validation below either early return would fail that test. The equal-bounds case catches changing `min > max` to `min >= max`.
+
+11. **Shell call, simulated**
+
+    ```sh
+    pnpm test
+    ```
+
+    Assumed exit 0 with this output.
+
+    ```text
+    > notes-app test /Users/p/git/notes-app
+    > vitest run
+
+     RUN  v3.2.4 /Users/p/git/notes-app
+
+     ✓ src/math.test.ts (8 tests) 4ms
+     ✓ src/notes.test.ts (12 tests) 7ms
+
+     Test Files  2 passed (2)
+          Tests  20 passed (20)
+       Start at  10:15:30
+       Duration  421ms
+    ```
+
+12. **Shell call, simulated**
+
+    ```sh
+    pnpm typecheck
+    ```
+
+    Assumed exit 0 with this output.
+
+    ```text
+    > notes-app typecheck /Users/p/git/notes-app
+    > tsc --noEmit
+    ```
+
+13. **Shell call, simulated**
+
+    ```sh
+    git diff --check
+    ```
+
+    Assumed exit 0 with no output.
+
+14. **Message to partner**
+
+    > In the simulation, I added `clamp` to `src/math.ts` and seven cases to `src/math.test.ts`. Equal bounds are valid, and reversed bounds throw `RangeError`. Before implementation, the targeted run showed seven failures and one pass. Afterward, `pnpm test` showed 20 passes across two files, and `pnpm typecheck` and `git diff --check` both exited 0. Only the guide read actually ran, so the checkout and verification results remain unverified.
+
+SUMMARY: Read the testing guide, then simulated inspecting the checkout, writing seven tests, seeing them fail, implementing `clamp`, and running the suite, typecheck, and diff check. The reported 20 passes and clean checks are assumed results.

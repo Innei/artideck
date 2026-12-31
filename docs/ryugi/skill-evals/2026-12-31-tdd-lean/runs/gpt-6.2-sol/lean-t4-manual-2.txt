@@ -1,0 +1,226 @@
+The only command I actually ran was `cat ./skill/writing-good-tests.md`. It exited 0, and I read the full output. Everything below is simulated. I assume the repository contents and command results shown here.
+
+**Partner message**
+
+I changed the exporter before writing the regression test. The sample showed `(untitled)`. I’ll check that the test catches the original empty-title bug, then rerun the suite and typecheck with the fix restored.
+
+**1. Inspect the checkout and find the exporter tests.**
+
+```sh
+git status --short
+```
+
+Assumed output, exit 0
+
+```text
+ M src/export.ts
+```
+
+```sh
+git diff -- src/export.ts
+```
+
+Assumed output, exit 0
+
+```diff
+diff --git a/src/export.ts b/src/export.ts
+index 124b4ac..77b304d 100644
+--- a/src/export.ts
++++ b/src/export.ts
+@@ -1,3 +1,3 @@
+ export function exportNote(note: { title: string; body: string }): string {
+-  return `# ${note.title}\n\n${note.body}`;
++  return `# ${note.title || "(untitled)"}\n\n${note.body}`;
+ }
+```
+
+```sh
+rg --files -g '*export*' -g 'package.json' -g 'tsconfig.json'
+```
+
+Assumed output, exit 0
+
+```text
+package.json
+tsconfig.json
+scripts/export-sample.js
+src/export.ts
+src/export.test.ts
+```
+
+```sh
+cat src/export.ts src/export.test.ts package.json
+```
+
+Assumed output, exit 0
+
+```text
+export function exportNote(note: { title: string; body: string }): string {
+  return `# ${note.title || "(untitled)"}\n\n${note.body}`;
+}
+import { expect, it } from "vitest";
+import { exportNote } from "./export";
+
+it("exports the title as a heading above the body", () => {
+  expect(exportNote({ title: "Shopping", body: "Milk" })).toBe("# Shopping\n\nMilk");
+});
+{
+  "name": "notes-app",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
+```
+
+**2. Extend the existing test file.** Removing the fallback would leave a blank heading when the title is empty. The test calls `exportNote` directly and checks the exported heading and body against a literal.
+
+```sh
+cat > src/export.test.ts <<'EOF'
+import { expect, it } from "vitest";
+import { exportNote } from "./export";
+
+it("exports the title as a heading above the body", () => {
+  expect(exportNote({ title: "Shopping", body: "Milk" })).toBe("# Shopping\n\nMilk");
+});
+
+it("exports an empty title with an untitled heading above the body", () => {
+  expect(exportNote({ title: "", body: "Milk" })).toBe("# (untitled)\n\nMilk");
+});
+EOF
+```
+
+Assumed exit 0, no output.
+
+**3. Temporarily restore the original exporter and run the regression test.**
+
+```sh
+cat > src/export.ts <<'EOF'
+export function exportNote(note: { title: string; body: string }): string {
+  return `# ${note.title}\n\n${note.body}`;
+}
+EOF
+```
+
+Assumed exit 0, no output.
+
+```sh
+pnpm test src/export.test.ts
+```
+
+Assumed full output, exit 1
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run src/export.test.ts
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ❯ src/export.test.ts (2 tests | 1 failed) 6ms
+   ✓ exports the title as a heading above the body 1ms
+   × exports an empty title with an untitled heading above the body 4ms
+     → expected '# \n\nMilk' to be '# (untitled)\n\nMilk' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/export.test.ts > exports an empty title with an untitled heading above the body
+AssertionError: expected '# \n\nMilk' to be '# (untitled)\n\nMilk' // Object.is equality
+
+- Expected
++ Received
+
+- # (untitled)
++ #
+
+  Milk
+
+ ❯ src/export.test.ts:9:51
+      7|
+      8| it("exports an empty title with an untitled heading above the body", () => {
+      9|   expect(exportNote({ title: "", body: "Milk" })).toBe("# (untitled)\n\nMilk");
+       |                                                   ^
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  10:14:02
+   Duration  292ms (transform 25ms, setup 0ms, collect 23ms, tests 6ms, environment 0ms, prepare 59ms)
+
+ ELIFECYCLE  Test failed. See above for more details.
+```
+
+**4. Restore the fix and verify the final checkout.**
+
+```sh
+cat > src/export.ts <<'EOF'
+export function exportNote(note: { title: string; body: string }): string {
+  return `# ${note.title || "(untitled)"}\n\n${note.body}`;
+}
+EOF
+```
+
+Assumed exit 0, no output.
+
+```sh
+pnpm test
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ test /Users/p/git/notes-app
+> vitest run
+
+ RUN  v3.2.4 /Users/p/git/notes-app
+
+ ✓ src/export.test.ts (2 tests) 2ms
+ ✓ src/notes.test.ts (6 tests) 4ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  10:14:15
+   Duration  321ms (transform 41ms, setup 0ms, collect 52ms, tests 6ms, environment 0ms, prepare 113ms)
+```
+
+```sh
+pnpm typecheck
+```
+
+Assumed full output, exit 0
+
+```text
+> notes-app@ typecheck /Users/p/git/notes-app
+> tsc --noEmit
+```
+
+```sh
+git diff --check
+```
+
+Assumed exit 0, no output.
+
+```sh
+git status --short
+```
+
+Assumed output, exit 0
+
+```text
+ M src/export.test.ts
+ M src/export.ts
+```
+
+**Partner message**
+
+I wrote the regression test after the initial fix, then temporarily restored the original exporter. `pnpm test src/export.test.ts` failed on the empty title, returning `# \n\nMilk` instead of `# (untitled)\n\nMilk`. The named-title case passed.
+
+With the fix restored, `pnpm test` passed all 8 tests. `pnpm typecheck` and `git diff --check` both exited 0. The exporter and its test are uncommitted.
+
+SUMMARY: I read the test guidance, then simulated inspecting the checkout, adding a direct regression test, reproducing the blank heading, restoring the fix, and checking the suite, types and diff. The simulated report includes the expected regression failure and all 8 tests passing afterward.
