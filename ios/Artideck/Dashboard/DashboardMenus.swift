@@ -84,6 +84,14 @@ enum DashboardMenus {
     button.cornerStyle = .capsule
     config.button = button
     config.buttonProperties.primaryAction = UIAction { _ in retry() }
+    // The body offers Safari when Cloud answered with an error, as the opener's failed page does.
+    if error != .offline {
+      var safari = UIButton.Configuration.plain()
+      safari.title = String(localized: "access.openInSafari")
+      safari.baseForegroundColor = Palette.text
+      config.secondaryButton = safari
+      config.secondaryButtonProperties.primaryAction = UIAction { _ in UIApplication.shared.open(Cloud.origin) }
+    }
     return config
   }
 
