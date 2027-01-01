@@ -1,8 +1,8 @@
 import ArtideckKit
 import UIKit
 
-/// A document, drawn by the web viewer built into the app. The app keeps the bar (outline, comments,
-/// share, the live capsule), the comments sheet and the saved copies; the page draws everything else.
+/// A document, drawn by the web viewer built into the app. The app keeps the bar (outline, share, reconnect),
+/// the comments button and sheet, the words of the status line and the saved copies; the page draws everything else.
 final class DocumentViewController: UIViewController {
   private var artifact: Artifact
   private let link: ArtifactLink
@@ -14,13 +14,24 @@ final class DocumentViewController: UIViewController {
     item.accessibilityIdentifier = "document.outline"
     return item
   }()
+  private lazy var moreButton: UIBarButtonItem = {
+    let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: nil)
+    item.accessibilityIdentifier = "document.more"
+    return item
+  }()
   private lazy var comments = CommentsStore(link: link, mode: .document)
+  private lazy var commentsButton = CommentsFab { [weak self] in self?.openComments(nil) }
+  /// Where the status pill's menu opens: moved onto the pill the page reports tapped.
+  private let statusAnchor = UIButton(type: .custom)
   private let follow: (URL, UIViewController) -> Void
-  private var capsule: LiveCapsule?
   private var headings: [DocumentHeading] = []
   private var labels: [String: String] = [:]
   private var status = LiveStatus.connecting
   private var shown: HostView.Content?
+  /// When the live copy kept from last time was saved, while that is what the page shows.
+  private var keptAt: Date?
+  /// When the page last had the live document: once live, it keeps that copy when the computer goes away.
+  private var liveAt: Date?
   private var commentOps: [Int: CheckedContinuation<JSONValue, any Error>] = [:]
   private var nextOp = 1
   private var pushed: CommentsPage?
@@ -47,7 +58,14 @@ final class DocumentViewController: UIViewController {
     container.backgroundColor = Palette.background
     page.translatesAutoresizingMaskIntoConstraints = false
     container.addSubview(page)
+    statusAnchor.showsMenuAsPrimaryAction = true
+    statusAnchor.isAccessibilityElement = false
+    container.addSubview(statusAnchor)
+    commentsButton.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(commentsButton)
     NSLayoutConstraint.activate([
+      commentsButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
+      commentsButton.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -12),
       page.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
       page.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       page.trailingAnchor.constraint(equalTo: container.trailingAnchor),
@@ -70,7 +88,8 @@ final class DocumentViewController: UIViewController {
     show()
     outlineButton.preferredMenuElementOrder = .fixed
     refreshOutline()
-    startCapsule()
+    navigationItem.rightBarButtonItems = [moreButton, outlineButton]
+    refreshMore()
     Task {
       await comments.load()
       setNeedsUpdateProperties()
@@ -87,6 +106,9 @@ final class DocumentViewController: UIViewController {
     }
     // A live grant runs out: a fresh live content base reaches the page even while it is live.
     if fresh.liveContentBase != previous.liveContentBase { return show() }
+    if fresh.version != previous.version || fresh.updatedAt != previous.updatedAt || fresh.published != previous.published {
+      page.send(.header(header()))
+    }
     guard !showsLive, fresh.payload?["state"] != previous.payload?["state"] || fresh.contentBase != previous.contentBase else { return }
     show()
   }
@@ -103,13 +125,15 @@ final class DocumentViewController: UIViewController {
   }
 
   private func show() {
-    let view = hostView()
-    shown = view.content
+    // What the page shows is settled first: the status line above the title names it.
+    let content = content()
+    shown = content
+    let view = hostView(content)
     page.load(view, contentHosts: Set([artifact.contentBase, artifact.liveContentBase].compactMap { $0?.host() }))
     explainUnpublished(status)
   }
 
-  private func hostView() -> HostView {
+  private func hostView(_ content: HostView.Content) -> HostView {
     let published = artifact.contentBase.flatMap(DocumentAsset.hostBase(for:))
     let live = artifact.liveContentBase.flatMap(DocumentAsset.hostBase(for:))
     let base = published ?? live ?? DocumentAsset.page
@@ -117,16 +141,33 @@ final class DocumentViewController: UIViewController {
       id: link.id,
       page: link.page,
       contentBase: base,
-      content: content(),
+      content: content,
       comments: comments.page?.file,
       live: isLive ? HostView.Live(url: Relay.viewerURL(for: link), contentBase: live ?? base) : nil,
-      pages: pages.map { _ in HostView.Pages(origin: Cloud.origin, tree: artifact.payload?["pages"]?["tree"] ?? .array([])) }
+      pages: pages.map { _ in HostView.Pages(origin: Cloud.origin, tree: artifact.payload?["pages"]?["tree"] ?? .array([])) },
+      header: header()
     )
   }
 
   private func content() -> HostView.Content {
     let saved = AppSession.shared.account.flatMap { ArtifactCache.shared?.liveDocument(link.cacheKey, account: $0.login) }
-    return .choose(live: isLive, saved: saved, publishedAt: ArtifactMeta.date(artifact.updatedAt), state: artifact.payload?["state"])
+    let content = HostView.Content.choose(live: isLive, saved: saved, publishedAt: ArtifactMeta.date(artifact.updatedAt), state: artifact.payload?["state"])
+    if case .kept = content { keptAt = saved?.savedAt } else { keptAt = nil }
+    return content
+  }
+
+  /// The line above the title; only a document that can come live has a status pill.
+  private func header() -> HostHeader {
+    DocumentHeaderText.header(for: artifact, status: isLive ? DocumentStatusLine.of(status, showing: showing) : nil)
+  }
+
+  private var showing: DocumentStatusLine.Showing {
+    if let liveAt { return .kept(liveAt) }
+    switch shown {
+    case .published: return .published
+    case .kept: return .kept(keptAt ?? .now)
+    case .waiting, nil: return .nothing
+    }
   }
 
   // MARK: The bridge
@@ -134,10 +175,14 @@ final class DocumentViewController: UIViewController {
   private func handle(_ message: PageMessage) {
     switch message {
     case .ready:
-      if pageReady { failCommentOps() }
+      if pageReady {
+        failCommentOps()
+        page.send(.header(header()))
+      }
       pageReady = true
       if let targetBlock { page.send(.focus(blockId: targetBlock)) }
     case .state(let lineage, let snapshot):
+      liveAt = .now
       guard let login = AppSession.shared.account?.login, let data = Data(base64Encoded: snapshot) else { return }
       ArtifactCache.shared?.saveLive(lineage: lineage, snapshot: data, for: link.cacheKey, account: login)
     case .comments(let file):
@@ -158,6 +203,8 @@ final class DocumentViewController: UIViewController {
       showTargetBlock()
     case .liveStatus(let live):
       showStatus(live)
+    case .statusTap(let rect):
+      showStatusMenu(at: rect)
     case .needTicket(let rid):
       Task {
         do {
@@ -216,7 +263,9 @@ final class DocumentViewController: UIViewController {
 
   private func showStatus(_ live: LiveHostStatus) {
     status = live.liveStatus
-    capsule?.show(status)
+    if case .editing = status { liveAt = .now }
+    refreshMore()
+    page.send(.header(header()))
     if live.online, !comments.isLive {
       comments.goLive { [weak self] op in
         guard let self else { throw PageError(message: "gone") }
@@ -228,21 +277,34 @@ final class DocumentViewController: UIViewController {
     explainUnpublished(status)
   }
 
-  /// The bar keeps the live capsule (or the artifact menu), the outline and sharing; comments open from the page's own bar.
-  private func startCapsule() {
-    let share: () -> Void = { [weak self] in self?.share() }
-    guard isLive else {
-      let menu = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: ArtifactMenu.make(link: link, share: share))
-      navigationItem.rightBarButtonItems = [menu, outlineButton]
-      return
+  /// The bar keeps the outline and the artifact menu (with Reconnect while the computer can be dialed again);
+  /// the status is on the page, above the title, and comments open from the round button over it.
+  private func refreshMore() {
+    var menu = ArtifactMenu.make(link: link) { [weak self] in self?.share() }
+    if let reconnect = reconnectAction() { menu = UIMenu(options: .displayInline, children: [reconnect] + menu.children) }
+    moreButton.menu = menu
+  }
+
+  private func reconnectAction() -> UIAction? {
+    guard isLive, LiveCapsule.canReconnect(status) else { return nil }
+    return UIAction(title: String(localized: "live.reconnect"), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in
+      self?.page.send(.reconnect)
     }
-    let capsule = LiveCapsule(link: link, published: artifact.published, share: share)
-    capsule.onReconnect = { [weak self] in self?.page.send(.reconnect) }
-    navigationItem.rightBarButtonItems = [capsule.item, outlineButton]
-    self.capsule = capsule
+  }
+
+  /// The pill's menu says what the status means, and offers Reconnect when it can help.
+  private func showStatusMenu(at rect: CGRect) {
+    let detail = LiveCapsule.detail(status, published: artifact.published)
+    let actions = reconnectAction().map { [$0] } ?? []
+    guard detail != nil || !actions.isEmpty else { return }
+    statusAnchor.frame = page.convert(rect, to: view)
+    statusAnchor.menu = UIMenu(title: detail ?? "", children: actions)
+    statusAnchor.performPrimaryAction()
   }
 
   private func explainUnpublished(_ status: LiveStatus) {
+    // Nothing to comment on while a notice takes the page's place.
+    defer { commentsButton.isHidden = contentUnavailableConfiguration != nil }
     if let shown, shown.asksForSignIn(signedIn: AppSession.shared.account != nil) { return askToSignIn() }
     guard let shown, shown.coversPage(status) else {
       if case .connecting = status, shown == .waiting { return }
@@ -273,6 +335,7 @@ final class DocumentViewController: UIViewController {
 
   /// Signed out, a document that is not published can only come live, and live needs the account.
   private func askToSignIn(busy: Bool = false) {
+    defer { commentsButton.isHidden = true }
     var config = UIContentUnavailableConfiguration.empty()
     config.image = UIImage(systemName: "lock")
     config.text = String(localized: "access.signIn.title")
@@ -331,6 +394,7 @@ final class DocumentViewController: UIViewController {
   override func updateProperties() {
     super.updateProperties()
     // The page draws the marks; while live it has the threads from the hub already.
+    commentsButton.show(count: comments.openCount)
     if let current = comments.page, !comments.isLive, current != pushed {
       pushed = current
       page.send(.comments(current.file))
@@ -358,13 +422,18 @@ final class DocumentViewController: UIViewController {
   }
 
   private func openComments(_ target: CommentsSheet.Target?) {
+    if presentedViewController != nil { dismiss(animated: false) }
     let sheet = CommentsSheet(store: comments, target: target, summary: { [weak self] thread in
       self?.summary(of: thread) ?? ""
-    }, onShowBlock: { [weak self] thread in
-      guard let id = thread.blockId else { return }
-      self?.page.send(.focus(blockId: id))
-    })
+    }, onShowBlock: { [weak self] thread in self?.showThread(thread) })
     CommentsSheet.present(sheet, from: self)
+    if case .thread(let id) = target, let thread = comments.page?.comments.first(where: { $0.id == id }) { showThread(thread) }
+  }
+
+  /// The page lights the thread's mark and brings it above the sheet, which stays open.
+  private func showThread(_ thread: CommentThread) {
+    guard let block = thread.blockId else { return }
+    page.send(.focus(blockId: block, threadId: thread.id))
   }
 
   private func summary(of thread: CommentThread) -> String {
@@ -376,71 +445,7 @@ final class DocumentViewController: UIViewController {
 
   private func share() {
     let sheet = UIActivityViewController(activityItems: [link.webURL], applicationActivities: nil)
-    sheet.popoverPresentationController?.sourceItem = navigationItem.rightBarButtonItems?.first
+    sheet.popoverPresentationController?.sourceItem = moreButton
     present(sheet, animated: true)
-  }
-}
-
-final class DocumentHeader: UIView {
-  init(symbol: String, kind: String, meta: String) {
-    super.init(frame: .zero)
-    let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .regular)))
-    icon.tintColor = Palette.textSecondary
-    let kindLabel = UILabel()
-    kindLabel.text = kind
-    kindLabel.font = .scaled(13)
-    kindLabel.adjustsFontForContentSizeCategory = true
-    kindLabel.textColor = Palette.textSecondary
-    let metaLabel = UILabel()
-    metaLabel.text = meta
-    metaLabel.font = .scaled(13)
-    metaLabel.adjustsFontForContentSizeCategory = true
-    metaLabel.textColor = Palette.textTertiary
-    metaLabel.accessibilityIdentifier = "document.meta"
-    let row = UIStackView(arrangedSubviews: [icon, kindLabel, metaLabel])
-    row.spacing = 6
-    row.alignment = .center
-    row.setCustomSpacing(10, after: kindLabel)
-    row.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(row)
-    NSLayoutConstraint.activate([
-      row.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor),
-      row.leadingAnchor.constraint(equalTo: leadingAnchor),
-      row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
-    ])
-  }
-
-  required init?(coder: NSCoder) { nil }
-}
-
-enum ArtifactMeta {
-  static func text(for artifact: Artifact) -> String {
-    var parts: [String] = []
-    if let version = artifact.version { parts.append("v\(version)") }
-    if let date = date(artifact.updatedAt) {
-      parts.append(RelativeDateTimeFormatter().localizedString(for: date, relativeTo: .now))
-    }
-    return parts.joined(separator: " · ")
-  }
-
-  static func date(_ text: String) -> Date? {
-    (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text))
-  }
-}
-@MainActor
-enum ArtifactMenu {
-  static func make(link: ArtifactLink, share: (() -> Void)? = nil) -> UIMenu {
-    let shareAction = share.map { share in
-      UIAction(title: String(localized: "artifact.share"), image: UIImage(systemName: "square.and.arrow.up")) { _ in share() }
-    }
-    return UIMenu(options: .displayInline, children: (shareAction.map { [$0] } ?? []) + [
-      UIAction(title: String(localized: "access.openInSafari"), image: UIImage(systemName: "safari")) { _ in
-        UIApplication.shared.open(link.webURL)
-      },
-      UIAction(title: String(localized: "artifact.copyLink"), image: UIImage(systemName: "link")) { _ in
-        UIPasteboard.general.url = link.webURL
-      },
-    ])
   }
 }

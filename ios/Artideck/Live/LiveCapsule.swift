@@ -43,7 +43,12 @@ final class LiveCapsule {
       }
       actions.insert(reconnect, at: 0)
     }
-    button.menu = UIMenu(title: (published ? Self.detail(status) : Self.unpublishedDetail(status)) ?? "", children: actions)
+    button.menu = UIMenu(title: Self.detail(status, published: published) ?? "", children: actions)
+  }
+
+  /// What the status means, as the capsule's menu and a document's status pill say it.
+  static func detail(_ status: LiveStatus, published: Bool) -> String? {
+    published ? detail(status) : unpublishedDetail(status)
   }
 
   private static func title(_ status: LiveStatus) -> String {
@@ -78,7 +83,7 @@ final class LiveCapsule {
     }
   }
 
-  private static func canReconnect(_ status: LiveStatus) -> Bool {
+  static func canReconnect(_ status: LiveStatus) -> Bool {
     switch status {
     case .offline, .refused: true
     default: false

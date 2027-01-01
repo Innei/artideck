@@ -42,7 +42,8 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
       presentation.detents = [.medium(), .large()]
       presentation.prefersGrabberVisible = true
       presentation.prefersScrollingExpandsWhenScrolledToEdge = false
-      if sheet.target != nil { presentation.selectedDetentIdentifier = .large }
+      // Half height, over a page that stays lit and scrolls: a thread tapped here is shown above the sheet.
+      presentation.largestUndimmedDetentIdentifier = .medium
     }
     host.present(navigation, animated: true)
   }
@@ -110,12 +111,13 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     navigationItem.subtitle = threads.isEmpty ? nil
       : [String(localized: "comments.threads \(threads.count)"), open > 0 ? String(localized: "comments.open \(open)") : nil].compactMap(\.self).joined(separator: " · ")
     if case .thread(let id) = target, !threads.contains(where: { $0.id == id }) { target = nil }
-    if target == nil, store.canWrite, let first = threads.first(where: { !$0.resolved }) { target = .thread(first.id) }
     composer.isHidden = !store.canWrite || target == nil
     notice.isHidden = !composer.isHidden || store.page == nil
     let signedOut = store.page?.signedIn == false
     notice.configuration?.title = String(localized: signedOut ? "comments.signIn" : store.mode == .readOnly ? "comments.readOnly" : "comments.pickBlock")
     notice.isUserInteractionEnabled = signedOut
+    // The hint sits over the list's end: the last thread scrolls clear of it.
+    table.contentInset.bottom = notice.isHidden ? 0 : 44
     updateComposer()
     table.backgroundView = threads.isEmpty ? emptyState() : nil
     table.reloadData()
@@ -125,7 +127,7 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     switch target {
     case .thread(let id):
       let thread = threads.first { $0.id == id }
-      composer.show(target: thread.map { String(localized: "comments.replyingTo \(summary($0))") }, placeholder: String(localized: "comments.placeholder.reply"), clearable: false)
+      composer.show(target: thread.map { String(localized: "comments.replyingTo \(summary($0))") }, placeholder: String(localized: "comments.placeholder.reply"), clearable: true)
     case .block(_, let quote):
       composer.show(target: String(localized: "comments.newOn \(quote.isEmpty ? String(localized: "comments.wholeBlock") : quote)"), placeholder: String(localized: "comments.placeholder.new"), clearable: true)
     case .anchor(let anchor):
@@ -136,13 +138,23 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     }
   }
 
-  private func retarget(_ next: Target?) {
+  private func retarget(_ next: Target?, focus: Bool = true) {
+    let changed = next != target
     target = next
     composer.isHidden = !store.canWrite || next == nil
     notice.isHidden = !composer.isHidden || store.page == nil
     updateComposer()
-    if next != nil { composer.focus() } else { view.endEditing(true) }
+    if next == nil { view.endEditing(true) } else if focus { composer.focus() }
+    if changed { table.reloadData() }
   }
+
+  /// A thread tapped in the list: the page shows its passage above the sheet, and the sheet stays.
+  private func select(_ thread: CommentThread) {
+    onShowBlock?(thread)
+    retarget(.thread(thread.id), focus: false)
+  }
+
+  private func isSelected(_ thread: CommentThread) -> Bool { target == .thread(thread.id) }
 
   private func emptyState() -> UIView {
     let label = UILabel()
@@ -209,20 +221,20 @@ final class CommentsSheet: UIViewController, UITableViewDataSource, UITableViewD
     let cell = tableView.dequeueReusableCell(withIdentifier: MessageCell.reuse, for: indexPath) as! MessageCell
     cell.show(threads[indexPath.section].visibleMessages[indexPath.row])
     cell.contentView.alpha = threads[indexPath.section].resolved ? 0.55 : 1
+    cell.backgroundColor = isSelected(threads[indexPath.section]) ? Palette.accent.withAlphaComponent(0.06) : Palette.background
     return cell
   }
 
   func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
     let header = tableView.dequeueReusableHeaderFooterView(withIdentifier: ThreadHeaderView.reuse) as! ThreadHeaderView
     let thread = threads[section]
-    header.show(summary: summary(thread), resolved: thread.resolved)
-    header.onTap = onShowBlock.map { show in { [weak self] in self?.dismiss(animated: true) { show(thread) } } }
+    header.show(summary: summary(thread), resolved: thread.resolved, selected: isSelected(thread))
+    header.onTap = onShowBlock == nil ? nil : { [weak self] in self?.select(thread) }
     return header
   }
 
   func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-    guard store.canWrite else { return }
-    retarget(.thread(threads[indexPath.section].id))
+    select(threads[indexPath.section])
   }
 
   func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {

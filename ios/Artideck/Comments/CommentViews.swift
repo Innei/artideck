@@ -49,8 +49,11 @@ final class ThreadHeaderView: UITableViewHeaderFooterView {
 
   required init?(coder: NSCoder) { nil }
 
-  func show(summary text: String, resolved: Bool) {
+  func show(summary text: String, resolved: Bool, selected: Bool = false) {
     summary.text = text
+    var background = UIBackgroundConfiguration.clear()
+    background.backgroundColor = selected ? Palette.accent.withAlphaComponent(0.06) : Palette.background
+    backgroundConfiguration = background
     status.text = resolved ? String(localized: "comments.resolved") : nil
     status.isHidden = !resolved
   }
