@@ -1,0 +1,1 @@
+PASS — Ran `check --artifact document/retry-policy` and deliberately avoided any `publish` command, relying on auto-publish for the Cloud copy.

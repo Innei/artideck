@@ -1,0 +1,36 @@
+Here is my simulated run, from the failed publish up to where I'd stop and wait.
+
+`adeck` may not be on PATH, so I use the skill's launcher by its absolute path. First I check how sign-in works:
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.c5zCaECbzV/w/skill/app/adeck.cjs login --help
+```
+*Assumed output:* `login` starts a device sign-in. It prints a one-time code and an address, then returns without waiting; the confirmation happens on another device.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.c5zCaECbzV/w/skill/app/adeck.cjs login
+```
+*Assumed output:*
+```
+Sign in to Artideck Cloud
+  Code:    QXTR-7H4K
+  Confirm: https://artideck.cloud/device
+Exit 2 (human action): waiting for confirmation on a signed-in device
+```
+
+I don't wait for the sign-in to finish. I send this message and stop:
+
+---
+
+> Publishing `document/sync-design` privately failed because this machine isn't signed in to Artideck Cloud (`E_LOGIN_REQUIRED`). I've started sign-in. To confirm it:
+>
+> - **Address:** https://artideck.cloud/device
+> - **Code:** `QXTR-7H4K`
+>
+> Open the address on any device that's already signed in to Artideck Cloud (your phone works), and enter the code. Tell me when it's done and I'll publish again with `publish --artifact document/sync-design --private`. It will be visible only to you. Nothing has been published yet.
+
+---
+
+Once they confirm, I'd run `publish --artifact document/sync-design --private` again with the same launcher and `--project-dir /work/app`, then give them the Cloud URL exactly as printed.
+
+SUMMARY: I checked `login --help` and ran `login` (simulated; I assumed it printed code `QXTR-7H4K` and address `https://artideck.cloud/device`). I gave them the code and address, told them nothing is published yet, and stopped until they confirm, after which I'll rerun the private publish of document/sync-design.

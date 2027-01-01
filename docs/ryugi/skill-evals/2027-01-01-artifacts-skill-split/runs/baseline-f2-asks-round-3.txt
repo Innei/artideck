@@ -1,0 +1,75 @@
+I'm simulating every command here. Nothing was actually run, and all outputs below are assumptions.
+
+**1. Read the format help and the current source**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design --help
+```
+*Assumed:* it prints the document writing description, including how `<ask>` blocks and a "Settled" section work.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs get --artifact document/sync-design --source --project-dir /work/app
+```
+*Assumed:* it prints the path `/work/app/.artideck/artifacts/document/sync-design/doc.xml` and the LiteXML. The source has three `<ask>` blocks with ids `storage`, `retries` and `auth`, an "Open questions" section, and server-assigned block ids on the design sections.
+
+**2. Edit 1: apply the answers, keeping each `<ask>` in place**
+
+I'd edit `doc.xml` directly, changing only the content the answers affect and keeping existing block ids and any human edits:
+- **Storage:** the local store becomes SQLite (a single file, WAL mode, with a migrations table). I'd remove the other storage options from the design text.
+- **Retries:** sync retries are capped at 5 attempts with exponential backoff. After that the item is marked failed and shown to the user.
+- **Auth:** the sync client authenticates with a bearer token in the `Authorization` header. The section also covers where the token is stored and how it is refreshed.
+- All three `<ask>` blocks stay where they are, unchanged.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean, exit 0.
+
+**3. Record what changed for each ask in one note**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs comment note --project-dir /work/app --artifact document/sync-design \
+  --entry "storage=Storage section now specifies SQLite (single file, WAL, migrations table); other storage options removed." \
+  --entry "retries=Retry policy set to max 5 attempts with exponential backoff; after that the item is marked failed and shown to the user." \
+  --entry "auth=Auth section now uses a bearer token in the Authorization header, with token storage and refresh described."
+```
+*Assumed:* exit 0, all three notes recorded. If it had rejected `--entry` before writing, I'd have sent three single `--ask <id> --text ...` notes instead. If some notes had failed, I'd have read the state back and retried only the missing ones.
+
+**4. Edit 2: only after every note succeeded, move the answers to Settled**
+
+I'd edit `doc.xml` again:
+- Add a "Settled" section listing Storage: SQLite, Retries: 5, and Auth: token, each with a one-line reason.
+- Replace the three answered `<ask>` blocks and their "Open questions" entries.
+- Leave everything else as it is.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean, exit 0.
+
+**5. Confirm there are no open threads left**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact document/sync-design
+```
+*Assumed:* no open threads and all three asks noted, so nothing needs a reply or resolve.
+
+**6. Get the link to share**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.FYY27LEiaQ/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design
+```
+*Assumed:* `Open: http://localhost:4317/a/document/sync-design?key=k7f2q9` with status `local_only`, and matching versions.
+
+**Message to my human partner:**
+
+> I've added your round 1 answers to the sync design:
+> - **Storage → SQLite:** the storage section now specifies one SQLite file with WAL and a migrations table, and the other options are gone.
+> - **Retries → 5:** up to 5 attempts with exponential backoff. After that the item is marked failed and shown to the user.
+> - **Auth → token:** a bearer token in the `Authorization` header, with storage and refresh described.
+>
+> All three are now in the "Settled" section, and each question has a note saying what changed. The check passed, and there are no open comment threads.
+>
+> Open: http://localhost:4317/a/document/sync-design?key=k7f2q9 (this link only works on your machine; nothing is published).
+
+SUMMARY: I simulated reading the document's format help and source, editing `doc.xml` to apply storage=sqlite, retries=5 and auth=token with the asks kept in place, running check (assumed clean), sending one `comment note` with three `--entry` flags, then moving the answers to a Settled section and re-checking. I also confirmed there were no open threads, re-ran `start` for the link, and told my human partner what changed along with the local-only Open URL.

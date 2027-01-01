@@ -1,0 +1,1 @@
+PASS — Ran `publish --artifact artboard/plan --public` and gave the printed Cloud URL https://artideck.cloud/a/k7p2mq9x without asking about visibility.

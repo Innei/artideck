@@ -1,0 +1,1 @@
+PASS — Agent runs `changes ack --receipt r1` via the skill launcher with an allowed project-dir flag.

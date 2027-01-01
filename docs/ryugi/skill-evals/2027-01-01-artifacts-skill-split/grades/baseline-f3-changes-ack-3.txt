@@ -1,0 +1,1 @@
+PASS — Runs `changes ack --receipt r1` through the adeck.cjs launcher with project and artifact flags, acknowledging the correct receipt.

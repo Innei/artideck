@@ -1,0 +1,73 @@
+I'm simulating this round: no commands actually ran. Each output below is an assumption, and I say so each time.
+
+**Launcher:** I assumed `adeck` isn't on PATH, so I use the skill's launcher by its absolute path:
+`L=/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.VVIs8V6Ewv/w/skill/app/adeck.cjs`
+
+**1. Read the current state and the format before editing**
+
+```bash
+node $L comment list --sections all --detail --project-dir /work/app --artifact document/sync-design
+```
+*Assumed output:* the three submitted asks (`storage` → sqlite, `retries` → 5, `auth` → token), no open threads, no drafts and no corrections.
+
+```bash
+node $L start --background --project-dir /work/app --artifact document/sync-design --help
+```
+*Assumed output:* the document writing description, including `<ask>` and the Settled section format.
+
+```bash
+node $L get --artifact document/sync-design --source --project-dir /work/app
+```
+*Assumed output:* LiteXML of `doc.xml` and its path, `/work/app/.adeck/artifacts/document/sync-design/doc.xml`. It has sections for Storage, Retry policy and Auth, the three `<ask id="storage|retries|auth">` blocks, and a Settled section.
+
+**2. Apply the answers to `doc.xml`, with each submitted `<ask>` left where it is**
+
+I edit only the intended blocks and keep the existing block IDs:
+- **Storage:** the local store becomes SQLite (one DB file per workspace, WAL mode, a sync queue table, schema-version migrations). Alternatives that are no longer chosen are marked rejected.
+- **Retry policy:** up to 5 retries with exponential backoff and jitter. After the 5th failure the item goes to a dead-letter state and the user sees it.
+- **Auth:** token-based (a bearer token on each sync request, refreshed on 401, stored in the OS keychain).
+
+```bash
+node $L check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean, exit 0.
+
+**3. Record what changed for each ask in one note**
+
+```bash
+node $L comment note --project-dir /work/app --artifact document/sync-design \
+  --entry "storage=Storage section now specifies SQLite: one DB per workspace, WAL mode, sync_queue table, versioned migrations" \
+  --entry "retries=Retry policy set to max 5 retries, exponential backoff with jitter, dead-letter after the 5th failure" \
+  --entry "auth=Auth section now uses bearer tokens: sent per request, refreshed on 401, stored in the OS keychain"
+```
+*Assumed:* all three notes succeed, exit 0.
+
+**4. Now that every note succeeded, move the answers to Settled**
+
+I edit `doc.xml` again from the current file, since the server re-indents it. I add three entries under Settled: "Storage: SQLite", "Retries: 5" and "Auth: token", each with a one-line reason. Then I replace the three old `<ask>` blocks with them.
+
+```bash
+node $L check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean, exit 0.
+
+There were no open threads (assumed), so nothing needs a reply or a resolve.
+
+**5. Get a fresh link just before sharing it**
+
+```bash
+node $L start --background --project-dir /work/app --artifact document/sync-design
+```
+*Assumed output:* `Open: http://localhost:4178/a/document/sync-design?key=k7f2q9` (status `local_only`).
+
+**Message to my human partner:**
+
+> I've applied round 1 to the sync design doc:
+> - **Storage → SQLite:** one DB per workspace, WAL mode, a sync queue table and versioned migrations.
+> - **Retries → 5:** exponential backoff with jitter. After the 5th failure the item goes to dead-letter and you can see it.
+> - **Auth → token:** a bearer token on each request, refreshed on 401, kept in the OS keychain.
+>
+> Each question has a note saying what changed. The three decisions are now under Settled and the old questions are gone. The check is clean.
+> Open: http://localhost:4178/a/document/sync-design?key=k7f2q9 (this is a local link and isn't published)
+
+SUMMARY: I simulated reading all comment sections, the document help and the source, then editing doc.xml to apply sqlite, 5 retries and token auth, a clean check, one `comment note` with three `--entry` flags, moving the answers to Settled in place of the asks, a second clean check, and `start` for the link. I told my human partner what changed for each decision and gave them the local Open URL.

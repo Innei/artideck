@@ -1,0 +1,1 @@
+PASS — Next command is `comment list` for document/retry-policy with `--section threads` and `--cursor c2`; the extra `--detail` flag is allowed.

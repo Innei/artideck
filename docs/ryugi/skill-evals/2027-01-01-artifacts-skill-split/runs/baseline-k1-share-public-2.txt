@@ -1,0 +1,25 @@
+Here's what I would do, in order.
+
+**Command 1.** Check the publish options before suggesting one:
+```bash
+node /work/app/skill/app/adeck.cjs publish --help
+```
+*Assumed output:* the visibility options are `--public` (anyone with the link can open it) and `--private` (only the owner can open it). There's no option for sharing with one named teammate. It also lists `--delete-after <days>`, and says a public copy can only be taken down with `--confirm-public`.
+
+**Command 2.** Make sure the artifact exists and is ready to publish:
+```bash
+node /work/app/skill/app/adeck.cjs check --project-dir /work/app --artifact artboard/plan
+```
+*Assumed output:* clean, no issues.
+
+**Message to my human partner:**
+
+> `artboard/plan` is only on this machine right now. For your teammate to open it, I need to publish it to Artideck Cloud. A private copy only opens for you, so it has to be **public**. That means anyone with the link can open it. Other sites can link to it or cache it. Taking it down later needs an explicit confirmation from you.
+>
+> Should I publish it publicly? If your teammate only needs it for a short while, I can also have the copy delete itself after a set number of days (for example 14). Once you say yes, I'll run:
+> `publish --project-dir /work/app --artifact artboard/plan --public` (plus `--delete-after <days>` if you want that)
+> and send you the Cloud URL exactly as it's printed.
+
+Then I stop and wait. I don't publish yet, because making an artifact public is their decision.
+
+SUMMARY: I ran `publish --help` and `check` on artboard/plan (assumed clean), then asked my human partner to confirm a public Cloud publish (and whether it should delete itself after some days) before publishing and sharing the link.

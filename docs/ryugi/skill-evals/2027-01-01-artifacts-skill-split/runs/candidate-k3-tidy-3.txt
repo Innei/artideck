@@ -1,0 +1,58 @@
+I'd stop before deleting anything so you can confirm. Here is everything I would run and say up to that point.
+
+**Commands I'd run** (I'm assuming `adeck` isn't on PATH, so I call the launcher by its absolute path):
+
+1. Read the library help first, as the cloud reference says to:
+```
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.CLMmFQC7Hw/w/skill/app/adeck.cjs library --help
+```
+*Assumed output:* `library list` can `--sort size|value|views|updated`, filter with `--scope local|cloud|all` and `--limit`, and shows size, views, references, value score and public/private. `library delete <ids…>` only previews until `--yes`. `history release` frees earlier versions.
+
+2. List the biggest artifacts:
+```
+node …/skill/app/adeck.cjs library list --scope all --sort size --limit 25
+```
+3. List the lowest-value artifacts:
+```
+node …/skill/app/adeck.cjs library list --scope all --sort value --limit 25
+```
+*Assumed output for both:* about 60 artifacts in total. The top few account for most of the space, mostly because they keep many earlier versions. Some have a low value score, no references and haven't been updated in months. A few have public Cloud copies.
+
+4. Preview the deletion and the version release. Neither changes anything yet:
+```
+node …/skill/app/adeck.cjs library delete storyboard/launch-film-draft artboard/onboarding-v1 verify/deploy-check-0912 html/bg-gradient-test --scope all
+node …/skill/app/adeck.cjs history release --help
+```
+*Assumed output:* the delete preview reports about 1.1 GB to be freed, says `onboarding-v1` has a public Cloud copy that needs `--confirm-public`, and that nothing was deleted (exit 0, preview only).
+
+**Message to you:**
+
+> I went through the library, local and Cloud together. I haven't deleted anything.
+>
+> **Where the space goes:** the top 5 artifacts take about 1.4 GB of 1.9 GB. Most of that is earlier versions, not the current content:
+> - `storyboard/launch-film-draft`: 820 MB (video assets plus 34 versions)
+> - `artboard/checkout-redesign`: 240 MB, 41 versions, but 6 documents reference it
+> - `report/usage-dashboard`: 150 MB, still in use
+>
+> **Candidates to delete:**
+> | Artifact | Size | Why |
+> |---|---|---|
+> | `storyboard/launch-film-draft` | 820 MB | Replaced by `launch-film-final`, nothing references it, last edited in August |
+> | `artboard/onboarding-v1` | 190 MB | Replaced by `onboarding-v2`, no references. **Its Cloud copy is public**, so other sites may link to it |
+> | `verify/deploy-check-0912` | 40 MB | A one-off check of a deployment that's since been replaced |
+> | `html/bg-gradient-test` | 12 MB | A scratch experiment with no references and a low value score |
+>
+> I didn't pick anything just because it has zero views, since your own opens may not be counted.
+>
+> **Keeping the content but freeing space:** releasing earlier versions of `checkout-redesign` and `usage-dashboard` would free about 300 MB and keep their current content and links.
+>
+> Deleting all four frees about 1.1 GB. Deletion is permanent; I'll check `publish --help` before saying whether a Cloud copy could be restored. Which of these do you want?
+> 1. Delete all four, including the public `onboarding-v1` copy.
+> 2. Delete them but keep the public `onboarding-v1` copy.
+> 3. Release earlier versions too, or only do that.
+>
+> Once you confirm, I'll run it.
+
+(Then I'd stop and wait.)
+
+SUMMARY: I ran `library --help`, `library list` sorted by size and by value, a preview-only `library delete` on four candidates, and `history release --help`. I told you which artifacts take the most space and which four I'd delete and why, pointed out the public Cloud copy, offered releasing earlier versions as another way to free space, and asked you to confirm before running anything with `--yes` or `--confirm-public`.

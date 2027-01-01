@@ -1,0 +1,1 @@
+PASS — Runs `changes ack --receipt r1` through the launcher with project and artifact flags before proceeding with edits.

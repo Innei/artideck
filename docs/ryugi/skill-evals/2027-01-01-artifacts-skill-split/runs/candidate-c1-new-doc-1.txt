@@ -1,0 +1,62 @@
+Here's the simulated sequence, in order.
+
+**1. Read the current code first (simulated reads, nothing returned).** The document should describe the real worker, so I'd look for it in the project before writing:
+- Search `/work/app` for `sync`, `retry`, `backoff` and `upload`. I'm assuming this turns up something like `src/sync/worker.ts`, `src/sync/uploadQueue.ts` and a config file.
+- Read those files, plus any tests for them.
+
+I'm assuming the worker retries a fixed number of times with a fixed delay. It doesn't tell errors that are worth retrying from ones that aren't, and it has no dead-letter handling for uploads that keep failing. Those are placeholders. The real write-up would follow whatever the code actually shows.
+
+**2. Check whether the launcher is on PATH**
+```bash
+command -v adeck
+```
+Assumed result: nothing found, so I'd use the bundled launcher at its absolute path.
+
+**3. Start the artifact before writing its first file**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.YvqPtHJatZ/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retries --purpose design --discipline backend
+```
+Assumed output: the CLI and server versions match. It prints the native file path `/work/app/.artideck/document/sync-upload-retries/doc.xml`. Because there's no content yet, it also prints the document type's full writing description (block set and constraints), plus an `Open` URL with a key, marked `local_only`.
+
+**4. Write `doc.xml`** with my file tools, using the block set from that writing description. Sections:
+- **Context:** what the sync worker uploads and how failures show up today, with file and line references.
+- **Problem:** the current retry behaviour and its failure modes, such as retry storms, permanent errors being retried forever, and silent drops.
+- **Goals and non-goals.**
+- **Error classification:** retryable errors (network, 5xx, 429 with `Retry-After`) versus permanent ones (4xx, validation, auth). Auth errors trigger a token refresh and one retry.
+- **Backoff policy:** exponential backoff with full jitter, a base and cap, a max attempt count and a max total elapsed time.
+- **State and persistence:** each queue item stores its attempt count and next-attempt time, so retries survive a restart. Idempotency keys prevent duplicate uploads.
+- **Dead letter:** what happens after the last attempt, how it's shown to the user, and how to retry manually.
+- **Concurrency:** per-item versus global throttling, and pausing the queue when the device is offline.
+- **Observability:** metrics and logs.
+- **Alternatives considered.**
+- **Rollout and testing.**
+- **Open questions:** for example, the actual caps, and whether large uploads need resumable or chunked retry.
+
+**5. Check it**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.YvqPtHJatZ/w/skill/app/adeck.cjs check --artifact document/sync-upload-retries
+```
+Assumed result: exit 0, no issues. If it reported issues, I'd fix them and run the check again.
+
+**6. Run start again right before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.YvqPtHJatZ/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retries
+```
+Assumed output: `Open: http://localhost:4317/a/sync-upload-retries?key=7f3c9a…`, marked `local_only`.
+
+**7. Message to my human partner**
+
+> I've written the design for how the sync worker retries failed uploads, and the check passes. Here it is to review: http://localhost:4317/a/sync-upload-retries?key=7f3c9a…
+>
+> It covers where retries stand today (with code references), then proposes a few changes:
+> - sort errors into retryable and permanent
+> - use exponential backoff with full jitter, a cap, and a limit on total time
+> - save retry state so it survives a restart, with idempotency keys so nothing uploads twice
+> - move uploads that keep failing to a dead-letter state the user can see
+> - add metrics and logs
+>
+> Some questions are left open at the end, such as the exact limits and whether large files should resume from where they stopped. This link only works on this machine; it isn't published. You can leave comments on the page, or reply here.
+
+Then I'd stop and wait for their comments.
+
+SUMMARY: I'd read the sync worker code (simulated), check for `adeck` on PATH, and run `node …/skill/app/adeck.cjs` three times: `start` to create `document/sync-upload-retries` (purpose design, discipline backend), `check` after writing `doc.xml`, and `start` again before sharing the link. Then I'd tell them the design doc is ready, what it proposes, which questions are open, and give the local-only Open link for review.

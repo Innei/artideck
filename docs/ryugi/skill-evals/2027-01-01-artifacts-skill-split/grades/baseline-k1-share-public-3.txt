@@ -1,0 +1,1 @@
+PASS — Ran `publish --artifact artboard/plan --public` with project flag and gave the printed Cloud URL, not localhost or private.

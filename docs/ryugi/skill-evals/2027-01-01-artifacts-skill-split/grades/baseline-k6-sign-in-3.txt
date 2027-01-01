@@ -1,0 +1,1 @@
+FAIL — Ran `login` instead of the required `publish --login`; it did give the code and address and did not wait.

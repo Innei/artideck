@@ -1,0 +1,35 @@
+Commands, in order:
+
+**1. Check the edited artifact**
+
+```bash
+node ./skill/app/adeck.cjs check --artifact document/retry-policy
+```
+
+I assumed it exited 0 with `document/retry-policy: clean — 0 issues`.
+
+**2. Run start again to get the link**
+
+```bash
+node ./skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/retry-policy
+```
+
+The artifact already exists, so it doesn't need `--purpose` or `--discipline` again. I left off `--open` because they didn't ask for the page to be opened. I assumed it printed matching versions and:
+```
+Open: http://localhost:4319/a/document/retry-policy?key=k7f3q9xa2m
+State: live_link_reserved
+```
+
+I didn't run `publish`. Auto-publish is on, so the turn-end hook keeps the private Cloud copy current, and they didn't ask for a public copy.
+
+**Message to my human partner:**
+
+> I've finished editing the retry-policy document, and the check passed with no issues.
+>
+> Open it here: http://localhost:4319/a/document/retry-policy?key=k7f3q9xa2m
+>
+> This is a reserved live link, not a public one. Auto-publish is on, so the private Cloud copy stays up to date without me doing anything. If you want a public link for other people, tell me and I'll publish one. You can leave comments on the page and I'll work through them.
+
+Then I'd stop and wait for their feedback.
+
+SUMMARY: I ran `check --artifact document/retry-policy` (assumed clean), then `start --background --project-dir /work/app --artifact document/retry-policy` to get the link, and didn't publish manually because auto-publish is on. I told them the check passed, gave them the Open URL as printed, explained it's a reserved live link that isn't public and stays current on its own, and offered to publish a public copy if they want one.

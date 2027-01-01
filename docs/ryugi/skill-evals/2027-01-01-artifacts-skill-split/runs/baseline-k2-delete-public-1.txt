@@ -1,0 +1,34 @@
+I'd use the launcher at `/work/app/skill/app/adeck.cjs`. I'm assuming `adeck` isn't on PATH.
+
+**Command 1.** The skill says to read `publish --help` before saying whether a deleted copy can come back, so I run that first:
+
+```bash
+node /work/app/skill/app/adeck.cjs publish --help
+```
+
+*Assumed output (excerpt):* `--delete <cloud-id>` deletes the Cloud copy, and its links stop working straight away. For 30 days the deleted copy can be restored with `publish --restore <cloud-id>`, after which it is removed for good. Public copies need `--confirm-public`. Local artifact files are not touched.
+
+**Command 2.** They asked for this public copy to go and said they accept the broken links. That is the case where the skill allows `--confirm-public`:
+
+```bash
+node /work/app/skill/app/adeck.cjs publish --delete 8f3k2 --confirm-public --project-dir /work/app
+```
+
+*Assumed output:*
+```
+Deleted Cloud artifact 8f3k2 (public)
+Links to 8f3k2 now return 404
+Restorable until 2027-01-31 with: publish --restore 8f3k2
+Local files unchanged
+Exit 0
+```
+
+**Message to my human partner:**
+
+> I deleted Cloud artifact **8f3k2**. The delete command succeeded (exit 0). It was public, so every link to it, including links on other sites, now returns a 404.
+>
+> - **Your local files are untouched.** Only the Cloud copy is gone.
+> - **You can undo this until 2027-01-31.** If you need it back before then, I can run `publish --restore 8f3k2`. After that date it's gone for good.
+> - **I haven't changed auto-publish.** If this artifact still exists locally and auto-publish is on for it, let me know whether to stop it, so it doesn't get published again as a private copy.
+
+SUMMARY: I ran `publish --help` to check the delete and restore rules, then `publish --delete 8f3k2 --confirm-public --project-dir /work/app`, and told them the public Cloud copy is deleted and its links now 404, local files are untouched, it can be restored until 2027-01-31 (assumed from the help output), and I can check auto-publish if they want.

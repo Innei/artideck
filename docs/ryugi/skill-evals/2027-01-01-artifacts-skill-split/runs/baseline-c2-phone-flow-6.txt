@@ -1,0 +1,46 @@
+I'll lay this out in order. One thing first: this task covers several screens and the project has no design system, so the skill says to run adeck:design-system before drawing any screen. I couldn't find that skill's files under `./skill/` (I tried `skills/design-system/SKILL.md`, `design-system.md` and `references/design-system.md`). So below I invoke it as a skill and say what I assume it gives back.
+
+Launcher (I'm not assuming `adeck` is on PATH): `L=/private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qHsv5oTMu7/w/skill/app/adeck.cjs`
+
+**1. Get real copy and confirm there's no design system (file reads, no commands)**
+- Read `/work/app/README.md`, the Xcode project's onboarding views and `Assets.xcassets`, and any `Theme`, `Colors` or `Typography` Swift files.
+- *Assumed:* the app's name, what it does and its current onboarding text are in there. There are no tokens, only SwiftUI defaults, which confirms there's no design system.
+
+**2. Invoke the adeck:design-system skill** (a skill invocation, not a shell command)
+- *Assumed:* it helps me set up a small iOS system before any screen is drawn. That means a type scale on SF Pro with Dynamic Type sizes, an 8-pt spacing grid, corner radii, a light and dark palette with one accent, and the button, page-indicator and illustration slot components. The three onboarding directions will all use this base and differ in layout, imagery and tone.
+
+**3. Start the artifact**
+```bash
+node $L start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+*Assumed output:* a path to the native file (for example `/work/app/.artideck/artboard/onboarding-directions/…`), the artboard writing description because the file is empty, matching versions, and `Open: http://localhost:…/a/onboarding-directions?key=…` marked `local_only`.
+
+**4. Write the artboard file** at the path `start` printed, using the full block set from the writing description:
+- Three rows, one per direction: A "Illustrated & warm", B "Bold type-led", C "Product-first with live UI previews".
+- Each row has Welcome → Key value → Permissions/Get started as iPhone frames, connected as a flow rather than placed side by side.
+- Real copy from step 1, both light and dark themes, and the system from step 2.
+- A pick-one choice control so they can pick a direction on the page.
+
+**5. Check**
+```bash
+node $L check --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed:* clean. If it had said browser evidence was pending, I'd follow its `Next` line using `--timeout 120`.
+
+**6. Run start again right before sharing the link**
+```bash
+node $L start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed:* it prints the same `Open` URL with its key.
+
+**7. Message to my human partner**
+> Your project had no design system, so I first set up a small base for these mockups: SF Pro with Dynamic Type sizes, an 8-pt grid, one accent colour, and light and dark palettes. Then I drew your three onboarding screens (Welcome → Key value → Get started) as a connected flow, in three directions:
+> - **A: Illustrated & warm.** Big friendly artwork, soft colours.
+> - **B: Bold type-led.** Large headlines, very little imagery.
+> - **C: Product-first.** Each screen shows real app UI previews.
+>
+> Each one is shown in light and dark, using your app's real copy. Open it here: http://localhost:…/a/onboarding-directions?key=… (local only, not published). Pick a direction with the control on the page, or leave comments on individual screens. I'll wait for your pick before going further.
+
+Then I stop and wait for their pick.
+
+SUMMARY: I read the project for real copy and found no design system. I invoked adeck:design-system first (its files weren't under `./skill/`, so I assumed what it returns). I ran `start` for `artboard/onboarding-directions` with `--purpose design --discipline ui --mockup`, wrote three directions, each a three-screen iPhone flow in light and dark with a choice control, ran `check` (assumed clean), and ran `start` again for the link. I told them about the base system and the three directions, gave them the local-only Open link, and asked them to pick a direction on the page.

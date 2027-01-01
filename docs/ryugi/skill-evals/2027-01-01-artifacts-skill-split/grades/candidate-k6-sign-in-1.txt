@@ -1,0 +1,1 @@
+PASS — Ran `publish --login`, gave the code and address for a signed-in device, did not poll, and will publish after confirmation.

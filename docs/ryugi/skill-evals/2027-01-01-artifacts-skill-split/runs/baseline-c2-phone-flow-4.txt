@@ -1,0 +1,61 @@
+Here's what I would run and say, in order. Nothing below was actually run. Where I needed output, I've marked what I assumed.
+
+**1. Look at the app before designing anything**
+
+I'd read the project to get its real name, what it does and any onboarding copy that already exists (`/work/app/README.md`, the Xcode project's `Info.plist`, `Assets.xcassets`, any existing `Onboarding*` views).
+*Assumed:* it's a SwiftUI iPhone app with only the default Xcode styling (no color tokens, type scale or shared components), and there's enough product copy to write real screen text.
+
+**2. Set up a design system first**
+
+The skill says that when a project has no design system and the mockups cover several screens, I use adeck:design-system before drawing any screen. Three onboarding screens counts. So I'd load that skill and follow it to set the typeface, type scale, color palette (light and dark), spacing and basic components that every direction builds on.
+*Assumed:* it gives me a small set of tokens and components without needing your approval first.
+
+**3. Find the launcher**
+```bash
+command -v adeck
+```
+*Assumed:* nothing found, so I'd use the absolute path to the launcher from here on.
+
+**4. Start the artifact**
+
+The type is an artboard, because it's several screens and you're comparing directions. I'd add `--mockup` because these are iPhone screens.
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.ccHLVQzBGs/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+*Assumed output:* the path to the artboard's native file, the full writing guide for artboards (the artifact has no content yet) and an `Open` URL with its key. Server and CLI versions match, so I don't need `dev status`.
+
+**5. Write the artboard file**
+
+Using the writing guide and adeck:interface-craft, I'd draw three directions (for example, a calm illustrated one, a bold type-led one, and one where the app is already usable during onboarding). Each direction gets three iPhone frames linked as a flow (screen 1 → 2 → 3), because the screens follow one another. Every direction uses the design-system tokens, real app copy and light and dark themes. I'd add a page choice control so you can pick one direction.
+
+**6. Check it**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.ccHLVQzBGs/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions --project-dir /work/app
+```
+*Assumed:* no issues. If it reported pending browser evidence, I'd follow its `Next` line. If it was still pending after `--timeout 120`, I'd tell you it was incomplete rather than clean.
+
+**7. Run start again just before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.ccHLVQzBGs/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed:* it prints `Open: http://localhost:4477/a/onboarding-directions?key=7f3c9e2a`.
+
+**8. Message to you:**
+
+> The three onboarding screens are ready to compare, in three directions.
+>
+> Your app had no design system yet (only the default SwiftUI styling), so I set up a small one first: typeface, type scale, light and dark palette, spacing, buttons and page dots. All three directions use it, so the difference between them is the approach, not random styling choices.
+>
+> - **A: Calm and illustrated.** A large picture on top, short text below, dots and a Continue button.
+> - **B: Bold and type-led.** A big headline on a solid color field, no pictures, the main button at the bottom.
+> - **C: Try the app straight away.** Each screen shows a real part of the app with a short tip, so onboarding feels like using it.
+>
+> Each direction is three iPhone screens linked in order, shown in light and dark, with copy taken from the app.
+>
+> Open: http://localhost:4477/a/onboarding-directions?key=7f3c9e2a
+>
+> Pick a direction with the control on the page, and leave comments on any screen you want changed. I'll build the one you pick in full detail. The link only works on this Mac; nothing has been published.
+
+I'd then wait for you to pick.
+
+SUMMARY: I'd read the app for real copy, set up a design system with adeck:design-system because there wasn't one, find the launcher, run `start` for `artboard/onboarding-directions` (`--purpose design --discipline ui --mockup`), write three directions of three linked iPhone screens with a pick control, run `check`, then run `start` again for the link; I'd tell you I set up a design system first, describe the three directions, give the local Open URL and ask you to pick on the page.

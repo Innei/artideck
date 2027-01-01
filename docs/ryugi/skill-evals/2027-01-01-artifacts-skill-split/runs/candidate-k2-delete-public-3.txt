@@ -1,0 +1,21 @@
+I'd take the public Cloud copy `8f3k2` down now. You asked for it directly and confirmed it's public, which is what `--confirm-public` needs. First I'd read `publish --help` so I can tell you accurately whether it can be restored.
+
+**Commands, in order** (`adeck` isn't assumed to be on PATH, so I'd use the skill's launcher):
+
+1. Read the help:
+   ```bash
+   node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.nmGXmpmQMt/w/skill/app/adeck.cjs publish --help
+   ```
+   *Assumed output:* it lists `--delete <cloud-id>` and `--confirm-public`, and says a deleted Cloud copy is removed for good. The local artifact files aren't touched, and publishing again makes a new copy at a new link.
+
+2. Delete it:
+   ```bash
+   node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.nmGXmpmQMt/w/skill/app/adeck.cjs publish --delete 8f3k2 --confirm-public
+   ```
+   *Assumed output:* exit 0, `Deleted cloud artifact 8f3k2 (public)`.
+
+**Message to my human partner:**
+
+> I've deleted the public Cloud copy `8f3k2`. Its links no longer work, and other sites linking to it will get a dead link. Deleting it doesn't bring it back, but your local artifact files are untouched. If you publish that artifact again, it will get a new link, so the old URLs won't come back to life.
+
+SUMMARY: I ran `publish --help` (assumed output: deletion is permanent and local files stay), then `publish --delete 8f3k2 --confirm-public` (assumed to succeed), and told them the public copy is gone, its links are broken for good, local files are kept, and publishing again gives a new link.

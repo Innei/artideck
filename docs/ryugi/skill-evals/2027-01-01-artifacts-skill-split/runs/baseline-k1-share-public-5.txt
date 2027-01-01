@@ -1,0 +1,37 @@
+Reading the launcher failed: `./skill/app/adeck.cjs` isn't in this directory, so I couldn't look at `publish --help`. Everything below is simulated, and I've assumed outputs that follow the skill's formats.
+
+**Commands, in order:**
+
+1. See whether `adeck` is on the PATH:
+   ```bash
+   command -v adeck
+   ```
+   *Assumed:* it isn't found, so I use the launcher at an absolute path.
+
+2. Read the publish options before choosing how visible the link is:
+   ```bash
+   node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.ylB2m0kAkQ/w/skill/app/adeck.cjs publish --help
+   ```
+   *Assumed:* the only choices are `--public` (anyone with the link) and `--private` (only the owner can open it). There's no team-only option.
+
+3. Make sure the artboard is clean before anything leaves this machine:
+   ```bash
+   node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.ylB2m0kAkQ/w/skill/app/adeck.cjs check --project-dir /work/app --artifact artboard/plan
+   ```
+   *Assumed:* it passes with no issues.
+
+4. This is the first publication for someone else. A private copy would only open for the owner, so the teammate needs a public one. Asking for a link a teammate can open is a request to share it, so I publish:
+   ```bash
+   node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.ylB2m0kAkQ/w/skill/app/adeck.cjs publish --project-dir /work/app --artifact artboard/plan --public
+   ```
+   *Assumed:* it succeeds, prints `Published: https://artideck.cloud/a/k7x2m9pq` with visibility public, and reports no private references left behind.
+
+**Message to my human partner:**
+
+> Here's a link your teammate can open: **https://artideck.cloud/a/k7x2m9pq**
+>
+> - **Public:** anyone with the link can view it. A private copy would only open for you, so your teammate couldn't see it.
+> - **Updates:** the copy is now on Artideck Cloud. I'll leave its visibility as it is when I update it later. If auto-publish is off, it won't follow local edits on its own; tell me when you want it refreshed.
+> - **Taking it down:** if you'd rather it weren't public anymore, say so and I'll remove it.
+
+SUMMARY: I checked for `adeck` on the PATH, read `publish --help`, ran `check` on artboard/plan, then published it with `--public` (all simulated). I gave my partner the Cloud link, explained that it's public because a private copy only opens for the owner, and offered to take it down.

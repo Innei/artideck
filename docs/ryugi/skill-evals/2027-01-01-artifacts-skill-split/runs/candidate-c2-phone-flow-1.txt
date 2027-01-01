@@ -1,0 +1,53 @@
+Here is the simulated run, in order.
+
+**Step 1: Find the launcher**
+```bash
+command -v adeck
+```
+*Assumed:* nothing found. From here on I use the launcher by its absolute path.
+
+**Step 2: Read the project (file reads only)**
+I'd read `/work/app/README.md`, `/work/app/package.json` and `/work/app/app.json` to get the product name, what it does and any onboarding code or copy, so the mockups use real text. I'd also look for theme or token files.
+*Assumed:* it's an Expo/React Native iPhone app called "Tally", a shared household expense tracker. There are no theme files and only default framework styles. So there's no design system, which is what you said.
+
+**Step 3: Load `adeck:design-system` before drawing any screen**
+This is three screens with no design system, so the skill says to set up the design-system foundation first. I'd load it with the Skill tool (it isn't a shell command). *Assumed:* it gives me a small base (type scale on SF Pro, 4-pt spacing, corner radii, a neutral palette plus one accent slot, light and dark themes) and doesn't stop to ask for approval. If it did ask for approval, I'd stop there and send you that question instead.
+
+**Step 4: Start the artifact**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.86irCNR8bq/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui,growth --mockup
+```
+*Assumed output:* the server is running, CLI and server versions match, the artboard's native file path, the full artboard writing guide (since there's no content yet), and an `Open` URL with a key, marked `local_only`.
+
+**Step 5: Write the artboard file** (at the path `start` printed, following its guide)
+- Three direction rows: **A: Calm & editorial** (lots of white space, large serif headlines), **B: Bold & illustrated** (full-bleed colour, big illustrations), **C: Product-first** (real app UI on each screen instead of decoration).
+- In each row, the three onboarding screens are connected as a flow: 1) what Tally does, 2) invite your household, 3) turn on notifications / finish. I'd use Tally's real copy and iPhone frames, and show light and dark themes.
+- A choice control on the board so you can pick A, B or C, or mix them.
+
+**Step 6: Check**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.86irCNR8bq/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions
+```
+*Assumed:* exit 0, clean. (If it came back pending browser evidence, I'd follow its `Next` line, and if it was still pending after `--timeout 120` I'd tell you it's incomplete.)
+
+**Step 7: Start again right before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.86irCNR8bq/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed:* `Open: http://localhost:4319/a/onboarding-directions?key=7f3c9a2e`, `local_only`.
+
+**Message to you:**
+> I've mocked up the three onboarding screens in three directions so you can compare them:
+> - **A: Calm & editorial:** quiet, lots of space, serif headlines.
+> - **B: Bold & illustrated:** full-colour screens with big illustrations.
+> - **C: Product-first:** each screen shows real Tally UI.
+>
+> In each direction the screens run as a flow: what Tally does → invite your household → notifications / finish. They're in iPhone frames, in light and dark, with real copy.
+>
+> The project had no design system, so I set up a small base first (SF Pro type scale, 4-pt spacing, neutral palette with one accent) so the three directions differ in style, not in basics.
+>
+> Open: http://localhost:4319/a/onboarding-directions?key=7f3c9a2e (this link only works on your machine; it isn't published).
+>
+> Pick a direction with the control on the board, or leave comments if you want to mix parts, like B's colour with C's layout. Then I'll refine that one.
+
+SUMMARY: I ran `command -v adeck`, read the project files for real copy, loaded adeck:design-system because there was no design system, ran `start` for `artboard/onboarding-directions` (purpose design, disciplines ui,growth, `--mockup`), wrote three directions of the three-screen onboarding flow, ran `check` (assumed clean) and ran `start` again for the link; I told you about the three directions and the design base, gave you the local-only Open URL, and asked you to pick a direction on the board.

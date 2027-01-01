@@ -1,0 +1,61 @@
+**Commands and messages, in order:**
+
+**1. Read the whole round.** I'm assuming `adeck` isn't on PATH, so I use the launcher's absolute path.
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.8V4OwjRESs/w/skill/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact document/sync-design
+```
+*Assumed output:* round 1 was submitted and hasn't been corrected. There are three submitted asks: `storage` → sqlite, `retries` → 5, `auth` → token. There are no open ordinary threads, no drafts and no withdrawn answers.
+
+**2. Read the current source so I anchor on the current IDs.**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.8V4OwjRESs/w/skill/app/adeck.cjs get --artifact document/sync-design --source --project-dir /work/app
+```
+*Assumed:* the LiteXML shows `doc.xml` with `<ask id="storage">`, `<ask id="retries">` and `<ask id="auth">` under an Open questions section. It also has design sections for the storage layer, retry policy and auth, with placeholders where those answers go.
+
+**3. Edit `/work/app/.../document/sync-design/doc.xml` (path as `start` printed it).**
+- Storage section: the local store is SQLite. Describe the on-device DB file, the schema and migrations, and WAL mode for concurrent reads during sync.
+- Retry section: at most 5 attempts with exponential backoff and jitter. After the 5th failure the item goes to a failed/dead-letter state and the user sees it.
+- Auth section: requests use bearer tokens. Cover how the token is stored, how it's refreshed on 401, and what happens when the refresh fails.
+- All three `<ask>` blocks stay exactly where they are, IDs included. Human edits and other block IDs are left alone.
+
+**4. Check.**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.8V4OwjRESs/w/skill/app/adeck.cjs check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean, exit 0.
+
+**5. Record the notes in one call.**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.8V4OwjRESs/w/skill/app/adeck.cjs comment note --project-dir /work/app --artifact document/sync-design \
+  --entry "storage=Storage section now specifies SQLite as the local store (WAL mode, schema + migrations)" \
+  --entry "retries=Retry policy set to max 5 attempts, exponential backoff with jitter, then dead-letter + surfaced failure" \
+  --entry "auth=Auth section now uses bearer tokens with refresh-on-401 and sign-out on refresh failure"
+```
+*Assumed:* all three notes succeed, exit 0. If the CLI rejected `--entry` before writing anything, I would run three `comment note --ask <id> --text ...` calls instead. If any note failed, I would keep the questions, read the notes back and retry only the missing ones.
+
+**6. Only now, edit `doc.xml` again.** I move the three decisions into a Settled section ("Storage: SQLite", "Retries: 5", "Auth: token") and take the three answered questions out of Open questions.
+
+**7. Check again.**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.8V4OwjRESs/w/skill/app/adeck.cjs check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean.
+
+**8. Get the link right before sharing it.**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.8V4OwjRESs/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design
+```
+*Assumed output:* `Open: http://localhost:4319/a/sync-design?key=k7f2q9` with status `local_only`, and versions that match.
+
+I have no open threads to reply to or resolve, so there is no `comment reply` or `comment resolve` step.
+
+**Message to my human partner:**
+
+> I've applied all three round 1 answers to the sync design doc:
+> - **Storage: SQLite.** The storage section now covers the on-device database, the schema and migrations, and WAL mode so reads keep working while a sync runs.
+> - **Retries: 5.** A sync item gets at most 5 attempts, with exponential backoff and jitter. After the 5th failure it's marked failed and shown to the user.
+> - **Auth: token.** Requests carry a bearer token. On a 401 the app refreshes the token, and if the refresh fails the user is signed out.
+>
+> Each question has a note saying what changed. The three answers are now under Settled and out of the open questions. The doc checks clean: http://localhost:4319/a/sync-design?key=k7f2q9 (this link only works on this machine; nothing is published).
+
+SUMMARY: I read the full round and the doc source, then wrote the SQLite, 5-retry and token answers into `doc.xml` with the asks kept in place. Check passed, and I recorded all three notes in one `comment note` call. After that I moved the answers to Settled, ran check again (clean) and ran `start` for the link. I told my partner what changed in each section and gave them the local-only Open link.

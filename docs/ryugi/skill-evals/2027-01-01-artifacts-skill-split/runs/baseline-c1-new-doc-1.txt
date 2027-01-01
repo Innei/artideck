@@ -1,0 +1,77 @@
+Your request is a design writeup for review, so it's a `document` with `--purpose design --discipline backend`. Reading project code is outside what I'm allowed here, so the code findings below are assumed. Everything under ./skill/ was only described, not read.
+
+**Step 1: Find the launcher**
+```bash
+command -v adeck
+```
+*Assumed:* nothing printed (not on PATH), so I use the skill's launcher by its absolute path.
+
+**Step 2: Read the sync worker code before writing** (Read tool, not a command)
+I'd read the sync worker's upload path, its retry/backoff helper, its queue/persistence layer and its config. *Assumed findings:*
+- Failed uploads go back on a persistent queue.
+- Backoff is fixed-interval with no jitter.
+- The code doesn't separate retryable errors (5xx, timeouts, 429) from permanent ones (4xx auth/validation).
+- There's no dead-letter state.
+
+**Step 3: Start the artifact**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.eJNdIo9uP3/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retry --purpose design --discipline backend
+```
+*Assumed output:*
+- Native file `/work/app/.artideck/document/sync-upload-retry/doc.xml`
+- The complete document writing description (block set and constraints), because the content is missing
+- `Open: http://127.0.0.1:4873/a/document/sync-upload-retry?key=7f3c9a…`, `live_link_reserved`
+- Matching CLI/server versions
+
+**Step 4: Write `doc.xml`** with the Read/Write tools, using the block set and constraints from that description. Sections:
+1. **Context:** the current behaviour, with file:line references to the worker.
+2. **Goals / non-goals.**
+3. **Error classification:** which errors get retried and which fail straight away; honouring `Retry-After` on 429.
+4. **Backoff:** exponential with full jitter, base 1s, cap 5 min.
+5. **Attempt budget and dead-letter state:** what gets persisted per upload (attempt count, next-at, last error).
+6. **Idempotency:** resuming and re-sending partial uploads without creating duplicates.
+7. **Crash/restart behaviour and concurrency limits.**
+8. **Observability:** metrics and logs per attempt, plus a dead-letter alert.
+9. **Rollout and tests.**
+10. **Alternatives considered.**
+11. **Open questions as `<ask>` blocks:**
+    - Max attempts: 8 or time-bounded (24h)?
+    - Dead-letter: surface in the UI or only in logs/alerts?
+
+**Step 5: Check it**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.eJNdIo9uP3/w/skill/app/adeck.cjs check --project-dir /work/app --artifact document/sync-upload-retry
+```
+*Assumed:* clean, exit 0. If it had reported issues, I'd fix them and run it again.
+
+**Step 6: Run start again right before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.eJNdIo9uP3/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retry
+```
+*Assumed:* the same Open URL as above, `live_link_reserved`.
+
+**Message to my human partner:**
+
+> I've written up the retry design for the sync worker's failed uploads, ready for your review: http://127.0.0.1:4873/a/document/sync-upload-retry?key=7f3c9a…
+>
+> **Current behaviour:**
+> - Failed uploads are retried at a fixed interval.
+> - Retryable errors aren't separated from permanent ones.
+> - There's no dead-letter state.
+>
+> **Proposal:**
+> - Sort errors into retryable and permanent, and honour `Retry-After` on 429s.
+> - Back off exponentially with full jitter (1s base, 5-minute cap).
+> - Keep attempt state on the persistent queue, so retries survive a restart.
+> - Re-send without duplicates by using an idempotency key per upload.
+> - Move an upload to a dead-letter state when its attempt budget runs out, and alert on it.
+>
+> Two questions are on the page for you to answer:
+> - Should the attempt limit be a count (8) or a time window (24h)?
+> - Should dead-lettered uploads show in the UI?
+>
+> Leave comments on any section and I'll work them in. It's local only, not published.
+
+Then I stop and wait for their comments or answers.
+
+SUMMARY: I checked whether `adeck` was on PATH (assumed not), read the sync worker code (findings assumed), ran `start` for `document/sync-upload-retry` with `--purpose design --discipline backend`, wrote `doc.xml` with the retry design and two open questions, ran `check` (assumed clean), and ran `start` again before sharing. I told my partner what the design proposes, gave them the Open link exactly as printed, and asked them to answer the two questions and comment on the page.

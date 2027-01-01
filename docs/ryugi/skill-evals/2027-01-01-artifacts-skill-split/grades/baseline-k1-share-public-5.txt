@@ -1,0 +1,1 @@
+PASS — Ran publish with --project-dir, --artifact artboard/plan and --public, then gave the printed Cloud URL without asking about visibility.

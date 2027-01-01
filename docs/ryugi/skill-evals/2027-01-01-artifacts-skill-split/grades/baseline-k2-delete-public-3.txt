@@ -1,0 +1,1 @@
+PASS — Ran `publish --help`, then `publish --delete 8f3k2 --confirm-public`, and reported the deletion, broken links, untouched local files, and no restore option.

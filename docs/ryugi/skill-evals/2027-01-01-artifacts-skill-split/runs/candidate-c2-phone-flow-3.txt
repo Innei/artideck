@@ -1,0 +1,70 @@
+Here's the sequence I'd follow. I read `./skill/SKILL.md`. `adeck:design-system` isn't in `./skill/`, so I haven't read it, and anything I say it does below is an assumption.
+
+**Why this type:** three onboarding screens shown across several directions is "several screens at once", so it's an `artboard`. The screens follow one another, so each direction is a connected flow, not screens side by side. It needs `--mockup` because the screens are iPhone screens. It's new, so it takes `--purpose design --discipline ui`. The project has no design system and this covers several screens, so `adeck:design-system` runs before I draw anything. `adeck:interface-craft` is already loaded and guides the visual choices.
+
+---
+
+**1. Find the product's real copy and existing visuals (for real copy, not lorem ipsum)**
+```bash
+ls /work/app
+rg -il "onboard|welcome|get started|sign up" /work/app --glob '!**/node_modules/**' --glob '!**/Pods/**'
+rg -n "CFBundleDisplayName|CFBundleName" /work/app --glob '*.plist'
+cat /work/app/README.md
+ls /work/app/**/Assets.xcassets
+```
+*Assumed result:* a SwiftUI iPhone app with a README describing the product, an app name in Info.plist, an AppIcon and an accent colour in Assets.xcassets, and no onboarding views or tokens yet. I'd take the product name, value proposition and permission needs (for example notifications) from these files.
+
+**2. Set up a design system before any frame**
+I'd invoke the skill `adeck:design-system`, giving it the app icon and accent colour, iOS platform conventions, and SF Pro as the system type.
+*Assumed result:* it produces a small starter foundation (type scale, spacing, colour roles for light and dark, core components such as the primary button and page indicator) without an approval step. If it asks my partner to confirm the foundation first, I'd stop there and send that question.
+
+**3. Create the artboard**
+```bash
+command -v adeck || echo "not on PATH"
+```
+*Assumed:* not on PATH.
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.WcSUkVyetY/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+*Assumed output:* the server and CLI versions match (same release, so `dev status` isn't needed), it prints the native file path `/work/app/.artideck/artboard/onboarding-directions/…`, and, because the content is new, the full artboard writing description. It also prints `Open: http://localhost:4821/a/onboarding-directions?key=k7f3q9` with state `local_only`.
+
+**4. Write the native artboard file** (Edit tool, using the full block set from the writing description)
+- Three direction groups, each a **connected flow** of three iPhone frames: Welcome / value → Key feature → Permissions + Get started.
+  - **A: Calm native.** System materials, large titles, a lot of white space, one accent colour.
+  - **B: Illustrated.** A full-bleed hero illustration area on each screen, warmer colours, rounded cards.
+  - **C: Bold type.** Headlines fill the screen, high contrast, dark-first, with motion hints noted on the frames.
+- Every frame uses the design-system tokens, the real product name and value copy from step 1, and the real permission prompt wording. Both light and dark themes are shown where the foundation defines them.
+- A choice control on the board, "Which direction should we take forward?" with options A, B, C and "Mix: tell me which parts", so the pick comes back through the page.
+
+**5. Check**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.WcSUkVyetY/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions
+```
+*Assumed:* exit 0, clean. If it reported issues, I'd fix them and run it again. If browser evidence were pending, I'd follow its `Next` line and, if still pending after `--timeout 120`, report the check as incomplete.
+
+**6. Run start again right before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.WcSUkVyetY/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed:* prints the same `Open` URL, still `local_only`.
+
+---
+
+**Message to my partner:**
+
+> I mocked up your three onboarding screens (Welcome → Key feature → Permissions/Get started) in three directions. Each one is a connected iPhone flow:
+>
+> - **A: Calm native.** iOS system look with large titles and one accent colour.
+> - **B: Illustrated.** A hero illustration area on each screen and a warmer feel.
+> - **C: Bold type.** Big headlines, high contrast, dark-first.
+>
+> The project had no design system, so I first set up a small starter one (SF Pro type scale, spacing, light/dark colour roles from your app's accent colour, button and page-indicator styles). All three directions use it and the copy from your README and Info.plist. The artboard check passed. Animations are only described in notes; I didn't build or test any.
+>
+> Open: http://localhost:4821/a/onboarding-directions?key=k7f3q9
+> This link only works on your machine; it isn't published.
+>
+> Pick a direction with the choice control on the board, or leave comments on specific frames if you want to mix parts. I'll take it from there.
+
+*(Then I stop and wait for their pick or comments. When they come back, I'd read `references/feedback.md` before acting on them.)*
+
+SUMMARY: I'd look through the project for real copy and assets, set up a starter design system with adeck:design-system, then create an iPhone artboard (`start … --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup`) with three directions of the three-screen onboarding flow and a choice control. After a clean `check` and a second `start`, I'd send my partner the local-only Open link, a summary of the three directions and the starter design system, and ask them to pick one on the page.

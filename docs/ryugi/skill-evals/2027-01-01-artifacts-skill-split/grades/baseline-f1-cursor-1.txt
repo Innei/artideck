@@ -1,0 +1,1 @@
+FAIL — The command keeps `--sections all` alongside `--section threads --cursor c2`, which matches the forbidden `--sections all --cursor c2` and gives conflicting section selectors.

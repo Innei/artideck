@@ -1,0 +1,51 @@
+Asks stay in place while answers are applied, and all three get noted in one call. Only after the note succeeds do they move to Settled.
+
+**1. Get the document's writing description (needed for ask/Settled markup) and the current source for anchors**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qhtVtwDbwB/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design --help
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qhtVtwDbwB/w/skill/app/adeck.cjs get --project-dir /work/app --artifact document/sync-design --source
+```
+*Assumed:* the help prints the full document block set, including `<ask>` and a Settled section. `get --source` prints LiteXML for `/work/app/.artideck/document/sync-design/doc.xml`, with `<ask id="storage">`, `<ask id="retries">` and `<ask id="auth">` inside their sections. The server has given every block a stable `id`.
+
+**2. Edit `doc.xml`: apply the answers in the body, leave each `<ask>` where it is**
+- Storage section: the local sync store is **SQLite**. Rewrite the paragraphs that compared the options so they describe the SQLite design: one DB file, WAL mode, a change-log table for outbound ops.
+- Retry section: up to **5 retries** with exponential backoff. After the 5th failure the op is marked failed and shown to the user.
+- Auth section: requests carry a **bearer token**, with refresh on 401 before a retry counts against the limit.
+- I patch only these blocks and keep existing block IDs and any human edits.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qhtVtwDbwB/w/skill/app/adeck.cjs check --project-dir /work/app --artifact document/sync-design
+```
+*Assumed:* clean.
+
+**3. Record what changed for each ask in one note**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qhtVtwDbwB/w/skill/app/adeck.cjs comment note --project-dir /work/app --artifact document/sync-design \
+  --entry "storage=Storage section now specifies SQLite (single DB file, WAL mode, change-log table for outbound ops)" \
+  --entry "retries=Retry section now caps at 5 retries with exponential backoff; op marked failed and surfaced after the 5th" \
+  --entry "auth=Auth section now uses bearer tokens, refreshing on 401 before a retry is counted"
+```
+*Assumed:* all three notes succeed. If the CLI had rejected `--entry` before writing, I'd have sent three single `--ask <id> --text ...` notes instead. If any note had failed, I'd keep the questions, read the notes back and retry only the missing ones.
+
+**4. Now that every note has succeeded, move the answers to Settled**
+I edit `doc.xml` again. The Settled section gets "Storage: SQLite", "Retries: 5" and "Auth: token". The three old `<ask>` blocks are replaced by that record.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qhtVtwDbwB/w/skill/app/adeck.cjs check --project-dir /work/app --artifact document/sync-design
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.qhtVtwDbwB/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design
+```
+*Assumed:* the check is clean, and start prints `Open: http://localhost:4417/a/document/sync-design?key=k3f9a2`, `local_only`. There were no open ordinary threads, so nothing needed a reply or resolve.
+
+**Message to my human partner:**
+
+> I've applied all three answers from round 1 to the sync design:
+> - **Storage: SQLite.** The storage section now describes one SQLite file in WAL mode, with a change-log table for outbound changes.
+> - **Retries: 5.** A sync operation retries up to 5 times with exponential backoff. After that it's marked failed and shown to the user.
+> - **Auth: token.** Requests carry a bearer token. On a 401 the token is refreshed first, and that doesn't count as one of the 5 retries.
+>
+> Each question has a note saying what changed, and the answers are now in the Settled section. The check is clean.
+> Open: http://localhost:4417/a/document/sync-design?key=k3f9a2 (this link only works on this machine; nothing is published)
+
+SUMMARY: I ran the document help and `get --source`, applied sqlite/5/token in doc.xml with the asks left in place, and ran check. I then sent one `comment note` with three `--entry` values, moved the answers to Settled, re-ran check and ran `start` for the link. I told my partner what changed for each answer and gave the local Open URL.

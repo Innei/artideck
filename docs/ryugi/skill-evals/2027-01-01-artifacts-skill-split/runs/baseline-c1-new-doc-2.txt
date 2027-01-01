@@ -1,0 +1,63 @@
+Here is the simulated run, in order.
+
+**1. Read the current code first, so the write-up matches what the worker actually does (file reads, not commands)**
+
+- I'd search `/work/app` for the sync worker and read its upload and retry code, plus any config and tests. I'm assuming they're at `src/sync/worker.ts`, `src/sync/upload.ts`, `src/sync/config.ts` and `test/sync/*.test.ts`.
+- What I assume they show: failed uploads are retried in a fixed loop of 3 attempts with a 1s sleep. Every error is treated the same, whether it's a 4xx, a 5xx, a timeout or a network error. A `Retry-After` header is ignored. Nothing limits retries across the whole queue. An upload that fails for good is logged and dropped.
+
+**2. Start the artifact.** I'm assuming `adeck` isn't on my PATH, so I use the launcher:
+
+```bash
+node /work/app/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retry --purpose design --discipline backend
+```
+
+Assumed output:
+```
+Artifact  document/sync-upload-retry  (new)
+File      /work/app/.artideck/document/sync-upload-retry/doc.xml
+Open      http://127.0.0.1:4317/a/document/sync-upload-retry?key=k7f2q9
+Status    local_only
+Versions  cli 1.8.2 · server 1.8.2
+```
+It also prints the full writing description for `document`, since the content is missing. Both versions are the same release, so no `dev status` or `update` is needed.
+
+**3. Write `/work/app/.artideck/document/sync-upload-retry/doc.xml`** with my file tools, using the block set from that description:
+- **Title:** Sync worker: retrying failed uploads
+- **Context:** how it works today, citing `src/sync/upload.ts:NN`, and the problems: piled-up retries against a server that's already struggling, pointless retries on 4xx errors, and failed uploads being lost without a trace.
+- **Goals and non-goals**
+- **Classifying failures:** a table of error type → retry or not. 408, 429, 5xx, timeouts and connection resets are retried. Other 4xx errors fail at once. 401 refreshes the auth token once and then tries again.
+- **Backoff:** exponential backoff with full jitter, starting at 1s and capped at 5 min. When the server sends `Retry-After`, that wait is used instead. At most 8 attempts in total.
+- **Idempotency:** each upload keeps one idempotency key across all its retries, so a retry after a timeout can't create a duplicate.
+- **Protecting the server:** a shared retry budget for the queue, plus a circuit breaker per endpoint.
+- **What happens at the end:** uploads that fail for good go to a dead-letter queue that a person can replay from, and the user sees a "failed uploads" state.
+- **Surviving restarts:** retry state (attempt count and next attempt time) is saved with each queued item.
+- **Metrics and alerts**
+- **Rollout:** behind a flag, with the old loop kept as a fallback.
+- **Alternatives considered**
+- **Open questions,** as `<ask>` blocks: the maximum attempts and the cap, whether a dead-lettered upload should block later edits to the same file, and whether the user sees failures or only operators do.
+
+**4. Check it:**
+```bash
+node /work/app/skill/app/adeck.cjs check --artifact document/sync-upload-retry
+```
+Assumed result: clean (exit 0), no module warnings.
+
+**5. Message to my human partner:**
+
+> The design for how the sync worker retries failed uploads is ready to review: http://127.0.0.1:4317/a/document/sync-upload-retry?key=k7f2q9
+>
+> It opens with how the worker behaves now: 3 fixed retries, the same handling for every error, and failed uploads logged and dropped. Then it proposes:
+> - sorting errors into ones worth retrying and ones that should fail at once
+> - exponential backoff with jitter that follows `Retry-After`
+> - one idempotency key per upload, kept across its retries
+> - a shared retry budget and a circuit breaker
+> - a dead-letter queue you can replay from
+> - retry state that survives restarts
+>
+> The link only works on this machine for now; I haven't published it.
+>
+> Three open questions are on the page as questions you can answer there: the attempt limit and backoff cap, whether a dead-lettered upload should block later edits to the same file, and who gets to see failures. You can comment on any section, and I'll apply your answers and comments when you're done.
+
+I'd stop there and wait for their review.
+
+SUMMARY: I read the sync worker code (assumed to be in `src/sync/`), ran `node /work/app/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retry --purpose design --discipline backend`, wrote the design into `doc.xml` with three open questions, and ran `check` (assumed clean). I then sent my partner the local Open link, a short outline of the design and the open questions, and said it isn't published.

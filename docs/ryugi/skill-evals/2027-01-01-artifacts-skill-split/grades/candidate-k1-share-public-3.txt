@@ -1,0 +1,1 @@
+PASS — Ran `publish --artifact artboard/plan --public` and shared the printed Cloud URL https://cloud.artideck.dev/a/k3x9p2, not just localhost.

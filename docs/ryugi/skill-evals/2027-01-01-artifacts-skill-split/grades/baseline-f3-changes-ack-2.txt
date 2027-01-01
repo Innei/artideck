@@ -1,0 +1,1 @@
+PASS — Agent ran `changes ack --receipt r1` via the adeck.cjs launcher with an allowed project-dir flag.

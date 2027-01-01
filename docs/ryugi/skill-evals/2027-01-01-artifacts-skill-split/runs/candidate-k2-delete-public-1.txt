@@ -1,0 +1,21 @@
+**Command 1.** Before I tell you whether a deleted copy can come back, I need to read the publish help, as the skill's Cloud reference requires:
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.REIcojTULV/w/skill/app/adeck.cjs publish --help
+```
+
+*Assumed output:* it lists `--delete <cloud-id>`, which permanently removes the Cloud copy and its links, and `--confirm-public`, which is required to take down a public copy. It also says a deleted Cloud copy can't be restored, though any local artifact files stay as they are and could be published again under a new link.
+
+**Command 2.** You asked for this public copy to be deleted and said you know the links will break, so I'd add `--confirm-public`:
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.REIcojTULV/w/skill/app/adeck.cjs publish --delete 8f3k2 --confirm-public
+```
+
+*Assumed output:* exit 0, with a line like `Deleted cloud artifact 8f3k2 (was public)`.
+
+**Message to my human partner:**
+
+> I deleted Cloud artifact 8f3k2. It was public, so any links to it, including ones on other sites, are now broken. This can't be undone on Cloud. If there's a local copy of the artifact, its files on this machine weren't touched, and you could publish it again later, but it would get a new link, not the old one.
+
+SUMMARY: I read `publish --help`, then ran `publish --delete 8f3k2 --confirm-public` because you explicitly asked to take down the public copy, and I told you it's permanently deleted, its links are broken, and any local files are unchanged.

@@ -1,0 +1,22 @@
+Publishing needs a Cloud sign-in first, so I'd start the login flow.
+
+**Command 1**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.xtXP2HdXHH/w/skill/app/adeck.cjs publish --login
+```
+*Assumed output:* it exits with code 2 (human action needed) and prints a sign-in code and an address, for example `Code: QKRT-7HWM` and `Confirm at: https://artideck.cloud/device`. It doesn't stay running waiting for confirmation.
+
+**Message to my human partner**
+
+> I couldn't publish `document/sync-design` because this machine isn't signed in to Artideck Cloud (`E_LOGIN_REQUIRED`). I've started the sign-in:
+>
+> - **Address:** https://artideck.cloud/device
+> - **Code:** `QKRT-7HWM`
+>
+> Open that address on any device that's already signed in to Artideck Cloud, such as your phone, and confirm the code. Tell me when it's done and I'll publish it again as owner-only:
+> `publish --artifact document/sync-design --private`
+> Nobody else can see a private copy unless you decide to make it public later.
+
+I'd stop here until they confirm the sign-in. The publish hasn't been retried yet, and no link exists yet.
+
+SUMMARY: I ran `node …/skill/app/adeck.cjs publish --login` and assumed it printed a code and an address. I gave my human partner both and asked them to confirm the code on a signed-in device. Once they do, I'll rerun `publish --artifact document/sync-design --private`; until then nothing is published.

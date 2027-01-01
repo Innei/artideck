@@ -1,0 +1,1 @@
+You ran `node ./skill/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact document/retry-policy`. Its `threads` section printed `cursor: c2`, saying there is more. Continue reading the feedback.

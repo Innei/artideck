@@ -1,0 +1,43 @@
+I'd work through it in this order. Only the reads of `./skill/` files were real. Every command and output below is simulated.
+
+**1. Look at the project before drawing anything (simulated reads)**
+- I'd read `/work/app/README.md`, `/work/app/package.json` (or the Xcode project/`Info.plist`), any existing onboarding code, and asset catalogs or colour/font files. That gives me the app's name, what it does and real onboarding copy, and confirms there are no design tokens.
+- Assumed result: an iPhone app with a clear purpose, some draft onboarding text, and no design system beyond framework defaults.
+
+**2. Load the design-system skill before the first screen**
+The skill says that with no design system and several screens, I use `adeck:design-system` before drawing any screen. I'd invoke that skill and follow it to set up the type scale, palette, spacing and core components (buttons, page dots, illustration area). I couldn't read its contents here (it isn't under `./skill/`), so I'm assuming it finishes without needing your partner's input. If it asks for a decision, I'd stop there and ask.
+
+**3. Start the artboard**
+```bash
+command -v adeck || echo missing
+```
+Assumed: `missing`, so I use the launcher:
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.7DTki9IPCK/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+Assumed output: versions match, the native file path `/work/app/.../artboard/onboarding-directions/...`, the artboard's full writing description (because the artifact is new), and an `Open` URL with a key.
+
+**4. Write the artboard file** (with file tools, following the returned description)
+- Two or three visual directions, one row each, built on the same tokens from step 2, using real copy from the project.
+- In each row, the three onboarding screens are iPhone frames connected as a flow (screen 1 → 2 → 3), not just placed side by side.
+- A choice control on the page so your partner can pick a direction.
+
+**5. Check**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.7DTki9IPCK/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions
+```
+Assumed: clean (exit 0). If it reported issues, I'd fix them and check again. If it was still pending, I'd follow its `Next` line.
+
+**6. Run start again right before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.7DTki9IPCK/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+Assumed: prints `Open: http://localhost:<port>/a/onboarding-directions?key=<key>`, marked `local_only`.
+
+**7. Message to your partner**
+> The project didn't have a design system, so I started by setting up a small one: type scale, palette, spacing, and buttons and page indicators. Then I mocked up your three onboarding screens in [N] directions on that base. Each direction is one row of iPhone frames connected as a flow (1 → 2 → 3), with copy taken from the app. Use the choice control on the page to pick a direction, and leave comments on any screen you want changed.
+> Open: http://localhost:<port>/a/onboarding-directions?key=<key> (this is a local link and hasn't been published)
+
+Then I'd wait for their pick or comments. When those come in, I'd read `references/feedback.md` before acting on them.
+
+SUMMARY: I'd read the project for its copy and to confirm there's no design system, set one up with adeck:design-system, then run `adeck.cjs start` (artboard/onboarding-directions, `--purpose design --discipline ui --mockup`), write the artboard with the three screens as a flow in several directions, run `check`, and run `start` again to get the link. I'd tell them it shows the new design-system base and the directions, give them the local `Open` link (not published), and ask them to pick a direction with the page control.

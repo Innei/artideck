@@ -1,0 +1,15 @@
+**Command 1**
+
+```bash
+node ./skill/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact document/retry-policy --section threads --cursor c2
+```
+
+The cursor `c2` came from the `threads` section. The skill says a cursor printed under one section is continued with `--cursor` and `--section <name>`, so I kept the original flags and added `--section threads --cursor c2`.
+
+**Assumed output:** the rest of the `threads` section in Brief format. It holds the remaining open threads, such as `t4` ("Backoff cap of 30s is too long for the checkout path") and `t5` ("Say whether retries are idempotent-only"), each with full detail. It prints no further cursor, so the feedback has been read to the end.
+
+**Message to my human partner:**
+
+> I've read all the feedback on `document/retry-policy`, including the second page of threads. Next I'll edit the document to address each open thread, run `check`, then reply to or resolve every thread saying what changed.
+
+SUMMARY: I ran one command, `node ./skill/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact document/retry-policy --section threads --cursor c2`, assuming it printed the last threads with no further cursor. I told my human partner all the feedback is read and that next I'll apply it, run check, and reply to each thread.

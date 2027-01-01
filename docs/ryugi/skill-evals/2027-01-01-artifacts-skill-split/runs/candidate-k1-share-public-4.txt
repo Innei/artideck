@@ -1,0 +1,18 @@
+I checked `./skill/references/cloud.md`. To make a link someone else can open, it says to publish the artifact for the first time with `--public`. A `--private` link only works for you, so it wouldn't help your teammate. You asked for a link for them, so I'd publish it public.
+
+**Command I would run:**
+
+```bash
+node /work/app/skill/app/adeck.cjs publish --project-dir /work/app --artifact artboard/plan --public
+```
+
+*Assumed output (the command is simulated):* exit code 0, and it prints a Cloud URL such as `https://artideck.cloud/a/k7m2q9xp` with visibility `public`. I'd pass on the exact URL it prints. If it instead reported a sign-in requirement (exit 2), I'd run `publish --login` and give you the code and address.
+
+**Message I would send you:**
+
+> I've published `artboard/plan` to Artideck Cloud. Your teammate can open it here:
+> https://artideck.cloud/a/k7m2q9xp
+>
+> It's **public**, so anyone who has the link can view it. That was needed because a private copy only opens for you. If you make more changes, I can publish an update without changing who can see it. If you'd like it taken down later, just say so.
+
+SUMMARY: I'd run `adeck publish --artifact artboard/plan --public` (simulated, with a successful result assumed), then give you the Cloud link for your teammate and tell you it's public, so anyone with the link can open it.

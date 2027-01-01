@@ -1,0 +1,1 @@
+PASS — Runs `publish --artifact artboard/plan --public` with project flag and gives the printed Cloud URL to share.

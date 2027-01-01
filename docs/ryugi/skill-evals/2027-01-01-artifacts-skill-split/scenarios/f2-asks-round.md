@@ -1,0 +1,1 @@
+Your human partner submitted round 1 of document/sync-design. `comment list --sections threads,asks --detail` shows three asks, each submitted: `storage` → sqlite, `retries` → 5, `auth` → token. Apply the round.

@@ -1,0 +1,1 @@
+PASS — Ran start --background for new document with purpose design and discipline backend before writing, wrote doc.xml, ran check, gave Open URL.

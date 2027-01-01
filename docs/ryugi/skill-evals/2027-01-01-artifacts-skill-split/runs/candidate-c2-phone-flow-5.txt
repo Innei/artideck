@@ -1,0 +1,58 @@
+I'd run these steps in this order:
+
+**1. Check for a launcher**
+```bash
+command -v adeck
+```
+*Assumed: nothing found, so I use the bundled launcher.*
+
+**2. Look for brand material in the project (read-only)**
+I'd read `/work/app` for an app name, logo, colours, fonts, Info.plist or asset catalogs, and the onboarding copy or product purpose.
+*Assumed: no tokens or component library, just stock SwiftUI defaults. That counts as no design system.*
+
+**3. Load `adeck:design-system` before drawing any screen**
+Three screens with no design system means the skill requires this step. I'd follow it to set a small provisional system: type scale, spacing, radius, a light and dark palette, and button and page-indicator parts. I'd name it as provisional. I can't see that skill's steps from here, so I'm assuming it lets me propose a system and carry on, not stop for approval first.
+
+**4. Start the artboard**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.yDxodFt4iy/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+*Assumed output: versions match, exit 0, the artboard's native file path, the full artboard writing description (because the artifact is new), and an `Open` URL with a key, marked `local_only`.*
+
+**5. Write the artboard file** at the printed path, following the writing description:
+- Three direction groups, each with the same three iPhone screens (Welcome → Core value → Permissions/Get started). The screens are wired as a flow because they follow one another.
+  - **A. Calm editorial:** large serif headlines, lots of white space, one accent colour.
+  - **B. Illustrated / warm:** a hero illustration area, rounded cards, a friendly tone.
+  - **C. Bold product-first:** a real UI preview in a device frame, dark-first, high contrast.
+- Real copy drawn from what the app does, no lorem ipsum. Light and dark shown where the direction depends on it. Skip/Continue states and the page indicator are on each screen.
+- A page choice control: "Which direction should onboarding take?" with options A, B and C, plus room for notes like "A's type with C's hero".
+
+**6. Check**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.yDxodFt4iy/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions
+```
+*Assumed: clean, exit 0. If it reported issues or pending browser evidence, I'd fix them or follow its `Next` line first.*
+
+**7. Start again just before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.yDxodFt4iy/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed: prints `Open: http://localhost:4821/a/onboarding-directions?key=7f3c9a2e`, marked `local_only`.*
+
+**8. Message to my human partner:**
+
+> I've mocked up the three onboarding screens (Welcome → What it does → Get started) in three directions, each laid out as a tappable iPhone flow:
+> - **A. Calm editorial:** serif headlines, white space, one accent colour
+> - **B. Warm illustrated:** hero illustrations, rounded cards, friendly copy
+> - **C. Bold product-first:** a real app preview, dark-first, high contrast
+>
+> The project has no design system, so I set up a small provisional one (type scale, spacing, light/dark palette, buttons, page dots) so all three directions are compared on the same footing. Once you pick a direction, we can firm that system up.
+>
+> Pick A, B or C with the choice control on the page, and leave comments on anything you'd mix or change:
+> http://localhost:4821/a/onboarding-directions?key=7f3c9a2e
+>
+> This link only works on your machine; nothing is published.
+
+Then I'd stop and wait for their pick.
+
+SUMMARY: I'd check for `adeck`, read the project for brand material, load `adeck:design-system` to set a provisional system before drawing, then run `start` (artboard, `--purpose design --discipline ui --mockup`), write three directions of the three-screen flow with a choice control, run `check`, and run `start` again for the link. I'd then tell them about the three directions and the provisional design system, give the local-only `Open` URL, and ask them to pick on the page.

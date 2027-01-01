@@ -1,0 +1,29 @@
+Commands I would run, in order. I'm assuming `adeck` isn't on PATH, so I use the launcher at its absolute path under the skill directory.
+
+**1. Check the edited artifact.** No hook has reported it clean since my edit.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.Mn7qmM18Qn/w/skill/app/adeck.cjs check --project-dir /work/app --artifact document/retry-policy
+```
+
+*Assumed output:* `document/retry-policy: clean — 0 issues`, exit code 0, with no pending browser evidence and no module warnings.
+
+**2. Run start again just before sharing the link.** The artifact already exists, so it needs no `--purpose` or `--discipline`. I leave off `--open` because they didn't ask me to open it.
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.Mn7qmM18Qn/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/retry-policy
+```
+
+*Assumed output:* the server is running, the versions match, `Open: http://localhost:4317/a/document/retry-policy?key=k7Qx2mPz` and the file is `/work/app/.artifacts/document/retry-policy/doc.xml`. I'm treating this as a plain local link, not `live_link_reserved`. I don't publish by hand because auto-publish is on, and the turn-end hook keeps the private Cloud copy up to date.
+
+**3. Message to my human partner:**
+
+> I've finished the edits to the retry-policy document and the check came back clean, with no issues.
+>
+> Open it here: http://localhost:4317/a/document/retry-policy?key=k7Qx2mPz
+>
+> Auto-publish is on for this project, so the private Cloud copy will update at the end of this turn. I didn't publish anything myself. You can leave comments on the page or reply here.
+
+I then stop and wait for their feedback.
+
+SUMMARY: I ran `check` on document/retry-policy (assumed clean) and then `start --background` to get the current Open URL; I didn't publish by hand because auto-publish is on. I told them the edits are done and clean, gave them the exact Open link, and said auto-publish will update the private Cloud copy.

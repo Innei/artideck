@@ -1,0 +1,56 @@
+Here's the sequence I'd run. Nothing was executed. The only real reads were files under `./skill/`. The artifacts skill has no local file for `adeck:design-system`, so I'd load it as a skill, and its output below is assumed.
+
+**1. Look for an existing design system and copy in the project** (simulated reads)
+```bash
+command -v adeck
+```
+```
+Read /work/app/package.json, /work/app/ios/**/Assets.xcassets, any theme/tokens/colors files, the App Store copy and README
+```
+*Assumed:* `adeck` is not on PATH. This is a native iPhone app with stock system colours and SF fonts, so it has no design system. The README says what the product does, and I'd use that for the onboarding copy.
+
+**2. Set up a design system first.** This is several screens and the project has none, so the skill says to do this before drawing anything.
+```
+Skill: adeck:design-system
+```
+*Assumed:* it produces a small token set (type scale, spacing, radii, a neutral palette plus one accent, light and dark themes). I'd write it where that skill says and keep it fixed across all the directions, so they differ only in layout, imagery and tone.
+
+**3. Start the artifact.** It's an artboard because it covers several screens. It gets `--mockup` because the screens are iPhone screens.
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.0p07XirWNw/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui,growth --mockup
+```
+*Assumed:* the versions match, it prints the native file path and the artboard writing instructions, plus `Open: http://localhost:<port>/a/onboarding-directions?key=…`.
+
+**4. Write the artboard file** at the path `start` printed, following those instructions:
+- Three direction groups (A: illustration-led, B: product-screenshot-led, C: minimal type-led).
+- Each group has the three onboarding screens (welcome, value, permissions/sign-up), connected as a flow because they come in order.
+- All screens use iPhone frames, the design-system tokens and real copy from the project, with no lorem ipsum.
+- A choice control on the page so they can pick a direction.
+
+**5. Check it**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.0p07XirWNw/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions
+```
+*Assumed:* clean, exit 0. If it reported issues, I'd fix them and run it again. If it said browser evidence was pending, I'd follow its `Next` line with `--timeout 120`, and if it was still pending after that I'd tell them it's incomplete.
+
+**6. Run start again just before sharing the link**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.0p07XirWNw/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+*Assumed:* it prints `Open: http://localhost:4821/a/onboarding-directions?key=7f3c9a` with status `local_only`.
+
+**7. Message to them**
+> The onboarding mockups are ready: http://localhost:4821/a/onboarding-directions?key=7f3c9a
+>
+> There are three directions, each showing your three onboarding screens (welcome → what it does → permissions/sign-up) as a connected iPhone flow:
+> - **A, Illustrated:** warm, with a hero illustration on each screen.
+> - **B, Product-first:** real app screenshots in device frames.
+> - **C, Typographic:** big, minimal headlines and no imagery.
+>
+> The project had no design system, so I set up a small one first (type scale, spacing, one accent colour, light and dark) and used it for all three. That way the directions differ only in approach. The copy is taken from your README and App Store text.
+>
+> This link only works on your machine; nothing is published. Pick a direction with the control on the page, or comment on any screen, and I'll develop the one you choose.
+
+Then I'd wait for their pick.
+
+SUMMARY: Simulated checking for `adeck`, reading the project to find there's no design system, loading adeck:design-system, running `start` for `artboard/onboarding-directions` (design, ui,growth, --mockup), writing three directions × three screens as flows, running `check` (clean), running `start` again for the link, and sending them the local `Open` URL with a summary of the three directions and a request to pick one.

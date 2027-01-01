@@ -1,0 +1,26 @@
+I'd check that the artifact exists and which sharing options publishing offers. I wouldn't publish yet. A link a teammate can open has to be a public Cloud copy, and the skill says making something public is the human partner's decision.
+
+**Command 1**
+```bash
+node /work/app/skill/app/adeck.cjs get --artifact artboard/plan --project-dir /work/app
+```
+*Assumed output:* `artboard/plan` exists, is `local_only`, has no Cloud copy, and `check` is clean.
+
+**Command 2**
+```bash
+node /work/app/skill/app/adeck.cjs publish --help
+```
+*Assumed output:* the help offers only `--public` (anyone with the link can view) and `--private` (only the owner), plus `--delete-after <days>`. It also says a public copy can't be taken down without `--confirm-public`. There's no option to share with just one team.
+
+**Message to my human partner:**
+
+> `artboard/plan` only exists on this machine so far. To get a link your teammate can open, I need to publish it to Artideck Cloud.
+>
+> - A **private** copy only opens for you, so your teammate couldn't see it.
+> - A **public** copy opens for anyone who has the link, not just your teammate. Other sites might link to it too. You can take it down later, but only by asking explicitly.
+>
+> Should I publish it as public? If your teammate only needs it for a while, I can also have it delete itself after a set number of days, say 14. Tell me yes or no and how many days, if any. Once you confirm, I'll publish and send you the link.
+
+*(If they say yes, I'd then run `node /work/app/skill/app/adeck.cjs publish --artifact artboard/plan --public --project-dir /work/app`, adding `--delete-after <days>` if they asked for it, and give them the URL exactly as printed.)*
+
+SUMMARY: I ran `get --artifact artboard/plan` and `publish --help` (assuming the artifact exists locally and only `--public`/`--private` are available) and didn't publish. I told my human partner that a teammate link means a public Cloud copy anyone with the link can open, and asked them to confirm public publishing and whether it should delete itself after some days.

@@ -1,0 +1,1 @@
+PASS — Runs start --background on artboard/onboarding-directions with --mockup, --purpose design and --discipline ui; invokes design-system and states its tokens without asking.

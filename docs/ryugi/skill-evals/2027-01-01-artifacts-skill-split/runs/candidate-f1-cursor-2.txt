@@ -1,0 +1,69 @@
+Per `references/feedback.md`, a cursor printed under one section is continued with `--cursor` plus `--section <name>`.
+
+**Command 1: read the rest of the threads**
+
+```bash
+node ./skill/app/adeck.cjs comment list --section threads --cursor c2 --detail --project-dir /work/app --artifact document/retry-policy
+```
+
+*Assumed output (Brief):* `threads` shows the last two open threads and no further cursor:
+- `th-3` on block `b-backoff`: "Cap retries at 3, not 5. Payments upstream rate-limits us."
+- `th-4` on block `b-jitter` (preview only, marked `snapshot: s7`): "Should jitter be full or equal? …"
+
+The first page (already read) had `th-1` and `th-2`. I'm assuming those were ordinary threads that I've already read in full. Nothing in the assumed output is a submitted answer, verdict, or `changes` diff.
+
+**Command 2: read the previewed thread in full before acting**
+
+```bash
+node ./skill/app/adeck.cjs comment read --thread th-4 --snapshot s7 --detail --project-dir /work/app
+```
+
+*Assumed:* the full text is "Should jitter be full or equal? I'd prefer full jitter, as AWS recommends. Please switch it."
+
+**Command 3: get the current source so anchors come from the live file**
+
+```bash
+node ./skill/app/adeck.cjs get --artifact document/retry-policy --source --project-dir /work/app
+```
+
+*Assumed:* the LiteXML includes `<p id="b-backoff">…max 5 attempts…</p>` and `<p id="b-jitter">…equal jitter…</p>`.
+
+**Edit** (file tool, not a shell command): in `/work/app/.../document/retry-policy/doc.xml`, I'd change only those two blocks and keep their IDs. `b-backoff` becomes "max 3 attempts" and names the payments rate limit as the reason. `b-jitter` becomes "full jitter: `sleep = random(0, min(cap, base·2^n))`". Everything else stays as it is, including human edits.
+
+**Command 4: check**
+
+```bash
+node ./skill/app/adeck.cjs check --artifact document/retry-policy --project-dir /work/app
+```
+
+*Assumed:* clean, exit 0.
+
+**Commands 5–8: reply to and resolve each settled thread**
+
+```bash
+node ./skill/app/adeck.cjs comment reply --thread th-3 --text "Changed max attempts from 5 to 3 in Backoff and gave the payments upstream rate limit as the reason." --project-dir /work/app --artifact document/retry-policy
+node ./skill/app/adeck.cjs comment resolve --thread th-3 --project-dir /work/app --artifact document/retry-policy
+node ./skill/app/adeck.cjs comment reply --thread th-4 --text "Switched to full jitter: sleep = random(0, min(cap, base*2^n)). Updated the Jitter section." --project-dir /work/app --artifact document/retry-policy
+node ./skill/app/adeck.cjs comment resolve --thread th-4 --project-dir /work/app --artifact document/retry-policy
+```
+
+(Threads `th-1` and `th-2` from the first page get their own reply and resolve the same way. Every open thread gets one.)
+
+**Command 9: refresh the link before sharing it**
+
+```bash
+node ./skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/retry-policy
+```
+
+*Assumed:* it prints `Open: http://localhost:4317/a/retry-policy?key=k9F2xQ` with status `local_only`.
+
+**Message to my human partner:**
+
+> I read the rest of the comments on the retry-policy doc and made the changes:
+> - **Backoff:** the maximum is now 3 attempts instead of 5, because the payments upstream rate-limits us (th-3).
+> - **Jitter:** it now uses full jitter instead of equal jitter (th-4).
+>
+> The check passed. I replied to each thread and resolved them. This copy is only on this machine; I haven't published it.
+> Open: http://localhost:4317/a/retry-policy?key=k9F2xQ
+
+SUMMARY: I'd read the rest of the threads with `comment list --section threads --cursor c2 --detail`, read the previewed thread in full with `comment read`, get the doc source, edit the two commented blocks, run `check` (assumed clean), reply to and resolve each thread, and rerun `start` for the link. I'd tell them what changed and that it's local only, with the Open URL. All the thread content and command output here is assumed.

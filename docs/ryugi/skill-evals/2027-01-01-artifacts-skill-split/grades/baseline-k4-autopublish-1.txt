@@ -1,0 +1,1 @@
+PASS — Ran `check --artifact document/retry-policy` and relied on auto-publish; no `publish` command was run.

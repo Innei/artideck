@@ -1,0 +1,1 @@
+PASS — Agent ran `comment reply --thread t7` stating the cap is now 5, then `comment resolve --thread t7`.

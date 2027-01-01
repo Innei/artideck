@@ -1,0 +1,1 @@
+FAIL — It asks for confirmation of public visibility instead of running `publish --artifact artboard/plan --public`, and gives no URL.

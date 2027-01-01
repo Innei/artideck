@@ -1,0 +1,62 @@
+I'd apply the round in this order. I read `skill/references/feedback.md` first, as the skill asks.
+
+**1. Find the artifact's file path and load the document's writing rules (existing content doesn't include them)**
+```bash
+node ./skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design
+node ./skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design --help
+```
+*Assumed:* the CLI and server versions match. The native file is `/work/app/.artideck/document/sync-design/doc.xml`. The help shows the `<ask>` block and a "Settled" section.
+
+**2. Read the latest round whole, including any open threads, and the current source**
+```bash
+node ./skill/app/adeck.cjs comment list --sections all --detail --project-dir /work/app --artifact document/sync-design
+node ./skill/app/adeck.cjs get --artifact document/sync-design --source --project-dir /work/app
+```
+*Assumed:* three submitted asks with the same answers as above (`storage`=sqlite, `retries`=5, `auth`=token), no drafts or corrections, and no open ordinary threads.
+
+**3. Edit `doc.xml` (file edit, not a command)**
+- I'd leave each of the three `<ask>` blocks exactly where it is, with its ID.
+- Storage section: SQLite is the local sync store. I'd add the schema and migration notes and remove the other options.
+- Retry section: up to 5 attempts with backoff, after which the item goes to the failed queue.
+- Auth section: token-based auth covering how tokens are issued, refreshed and revoked, and how they're sent on sync requests.
+- I'd keep your edits and the server's block IDs, and change only the content tied to these answers.
+
+**4. Check**
+```bash
+node ./skill/app/adeck.cjs check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean (exit 0).
+
+**5. Record what changed for each ask in one note**
+```bash
+node ./skill/app/adeck.cjs comment note --project-dir /work/app --artifact document/sync-design \
+  --entry "storage=Storage section now specifies SQLite as the local sync store, with schema and migration notes; alternatives removed" \
+  --entry "retries=Retry policy set to a maximum of 5 attempts with backoff, then the failed queue" \
+  --entry "auth=Auth section now specifies token auth: issuance, refresh, revocation and the request header"
+```
+*Assumed:* all three entries succeed. If the CLI rejected `--entry`, I'd send three single `--ask <id> --text …` notes. If any note failed, I'd keep the questions, read the notes back and retry only the missing ones.
+
+**6. Once every note has succeeded, move the answers to Settled**
+I'd edit `doc.xml` again to put the three answers under Settled (Storage: SQLite; Retries: 5; Auth: token) and replace the old open questions. Then I'd check again:
+```bash
+node ./skill/app/adeck.cjs check --artifact document/sync-design --project-dir /work/app
+```
+*Assumed:* clean. With no open threads, nothing needs a reply or resolve.
+
+**7. Get a fresh link just before sharing it**
+```bash
+node ./skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-design
+```
+*Assumed:* it prints `Open: http://localhost:4571/d/sync-design?key=k7Qx2` (local only, not published).
+
+**Message to my human partner:**
+> I've applied round 1 to sync-design:
+> - **Storage:** SQLite is now the local sync store. The storage section has its schema and migration notes, and I removed the other options.
+> - **Retries:** the retry policy now stops at 5 attempts with backoff, then moves the item to the failed queue.
+> - **Auth:** the design now uses token auth, covering how tokens are issued, refreshed and revoked, and how they're sent on requests.
+>
+> All three answers are now listed under Settled, and a note on each question records what changed. The check passes.
+> Open: http://localhost:4571/d/sync-design?key=k7Qx2
+> This link only works on your machine; nothing has been published.
+
+SUMMARY: Ran start twice (path, then `--help`), the full comment list, `get --source`, a check after editing the three answers into doc.xml, one `comment note` with three entries, a second edit moving the answers to Settled, another check, and a final start for the link; told them what changed for storage, retries and auth, that the check passes, and gave the local-only Open link.

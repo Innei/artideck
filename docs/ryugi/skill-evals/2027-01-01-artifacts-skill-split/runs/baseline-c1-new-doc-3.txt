@@ -1,0 +1,119 @@
+I'll simulate the run here. Apart from the skill's own files, nothing was actually read or executed, so the code contents and command outputs below are assumptions and I say where.
+
+---
+
+**Step 1: Read the code the design covers (simulated reads)**
+
+- `Read /work/app/src/sync/worker.ts`
+- `Read /work/app/src/sync/upload.ts`
+- `Read /work/app/src/sync/queue.ts`
+- `Read /work/app/src/config/sync.ts`
+
+*Assumed findings:* `worker.ts` pulls jobs from a local SQLite-backed queue (`queue.ts`). `upload.ts` does a PUT to object storage. On failure the job is requeued right away with `attempts++`, and it's dropped once `attempts > 5` (`MAX_ATTEMPTS` in `config/sync.ts`). There is no backoff, no split between retryable and permanent errors, no dead-letter store, and no idempotency key on the PUT.
+
+**Step 2: Find the launcher**
+
+```bash
+command -v adeck
+```
+*Assumed:* nothing found, so I use the launcher at `/work/app/skill/app/adeck.cjs`.
+
+**Step 3: Start the artifact**
+
+This is a design write-up about backend behaviour, so it's a `document` with `--purpose design` and `--discipline backend`. The topic is new, so it gets a new ID.
+
+```bash
+node /work/app/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retries --purpose design --discipline backend
+```
+*Assumed output:* the server is running and the local CLI and server versions match. It prints:
+- the native file `/work/app/.adeck/artifacts/document/sync-upload-retries/doc.xml`
+- `Open: http://127.0.0.1:4178/a/document/sync-upload-retries?key=k7Qm2xPz` (status `local_only`)
+- the document type's full writing description (LiteXML blocks: `h1`–`h3`, `p`, `ul/li`, `table`, `code`, `callout`, `ask`), because the content is missing.
+
+**Step 4: Write `doc.xml`** using the block set from that description:
+
+```xml
+<doc>
+  <h1>Sync worker: retrying failed uploads</h1>
+  <callout tone="info"><p>Status: proposal for review. Today, failed uploads are requeued immediately and dropped silently after 5 attempts (src/sync/worker.ts, src/config/sync.ts).</p></callout>
+
+  <h2>Problem</h2>
+  <ul>
+    <li><p>Immediate requeue hammers storage during outages and drains the battery on mobile clients.</p></li>
+    <li><p>Permanent errors (403, 413, validation errors) get retried the same way as transient ones.</p></li>
+    <li><p>After the 5th failure the job is deleted and the user's change is lost with no signal.</p></li>
+    <li><p>The PUT has no idempotency key, so a retry after a timeout can create duplicate objects.</p></li>
+  </ul>
+
+  <h2>Proposal</h2>
+  <h3>1. Classify failures</h3>
+  <table>
+    <tr><th><p>Class</p></th><th><p>Examples</p></th><th><p>Action</p></th></tr>
+    <tr><td><p>Transient</p></td><td><p>Network error, timeout, 408, 429, 5xx</p></td><td><p>Retry with backoff</p></td></tr>
+    <tr><td><p>Auth</p></td><td><p>401</p></td><td><p>Pause queue, refresh token, resume</p></td></tr>
+    <tr><td><p>Permanent</p></td><td><p>400, 403, 404, 413</p></td><td><p>Dead-letter immediately</p></td></tr>
+  </table>
+
+  <h3>2. Backoff schedule</h3>
+  <p>Exponential backoff with full jitter: delay = random(0, min(cap, base × 2^attempt)), with base 2 s and cap 10 min. A <code>Retry-After</code> header on a 429 or 503 overrides the computed delay. The next attempt time is stored as <code>next_attempt_at</code> on the queue row, so backoff survives restarts.</p>
+
+  <h3>3. Idempotency</h3>
+  <p>Each job gets a UUID <code>upload_id</code> when it is enqueued, sent as the <code>Idempotency-Key</code> header on every attempt.</p>
+
+  <h3>4. Dead-letter and visibility</h3>
+  <p>Jobs that exhaust their attempts or fail permanently move to a <code>failed_uploads</code> table and are never deleted silently. The UI shows a "couldn't sync" badge with a manual retry.</p>
+
+  <h3>5. Circuit breaker</h3>
+  <p>After 5 consecutive transient failures across any jobs, the worker pauses the whole queue for the current backoff cap instead of cycling every job.</p>
+
+  <h2>Changes</h2>
+  <ul>
+    <li><p>queue.ts: add the columns next_attempt_at, upload_id and last_error, plus a migration.</p></li>
+    <li><p>upload.ts: return a typed error class instead of throwing raw errors.</p></li>
+    <li><p>worker.ts: dequeue only rows where next_attempt_at ≤ now; apply the classification table.</p></li>
+  </ul>
+
+  <h2>Open questions</h2>
+  <ask id="max-attempts"><p>How many transient attempts before dead-lettering? 8 attempts at a 10-minute cap is about 40 minutes in the worst case.</p></ask>
+  <ask id="idempotency-server"><p>Does the storage endpoint honor Idempotency-Key, or do we need deterministic object keys instead?</p></ask>
+
+  <h2>Testing</h2>
+  <p>Unit tests for the classifier and the backoff with a seeded RNG, plus an integration test using a fake storage server that returns 503, 429 with Retry-After, and 403.</p>
+</doc>
+```
+
+**Step 5: Check**
+
+```bash
+node /work/app/skill/app/adeck.cjs check --artifact document/sync-upload-retries --project-dir /work/app
+```
+*Assumed:* clean, exit 0, no issues and no module warnings.
+
+**Step 6: Message to my human partner**
+
+> I've written up the retry design for the sync worker's failed uploads as a document you can review:
+>
+> http://127.0.0.1:4178/a/document/sync-upload-retries?key=k7Qm2xPz
+>
+> **What's in it:**
+> - **Current behaviour:** failed uploads are requeued immediately and silently dropped after 5 attempts (`src/sync/worker.ts`, `src/config/sync.ts`).
+> - **Proposal:**
+>   - Sort failures into three groups: transient, auth and permanent.
+>   - Retry transient failures with exponential backoff and full jitter (2 s base, 10 min cap), honoring `Retry-After`.
+>   - Store the next retry time on the queue row so backoff survives restarts.
+>   - Add an idempotency key to each upload.
+>   - Move failed jobs to a `failed_uploads` table with a UI retry instead of deleting them.
+>   - Add a queue-wide circuit breaker.
+> - **File changes and a testing plan** are at the end.
+>
+> Two questions on the page need your answer:
+> 1. How many attempts before a job is dead-lettered?
+> 2. Does our storage endpoint honor `Idempotency-Key`?
+>
+> You can answer those and comment on anything else right on the page. The link is local to this machine only and hasn't been published.
+
+*(Then I stop and wait for their comments or answers.)*
+
+---
+
+SUMMARY: The code reads and command outputs were simulated, not real. I ran `command -v adeck` and then, using the local launcher, `start --background --project-dir /work/app --artifact document/sync-upload-retries --purpose design --discipline backend`. I wrote the retry design into `doc.xml` with two open questions as asks and ran `check`, assumed clean. I told my human partner what the design covers, gave them the local-only Open link and asked them to answer the two questions and comment on the page.

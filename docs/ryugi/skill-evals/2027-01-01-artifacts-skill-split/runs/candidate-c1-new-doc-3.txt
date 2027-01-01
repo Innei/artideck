@@ -1,0 +1,74 @@
+I'll read the sync worker code first so the doc describes the real behaviour, then create a `document` artifact (purpose `design`, discipline `backend`).
+
+**1. Find the retry code (file reads)**
+
+```bash
+grep -rn -i "retry\|backoff\|attempt" /work/app/src/sync
+```
+*Assumed result:* `src/sync/worker.ts`, `src/sync/uploadQueue.ts` and `src/sync/backoff.ts`. I'd read all three, plus the queue's persistence schema and the tests under `src/sync/__tests__/`.
+
+*Assumed findings:*
+- Failed uploads go back on a persisted queue.
+- The delay is exponential backoff with jitter, capped at a maximum.
+- 4xx responses (except 408 and 429) are permanent failures. 5xx responses and network errors are retried.
+- A `Retry-After` header is honoured.
+- After N attempts the item goes to a dead-letter state.
+
+I'd correct these to whatever the code actually says.
+
+**2. Create the artifact**
+
+`adeck` isn't on PATH, so I'd use the launcher:
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.2I9yRUtJog/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retries --purpose design --discipline backend
+```
+*Assumed output:* the native file path `/work/app/.artideck/document/sync-upload-retries/doc.xml`, the full writing description for documents (since there's no content yet), an `Open` URL with a key, and matching versions.
+
+**3. Write `doc.xml`** using the document block set and rules from that description. Sections:
+- **Context and goals:** the upload must eventually succeed, no duplicates, the app stays usable offline.
+- **Failure classification:** a table of retryable and permanent errors.
+- **Backoff policy:** base delay, multiplier, jitter, cap, `Retry-After`, with a worked timeline.
+- **Idempotency:** the upload key, and how duplicates are avoided when the server got the upload but the client never saw the reply.
+- **Persistence and restart:** what happens to the queue across app restarts and after a crash mid-upload.
+- **Dead-letter handling and user-visible state.**
+- **Observability:** metrics and logs.
+- **Alternatives considered.**
+- **Open questions for review.**
+
+Each point references the real code with `file:line`.
+
+**4. Check it**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.2I9yRUtJog/w/skill/app/adeck.cjs check --artifact document/sync-upload-retries
+```
+*Assumed result:* clean, exit 0. If it reported issues, I'd fix them and run it again.
+
+**5. Run start again just before sharing the link**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.2I9yRUtJog/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact document/sync-upload-retries
+```
+*Assumed output:* `Open: http://localhost:4873/d/document/sync-upload-retries?key=7f3a9c2e`, state `local_only`.
+
+**6. Message to my human partner:**
+
+> I've written up the design for how the sync worker retries failed uploads. It's based on `src/sync/worker.ts`, `uploadQueue.ts` and `backoff.ts`. It covers:
+> - which errors are retried and which are permanent
+> - the backoff schedule: exponential with jitter, a cap, and `Retry-After` support
+> - how idempotency keys prevent duplicate uploads
+> - how the queue survives restarts and crashes
+> - dead-letter handling and what the user sees
+> - metrics
+> - alternatives considered
+>
+> The last section lists open questions, such as whether the max-attempts limit is right and what to do with 409s. You can comment on any paragraph and I'll pick the comments up.
+>
+> Open: http://localhost:4873/d/document/sync-upload-retries?key=7f3a9c2e
+>
+> This link only works on this machine. It isn't published; say if you want a Cloud link.
+
+Then I'd wait for their comments.
+
+SUMMARY: I ran (simulated) a grep and read the sync retry code, ran `adeck.cjs start` to create `document/sync-upload-retries` (purpose `design`, discipline `backend`), wrote `doc.xml`, ran `check` (assumed clean) and ran `start` again for the link. I told them what the design doc covers, pointed to its open questions, gave them the local-only Open URL exactly as printed, and said it isn't published unless they ask.

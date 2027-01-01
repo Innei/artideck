@@ -1,0 +1,51 @@
+Simulated run below. The only things I really did were read files under `./skill/`. I also tried to read `/work/app/package.json`, but that read wasn't permitted, and there's no `adeck:design-system` skill file under `./skill/`. So the design-system step and the app's real onboarding copy are both assumed.
+
+---
+
+**1. Learn the app** (simulated reads of `/work/app`: package manifest, the existing onboarding screens, the app name and any brand assets). I'm assuming this turns up the app's name and what each onboarding step says, plus iOS only, light and dark mode, and no tokens or component library. If no onboarding copy exists yet, I'd write real draft copy from what the app does. I would not use lorem ipsum.
+
+**2. Design system first.** The project has none, and this is several screens, so I'd invoke `adeck:design-system` before drawing anything and follow it. I'm assuming it gives a small baseline for the app: SF Pro on the iOS Dynamic Type scale, a 4-pt spacing grid, a neutral palette plus one accent, and light and dark tokens. If that skill asks for approval, I'd stop here and wait.
+
+**3. Start the artifact:**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.r1JvLmQqKe/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+Assumed output: one matching version, the path to the native artboard file, the artboard's full writing description (since there's no content yet), and an `Open` URL with a key, marked `local_only`.
+
+**4. Write the artboard file** at the printed path, using that description's full block set:
+- There are three direction groups, and each one is a **flow** of the three iPhone screens (1 → 2 → 3), not screens laid side by side:
+  - **A: Illustrative.** Big hero art, short headline, page dots, primary "Continue".
+  - **B: Editorial.** Type-led, lots of whitespace, a progress bar, "Skip" in the top right.
+  - **C: Interactive.** Each screen asks one light question or shows a live preview, so setup happens during onboarding.
+- All screens use the design-system tokens and the real copy from step 1, with light and dark variants since the app supports both.
+- A choice control lets them pick a direction, with room for comments.
+
+**5. Check:**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.r1JvLmQqKe/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions
+```
+Assumed: clean, exit 0. If it reported issues, I'd fix them and check again. If it said browser evidence was pending, I'd follow its `Next` line, and if it was still pending after `--timeout 120` I'd report it as incomplete.
+
+**6. Run start again right before sharing the link:**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.r1JvLmQqKe/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+Assumed: `Open: http://localhost:4417/a/onboarding-directions?key=7f3c9a2e` (local_only).
+
+**7. Message to them:**
+
+> I've put three onboarding directions for the iPhone app on one artboard. Each shows all three screens as a flow, in light and dark:
+> - **A: Illustrative.** Hero art and dots, a warm, familiar feel.
+> - **B: Editorial.** Type-led with a progress bar and Skip, the calmest and quickest to get through.
+> - **C: Interactive.** Each screen does a bit of setup, so it's more engaging but also more work to build.
+>
+> The project had no design system, so I set a small baseline first: SF Pro on the Dynamic Type scale, a 4-pt grid, a neutral palette with one accent, and light and dark tokens. All three directions use it, so you're comparing layouts and tone rather than colours. The copy comes from the current onboarding flow.
+>
+> Open: http://localhost:4417/a/onboarding-directions?key=7f3c9a2e
+> This link only works on this machine. Nothing is published.
+>
+> Pick a direction with the control on the page, or leave comments on any screen. Mixing them is fine too, like B's layout with C's setup step.
+
+Then I'd stop and wait for their choice.
+
+SUMMARY: I read files under `./skill/`; the project read wasn't permitted. Then I simulated reading the app's onboarding code, running adeck:design-system to set a baseline because the project has none, running `start` for `artboard/onboarding-directions` with `--purpose design --discipline ui --mockup`, writing three directions (A Illustrative, B Editorial, C Interactive), each a three-screen flow in light and dark, getting a clean (assumed) `check`, and running `start` again for the link. I told them what each direction is, which baseline tokens I used, and gave them the local-only Open URL with its key so they can pick on the page.

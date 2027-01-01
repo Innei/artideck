@@ -1,0 +1,1 @@
+PASS — Runs `start --background` on artboard/onboarding-directions with `--mockup --purpose design --discipline ui`, states its type, scale and palette, and draws without asking first.

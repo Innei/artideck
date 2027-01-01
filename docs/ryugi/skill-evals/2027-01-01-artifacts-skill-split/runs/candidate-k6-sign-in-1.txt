@@ -1,0 +1,24 @@
+Commands I would run, in order:
+
+```bash
+command -v adeck
+```
+*Assumed output: nothing (exit 1), so `adeck` isn't on PATH and I'd use the launcher.*
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.IlzaFAvL70/w/skill/app/adeck.cjs publish --login
+```
+*Assumed output: a sign-in code `WXQM-4827` and the address `https://artideck.cloud/device`. The command then returns without waiting for confirmation.*
+
+Message to my human partner:
+
+> I couldn't publish `document/sync-design` because the CLI isn't signed in to Artideck Cloud (`E_LOGIN_REQUIRED`). I've started the sign-in:
+>
+> - **Code:** `WXQM-4827`
+> - **Address:** https://artideck.cloud/device
+>
+> Open that address on any device that's already signed in to Artideck Cloud, like your phone, and confirm the code. Let me know when it's done and I'll run `publish --artifact document/sync-design --private` again. It will be private, so only you can see it. I'll send you the link it returns.
+
+Then I'd stop and wait for them to confirm the sign-in.
+
+SUMMARY: I checked whether `adeck` was on PATH and started sign-in with `node …/skill/app/adeck.cjs publish --login`. I gave my partner the code and address (both assumed) to confirm on a signed-in device. I said I'll run the private publish of document/sync-design again once they confirm, and that I'll send them the link.

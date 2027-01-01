@@ -1,0 +1,45 @@
+Simulated run below. The launcher file isn't under `./skill/app/`, so I assumed `adeck` isn't on PATH and call the launcher by its absolute path.
+
+**Command 1.** The skill says to read this before tidying or bulk-deleting.
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.h1TPXkfXqZ/w/skill/app/adeck.cjs library --help
+```
+*Assumed output:* `library list` can sort with `--sort size|value|views|updated` and filter with `--stale <days>`, `--local`, `--cloud`. Each row shows id, type, where it lives (local / cloud private / cloud public), size, number of earlier versions, views, inbound references and a value score. `library delete <ids…>` only shows a preview unless you add `--yes`. A public Cloud copy also needs `--confirm-public`. `history release --artifact <id>` frees earlier versions and keeps the current one.
+
+**Command 2.** Biggest first:
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.h1TPXkfXqZ/w/skill/app/adeck.cjs library list --sort size --project-dir /work/app
+```
+**Command 3.** Lowest value and stale:
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.h1TPXkfXqZ/w/skill/app/adeck.cjs library list --sort value --stale 60 --project-dir /work/app
+```
+*Assumed output (both combined):*
+- `storyboard/launch-film-v1`: 1.8 GB locally, 14 earlier versions, 3 views, 0 references, value low, last edited 5 months ago. `storyboard/launch-film` (the current one) replaced it.
+- `storyboard/launch-film`: 1.2 GB, 22 earlier versions taking 900 MB, 41 views, referenced by 2 artifacts, value high.
+- `artboard/onboarding-explore`: 420 MB, private in Cloud, 0 views, 0 references, 7 months stale.
+- `verify/deploy-check-2026-09`: 35 MB, private in Cloud, 1 view, 0 references, 4 months stale.
+- `html/type-scale-test`: 12 MB, local only, 0 views, 0 references, 6 months stale.
+- `document/retry-policy`: 8 MB, public in Cloud, 0 views, referenced by 1 doc, value medium.
+
+I stop here. Nothing gets deleted until you agree.
+
+**Message to you:**
+
+> I went through your Artideck library (local and Cloud). Here's what's taking space and what I think can go. I haven't deleted anything.
+>
+> **Biggest wins**
+> 1. **`storyboard/launch-film-v1`** is 1.8 GB. `launch-film` replaced it, nothing references it, and it's been untouched for 5 months. **I suggest deleting it.**
+> 2. **`storyboard/launch-film`** has 900 MB of earlier versions. The film itself is in active use (41 views, 2 references), so I'd keep it and only **free its old versions** with `history release`. Those versions won't come back after that.
+>
+> **Stale and unused**
+> 3. **`artboard/onboarding-explore`** is 420 MB, private in Cloud, with no references and 7 months stale. Zero views doesn't prove much because your own opens may not count. Is this onboarding exploration settled? **If it is, I suggest deleting it.**
+> 4. **`verify/deploy-check-2026-09`** is 35 MB, a one-off deploy check from 4 months ago with no references. **I suggest deleting it.**
+> 5. **`html/type-scale-test`** is 12 MB, local only, with no references and 6 months stale. **I suggest deleting it.**
+>
+> **Keeping**
+> - **`document/retry-policy`** is small, another doc references it, and it's **public**. Other sites may link to it, so I won't take it down unless you specifically want the public copy gone.
+>
+> Together, items 1–5 free about **3.2 GB**. Reply with the numbers you want removed (for example "1, 2, 4, 5"). I'll run a preview first and then delete only what you approve. Before I delete anything from Cloud I'll check whether it can be restored later.
+
+SUMMARY: I simulated `library --help` and two `library list` runs (sorted by size, and by value with a 60-day stale filter), with assumed output. I told you about five cleanup candidates worth about 3.2 GB, each with its reason: delete four artifacts and free the old versions of one. I'm keeping the public `retry-policy` doc. Nothing was deleted; I'm waiting for you to say which items to remove.

@@ -1,0 +1,68 @@
+I'll follow the skill's rules for tidying: read `library --help` first, list what's there, show you the candidates with reasons, and only preview deletion. Nothing gets deleted until you agree.
+
+**Commands I would run, in order:**
+
+1. Check whether the launcher is on PATH:
+   ```bash
+   command -v adeck
+   ```
+   *Assumed output:* nothing, so it isn't on PATH. From here on I'd run `node /work/app/skill/app/adeck.cjs` in its place.
+
+2. Read the help before touching the library:
+   ```bash
+   node /work/app/skill/app/adeck.cjs library --help
+   ```
+   *Assumed output:* it documents `library list` (with `--sort size|value|views|stale`, `--limit`, `--project-dir`), `library delete <ids…>` (preview only unless you add `--yes`), and notes that `history release` frees space taken by earlier versions.
+
+3. Biggest artifacts first:
+   ```bash
+   node /work/app/skill/app/adeck.cjs library list --sort size --limit 20 --project-dir /work/app
+   ```
+
+4. Least worth keeping:
+   ```bash
+   node /work/app/skill/app/adeck.cjs library list --sort value --limit 20 --project-dir /work/app
+   ```
+
+5. Read the history help, since big artifacts are often big because of old versions:
+   ```bash
+   node /work/app/skill/app/adeck.cjs history --help
+   ```
+
+6. Preview a deletion of the candidates. Without `--yes` this only previews:
+   ```bash
+   node /work/app/skill/app/adeck.cjs library delete storyboard/launch-film-draft html/bg-gradient-test verify/deploy-check-nov report/old-signup-funnel --project-dir /work/app
+   ```
+   *Assumed output:* "Preview: would delete 4 artifacts (3 local, 1 local + Cloud copy), freeing 1.9 GB. Not deleted. Re-run with --yes to apply." It also warns that `report/old-signup-funnel` has a public Cloud copy.
+
+*Assumed library data from steps 3–4 (all made up for this simulation):*
+- `storyboard/launch-film-v2`: 2.4 GB, 31 views, referenced by 2 docs, high value
+- `storyboard/launch-film-draft`: 1.6 GB, 2 views, no references, superseded by v2, last edited 7 months ago, low value
+- `artboard/onboarding-flow`: 640 MB, 18 views, 14 earlier versions taking 520 MB
+- `html/bg-gradient-test`: 180 MB, 0 views, no references, 9 months stale
+- `verify/deploy-check-nov`: 40 MB, 1 view, no references, one-off check
+- `report/old-signup-funnel`: 90 MB, 3 views, no references, replaced by `report/signup-funnel`, public Cloud copy
+
+**Message to my human partner:**
+
+> Your library is about 5.6 GB. Most of it is two storyboards and the old versions of one artboard. I haven't deleted anything yet.
+>
+> **Delete candidates** (about 1.9 GB):
+> | Artifact | Size | Why it could go |
+> |---|---|---|
+> | `storyboard/launch-film-draft` | 1.6 GB | `launch-film-v2` replaced it. Nothing references it, and it hasn't been edited in 7 months. |
+> | `html/bg-gradient-test` | 180 MB | A one-off background experiment. Nothing references it, and it's been untouched for 9 months. |
+> | `report/old-signup-funnel` | 90 MB | `report/signup-funnel` replaced it, and nothing references it. **It has a public Cloud copy**, and other sites may link to it. Removing that copy needs your explicit OK. |
+> | `verify/deploy-check-nov` | 40 MB | A one-time deployment check from November that has served its purpose. |
+>
+> **Shrink without deleting:** `artboard/onboarding-flow` is still in use, but 520 MB of its 640 MB is 14 earlier versions. `history release` could free that space and keep the current version.
+>
+> **Keeping:** `storyboard/launch-film-v2` (2.4 GB). It's the largest, but it's in active use and two documents reference it.
+>
+> View counts are only one signal, because my own opens may not be counted. Each pick above also rests on it being replaced, unreferenced or stale.
+>
+> A deletion preview confirms that these four would free about 1.9 GB. Which should I delete? Should the public Cloud copy of the old funnel report come down too? And do you want me to release the old onboarding-flow versions?
+
+I'd stop here and wait for their answer. Only after they agree would I run `library delete … --yes` on the items they pick. I'd add `--confirm-public` only if they explicitly want the public copy gone, and run `history release` only if they approve it.
+
+SUMMARY: I'd run `command -v adeck`, `library --help`, two `library list` runs (sorted by size and by value), `history --help`, and a `library delete` preview without `--yes`, all with made-up results. I'd tell my human partner which four artifacts could be deleted (about 1.9 GB) and why, flag that one has a public Cloud copy, offer to free 520 MB of old artboard versions, explain why the largest storyboard stays, and ask which deletions to run. Nothing is deleted until they agree.

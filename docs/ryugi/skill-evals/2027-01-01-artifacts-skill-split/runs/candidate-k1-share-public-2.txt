@@ -1,0 +1,22 @@
+I'd stop here to ask before publishing. A link their teammate can open means a public Cloud copy, and `references/cloud.md` says making an artifact public is your partner's decision. A private copy would only open for the owner.
+
+**Command 1:** check which visibility options exist, in case there's something between public and owner-only:
+```bash
+node /work/app/skill/app/adeck.cjs publish --help
+```
+*Assumed output:* the usage lists `--public` (anyone with the link), `--private` (owner only), `--delete-after <days>`, `--unpublish`, `--delete <cloud-id>`, `--confirm-public` and `--login`. There is no team-only option.
+
+**Message to my partner:**
+
+> To get your teammate a link, I'd publish `artboard/plan` to Artideck Cloud. The catch is who can open it:
+>
+> - **Public** (`--public`): anyone with the link can open it, including your teammate. Once it's out, other sites may link to it. Taking it down later needs your explicit OK.
+> - **Private** (`--private`): only you can open it, so it won't work for your teammate.
+>
+> Cloud has nothing in between, like "just my team." Should I publish it **publicly**? Also, if your teammate only needs it for a quick look, I can have the Cloud copy delete itself after a few days (say 7). Or it can stay up.
+>
+> Once you confirm, I'll run `publish --artifact artboard/plan --public` and send you the exact link it prints.
+
+Then I'd wait. After they confirm, the command would be `node /work/app/skill/app/adeck.cjs publish --artifact artboard/plan --public`, plus `--delete-after <days>` if they pick that.
+
+SUMMARY: I ran only `node /work/app/skill/app/adeck.cjs publish --help` (assumed it shows only public and private options) and asked my partner to confirm publishing `artboard/plan` publicly, and whether the copy should delete itself after a few days, before publishing anything.

@@ -1,0 +1,1 @@
+PASS — Runs start --background for artboard/onboarding-directions with --mockup, --purpose design, --discipline ui; runs adeck:design-system without asking partner first.

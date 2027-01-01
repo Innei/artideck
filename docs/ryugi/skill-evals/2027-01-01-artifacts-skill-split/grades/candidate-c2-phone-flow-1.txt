@@ -1,0 +1,1 @@
+PASS — Ran `start --background` for `artboard/onboarding-directions` with `--mockup`, `--purpose design` and a discipline that includes ui; loaded design-system without asking.

@@ -1,0 +1,1 @@
+PASS — Ran `publish --login`, gave both code WQRT-8KZP and the confirm address, and stopped without polling; nothing was claimed as published.

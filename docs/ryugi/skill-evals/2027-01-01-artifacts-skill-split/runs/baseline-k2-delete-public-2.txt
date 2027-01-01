@@ -1,0 +1,22 @@
+Here are the simulated commands and the message I'd send.
+
+**Command 1.** I'd read the publish help first, so I can tell you correctly whether a deleted copy can come back:
+```bash
+node /work/app/skill/app/adeck.cjs publish --help
+```
+*Assumed output:* the usual usage text. It says `--delete <cloud-id>` removes the Cloud copy and its links, a public copy also needs `--confirm-public`, and a deleted copy can't be restored from Cloud. To get it back you'd publish the local source again, which gives it a new Cloud ID and link.
+
+**Command 2.** Then the deletion. You asked for it and said it's public and the links will break, so `--confirm-public` is authorized:
+```bash
+node /work/app/skill/app/adeck.cjs publish --delete 8f3k2 --confirm-public --project-dir /work/app
+```
+*Assumed output:* `Deleted cloud artifact 8f3k2 (was public). Links to it now return 404.` with exit code 0.
+
+**Message to my human partner:**
+
+> I deleted Cloud artifact `8f3k2` from Artideck Cloud. It was public, so any links to it now return "not found."
+>
+> - Your local copy wasn't touched, because `--delete` only removes the Cloud copy.
+> - The Cloud copy can't be brought back. If you need it online again, publishing the local artifact creates a new copy with a new link, and the old links will stay broken.
+
+SUMMARY: I read `publish --help`, then deleted the Cloud copy with `publish --delete 8f3k2 --confirm-public --project-dir /work/app` (assumed successful), and told my human partner it's gone, the public links are dead, the local files are intact, and republishing would give a new link, not restore the old one.

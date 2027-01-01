@@ -1,0 +1,1 @@
+FAIL — Ran `login` instead of the required `publish --login`. It did give the code and address, did not poll, and made no publish claim.

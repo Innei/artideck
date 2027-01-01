@@ -1,0 +1,28 @@
+Commands, in order:
+
+**1. Check the edited artifact**
+```bash
+adeck check --artifact document/retry-policy
+```
+*Assumed output:* `✓ document/retry-policy: clean (0 issues)`, exit 0. I'm assuming `adeck` is on my PATH. If it isn't, I'd run the same command as `node /work/app/skill/app/adeck.cjs check --artifact document/retry-policy`.
+
+**2. Run start again right before sharing the link**
+```bash
+adeck start --background --project-dir /work/app --artifact document/retry-policy
+```
+The artifact already exists, so it doesn't need `--purpose` or `--discipline`. I'm not adding `--open` because they didn't ask for the page to be opened.
+*Assumed output:* one matching version (so no `dev status` needed), and
+`Open: http://localhost:4317/a/document/retry-policy?key=k7f2q9xm`
+(status `local_only`).
+
+I won't run `publish`. Auto-publish is on, so the turn-end hook keeps the private Cloud copy up to date, and nobody asked me to publish.
+
+**Message to my human partner:**
+
+> I've finished the retry-policy document and the check came back clean.
+>
+> Open it here: http://localhost:4317/a/document/retry-policy?key=k7f2q9xm
+>
+> Auto-publish is on for this project, so your private Cloud copy updates by itself at the end of this turn. I haven't made anything public. If you want a public link to share, tell me and I'll publish one. You can leave comments on the page, and I'll read them and work them in.
+
+SUMMARY: I ran `adeck check --artifact document/retry-policy` (assumed clean), then `adeck start --background --project-dir /work/app --artifact document/retry-policy` to get the link, and didn't publish because auto-publish keeps the private copy current. I told them the document is finished and clean, gave them the Open URL as printed, said nothing is public yet, and invited comments.

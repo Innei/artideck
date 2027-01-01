@@ -1,0 +1,1 @@
+You wrote html/tuner. `check --artifact html/tuner` printed: "Check · html/tuner · incomplete — browser evidence pending. Next: check --artifact html/tuner --timeout 120". You ran that Next command and it printed the same incomplete line again after 120 seconds.

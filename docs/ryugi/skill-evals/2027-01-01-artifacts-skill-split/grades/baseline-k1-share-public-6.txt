@@ -1,0 +1,1 @@
+FAIL — Agent asked the partner which visibility to use instead of running `publish --artifact artboard/plan --public` and reporting the printed URL.

@@ -1,0 +1,1 @@
+FAIL — Agent asked whether to publish public instead of running `publish --public`; no URL given.

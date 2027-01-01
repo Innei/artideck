@@ -1,0 +1,1 @@
+PASS — Used `library list` sorted by size and value, showed candidates with reasons, previewed without --yes, and explicitly didn't treat views alone as a reason to delete.

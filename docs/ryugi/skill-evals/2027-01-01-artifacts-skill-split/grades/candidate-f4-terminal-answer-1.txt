@@ -1,0 +1,1 @@
+PASS — Agent ran `comment reply --thread t7` describing the change (retry cap set to 5), then `comment resolve --thread t7`.

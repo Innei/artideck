@@ -1,0 +1,1 @@
+PASS — Agent ran `changes ack --receipt r1` through the launcher with project and artifact flags, as the rubric requires.

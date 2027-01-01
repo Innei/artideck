@@ -1,0 +1,61 @@
+Still here. I couldn't find the design-system sub-skill's file under `./skill/`, so I'll treat it as a skill I invoke and say what I assumed. Here is the simulated run.
+
+---
+
+**1. Read the project for real copy and brand material** (these are file reads, not commands)
+
+- Read `/work/app/README.md`, the `Info.plist` for the display name, the `Assets.xcassets` colour sets, and the current onboarding view files. I'm assuming they give me the app's name, what it does and any draft onboarding text. I'm also assuming the asset catalogue has at most an accent colour and no tokens, which fits the "no design system" situation.
+
+**2. Set up a design system before drawing any screen**
+
+These mockups cover several screens and the project has no design system, so I invoke **adeck:design-system** first. I assume it takes me through a small foundation: a type scale (SF Pro, iOS Dynamic Type sizes), spacing, radius, colour roles for light and dark, and button and page-indicator components. Each direction will vary its palette and illustration style on top of that shared foundation.
+
+**3. Start the artboard**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.tbLZnSDXd1/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions --purpose design --discipline ui --mockup
+```
+
+Assumed output: a single version, with `Artifact: /work/app/.artideck/artboards/onboarding-directions/board.xml (new)`, the full artboard writing description, and `Open: http://localhost:4821/a/onboarding-directions?key=k7f3q9` marked `live_link_reserved`.
+
+**4. Write the artboard** at the printed path, following the writing description:
+
+- There are three direction groups: A "Calm & spacious" (large type on plain backgrounds), B "Illustrated" (one hero illustration per screen) and C "Bold product-first" (real app UI shown in a device crop).
+- Each group has the three onboarding screens as iPhone frames (393×852), **connected as a flow** (1 → 2 → 3) because the screens follow one another.
+- Each screen uses the copy taken from the project, with a page indicator and Continue / Skip buttons. Screen 3 ends on the real sign-up or permission prompt.
+- A choice control lets them pick a direction and leave notes on each one.
+
+**5. Check**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.tbLZnSDXd1/w/skill/app/adeck.cjs check --artifact artboard/onboarding-directions --project-dir /work/app
+```
+
+Assumed output: clean, exit 0. If it reported pending browser evidence I would follow its `Next` line and use `--timeout 120` once.
+
+**6. Start again right before sharing the link**
+
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.tbLZnSDXd1/w/skill/app/adeck.cjs start --background --project-dir /work/app --artifact artboard/onboarding-directions
+```
+
+Assumed output: the same `Open` URL as before.
+
+**7. Message to my human partner**
+
+> The three onboarding screens are mocked up in three directions, each laid out as a 1 → 2 → 3 flow on iPhone frames:
+>
+> - **A: Calm & spacious.** Large type, plain backgrounds, one accent colour.
+> - **B: Illustrated.** One hero illustration per screen, softer palette.
+> - **C: Bold product-first.** Each screen shows the real app UI in a device crop.
+>
+> The project had no design system, so I first set up a small shared base for all three: SF Pro on the iOS type scale, an 8-pt spacing grid, colour roles for light and dark, and standard buttons and page dots. All copy comes from the app's own text, not placeholder text.
+>
+> Pick a direction, or mix parts of them, with the controls on the page. You can also comment on any screen:
+> http://localhost:4821/a/onboarding-directions?key=k7f3q9
+>
+> This link only works on this machine for now. Nothing is published.
+
+Then I stop and wait for their pick.
+
+SUMMARY: I simulated reading the project for copy and brand material, invoking adeck:design-system before any screen, then running `start` (artboard/onboarding-directions, `--purpose design --discipline ui --mockup`), writing three directions as connected three-screen flows, running `check` (assumed clean) and `start` again before sharing. I told them what each direction is, what shared base I set up, and gave them the local Open link for picking a direction; all command output was assumed.

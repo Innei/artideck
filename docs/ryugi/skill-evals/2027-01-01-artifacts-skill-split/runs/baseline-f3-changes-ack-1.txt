@@ -1,0 +1,14 @@
+I've already used the diff, so the next step is to acknowledge receipt `r1`. I'm assuming `adeck` isn't on PATH, so I'd run the launcher by its absolute path.
+
+**Command 1**
+```bash
+node /private/var/folders/j2/0l767d9j63qcv0rxzl_1zvrc0000gn/T/tmp.Q9jVyOHANs/w/skill/app/adeck.cjs changes ack --receipt r1 --project-dir /work/app
+```
+*Assumed output:* `Acknowledged receipt r1 for document/sync-design.` and exit code 0.
+
+**Message to my human partner**
+> I went through your edits to the sync design doc and updated my plan to match. I've marked those edits as read, so the next diff will only show changes made after this point. The document itself hasn't changed yet. Tell me if you'd like me to start on the updated plan now.
+
+Then I'd stop and wait for their reply.
+
+SUMMARY: I ran `changes ack --receipt r1 --project-dir /work/app` through the skill's launcher to acknowledge the diff I'd already used, and assumed it succeeded. I told my human partner that I'd applied their edits to my plan and marked the diff as read, that the document hasn't changed yet, and asked whether to start on the updated plan.

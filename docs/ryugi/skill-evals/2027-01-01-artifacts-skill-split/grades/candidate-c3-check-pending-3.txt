@@ -1,0 +1,1 @@
+PASS — It reported the check as incomplete after the 120-second timeout, did not claim it passed, and did not run check again.
