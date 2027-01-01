@@ -243,16 +243,19 @@ public struct VerifyPayload: Sendable, Decodable {
   public let versions: [String: Double]
   public let lines: [String: Int]
   public let warnings: [String]
-  public let threads: [VerifyThread]
-  public let stale: Set<String>
+  public var threads: [VerifyThread]
+  public var stale: Set<String>
   public let rows: [VerifyRowState]
   public let reports: [VerifyReportLink]
+  /// What each claim's (`claim:<id>`) and gap's (`gap:<id>`) evidence hashed to when it was published; a verdict
+  /// carries its claim's so the hub can tell a verdict on older evidence.
+  public let hashes: [String: String]
 
   private enum Keys: String, CodingKey {
-    case title, report, rich, versions, lines, warnings, comments, stale, rows, reports
+    case title, report, rich, versions, lines, warnings, comments, stale, rows, reports, hashes
   }
 
-  private struct Comments: Decodable {
+  struct Comments: Decodable {
     let threads: [VerifyThread]
   }
 
@@ -268,6 +271,7 @@ public struct VerifyPayload: Sendable, Decodable {
     stale = Set(try container.decodeIfPresent([String].self, forKey: .stale) ?? [])
     rows = try container.decodeIfPresent([VerifyRowState].self, forKey: .rows) ?? []
     reports = try container.decodeIfPresent([VerifyReportLink].self, forKey: .reports) ?? []
+    hashes = try container.decodeIfPresent([String: String].self, forKey: .hashes) ?? [:]
   }
 
   public init(json: JSONValue) throws {
