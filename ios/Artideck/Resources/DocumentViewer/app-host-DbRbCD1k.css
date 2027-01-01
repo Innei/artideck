@@ -649,6 +649,10 @@
     border-radius: 8px;
   }
 
+  .x1e6avla {
+    border-radius: 999px;
+  }
+
   .x1pjcqnp {
     border-radius: inherit;
   }
@@ -947,6 +951,10 @@
 
   .x12ulsxz {
     padding-block: 4px;
+  }
+
+  .xifx94n {
+    padding-block: 5px;
   }
 
   .x1t0vds8 {
@@ -1389,6 +1397,10 @@
     -webkit-line-clamp: var(--ryugi-lines);
   }
 
+  .x1i10hfl {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .x10ukxgv {
     align-content: start;
   }
@@ -1495,6 +1507,10 @@
 
   .x29iokn {
     animation-duration: .95s;
+  }
+
+  .xegkacw {
+    animation-duration: .9s;
   }
 
   .x7tkt5m {
@@ -1756,6 +1772,10 @@
 
   .xsuhtdx {
     background-color: #fffffff2;
+  }
+
+  .x137vlzo {
+    background-color: #7676801f;
   }
 
   .xjbqb8w {
@@ -2467,6 +2487,10 @@
     font-size: 11px;
   }
 
+  .x1ct8sxb {
+    font-size: 12.5px;
+  }
+
   .xfifm61 {
     font-size: 12px;
   }
@@ -3015,6 +3039,10 @@
     padding-inline-end: 0;
   }
 
+  .x1kukv79 {
+    padding-inline-end: 11px;
+  }
+
   .xp48ta0 {
     padding-inline-end: 40px;
   }
@@ -3053,6 +3081,10 @@
 
   .x1c1uobl {
     padding-inline-start: 0;
+  }
+
+  .xe2zdcy {
+    padding-inline-start: 10px;
   }
 
   .x1g0dm76 {
@@ -4834,6 +4866,10 @@
     margin-bottom: 2px;
   }
 
+  .x12nagc {
+    margin-bottom: 4px;
+  }
+
   .x1e56ztr {
     margin-bottom: 8px;
   }
@@ -5186,6 +5222,10 @@
     min-width: auto;
   }
 
+  .xn0rbvh {
+    min-width: var(--adeck-space-6);
+  }
+
   .x17bn9bh {
     min-width: var(--anchor-width, 0px);
   }
@@ -5240,6 +5280,10 @@
 
   .x10b6aqq {
     padding-bottom: 6px;
+  }
+
+  .xjwu00d {
+    padding-bottom: 70vh;
   }
 
   .xxh1dlw {
