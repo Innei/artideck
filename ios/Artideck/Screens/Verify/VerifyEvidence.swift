@@ -8,7 +8,8 @@ struct VerifyEvidenceViews {
   var webPage: URL? = nil
   let openURL: (URL) -> Void
 
-  func views(for claim: VerifyClaim) -> [UIView] {
+  /// A claim's evidence; `matched` when its results were found to meet what was expected (checked or passed).
+  func views(for claim: VerifyClaim, matched: Bool = false) -> [UIView] {
     let states = payload.richStates(for: claim.id)
     let folded = claim.evidence.contains {
       if case .rich(let xml) = $0 { xml.contains("<table") || xml.contains("<steps") } else { false }
@@ -26,13 +27,13 @@ struct VerifyEvidenceViews {
         )
       case .rich:
         defer { next += 1 }
-        return next < states.count ? rich(states[next]) : nil
+        return next < states.count ? rich(states[next], matched: matched) : nil
       }
     }
   }
 
-  func rich(_ state: JSONValue) -> UIView {
-    RichEvidenceView(blocks: RichBlocks.parse(state), contentBase: contentBase, webPage: webPage, openURL: openURL)
+  func rich(_ state: JSONValue, matched: Bool = false) -> UIView {
+    RichEvidenceView(blocks: RichBlocks.parse(state), contentBase: contentBase, webPage: webPage, matched: matched, openURL: openURL)
   }
 
   private func output(_ src: String) -> URL? {
@@ -148,19 +149,23 @@ final class VerifyOutputView: UIView {
 }
 
 final class VerifyStatusView: UIStackView {
-  init(tally: VerifyTally) {
+  init(receipt: VerifyReceipt) {
     super.init(frame: .zero)
     axis = .horizontal
     spacing = 6
     alignment = .center
-    if tally.done {
-      addArrangedSubview(VerifyBadge(.pass))
-      return
-    }
+    let tally = receipt.tally
     var parts: [(String, UIColor)] = []
+    if tally.done {
+      let passed = receipt.handled.filter { if case .claim = $0 { true } else { false } }.count
+      let waived = receipt.handled.count - passed
+      parts.append((String(localized: "verify.done"), Palette.textSecondary))
+      if passed > 0 { parts.append((String(localized: "verify.passedCount \(passed)"), Palette.textSecondary)) }
+      if waived > 0 { parts.append((String(localized: "verify.waivedCount \(waived)"), Palette.textSecondary)) }
+    }
     if tally.notVerified > 0 { parts.append((String(localized: "verify.notVerified \(tally.notVerified)"), .systemOrange)) }
     if tally.rejected > 0 { parts.append((String(localized: "verify.rejected \(tally.rejected)"), .systemRed)) }
-    if tally.needYou > 0 { parts.append((String(localized: "verify.needYou \(tally.needYou)"), Palette.accent)) }
+    if tally.needYou > 0 { parts.append((String(localized: "verify.needYou \(tally.needYou)"), Palette.textSecondary)) }
     if tally.checked > 0 { parts.append((String(localized: "verify.checked \(tally.checked)"), Palette.textSecondary)) }
     let text = NSMutableAttributedString()
     for (index, part) in parts.enumerated() {

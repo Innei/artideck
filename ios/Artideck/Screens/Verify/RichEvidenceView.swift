@@ -7,11 +7,14 @@ final class RichEvidenceView: UIStackView, UITextViewDelegate {
   private let contentBase: URL?
   private let openURL: (URL) -> Void
   private let webPage: URL?
+  /// The claim's results were found to meet what was expected, so each step's expectation gets a check.
+  private let matched: Bool
 
-  init(blocks: [RichBlock], contentBase: URL?, webPage: URL?, openURL: @escaping (URL) -> Void) {
+  init(blocks: [RichBlock], contentBase: URL?, webPage: URL?, matched: Bool = false, openURL: @escaping (URL) -> Void) {
     self.contentBase = contentBase
     self.openURL = openURL
     self.webPage = webPage
+    self.matched = matched
     super.init(frame: .zero)
     axis = .vertical
     spacing = 10

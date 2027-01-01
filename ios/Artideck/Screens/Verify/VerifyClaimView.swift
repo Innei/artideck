@@ -7,7 +7,7 @@ final class VerifyClaimView: UIView {
   private let evidence: () -> [UIView]
   private var shown = false
 
-  init(claim: VerifyClaim, state: ClaimState, folded: Bool, evidence: @escaping () -> [UIView]) {
+  init(claim: VerifyClaim, state: ClaimState, folded: Bool, footer: UIView? = nil, evidence: @escaping () -> [UIView]) {
     self.evidence = evidence
     super.init(frame: .zero)
     let column = VerifyCard.column(in: self)
@@ -41,6 +41,10 @@ final class VerifyClaimView: UIView {
     } else {
       fill()
     }
+    if let footer {
+      column.setCustomSpacing(14, after: column.arrangedSubviews.last ?? footer)
+      column.addArrangedSubview(footer)
+    }
   }
 
   required init?(coder: NSCoder) { nil }
@@ -63,7 +67,7 @@ final class VerifyClaimView: UIView {
 }
 
 final class VerifyGapView: UIView {
-  init(gap: VerifyGap, waived: Bool) {
+  init(gap: VerifyGap, waived: Bool, footer: UIView? = nil) {
     super.init(frame: .zero)
     let column = VerifyCard.column(in: self)
     column.addArrangedSubview(VerifyBadge(waived ? .waived : .gap))
@@ -73,6 +77,10 @@ final class VerifyGapView: UIView {
     }
     if !gap.needs.isEmpty {
       column.addArrangedSubview(VerifyText.label(String(localized: "verify.needs \(gap.needs)"), size: 15, color: Palette.text))
+    }
+    if let footer {
+      column.setCustomSpacing(14, after: column.arrangedSubviews.last ?? footer)
+      column.addArrangedSubview(footer)
     }
   }
 
@@ -117,7 +125,7 @@ final class VerifyBadge: UIStackView {
     var symbol: String {
       switch self {
       case .checked: "checkmark.circle"
-      case .pending: "circle.dashed"
+      case .pending: "questionmark.circle"
       case .pass: "checkmark.circle.fill"
       case .reject: "xmark.circle.fill"
       case .gap: "exclamationmark.circle"
