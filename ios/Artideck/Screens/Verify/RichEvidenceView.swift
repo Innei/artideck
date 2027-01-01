@@ -32,7 +32,7 @@ final class RichEvidenceView: UIStackView, UITextViewDelegate {
     case .list(let list):
       return text(Self.attributed(list, depth: 0))
     case .table(let rows):
-      return table(rows)
+      return VerifyStepCards.make(rows, matched: matched, cell: { [unowned self] cell, size, weight, check in cellView(cell, size: size, weight: weight, check: check) }) ?? table(rows)
     case .code(_, let code):
       return codeBox(code)
     case .image(let src, let alt, let caption):
@@ -125,6 +125,21 @@ final class RichEvidenceView: UIStackView, UITextViewDelegate {
     fit.priority = .defaultHigh + 1
     fit.isActive = true
     return scroll
+  }
+
+  /// A table cell as one run of text when it is a single paragraph, so a check can follow its last word.
+  private func cellView(_ cell: RichCell, size: CGFloat, weight: UIFont.Weight, check: Bool) -> UIView {
+    let mark = NSAttributedString(string: " ✓", attributes: Self.base(size, .semibold, color: Palette.live))
+    if cell.blocks.count == 1, case .paragraph(let inlines) = cell.blocks[0] {
+      let value = NSMutableAttributedString(attributedString: Self.attributed(inlines, size: size, weight: weight))
+      // A step's card is its own box already: code keeps its face but not its shading.
+      value.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: value.length))
+      if check { value.append(mark) }
+      return text(value)
+    }
+    let inner = RichEvidenceView(blocks: cell.blocks, contentBase: contentBase, webPage: webPage, openURL: openURL)
+    if check { inner.addArrangedSubview(text(mark)) }
+    return inner
   }
 
   private func codeBox(_ code: String) -> UIView {
