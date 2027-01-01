@@ -73,6 +73,8 @@ public enum PageMessage: Equatable, Sendable {
   case needTicket(rid: Int)
   case fetch(rid: Int, path: String, method: String, body: String?)
   case reply(rid: Int, ok: Bool, data: JSONValue?, error: String?)
+  /// The status pill above the title was tapped, at this rect of the page's viewport.
+  case statusTap(CGRect)
 
   public init?(_ value: JSONValue) {
     let rid = value["rid"]?.number.map { Int($0) }
@@ -124,6 +126,12 @@ public enum PageMessage: Equatable, Sendable {
     case "reply":
       guard let rid else { return nil }
       self = .reply(rid: rid, ok: value["ok"]?.bool ?? false, data: value["data"], error: value["error"]?.string)
+    case "status-tap":
+      let rect = value["rect"]
+      guard let x = rect?["x"]?.number, let y = rect?["y"]?.number, let width = rect?["width"]?.number, let height = rect?["height"]?.number else {
+        return nil
+      }
+      self = .statusTap(CGRect(x: x, y: y, width: width, height: height))
     default:
       return nil
     }
@@ -190,9 +198,11 @@ public struct HostView: Equatable, Sendable {
   public let comments: JSONValue?
   public let live: Live?
   public let pages: Pages?
+  public let header: HostHeader?
 
   public init(
-    id: String, page: String? = nil, contentBase: URL, content: Content, comments: JSONValue? = nil, live: Live? = nil, pages: Pages? = nil
+    id: String, page: String? = nil, contentBase: URL, content: Content, comments: JSONValue? = nil, live: Live? = nil, pages: Pages? = nil,
+    header: HostHeader? = nil
   ) {
     self.id = id
     self.page = page
@@ -201,6 +211,7 @@ public struct HostView: Equatable, Sendable {
     self.comments = comments
     self.live = live
     self.pages = pages
+    self.header = header
   }
 
   var json: JSONValue {
@@ -208,6 +219,7 @@ public struct HostView: Equatable, Sendable {
     if let page { view["page"] = .string(page) }
     if let comments { view["comments"] = comments }
     if let live { view["live"] = ["url": .string(live.url.absoluteString), "contentBase": .string(live.contentBase.absoluteString)] }
+    if let header { view["header"] = header.json }
     if let pages { view["pages"] = ["origin": .string(pages.origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))), "tree": pages.tree] }
     switch content {
     case .waiting:
@@ -230,7 +242,10 @@ public enum NativeMessage: Sendable {
   case reply(rid: Int, Result<JSONValue, ReplyError>)
   case comments(JSONValue)
   case commentOp(rid: Int, op: JSONValue)
-  case focus(blockId: String)
+  /// Scroll to a heading or block; with a thread, light that thread's mark and bring it to the top.
+  case focus(blockId: String, threadId: String? = nil)
+  /// The line above the title changed, as the live status moved.
+  case header(HostHeader)
   /// Drop the relay socket and dial again, with a fresh ticket.
   case reconnect
 
@@ -247,7 +262,9 @@ public enum NativeMessage: Sendable {
     case .reply(let rid, .failure(let error)): ["type": "reply", "rid": .number(Double(rid)), "ok": false, "error": .string(error.message)]
     case .comments(let file): ["type": "comments", "file": file]
     case .commentOp(let rid, let op): ["type": "comment-op", "rid": .number(Double(rid)), "op": op]
-    case .focus(let blockId): ["type": "focus", "blockId": .string(blockId)]
+    case .focus(let blockId, nil): ["type": "focus", "blockId": .string(blockId)]
+    case .focus(let blockId, let threadId?): ["type": "focus", "blockId": .string(blockId), "threadId": .string(threadId)]
+    case .header(let header): ["type": "header", "header": header.json]
     case .reconnect: ["type": "reconnect"]
     }
   }
